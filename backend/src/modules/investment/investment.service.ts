@@ -56,7 +56,11 @@ export type InvestmentFundingInput = Pick<
   Partial<
     Pick<
       CreateInvestmentDto,
-      'signatureData' | 'signatureMethod' | 'smartOtp' | 'transactionPin'
+      | 'signatureData'
+      | 'signatureMethod'
+      | 'smartCaTransactionId'
+      | 'smartOtp'
+      | 'transactionPin'
     >
   > & {
   origin?: 'MANUAL' | 'AUTO_INVEST';
@@ -722,17 +726,63 @@ export class InvestmentService {
         this.investorAcceptances &&
         this.contractService,
     );
-    if (signatureRequired && input.signatureMethod !== 'HANDWRITTEN') {
+    const resolvedSignatureMethod =
+      input.authorizationMethod === 'AUTO_INVEST_MANDATE'
+        ? 'AUTO_INVEST_MANDATE'
+        : input.signatureMethod ?? 'HANDWRITTEN';
+
+    if (
+      signatureRequired &&
+      !['HANDWRITTEN', 'SMART_CA'].includes(resolvedSignatureMethod)
+    ) {
       throw new AppException(ErrorCode.SIGNATURE_METHOD_INVALID);
     }
-    if (signatureRequired && !input.signatureData) {
+    if (
+      signatureRequired &&
+      resolvedSignatureMethod === 'HANDWRITTEN' &&
+      !input.signatureData
+    ) {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    }
+    if (
+      signatureRequired &&
+      resolvedSignatureMethod === 'SMART_CA' &&
+      !input.smartCaTransactionId
+    ) {
+      throw new AppException(ErrorCode.SMART_CA_TRANSACTION_NOT_FOUND);
     }
 
     let uploadedSignature: {
       signatureHash: string;
       signatureObjectKey: string;
     } | null = null;
+    let smartCaSignatureEvidence: {
+      transactionId: string;
+      providerTransactionId?: string;
+      signatureHash: string;
+      signatureObjectKey?: string;
+      signedAt?: Date;
+    } | null = null;
+
+    if (signatureRequired && resolvedSignatureMethod === 'SMART_CA') {
+      const smartCaTx =
+        await this.contractService!.validateInvestorSmartCaTransactionForInvestment(
+          investorId,
+          loanId,
+          signedOffer!.id,
+          input.smartCaTransactionId!,
+        );
+      smartCaSignatureEvidence = {
+        transactionId: smartCaTx.id,
+        providerTransactionId: smartCaTx.providerTransactionId ?? undefined,
+        signatureHash:
+          smartCaTx.signedDocumentHash ??
+          createHash('sha256').update(smartCaTx.id).digest('hex'),
+        signatureObjectKey: smartCaTx.signedDocumentObjectKey ?? undefined,
+        signedAt: smartCaTx.signedAt ?? new Date(),
+      };
+    }
+
     try {
       await this.transactions.runInTransaction(async (session) => {
       const loan = await this.loans
@@ -826,17 +876,13 @@ export class InvestmentService {
         mandateId: input.mandateId ?? null,
         origin: input.origin ?? 'MANUAL',
         sourceSavingsAccountId,
-        // Legacy alias; canonical verification evidence lives on InvestorAcceptance.
-        signatureMethod:
-          input.authorizationMethod === 'AUTO_INVEST_MANDATE'
-            ? 'AUTO_INVEST_MANDATE'
-            : 'HANDWRITTEN',
+        signatureMethod: resolvedSignatureMethod,
         signedAt: null,
         status: 'PENDING',
       });
       await investment.save({ session });
 
-      if (signatureRequired) {
+      if (signatureRequired && resolvedSignatureMethod === 'HANDWRITTEN') {
         uploadedSignature = await this.contractService!.storeInvestorSignature(
           loan.id,
           investment.id,
@@ -846,7 +892,7 @@ export class InvestmentService {
 
       // The investor confirms this exact offer before money movement. The
       // acceptance is unique per investment and binds the handwritten
-      // signature artifact to the Smart OTP transaction evidence.
+      // or SmartCA signature artifact to the Smart OTP transaction evidence.
       if (signedOffer && this.investorAcceptances) {
         const acceptance = await this.ensureInvestorAcceptance(
           investment,
@@ -855,6 +901,7 @@ export class InvestmentService {
           session,
           smartOtpVerificationReference,
           uploadedSignature,
+          smartCaSignatureEvidence,
         );
         investment.investorAcceptanceId = acceptance.id;
         investment.acceptedAt = acceptance.acceptedAt;
@@ -1256,7 +1303,7 @@ export class InvestmentService {
         if (!this.contractService) {
           throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
         }
-        const fundedContract = await this.contractService.createForLoan(
+        await this.contractService.createForLoan(
           loan.borrowerId,
           finalized.loanId,
         );
@@ -1266,9 +1313,6 @@ export class InvestmentService {
             { $set: { fundedOrchestrationStep: 'DISBURSEMENT_POLICY' } },
           )
           .exec();
-        this.logger.log(
-          `Final loan agreement ${fundedContract.id} finalized for ${finalized.loanId}`,
-        );
         const orchestrated = await this.loanService.orchestrateFundedLoan(
           finalized.loanId,
           actorUserId,
@@ -1311,9 +1355,7 @@ export class InvestmentService {
             ? error.code
             : ErrorCode.INTERNAL_SERVER_ERROR;
         this.logger.error(
-          `Funded loan orchestration deferred for ${finalized.loanId}: ${
-            error instanceof AppException ? error.code : 'UNKNOWN_ERROR'
-          }`,
+          'Funded loan orchestration deferred for [redacted]: [redacted]',
         );
         await this.loans
           .updateOne(
@@ -1581,9 +1623,31 @@ export class InvestmentService {
       signatureHash: string;
       signatureObjectKey: string;
     } | null,
+    smartCaSignature?: {
+      transactionId: string;
+      providerTransactionId?: string;
+      signatureHash: string;
+      signatureObjectKey?: string;
+      signedAt?: Date;
+    } | null,
   ): Promise<InvestorAcceptance> {
     const acceptedAt = new Date();
     const acceptanceId = generateCanonicalId('accept');
+    const signatureMethod =
+      investment.signatureMethod === 'SMART_CA' ? 'SMART_CA' : 'HANDWRITTEN';
+    const sigHash =
+      signatureMethod === 'SMART_CA'
+        ? smartCaSignature?.signatureHash
+        : signature?.signatureHash;
+    const sigObjectKey =
+      signatureMethod === 'SMART_CA'
+        ? smartCaSignature?.signatureObjectKey
+        : signature?.signatureObjectKey;
+    const signedAt =
+      signatureMethod === 'SMART_CA'
+        ? smartCaSignature?.signedAt ?? acceptedAt
+        : acceptedAt;
+
     const acceptance = await this.investorAcceptances!.findOneAndUpdate(
       { investmentId: investment.id },
       {
@@ -1592,7 +1656,7 @@ export class InvestmentService {
             investment,
             offer,
             acceptedAt,
-            signature?.signatureHash,
+            sigHash ?? undefined,
           ),
           acceptedAt,
           amount: investment.amount,
@@ -1604,17 +1668,20 @@ export class InvestmentService {
           loanOfferId: offer.id,
           loanOfferVersion: offer.version,
           verificationMethod: investment.authorizationMethod ?? 'SMART_OTP',
-              // Opaque evidence reference only; raw credentials are never persisted.
+          // Opaque evidence reference only; raw credentials are never persisted.
           verificationReference:
             investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
               ? `auto-invest-mandate:${investment.mandateId}`
               : smartOtpVerificationReference
               ? `smart-otp:${smartOtpVerificationReference}`
               : `smart-otp:${investment.id}`,
-          signatureMethod: 'HANDWRITTEN',
-          signatureHash: signature?.signatureHash ?? null,
-          signatureObjectKey: signature?.signatureObjectKey ?? null,
-          signedAt: acceptedAt,
+          signatureMethod,
+          signatureHash: sigHash ?? null,
+          signatureObjectKey: sigObjectKey ?? null,
+          smartCaTransactionId: smartCaSignature?.transactionId ?? null,
+          smartCaProviderTransactionId:
+            smartCaSignature?.providerTransactionId ?? null,
+          signedAt,
         },
       },
       { returnDocument: 'after', upsert: true, session, setDefaultsOnInsert: true },

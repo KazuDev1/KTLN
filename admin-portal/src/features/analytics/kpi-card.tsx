@@ -1,24 +1,89 @@
-import Link from "next/link";
-import { ArrowUpRight, Info, type LucideIcon } from "lucide-react";
-import type { Metric, Period } from "./analytics-api";
-import { formatMoney } from "@/lib/business-format";
-import { metricState, reportHref } from "./dashboard-model";
-import { DataStatus } from "./data-status";
+"use client";
 
-export function KpiCard({ label, metric, count, countAvailable, href, icon: Icon, period, onAudit, warning = false }: {
-  label: string; metric?: Metric; count?: number; countAvailable?: boolean; href?: string;
-  icon: LucideIcon; period: Period; onAudit: () => void; warning?: boolean;
+import { AlertTriangle, Info, type LucideIcon } from "lucide-react";
+import type { Metric } from "./analytics-api";
+import { formatMoney } from "@/lib/business-format";
+import { metricState } from "./dashboard-model";
+
+export function KpiCard({
+  label,
+  metric,
+  icon: Icon,
+  subtitle,
+  countUnit,
+  emptyLabel = "Chưa phát sinh dữ liệu",
+  onAudit,
+}: {
+  label: string;
+  metric?: Metric;
+  icon: LucideIcon;
+  subtitle: string;
+  countUnit?: string;
+  emptyLabel?: string;
+  onAudit: () => void;
 }) {
-  const isCount = countAvailable !== undefined;
-  const state = isCount ? countAvailable && count != null && Number.isSafeInteger(count) && count >= 0 ? "available" : "unverified" : metricState(metric);
-  const value = state === "unverified" ? "—" : isCount ? count!.toLocaleString("vi-VN") : metric?.unit === "count" ? BigInt(metric.value!.split(".")[0]).toLocaleString("vi-VN") : formatMoney(metric!.value).replace(/ [₫đ]$/, "");
-  return <article className="min-w-0 rounded-2xl border border-border/70 bg-card p-5 shadow-sm transition-colors hover:border-primary/40">
-    <div className="flex items-center justify-between gap-3">
-      <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${warning ? "bg-amber-500/10 text-amber-400" : "bg-primary/10 text-primary"}`}><Icon className="h-4 w-4" aria-hidden="true"/></span>
-      <button type="button" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary" aria-label={`Nguồn dữ liệu: ${label}`} onClick={onAudit}><Info className="h-4 w-4"/></button>
-    </div>
-    <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
-    <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2"><strong className="break-all text-2xl font-semibold tracking-tight tabular-nums 2xl:text-3xl">{value}</strong><span className="text-xs text-muted-foreground">{isCount ? label === "Hồ sơ cần xử lý" ? "hồ sơ" : "khoản" : metric?.unit === "count" ? "khoản" : "VND"}</span></div>
-    <div className="mt-4 flex items-center justify-between gap-2"><DataStatus state={state}/><Link href={reportHref(metric?.href ?? href, period)} aria-label={`Xem báo cáo: ${label}`} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-primary"><ArrowUpRight className="h-4 w-4"/></Link></div>
-  </article>;
+  const state = metricState(metric);
+  const available = state === "available";
+  const isCount = metric?.unit === "count";
+  const value = !available
+    ? "—"
+    : isCount
+      ? BigInt(metric!.value!).toLocaleString("vi-VN")
+      : formatMoney(metric!.value).replace(/ [₫đ]$/, "");
+  const isZero = available && /^-?0(?:\.0+)?$/.test(metric!.value!);
+  const unit = isCount ? countUnit : "VNĐ";
+
+  return (
+    <article className="flex min-h-[144px] flex-col rounded-[9px] border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-medium text-muted-foreground">
+            {label}
+          </p>
+          <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            <strong className="break-all text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {value}
+            </strong>
+            {available && unit && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {unit}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <button
+            type="button"
+            onClick={onAudit}
+            aria-label={`Xem nguồn dữ liệu: ${label}`}
+            title="Xem nguồn dữ liệu"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-auto pt-3">
+        <p className="text-xs leading-5 text-muted-foreground">{subtitle}</p>
+        {!available ? (
+          <p
+            role="status"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            {state === "stale" ? "Dữ liệu cần cập nhật" : "Không thể tải số liệu"}
+          </p>
+        ) : isZero ? (
+          <p role="status" className="mt-1 text-xs text-muted-foreground">
+            {emptyLabel}
+          </p>
+        ) : null}
+      </div>
+    </article>
+  );
 }

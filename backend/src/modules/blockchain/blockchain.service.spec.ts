@@ -56,6 +56,41 @@ describe('BlockchainService', () => {
     process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN = TEST_GATEWAY_TOKEN;
   });
 
+  it('does not probe the gateway when disabled or invent ledger statistics', async () => {
+    process.env.BLOCKCHAIN_ENABLED = 'false';
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    const result = await new BlockchainService().explorerOverview();
+    expect(result.connection).toBe('DISABLED');
+    expect(result.transactionCount).toBeNull();
+    expect(result.ledgerHeight).toBeNull();
+    expect(result.channel).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports gateway health separately from ledger health and caches the observation', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(gatewayResponse({ status: 'ok' }));
+    const service = new BlockchainService();
+    const first = await service.explorerOverview();
+    const second = await service.explorerOverview();
+    expect(first.connection).toBe('GATEWAY_REACHABLE');
+    expect(first.ledgerConnection).toBe('NOT_CHECKED');
+    expect(first.observedAt).toBe(second.observedAt);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][1]?.method).toBeUndefined();
+    expect(JSON.stringify(first)).not.toContain(TEST_GATEWAY_TOKEN);
+  });
+
+  it('sanitizes gateway health failures', async () => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(new Error('private connection details'));
+    const result = await new BlockchainService().explorerOverview();
+    expect(result.connection).toBe('UNAVAILABLE');
+    expect(JSON.stringify(result)).not.toContain('private');
+  });
+
   afterEach(() => {
     if (originalEnabled === undefined) delete process.env.BLOCKCHAIN_ENABLED;
     else process.env.BLOCKCHAIN_ENABLED = originalEnabled;

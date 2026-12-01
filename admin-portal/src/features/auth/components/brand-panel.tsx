@@ -3,11 +3,7 @@
 import {
   Activity,
   BarChart3,
-  Building2,
-  CircleDollarSign,
-  HandCoins,
   Landmark,
-  LockKeyhole,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -18,13 +14,13 @@ export function BrandPanel() {
   const tCommon = useTranslations("common");
 
   return (
-    <section className="relative hidden min-h-screen overflow-hidden bg-[#edf4fd] px-10 py-8 transition-colors lg:flex lg:flex-col dark:bg-[#172941] xl:px-[5.2vw]">
-      <div className="absolute inset-0 bg-[linear-gradient(112deg,rgba(255,255,255,0.88)_0%,rgba(240,247,255,0.72)_49%,rgba(207,226,249,0.22)_100%)] dark:bg-[radial-gradient(ellipse_at_72%_34%,rgba(77,137,220,0.19),transparent_34%),linear-gradient(118deg,#17283f_0%,#1d3450_52%,#172941_100%)]" />
+    <section className="relative hidden min-h-screen overflow-hidden bg-background px-10 py-8 transition-colors lg:flex lg:flex-col dark:bg-background xl:px-[5.2vw]">
+      <div className="absolute inset-0 bg-[linear-gradient(112deg,var(--card)_0%,var(--primary-soft)_49%,var(--background)_100%)] dark:bg-[linear-gradient(118deg,var(--background)_0%,var(--card)_52%,var(--background)_100%)]" />
       <header className="relative z-10 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <BrandMark />
           <div>
-            <p className="text-base font-bold tracking-tight text-[#14223e] dark:text-slate-100">
+            <p className="text-base font-bold tracking-tight text-foreground">
               {tCommon("app.brand")}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -42,10 +38,10 @@ export function BrandPanel() {
       </header>
 
       <div className="relative z-10 mt-[clamp(38px,7vh,76px)] max-w-[560px]">
-        <h1 className="text-[clamp(37px,3.7vw,56px)] font-bold leading-[1.08] tracking-tight text-[#101e39] dark:text-slate-100">
+        <h1 className="text-[clamp(37px,3.7vw,56px)] font-bold leading-[1.08] tracking-tight text-foreground">
           Kết nối giá trị
           <br />
-          <span className="text-[#1456db] dark:text-blue-400">
+          <span className="text-primary">
             Tạo dựng tương lai
           </span>
         </h1>
@@ -87,14 +83,14 @@ export function BrandPanel() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute right-[4%] top-[20%] z-10 w-[23%] rounded-2xl border border-white/80 bg-white/75 p-3 shadow-[0_12px_38px_rgba(30,64,175,0.12)] backdrop-blur-md dark:border-[#38516f] dark:bg-[#243b59]/95 dark:shadow-[0_12px_38px_rgba(5,15,32,0.24)] xl:right-[5%] xl:top-[18%]">
+      <div className="pointer-events-none absolute right-[4%] top-[20%] z-10 w-[23%] rounded-2xl border border-border bg-card/90 p-3 shadow-[var(--shadow-sm)] backdrop-blur-md xl:right-[5%] xl:top-[18%]">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-400/15 dark:text-blue-300">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary">
             <BarChart3 className="h-5 w-5" />
           </span>
           <div className="text-[9px] leading-4 text-slate-500 dark:text-slate-400">
             Khoản vay được giải ngân
-            <p className="text-sm font-bold text-blue-800 dark:text-blue-300">
+            <p className="text-sm font-bold text-primary-hover">
               1.250 tỷ VNĐ
             </p>
             <span className="text-[9px] text-emerald-600 dark:text-emerald-300">
@@ -103,14 +99,14 @@ export function BrandPanel() {
           </div>
         </div>
       </div>
-      <div className="pointer-events-none absolute right-[6%] top-[36%] z-10 w-[24%] rounded-2xl border border-white/80 bg-white/75 p-3 shadow-[0_12px_38px_rgba(30,64,175,0.12)] backdrop-blur-md dark:border-[#38516f] dark:bg-[#243b59]/95 dark:shadow-[0_12px_38px_rgba(5,15,32,0.24)] xl:right-[7%]">
+      <div className="pointer-events-none absolute right-[6%] top-[36%] z-10 w-[24%] rounded-2xl border border-border bg-card/90 p-3 shadow-[var(--shadow-sm)] backdrop-blur-md xl:right-[7%]">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-400/15 dark:text-blue-300">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary">
             <Users className="h-5 w-5" />
           </span>
           <div className="text-[9px] leading-4 text-slate-500 dark:text-slate-400">
             Nhà đầu tư đang hoạt động
-            <p className="text-sm font-bold text-blue-800 dark:text-blue-300">
+            <p className="text-sm font-bold text-primary-hover">
               8.960
             </p>
             <span className="text-[9px] text-emerald-600 dark:text-emerald-300">
@@ -120,9 +116,9 @@ export function BrandPanel() {
         </div>
       </div>
 
-      <div className="absolute bottom-[-7%] left-[6%] right-[4%] z-10 rotate-[2deg] overflow-hidden rounded-t-[22px] border border-slate-200 bg-white shadow-[0_22px_65px_rgba(20,42,82,0.24)] dark:border-[#344b68] dark:bg-[#20344e] dark:shadow-[0_22px_65px_rgba(5,15,32,0.32)]">
+      <div className="absolute bottom-[-7%] left-[6%] right-[4%] z-10 rotate-[2deg] overflow-hidden rounded-t-[22px] border border-border bg-card shadow-[var(--shadow-md)]">
         <div className="grid min-h-[390px] grid-cols-[150px_1fr]">
-          <aside className="bg-[#17243e] p-4 text-white">
+          <aside className="bg-primary-hover p-4 text-primary-foreground">
             <div className="flex items-center gap-2 border-b border-white/10 pb-4 text-[11px] font-semibold">
               <BrandMark small />
               P2P Lending
@@ -148,8 +144,8 @@ export function BrandPanel() {
               ))}
             </div>
           </aside>
-          <div className="bg-[#fbfdff] p-4 dark:bg-[#172941] xl:p-5">
-            <div className="flex items-center justify-between text-sm font-bold text-slate-800 dark:text-slate-100">
+          <div className="bg-background p-4 xl:p-5">
+            <div className="flex items-center justify-between text-sm font-bold text-foreground dark:text-slate-100">
               Tổng quan hệ thống
               <span className="rounded-md border border-slate-200 px-2 py-1 text-[9px] font-normal text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 7 ngày qua⌄
@@ -182,7 +178,7 @@ export function BrandPanel() {
               />
             </div>
             <div className="mt-3 grid grid-cols-[1.2fr_0.8fr] gap-3">
-              <div className="rounded-xl border border-slate-100 p-3 dark:border-[#2d4562] dark:bg-[#1c3049]/70">
+              <div className="rounded-xl border border-border bg-card p-3">
                 <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
                   Biểu đồ giải ngân
                 </p>
@@ -194,8 +190,7 @@ export function BrandPanel() {
                 >
                   <path
                     d="M18 130H490M18 95H490M18 60H490M18 25H490"
-                    className="dark:stroke-[#344b68]"
-                    stroke="#edf1f6"
+                    stroke="var(--border)"
                   />
                   {[46, 66, 82, 73, 92, 103, 123].map((h, i) => (
                     <rect
@@ -205,7 +200,7 @@ export function BrandPanel() {
                       width="34"
                       height={h}
                       rx="4"
-                      fill={i > 4 ? "#3478ef" : "#72b8ee"}
+                      fill={i > 4 ? "var(--chart-1)" : "var(--chart-3)"}
                     />
                   ))}
                   {["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7"].map(
@@ -214,7 +209,7 @@ export function BrandPanel() {
                         key={m}
                         x={30 + i * 62}
                         y="145"
-                        fill="#8794a9"
+                        fill="var(--muted-foreground)"
                         fontSize="9"
                       >
                         {m}
@@ -223,13 +218,13 @@ export function BrandPanel() {
                   )}
                 </svg>
               </div>
-              <div className="rounded-xl border border-slate-100 p-3 dark:border-[#2d4562] dark:bg-[#1c3049]/70">
+              <div className="rounded-xl border border-border bg-card p-3">
                 <p className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
                   Cơ cấu danh mục cho vay
                 </p>
                 <div className="flex items-center gap-3 pt-4">
-                  <div className="flex h-[112px] w-[112px] shrink-0 items-center justify-center rounded-full bg-[conic-gradient(#2563eb_0_42%,#0395e9_42%_70%,#60a5fa_70%_88%,#bfdbfe_88%_100%)] p-5">
-                    <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-center text-[11px] font-bold text-slate-700 dark:bg-[#14243a] dark:text-slate-100">
+                  <div className="flex h-[112px] w-[112px] shrink-0 items-center justify-center rounded-full bg-[conic-gradient(var(--chart-1)_0_42%,var(--chart-3)_42%_70%,var(--primary-soft)_70%_88%,var(--border)_88%_100%)] p-5">
+                    <div className="flex h-full w-full items-center justify-center rounded-full bg-card text-center text-[11px] font-bold text-foreground">
                       1.250
                       <br />
                       tỷ VNĐ
@@ -272,7 +267,7 @@ function Feature({
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100/80 text-blue-600 dark:bg-blue-300/15 dark:text-blue-300">
         {icon}
       </span>
-      <span className="text-[12px] font-semibold leading-4 text-slate-800 dark:text-slate-200">
+      <span className="text-[12px] font-semibold leading-4 text-foreground dark:text-slate-200">
         {label}
       </span>
     </div>
@@ -291,12 +286,12 @@ function DashboardStat({
   trend: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-100 bg-white p-2.5 dark:border-[#2d4562] dark:bg-[#203650]">
+    <div className="rounded-xl border border-border bg-card p-2.5">
       <div className="flex items-center gap-1.5 text-[8px] text-slate-500 dark:text-slate-400">
         <span className="text-blue-600 dark:text-blue-300">{icon}</span>
         {label}
       </div>
-      <p className="mt-1 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+      <p className="mt-1 text-[11px] font-bold text-foreground dark:text-slate-200">
         {value}
       </p>
       <p className="mt-1 text-[9px] text-emerald-600 dark:text-emerald-300">{trend}</p>

@@ -16,7 +16,7 @@ export function RegisterScreen({ role }: { role: RegistrationRole }) {
   const { theme, isDark } = useAppTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.surface }]}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   },
   contentWrapper: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     width: '100%',
   },
 });

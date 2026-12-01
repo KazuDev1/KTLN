@@ -3,13 +3,18 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Types, type Connection } from 'mongoose';
 import {
   AnalyticsQueryDto,
-  REPORT_KINDS,
   resolvePeriod,
   TIMEZONE,
 } from './analytics-query.dto';
-import type { ReportKind } from './analytics-query.dto';
 import type { Metric, QueueItem } from './analytics.types';
 import { PRIMARY_COMMITTED_FILTER } from '@modules/investment/investment-source';
+import {
+  LOAN_DUE_SERVICING_STATUSES,
+  LOAN_SERVICING_STATUSES,
+  UPCOMING_DUE_WINDOW_DAYS,
+  servicingSnapshotFreshnessCutoff,
+  upcomingDueWindow,
+} from '@modules/loan/loan-servicing-snapshot';
 
 type Doc = Record<string, any>;
 const EVENT_KEY = {
@@ -218,6 +223,201 @@ export class StaffAnalyticsService {
     );
   }
 
+  private countCustomerAccounts() {
+    return this.collection('users').countDocuments(
+      {
+        deletedAt: null,
+        $or: [
+          { primaryRole: { $in: ['BORROWER', 'INVESTOR'] } },
+          { roles: { $in: ['BORROWER', 'INVESTOR'] } },
+        ],
+      },
+      { maxTimeMS: 15_000 },
+    );
+  }
+
+  private async countSignedLoanContracts() {
+    const [row] = await this.aggregate<{ count: number }>('contracts', [
+      {
+        $match: {
+          type: 'LOAN',
+          status: 'ACTIVE',
+          loanId: { $type: 'string', $ne: '' },
+          $or: [
+            {
+              scope: 'FUNDED',
+              finalizedAt: { $type: 'date' },
+              'borrowerAcceptance.signedAt': { $type: 'date' },
+            },
+            {
+              scope: { $in: ['FUNDED', null] },
+              signedAt: { $type: 'date' },
+              signedByUserId: { $type: 'string' },
+              $expr: {
+                $and: [
+                  { $eq: ['$signedContractHash', '$documentHash'] },
+                  { $eq: ['$signedContractVersion', '$version'] },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      { $group: { _id: '$loanId' } },
+      { $count: 'count' },
+    ]);
+    return row?.count ?? 0;
+  }
+
+  /**
+   * All-history loan principal and current remaining principal. A successful
+   * loan disbursement is persisted once on the loan; borrower repayment
+   * principal is deduplicated across payment retries and reversal evidence.
+   */
+  private async principalSnapshot() {
+    const repaymentMatch = {
+      currency: { $in: ['VND', null] },
+      type: 'REPAYMENT',
+      status: 'COMPLETED',
+      repaymentRefunded: { $ne: true },
+    };
+    const [row] = await this.aggregate('loans', [
+      {
+        $match: {
+          currency: { $in: ['VND', null] },
+          disbursementStatus: 'COMPLETED',
+        },
+      },
+      {
+        $set: {
+          __analyticsPrincipal: {
+            $let: {
+              vars: {
+                gross: decimal('grossPrincipal'),
+                amount: decimal('amount'),
+              },
+              in: { $ifNull: ['$$gross', '$$amount'] },
+            },
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'payments',
+          localField: 'id',
+          foreignField: 'loanId',
+          pipeline: [
+            ...financialPipeline(repaymentMatch, REPAYMENT_KEY, [
+              'principalAmount',
+            ]),
+            { $set: { principalAmount: decimal('principalAmount') } },
+            {
+              $group: {
+                _id: null,
+                principal: { $sum: '$principalAmount' },
+                missing: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $or: [
+                          { $eq: ['$principalAmount', null] },
+                          { $lt: ['$principalAmount', 0] },
+                          '$__analyticsConflict',
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          as: '__analyticsRepaymentSummary',
+        },
+      },
+      {
+        $set: {
+          __analyticsRecoveredPrincipal: {
+            $ifNull: [
+              { $arrayElemAt: ['$__analyticsRepaymentSummary.principal', 0] },
+              0,
+            ],
+          },
+          __analyticsRepaymentMissing: {
+            $ifNull: [
+              { $arrayElemAt: ['$__analyticsRepaymentSummary.missing', 0] },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          loanCount: { $sum: 1 },
+          disbursed: {
+            $sum: { $ifNull: ['$__analyticsPrincipal', 0] },
+          },
+          disbursedMissing: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: ['$__analyticsPrincipal', null] },
+                    { $lte: ['$__analyticsPrincipal', 0] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          collectedPrincipal: { $sum: '$__analyticsRecoveredPrincipal' },
+          repaymentMissing: { $sum: '$__analyticsRepaymentMissing' },
+          overpaidLoans: {
+            $sum: {
+              $cond: [
+                {
+                  $gt: [
+                    '$__analyticsRecoveredPrincipal',
+                    '$__analyticsPrincipal',
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          loanCount: 1,
+          disbursed: 1,
+          disbursedMissing: 1,
+          collectedPrincipal: 1,
+          repaymentMissing: 1,
+          overpaidLoans: 1,
+          outstandingPrincipal: {
+            $subtract: ['$disbursed', '$collectedPrincipal'],
+          },
+        },
+      },
+    ]);
+    return (
+      row ?? {
+        loanCount: 0,
+        disbursed: '0',
+        disbursedMissing: 0,
+        collectedPrincipal: '0',
+        repaymentMissing: 0,
+        overpaidLoans: 0,
+        outstandingPrincipal: '0',
+      }
+    );
+  }
+
   /** All-history customer ledger summary; same reversal/conflict rules as Dashboard. */
   async customerFinancialSummary(
     userId: string,
@@ -296,7 +496,7 @@ export class StaffAnalyticsService {
     };
   }
 
-  async overview(query: AnalyticsQueryDto, includeActivity = false) {
+  async overview(query: AnalyticsQueryDto) {
     const now = new Date();
     const period = resolvePeriod(query, now);
     const during = { $gte: period.start, $lt: period.end };
@@ -319,6 +519,7 @@ export class StaffAnalyticsService {
       href?: string,
       status: Metric['status'] = 'AVAILABLE',
       last: unknown = null,
+      timeBasis?: string,
     ): Metric => ({
       id,
       label,
@@ -330,7 +531,8 @@ export class StaffAnalyticsService {
       status,
       unit: id.endsWith('Count') ? 'count' : 'VND',
       population: 'VND records only for monetary metrics',
-      timeBasis: timestampField ? 'SELECTED_PERIOD' : 'CURRENT_SNAPSHOT',
+      timeBasis:
+        timeBasis ?? (timestampField ? 'SELECTED_PERIOD' : 'CURRENT_SNAPSHOT'),
       deduplication:
         'Canonical idempotency/provider reference; one source per economic event',
       reversalTreatment:
@@ -550,20 +752,66 @@ export class StaffAnalyticsService {
                 : '/loan-applications?status=FUNDING',
             ),
           );
-        const servicingCount = await this.collection('loans').countDocuments(
-          SERVICING,
-          { maxTimeMS: 15_000 },
+      },
+      async () => {
+        const count = await this.countCustomerAccounts();
+        metrics.push(
+          metric(
+            'customerCount',
+            'Tổng người dùng',
+            String(count),
+            'users',
+            'Count distinct user documents with primaryRole or roles BORROWER/INVESTOR; exclude deletedAt accounts',
+            null,
+            undefined,
+          ),
+        );
+      },
+      async () => {
+        const count = await this.countSignedLoanContracts();
+        metrics.push(
+          metric(
+            'signedLoanContractCount',
+            'Tổng hợp đồng vay',
+            String(count),
+            'contracts',
+            'Count distinct loanId for active funded loan agreements with finalized borrower acceptance or matching signed version/hash evidence; drafts and cancelled contracts excluded',
+            null,
+            undefined,
+          ),
+        );
+      },
+      async () => {
+        const row = await this.principalSnapshot();
+        const disbursementAvailable = Number(row.disbursedMissing ?? 0) === 0;
+        const outstandingAvailable =
+          disbursementAvailable &&
+          Number(row.repaymentMissing ?? 0) === 0 &&
+          Number(row.overpaidLoans ?? 0) === 0;
+        metrics.push(
+          metric(
+            'totalDisbursed',
+            'Tổng tiền giải ngân',
+            disbursementAvailable ? row.disbursed : null,
+            'loans',
+            'All-history sum grossPrincipal (fallback amount) for loans with disbursementStatus COMPLETED; one persisted loan per successful disbursement',
+            null,
+            undefined,
+            disbursementAvailable ? 'AVAILABLE' : 'UNAVAILABLE',
+            null,
+            'ALL_HISTORY',
+          ),
         );
         metrics.push(
           metric(
             'outstandingPrincipal',
-            'Dư nợ gốc hiện tại',
-            servicingCount === 0 ? '0' : null,
-            'loans / Fineract',
-            'Live servicing balance requires per-loan provider synchronization evidence; no such timestamp is persisted',
+            'Tổng dư nợ hiện tại',
+            outstandingAvailable ? row.outstandingPrincipal : null,
+            'loans + payments',
+            'sum principal from completed disbursements minus deduplicated principalAmount from completed, non-refunded REPAYMENT records; current query-time balance',
             null,
             '/loan-applications?status=ACTIVE',
-            servicingCount === 0 ? 'AVAILABLE' : 'UNAVAILABLE',
+            outstandingAvailable ? 'AVAILABLE' : 'UNAVAILABLE',
           ),
         );
       },
@@ -596,7 +844,12 @@ export class StaffAnalyticsService {
         ['fundingRemaining', 'Vốn còn thiếu'],
         ['fundingReserved', 'Vốn đang xử lý'],
         ['expiringCount', 'Funding hết hạn trong 3 ngày'],
-        ['outstandingPrincipal', 'Dư nợ gốc hiện tại'],
+      ],
+      [['customerCount', 'Tổng người dùng']],
+      [['signedLoanContractCount', 'Tổng hợp đồng vay']],
+      [
+        ['totalDisbursed', 'Tổng tiền giải ngân'],
+        ['outstandingPrincipal', 'Tổng dư nợ hiện tại'],
       ],
     ];
     results.forEach((result, index) => {
@@ -611,9 +864,11 @@ export class StaffAnalyticsService {
                 null,
                 'SOURCE_UNAVAILABLE',
                 'Source query failed; value is unknown',
-                index === 4 ? null : 'completedAt',
+                index < 4 ? 'completedAt' : null,
                 undefined,
                 'UNAVAILABLE',
+                null,
+                id === 'totalDisbursed' ? 'ALL_HISTORY' : undefined,
               ),
             );
       }
@@ -621,20 +876,23 @@ export class StaffAnalyticsService {
     const sectionNames = [
       'operations',
       'applications',
+      'userGrowth',
       'lifecycle',
       'risk',
+      'loanWatch',
       'cashflow',
       'fees',
-      'activity',
       'aiRisk',
     ];
     const sectionResults = await Promise.allSettled<Doc[]>([
       this.operationalCounts(),
       this.series('loans', {}, 'createdAt', null, query),
+      this.userGrowth(query),
       this.aggregate('loans', [
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
       this.risk(),
+      this.loanWatch(now),
       this.cashflow(query),
       this.series(
         'platform_fee_transactions',
@@ -643,7 +901,6 @@ export class StaffAnalyticsService {
         'feeAmount',
         query,
       ),
-      includeActivity ? this.recentActivity() : Promise.resolve([]),
       this.aggregate('loans', [
         {
           $group: {
@@ -668,11 +925,12 @@ export class StaffAnalyticsService {
     const [
       operations,
       applications,
+      userGrowth,
       lifecycle,
       risk,
+      loanWatch,
       cashflow,
       fees,
-      activity,
       aiRisk,
     ] = sectionResults.map((result) =>
       result.status === 'fulfilled' ? result.value : [],
@@ -697,23 +955,38 @@ export class StaffAnalyticsService {
         timeBasis: string;
       }[],
       applications: applications as { date: string; value: string }[],
+      userGrowth: userGrowth as {
+        date: string;
+        borrowers: string;
+        investors: string;
+      }[],
       lifecycle: lifecycle as { _id: string; count: number }[],
       risk: risk as {
         bucket: string;
         count: number;
         defaulted: number;
-        storedPrincipal: string;
+        storedPrincipal: string | null;
         status: string;
         penaltyOutstanding: null;
       }[],
+      loanWatch: (loanWatch[0] ?? null) as {
+        dueSoonCount: number | null;
+        overdueCount: number | null;
+        needsReviewCount: number;
+        servicingAvailable: boolean;
+        servicingLoanCount: number;
+        freshServicingLoanCount: number;
+        servicingAsOf: string | null;
+        dueSoonWindowDays: number;
+      } | null,
       cashflow: cashflow as {
         date: string;
         disbursement: string;
         repayment: string;
+        principalCollected: string;
         payout: string;
       }[],
       fees: fees as { date: string; value: string }[],
-      activity,
       aiRisk: aiRisk as { _id: string; count: number }[],
       sections,
       warnings,
@@ -828,6 +1101,23 @@ export class StaffAnalyticsService {
     );
   }
 
+  private dateBuckets(period: ReturnType<typeof resolvePeriod>) {
+    const buckets = new Map<string, string>();
+    for (
+      let date = new Date(period.start);
+      date < period.end;
+      date = new Date(date.getTime() + 86_400_000)
+    ) {
+      const local = new Date(date.getTime() + 7 * 3_600_000);
+      if (period.bucket === 'week')
+        local.setUTCDate(local.getUTCDate() - ((local.getUTCDay() + 6) % 7));
+      if (period.bucket === 'month') local.setUTCDate(1);
+      const label = local.toISOString().slice(0, 10);
+      buckets.set(new Date(`${label}T00:00:00+07:00`).toISOString(), label);
+    }
+    return [...buckets].map(([key, date]) => ({ key, date }));
+  }
+
   async series(
     collection: string,
     match: Doc,
@@ -901,27 +1191,113 @@ export class StaffAnalyticsService {
         text(row.value) ?? '0',
       ]),
     );
-    const buckets = new Map<string, string>();
-    for (
-      let date = new Date(period.start);
-      date < period.end;
-      date = new Date(date.getTime() + 86_400_000)
-    ) {
-      const local = new Date(date.getTime() + 7 * 3_600_000);
-      if (unit === 'week')
-        local.setUTCDate(local.getUTCDate() - ((local.getUTCDay() + 6) % 7));
-      if (unit === 'month') local.setUTCDate(1);
-      const label = local.toISOString().slice(0, 10);
-      buckets.set(new Date(`${label}T00:00:00+07:00`).toISOString(), label);
-    }
-    return [...buckets].map(([key, date]) => ({
+    return this.dateBuckets(period).map(({ key, date }) => ({
       date,
       value: values.get(key) ?? '0',
     }));
   }
 
+  /** Successful registrations use the completion timestamp of their provisioning job. */
+  private async userGrowth(query: AnalyticsQueryDto) {
+    const period = resolvePeriod(query);
+    const roles = { $ifNull: ['$customer.roles', []] };
+    const rows = await this.aggregate('registration_jobs', [
+      {
+        $match: {
+          status: 'COMPLETED',
+          updatedAt: { $gte: period.start, $lt: period.end },
+        },
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'userId',
+          foreignField: 'id',
+          as: 'customer',
+        },
+      },
+      { $unwind: '$customer' },
+      {
+        $set: {
+          __analyticsRole: {
+            $switch: {
+              branches: [
+                {
+                  case: {
+                    $in: ['$customer.primaryRole', ['BORROWER', 'INVESTOR']],
+                  },
+                  then: '$customer.primaryRole',
+                },
+                {
+                  case: {
+                    $and: [
+                      { $in: ['BORROWER', roles] },
+                      { $not: [{ $in: ['INVESTOR', roles] }] },
+                    ],
+                  },
+                  then: 'BORROWER',
+                },
+                {
+                  case: {
+                    $and: [
+                      { $in: ['INVESTOR', roles] },
+                      { $not: [{ $in: ['BORROWER', roles] }] },
+                    ],
+                  },
+                  then: 'INVESTOR',
+                },
+              ],
+              default: null,
+            },
+          },
+        },
+      },
+      { $match: { __analyticsRole: { $in: ['BORROWER', 'INVESTOR'] } } },
+      {
+        $group: {
+          _id: '$userId',
+          role: { $first: '$__analyticsRole' },
+          completedAt: { $max: '$updatedAt' },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            date: {
+              $dateTrunc: {
+                date: '$completedAt',
+                unit: period.bucket,
+                timezone: TIMEZONE,
+                startOfWeek: 'monday',
+              },
+            },
+            role: '$role',
+          },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { '_id.date': 1, '_id.role': 1 } },
+    ]);
+    const values = new Map<
+      string,
+      { borrowers: string; investors: string }
+    >();
+    for (const row of rows) {
+      const key = new Date(row._id.date as Date).toISOString();
+      const current = values.get(key) ?? { borrowers: '0', investors: '0' };
+      if (row._id.role === 'BORROWER') current.borrowers = text(row.count) ?? '0';
+      if (row._id.role === 'INVESTOR') current.investors = text(row.count) ?? '0';
+      values.set(key, current);
+    }
+    return this.dateBuckets(period).map(({ key, date }) => ({
+      date,
+      borrowers: values.get(key)?.borrowers ?? '0',
+      investors: values.get(key)?.investors ?? '0',
+    }));
+  }
+
   private async cashflow(query: AnalyticsQueryDto) {
-    const [disbursement, repayment, payout] = await Promise.all([
+    const [disbursement, repayment, principalCollected, payout] = await Promise.all([
       this.series(
         'financial_movements',
         { type: 'BORROWER_DISBURSEMENT', status: 'COMPLETED', currency: 'VND' },
@@ -942,6 +1318,17 @@ export class StaffAnalyticsService {
       ),
       this.series(
         'payments',
+        {
+          type: 'REPAYMENT',
+          status: 'COMPLETED',
+          repaymentRefunded: { $ne: true },
+        },
+        'completedAt',
+        'principalAmount',
+        query,
+      ),
+      this.series(
+        'payments',
         { type: 'INVESTOR_RETURN', status: 'COMPLETED' },
         'completedAt',
         'amount',
@@ -952,29 +1339,51 @@ export class StaffAnalyticsService {
       date: item.date,
       disbursement: item.value,
       repayment: repayment[index].value,
+      principalCollected: principalCollected[index].value,
       payout: payout[index].value,
     }));
   }
 
   private async risk() {
     return this.aggregate('loans', [
-      { $match: { ...SERVICING, overdueDays: { $gt: 0 } } },
+      {
+        $match: {
+          status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
+          $or: [{ overdueDays: { $gt: 0 } }, { status: 'OVERDUE' }],
+        },
+      },
       {
         $group: {
           _id: {
             $switch: {
-              branches: [5, 30, 60, 90].map((max, index) => ({
-                case: { $lte: ['$overdueDays', max] },
-                then: ['1–5', '6–30', '31–60', '61–90'][index],
-              })),
-              default: '91+',
+              branches: [
+                {
+                  case: {
+                    $and: [
+                      { $gt: [{ $ifNull: ['$overdueDays', 0] }, 0] },
+                      { $lte: ['$overdueDays', 7] },
+                    ],
+                  },
+                  then: '1–7 ngày',
+                },
+                {
+                  case: {
+                    $and: [
+                      { $gt: ['$overdueDays', 7] },
+                      { $lte: ['$overdueDays', 30] },
+                    ],
+                  },
+                  then: '8–30 ngày',
+                },
+                { case: { $gt: ['$overdueDays', 30] }, then: 'Trên 30 ngày' },
+              ],
+              default: 'Chưa phân nhóm',
             },
           },
           count: { $sum: 1 },
           defaulted: {
             $sum: { $cond: [{ $eq: ['$repaymentStatus', 'DEFAULTED'] }, 1, 0] },
           },
-          storedPrincipal: { $sum: decimal('outstandingPrincipal') },
         },
       },
       {
@@ -983,12 +1392,115 @@ export class StaffAnalyticsService {
           bucket: '$_id',
           count: 1,
           defaulted: 1,
-          storedPrincipal: { $toString: '$storedPrincipal' },
-          status: { $literal: 'STALE' },
+          storedPrincipal: { $literal: null },
+          status: { $literal: 'COUNT_ONLY' },
           penaltyOutstanding: { $literal: null },
         },
       },
     ]);
+  }
+
+  private async loanWatch(now: Date) {
+    const freshAfter = servicingSnapshotFreshnessCutoff(now);
+    const dueWindow = upcomingDueWindow(now);
+    const [rawResult] = await this.aggregate('loans', [
+      {
+        $match: {
+          $or: [{ status: { $in: [...LOAN_SERVICING_STATUSES] } }, REVIEW],
+        },
+      },
+      {
+        $facet: {
+          dueSoon: [
+            {
+              $match: {
+                status: { $in: [...LOAN_DUE_SERVICING_STATUSES] },
+                servicingScheduleAvailable: true,
+                servicingScheduleSyncedAt: { $gte: freshAfter },
+                nextInstallmentDueAt: {
+                  $gte: dueWindow.start,
+                  $lt: dueWindow.endExclusive,
+                },
+                $or: [{ overdueDays: { $lte: 0 } }, { overdueDays: null }],
+              },
+            },
+            { $count: 'count' },
+          ],
+          overdue: [
+            {
+              $match: {
+                status: { $in: [...LOAN_SERVICING_STATUSES] },
+                servicingScheduleAvailable: true,
+                servicingScheduleSyncedAt: { $gte: freshAfter },
+                $or: [{ overdueDays: { $gt: 0 } }, { status: 'OVERDUE' }],
+              },
+            },
+            { $count: 'count' },
+          ],
+          needsReview: [{ $match: REVIEW }, { $count: 'count' }],
+          servicingCoverage: [
+            { $match: { status: { $in: [...LOAN_SERVICING_STATUSES] } } },
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                fresh: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ['$servicingScheduleAvailable', true] },
+                          { $gte: ['$servicingScheduleSyncedAt', freshAfter] },
+                          { $eq: [{ $type: '$fineractLoanId' }, 'string'] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                asOf: { $max: '$servicingScheduleSyncedAt' },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const result = rawResult as
+      | {
+          dueSoon?: { count?: number }[];
+          overdue?: { count?: number }[];
+          needsReview?: { count?: number }[];
+          servicingCoverage?: {
+            total?: number;
+            fresh?: number;
+            asOf?: Date | string | null;
+          }[];
+        }
+      | undefined;
+    const count = (rows?: { count?: number }[]) =>
+      Number(rows?.[0]?.count ?? 0);
+    const coverage = result?.servicingCoverage?.[0];
+    const servicingLoanCount = Number(coverage?.total ?? 0);
+    const freshServicingLoanCount = Number(coverage?.fresh ?? 0);
+    const servicingAvailable = servicingLoanCount === freshServicingLoanCount;
+    const servicingAsOf = coverage?.asOf
+      ? new Date(coverage.asOf).toISOString()
+      : null;
+
+    return [
+      {
+        dueSoonCount: servicingAvailable ? count(result?.dueSoon) : null,
+        overdueCount: servicingAvailable ? count(result?.overdue) : null,
+        needsReviewCount: count(result?.needsReview),
+        servicingAvailable,
+        servicingLoanCount,
+        freshServicingLoanCount,
+        servicingAsOf,
+        dueSoonWindowDays: UPCOMING_DUE_WINDOW_DAYS,
+      },
+    ];
   }
 
   private issuePipeline(
@@ -1233,352 +1745,6 @@ export class StaffAnalyticsService {
     };
   }
 
-  async recentActivity() {
-    const rows = await this.aggregate<{
-      id: string;
-      action: string;
-      actorUserId: string;
-      targetId: string;
-      targetType: string;
-      result: string;
-      createdAt: Date;
-    }>('audit_logs', [
-      { $sort: { createdAt: -1 } },
-      { $limit: 15 },
-      {
-        $project: {
-          _id: 0,
-          id: 1,
-          action: 1,
-          actorUserId: 1,
-          targetId: 1,
-          targetType: 1,
-          result: 1,
-          createdAt: 1,
-        },
-      },
-    ]);
-    return rows.map((row) => ({
-      ...row,
-      href:
-        row.targetType === 'LOAN'
-          ? `/loan-applications/${encodeURIComponent(row.targetId)}`
-          : '/audit-logs',
-    }));
-  }
-
-  reportDefinition(kind: string, query: AnalyticsQueryDto) {
-    if (!REPORT_KINDS.includes(kind as ReportKind))
-      throw new BadRequestException('Unknown report');
-    const period = resolvePeriod(query);
-    const during = { $gte: period.start, $lt: period.end };
-    const loanFields: Doc = {
-      _id: 0,
-      id: 1,
-      status: 1,
-      repaymentStatus: 1,
-      createdAt: 1,
-      submittedAt: 1,
-      approvedAt: 1,
-      actualDisbursementDate: 1,
-      amount: { $toString: '$amount' },
-      fundedAmount: { $toString: '$fundedAmount' },
-      reservedFundingAmount: { $toString: '$reservedFundingAmount' },
-      remainingFundingAmount: {
-        $toString: {
-          $max: [
-            { $subtract: [decimal('amount'), decimal('fundedAmount')] },
-            0,
-          ],
-        },
-      },
-      fundingExpiresAt: 1,
-      outstandingPrincipal: { $toString: '$outstandingPrincipal' },
-      balanceStatus: { $literal: 'UNVERIFIED_PROVIDER_FRESHNESS' },
-      cancellationReason: 1,
-      disbursementStatus: 1,
-      platformFeePolicyVersion: 1,
-      overdueTierId: 1,
-      penaltyRuleVersion: 1,
-    };
-    const definitions: Record<
-      ReportKind,
-      { collection: string; match: Doc; projection: Doc; timeBasis: string }
-    > = {
-      loans: {
-        collection: 'loans',
-        match: { createdAt: during },
-        projection: loanFields,
-        timeBasis: 'createdAt; current lifecycle, not historical balance',
-      },
-      funding: {
-        collection: 'loans',
-        match: { fundingStartedAt: during },
-        projection: loanFields,
-        timeBasis: 'fundingStartedAt; current funding state',
-      },
-      repayments: {
-        collection: 'payments',
-        match: {
-          type: 'REPAYMENT',
-          status: 'COMPLETED',
-          repaymentRefunded: { $ne: true },
-          completedAt: during,
-        },
-        projection: {
-          _id: 0,
-          id: 1,
-          loanId: 1,
-          status: 1,
-          repaymentMode: 1,
-          completedAt: 1,
-          amount: { $toString: '$amount' },
-          principalAmount: { $toString: '$principalAmount' },
-          interestAmount: { $toString: '$interestAmount' },
-          feeAmount: { $toString: '$feeAmount' },
-          penaltyAmount: { $toString: '$penaltyAmount' },
-          earlySettlementFeeAmount: { $toString: '$earlySettlementFeeAmount' },
-          fineractRepaymentTransactionId: 1,
-          financialMovementId: 1,
-          idempotencyKey: 1,
-        },
-        timeBasis: 'completedAt',
-      },
-      investments: {
-        collection: 'investments',
-        match: { createdAt: during },
-        projection: {
-          _id: 0,
-          id: 1,
-          loanId: 1,
-          status: 1,
-          createdAt: 1,
-          source: {
-            $cond: [
-              { $ne: [{ $ifNull: ['$transferOriginId', null] }, null] },
-              'SECONDARY_TRANSFER',
-              'PRIMARY',
-            ],
-          },
-          amount: { $toString: '$amount' },
-          principalReturned: { $toString: '$principalReturned' },
-          interestReceived: { $toString: '$interestReceived' },
-          primaryCapitalContribution: {
-            $toString: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: [{ $ifNull: ['$transferOriginId', null] }, null] },
-                    {
-                      $in: [
-                        '$status',
-                        ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'],
-                      ],
-                    },
-                  ],
-                },
-                decimal('amount'),
-                0,
-              ],
-            },
-          },
-        },
-        timeBasis: 'createdAt; position balances are current snapshots',
-      },
-      revenue: {
-        collection: 'platform_fee_transactions',
-        match: { postedAt: during, status: 'POSTED' },
-        projection: {
-          _id: 0,
-          id: 1,
-          loanId: 1,
-          status: 1,
-          postedAt: 1,
-          grossPrincipal: { $toString: '$grossPrincipal' },
-          feeAmount: { $toString: '$feeAmount' },
-          netDisbursement: { $toString: '$netDisbursement' },
-        },
-        timeBasis:
-          'postedAt; platform fees only, recipient of other fees is unverified',
-      },
-      operations: {
-        collection: 'loans',
-        match: { occurredAt: during },
-        projection: {
-          _id: 0,
-          id: 1,
-          targetId: 1,
-          loanId: 1,
-          kind: 1,
-          priority: 1,
-          status: 1,
-          amount: 1,
-          occurredAt: 1,
-          href: 1,
-        },
-        timeBasis:
-          'current workflow issues by persisted workflow-start date; unknown start excluded; full backlog is in Action Center',
-      },
-      disbursements: {
-        collection: 'financial_movements',
-        match: {
-          currency: 'VND',
-          type: 'BORROWER_DISBURSEMENT',
-          status: 'COMPLETED',
-          completedAt: during,
-        },
-        projection: {
-          _id: 0,
-          id: 1,
-          loanId: 1,
-          type: 1,
-          status: 1,
-          currency: 1,
-          completedAt: 1,
-          amount: { $toString: '$amount' },
-        },
-        timeBasis: 'completedAt; net borrower disbursement only',
-      },
-      payouts: {
-        collection: 'payments',
-        match: {
-          type: 'INVESTOR_RETURN',
-          status: 'COMPLETED',
-          completedAt: during,
-        },
-        projection: {
-          _id: 0,
-          id: 1,
-          loanId: 1,
-          investmentId: 1,
-          borrowerRepaymentId: 1,
-          financialMovementId: 1,
-          providerTransactionId: 1,
-          idempotencyKey: 1,
-          status: 1,
-          completedAt: 1,
-          amount: { $toString: '$amount' },
-          principalAmount: { $toString: '$principalAmount' },
-          interestAmount: { $toString: '$interestAmount' },
-          earlySettlementFeeAmount: { $toString: '$earlySettlementFeeAmount' },
-        },
-        timeBasis:
-          'completedAt; investor payout distinct from borrower repayment',
-      },
-    };
-    const definition = definitions[kind as ReportKind];
-    const dedupKey: Doc | string | null =
-      kind === 'repayments'
-        ? REPAYMENT_KEY
-        : kind === 'payouts'
-          ? PAYOUT_KEY
-          : kind === 'disbursements'
-            ? EVENT_KEY
-            : kind === 'revenue'
-              ? '$loanId'
-              : null;
-    const monetaryFields = Object.entries(definition.projection)
-      .filter(
-        ([, value]) =>
-          typeof value === 'object' && value !== null && '$toString' in value,
-      )
-      .map(([, value]) => String((value as Doc).$toString).slice(1));
-    const pipeline: Doc[] = [
-      ...(kind === 'operations' ? this.queuePipeline() : []),
-      ...(dedupKey
-        ? financialPipeline(definition.match, dedupKey, monetaryFields)
-        : [{ $match: definition.match }]),
-    ];
-    return { ...definition, period, pipeline };
-  }
-
-  async report(kind: string, query: AnalyticsQueryDto) {
-    const definition = this.reportDefinition(kind, query);
-    const [result] = await this.aggregate<{
-      items: Doc[];
-      total: { count: number }[];
-      conflicts: { count: number }[];
-    }>(definition.collection, [
-      ...definition.pipeline,
-      {
-        $facet: {
-          total: [{ $count: 'count' }],
-          conflicts: [
-            { $match: { __analyticsConflict: true } },
-            { $count: 'count' },
-          ],
-          items: [
-            { $sort: { createdAt: -1, id: 1 } },
-            { $skip: (query.page - 1) * query.limit },
-            { $limit: query.limit },
-            { $project: definition.projection },
-          ],
-        },
-      },
-    ]);
-    if (result?.conflicts?.[0]?.count)
-      throw new BadRequestException(
-        'Report unavailable: conflicting confirmed event amounts; reconciliation required',
-      );
-    return {
-      kind,
-      items: result?.items ?? [],
-      total: result?.total?.[0]?.count ?? 0,
-      page: query.page,
-      limit: query.limit,
-      columns: Object.keys(definition.projection).filter(
-        (key) => key !== '_id',
-      ),
-      asOf: new Date().toISOString(),
-      period: { from: definition.period.from, to: definition.period.to },
-      timezone: TIMEZONE,
-      source: definition.collection,
-      timeBasis: definition.timeBasis,
-      warnings: [
-        'Current status; this export is not a historical balance snapshot. Provider-side reversals require upstream reconciliation.',
-      ],
-    };
-  }
-
-  async exportCursor(kind: string, query: AnalyticsQueryDto) {
-    const definition = this.reportDefinition(kind, query);
-    const [count] = await this.aggregate<{ count: number; conflicts: number }>(
-      definition.collection,
-      [
-        ...definition.pipeline,
-        {
-          $group: {
-            _id: null,
-            count: { $sum: 1 },
-            conflicts: { $sum: { $cond: ['$__analyticsConflict', 1, 0] } },
-          },
-        },
-      ],
-    );
-    const total: number = count?.count ?? 0;
-    if (count?.conflicts)
-      throw new BadRequestException(
-        'Export unavailable: conflicting confirmed event amounts; reconciliation required',
-      );
-    if (total > 50_000)
-      throw new BadRequestException(
-        'Export exceeds 50,000 rows; narrow the period. Nothing is silently truncated.',
-      );
-    return {
-      definition,
-      total,
-      cursor: this.collection(definition.collection).aggregate(
-        [
-          ...definition.pipeline,
-          { $sort: { id: 1 } },
-          { $limit: 50_001 },
-          { $project: { ...definition.projection, __analyticsConflict: 1 } },
-        ],
-        { batchSize: 200, maxTimeMS: 60_000 },
-      ),
-    };
-  }
-
   async policyHistory() {
     const [versions, snapshots] = await Promise.all([
       this.aggregate('overdue_policy_versions', [
@@ -1632,4 +1798,5 @@ export class StaffAnalyticsService {
       ],
     };
   }
+
 }

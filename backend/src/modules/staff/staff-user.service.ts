@@ -101,7 +101,7 @@ export class StaffUserService {
         },
         result: created,
       };
-    }, 'staff account creation');
+    });
     return this.safeStaff(staff);
   }
 
@@ -178,7 +178,7 @@ export class StaffUserService {
           },
           result: updated,
         };
-      }, 'staff role update');
+      });
       return this.safeStaff(staff);
     } catch (error) {
       await this.auditRejectedMutation(
@@ -263,7 +263,7 @@ export class StaffUserService {
           },
           result: updated,
         };
-      }, 'staff status update');
+      });
       return this.safeStaff(staff);
     } catch (error) {
       await this.auditRejectedMutation(
@@ -325,7 +325,6 @@ export class StaffUserService {
     operation: (
       session: ClientSession,
     ) => Promise<{ audit: StaffAuditEntry; result: T }>,
-    description: string,
   ): Promise<T> {
     const session = await this.staffUsers.db.startSession();
     let transactionResult: T | undefined;
@@ -348,19 +347,7 @@ export class StaffUserService {
       });
     } catch (error) {
       if (auditFailure !== undefined) {
-        const failureName =
-          auditFailure instanceof Error ? auditFailure.name : 'UnknownError';
-        const failureCode =
-          typeof auditFailure === 'object' &&
-          auditFailure !== null &&
-          'code' in auditFailure &&
-          (typeof auditFailure.code === 'string' ||
-            typeof auditFailure.code === 'number')
-            ? ` (${auditFailure.code})`
-            : '';
-        this.logger.error(
-          `Staff audit delivery failed during ${description}: ${failureName}${failureCode}`,
-        );
+        this.logger.error('Staff audit delivery failed');
         throw new AppException(ErrorCode.STAFF_AUDIT_WRITE_FAILED);
       }
       throw error;

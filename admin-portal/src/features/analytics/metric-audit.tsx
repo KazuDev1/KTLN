@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/select";
 import type { Metric, Overview, Period } from "./analytics-api";
 import { overview } from "./analytics-api";
-import { metricLabels, metricState, reportHref } from "./dashboard-model";
+import { metricLabels, metricState } from "./dashboard-model";
 import { datePreset, operationLabels, vietnamToday } from "./analytics-format";
 
 export const sourceLabels: Record<string, string> = {
@@ -56,7 +56,6 @@ export const sourceLabels: Record<string, string> = {
   contracts: "Hợp đồng điện tử",
   users: "Hồ sơ người dùng",
   kyc_verifications: "Hồ sơ định danh eKYC",
-  activity_logs: "Nhật ký hoạt động hệ thống",
   SOURCE_UNAVAILABLE: "Nguồn tạm thời không khả dụng",
 };
 
@@ -116,6 +115,13 @@ export function getMetricScopeBadge(
   timeBasis: string,
   isAllTime: boolean,
 ): { label: string; fullLabel: string; isPeriod: boolean } {
+  if (timeBasis === "ALL_HISTORY") {
+    return {
+      label: "Lũy kế",
+      fullLabel: "Lũy kế toàn thời gian, không phụ thuộc kỳ lọc",
+      isPeriod: false,
+    };
+  }
   const isPeriod = timeBasis === "SELECTED_PERIOD";
   if (isPeriod) {
     return {
@@ -136,6 +142,9 @@ export function getMetricScopeDetail(
   period: Period,
   isAllTime: boolean,
 ): string {
+  if (timeBasis === "ALL_HISTORY") {
+    return "Lũy kế từ toàn bộ khoản vay đã giải ngân thành công (không phụ thuộc kỳ lọc)";
+  }
   if (timeBasis === "SELECTED_PERIOD") {
     return isAllTime
       ? `Lũy kế toàn thời gian (${formatDate(period.from)} – ${formatDate(period.to)})`
@@ -173,38 +182,7 @@ export function getVerificationGuidance(metric: Metric): VerificationGuidance {
         "Số liệu nguồn đã quá thời hạn cập nhật quy định hoặc phát sinh giao dịch mới chưa kịp đồng bộ vào hệ thống đối soát.",
       missingData: "Dữ liệu đồng bộ mới nhất từ hệ thống nguồn.",
       nextSteps: [
-        "Kiểm tra tình trạng các tác vụ đồng bộ nền trong mục 'Giám sát tác vụ (Jobs)'.",
         "Tải lại dữ liệu đối soát để cập nhật thông tin mới nhất.",
-      ],
-    };
-  }
-
-  // Specific guidance for known unverified metrics
-  if (metric.id === "outstandingPrincipal") {
-    return {
-      isVerified: false,
-      statusText: "Chưa xác minh số dư nợ hiện tại",
-      reason:
-        "Chưa có bằng chứng và mốc thời gian đồng bộ số dư nợ theo từng khoản vay từ hệ thống lõi Fineract. Giá trị nguồn chưa đủ độ tin cậy để làm dư nợ đã xác minh.",
-      missingData: "Bản ghi mốc thời gian đồng bộ định kỳ từ hệ thống lõi Fineract.",
-      nextSteps: [
-        "Kiểm tra tiến trình đồng bộ Fineract trong mục 'Giám sát tác vụ (Jobs)'.",
-        "Rà soát danh sách các khoản vay đang trong kỳ trả nợ tại mục 'Hồ sơ khoản vay'.",
-        "Đối chiếu số dư nợ trực tiếp trên hệ thống core banking Fineract nếu cần chốt số liệu khẩn cấp.",
-      ],
-    };
-  }
-
-  if (metric.id === "grossDisbursed") {
-    return {
-      isVerified: false,
-      statusText: "Chưa có nguồn dữ liệu giải ngân gốc",
-      reason:
-        "Hệ thống hiện tại chưa lưu trữ mô hình đọc sự kiện giải ngân trực tiếp từ Fineract. Sổ phí nền tảng chỉ ghi nhận thông tin phí sau giải ngân và có thể thiếu các giao dịch tất toán một phần.",
-      missingData: "Bản ghi sự kiện giải ngân gốc từ hệ thống lõi Fineract.",
-      nextSteps: [
-        "Mở 'Báo cáo hồ sơ vay' để rà soát chi tiết từng khoản vay đã được kích hoạt giải ngân.",
-        "Đối chiếu số tiền giải ngân với sao kê tài khoản ngân hàng đối tác hoặc nhật ký giao dịch trên hệ thống Fineract.",
       ],
     };
   }
@@ -222,6 +200,35 @@ export function getVerificationGuidance(metric: Metric): VerificationGuidance {
       nextSteps: [
         "Chọn nút 'Tải lại' ở thanh bộ lọc thời gian để thử truy vấn lại.",
         "Liên hệ bộ phận kỹ thuật kiểm tra kết nối cơ sở dữ liệu nếu lỗi vẫn lặp lại.",
+      ],
+    };
+  }
+
+  // Specific guidance for known unverified metrics
+  if (metric.id === "outstandingPrincipal") {
+    return {
+      isVerified: false,
+      statusText: "Chưa thể tính dư nợ gốc hiện tại",
+      reason:
+        "Thiếu số tiền gốc đã giải ngân hoặc gốc thu hồi, hoặc dữ liệu ghi nhận gốc thu hồi lớn hơn gốc giải ngân.",
+      missingData: "Bản ghi gốc giải ngân và phân bổ principalAmount của từng lần trả nợ đã hoàn tất.",
+      nextSteps: [
+        "Rà soát khoản vay và giao dịch thu nợ cần đối soát trong hệ thống.",
+        "Đối chiếu với Fineract khi dữ liệu gốc không khớp hoặc có giao dịch đảo chưa được ghi nhận.",
+      ],
+    };
+  }
+
+  if (metric.id === "grossDisbursed") {
+    return {
+      isVerified: false,
+      statusText: "Chưa có nguồn dữ liệu giải ngân gốc",
+      reason:
+        "Hệ thống hiện tại chưa lưu trữ mô hình đọc sự kiện giải ngân trực tiếp từ Fineract. Sổ phí nền tảng chỉ ghi nhận thông tin phí sau giải ngân và có thể thiếu các giao dịch tất toán một phần.",
+      missingData: "Bản ghi sự kiện giải ngân gốc từ hệ thống lõi Fineract.",
+      nextSteps: [
+        "Mở 'Báo cáo hồ sơ vay' để rà soát chi tiết từng khoản vay đã được kích hoạt giải ngân.",
+        "Đối chiếu số tiền giải ngân với sao kê tài khoản ngân hàng đối tác hoặc nhật ký giao dịch trên hệ thống Fineract.",
       ],
     };
   }
@@ -357,17 +364,6 @@ function MetricAuditDetailBox({
           </dl>
         </details>
 
-        {metric.href && (
-          <div className="flex items-center justify-end pt-1">
-            <Link
-              href={reportHref(metric.href, period)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Mở báo cáo đối chiếu chi tiết
-            </Link>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -471,7 +467,10 @@ function MetricAuditContent({
       if (categoryFilter === "cashflow" && m.timeBasis !== "SELECTED_PERIOD") {
         return false;
       }
-      if (categoryFilter === "snapshot" && m.timeBasis !== "CURRENT_SNAPSHOT") {
+      if (
+        categoryFilter === "snapshot" &&
+        !["CURRENT_SNAPSHOT", "ALL_HISTORY"].includes(m.timeBasis)
+      ) {
         return false;
       }
       if (categoryFilter === "unverified" && metricState(m) !== "unverified") {
@@ -598,7 +597,6 @@ function MetricAuditContent({
       fees: auditData.fees,
       risk: auditData.risk,
       aiRisk: auditData.aiRisk,
-      activity: auditData.activity,
     };
     try {
       await navigator.clipboard.writeText(JSON.stringify(rawData, null, 2));
@@ -1077,7 +1075,6 @@ function MetricAuditContent({
                         fees: auditData.fees,
                         risk: auditData.risk,
                         aiRisk: auditData.aiRisk,
-                        activity: auditData.activity,
                       },
                       null,
                       2,
@@ -1136,7 +1133,7 @@ function MetricTableRow({
               className={`inline-block whitespace-nowrap shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${
                 scopeBadge.isPeriod
                   ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                  : "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                  : "bg-primary/10 text-primary"
               }`}
             >
               {scopeBadge.label}

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React from 'react';
 import {
   StyleProp,
@@ -94,7 +95,7 @@ export function AppPagination({
             ]}
           >
             <ChevronLeft
-              color={isFirstPage ? (isDark ? '#475569' : '#CBD5E1') : theme.foreground}
+              color={isFirstPage ? (isDark ? modernBankingColors.textSecondary : modernBankingColors.textMuted) : theme.foreground}
               size={16}
               strokeWidth={2.4}
             />
@@ -125,7 +126,7 @@ export function AppPagination({
             ]}
           >
             <ChevronRight
-              color={isLastPage ? (isDark ? '#475569' : '#CBD5E1') : theme.foreground}
+              color={isLastPage ? (isDark ? modernBankingColors.textSecondary : modernBankingColors.textMuted) : theme.foreground}
               size={16}
               strokeWidth={2.4}
             />
@@ -187,7 +188,7 @@ export function AppPagination({
           ]}
         >
           <ChevronLeft
-            color={isFirstPage ? (isDark ? '#475569' : '#CBD5E1') : theme.foreground}
+            color={isFirstPage ? (isDark ? modernBankingColors.textSecondary : modernBankingColors.textMuted) : theme.foreground}
             size={16}
             strokeWidth={2.4}
           />
@@ -229,7 +230,7 @@ export function AppPagination({
                   style={[
                     styles.pagePillText,
                     {
-                      color: isActive ? '#FFFFFF' : theme.foreground,
+                      color: isActive ? modernBankingColors.white : theme.foreground,
                       fontWeight: isActive ? '800' : '600',
                     },
                   ]}
@@ -256,7 +257,7 @@ export function AppPagination({
           ]}
         >
           <ChevronRight
-            color={isLastPage ? (isDark ? '#475569' : '#CBD5E1') : theme.foreground}
+            color={isLastPage ? (isDark ? modernBankingColors.textSecondary : modernBankingColors.textMuted) : theme.foreground}
             size={16}
             strokeWidth={2.4}
           />
@@ -314,7 +315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activePillGlow: {
-    shadowColor: '#F59E0B',
+    shadowColor: modernBankingColors.warning,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 5,

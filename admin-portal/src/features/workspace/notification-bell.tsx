@@ -35,7 +35,7 @@ interface NotificationsResponse {
 function safeHref(href?: string) {
   return href && /^\/(?!\/)/.test(href) && !/[\\\u0000-\u0020]/.test(href)
     ? href
-    : "/notifications";
+    : "/dashboard";
 }
 
 export function NotificationBell() {
@@ -253,50 +253,7 @@ export function NotificationBell() {
             </p>
           )}
         </div>
-        <div className="border-t border-border px-4 py-3 text-right">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/notifications" onClick={() => setOpen(false)}>
-              {t("openAllNotifications")}
-            </Link>
-          </Button>
-        </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-export function WorkspaceOverview() {
-  const t = useTranslations("workspace");
-  const { accessToken, hasPermission } = useAuth();
-  const [count, setCount] = useState<number | null>(null);
-  useEffect(() => {
-    if (!accessToken || !hasPermission("FINANCIAL_DATA_READ")) return;
-    let alive = true;
-    workspaceRequest<{ total: number }>("support?status=OPEN&limit=1")
-      .then((data) => {
-        if (alive) setCount(data.total);
-      })
-      .catch(() => {
-        if (alive) setCount(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [accessToken, hasPermission]);
-  if (!hasPermission("FINANCIAL_DATA_READ")) return null;
-  return (
-    <section className="flex flex-wrap gap-3 rounded border bg-card p-4">
-      <Link className="text-primary underline" href="/support">
-        {t("titles.support")} · OPEN: {count ?? t("unavailable")}
-      </Link>
-      <Link className="text-primary underline" href="/notifications">
-        {t("titles.notifications")}
-      </Link>
-      {hasPermission("SYSTEM_CONFIG_MANAGE") && (
-        <Link className="text-primary underline" href="/sync-drift">
-          {t("titles.sync-drift")}
-        </Link>
-      )}
-    </section>
   );
 }

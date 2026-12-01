@@ -1,3 +1,4 @@
+import { modernBankingColors, radii, spacing } from '@/theme/tokens';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,27 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  Briefcase,
-  Building,
-  Calendar,
-  Check,
-  CheckCircle2,
-  CircleAlert,
-  CircleDollarSign,
-  Compass,
-  Contact,
-  Home,
-  IdCard,
-  Landmark,
-  Minus,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  WalletCards,
-  X,
-} from 'lucide-react-native';
+import { Briefcase, Building, Calendar, Check, CheckCircle2, CircleAlert, CircleDollarSign, Compass, Contact, Home, Landmark, Minus, Plus, ShieldCheck, Sparkles, TrendingUp, WalletCards, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
@@ -49,7 +30,6 @@ import type { Locale } from '@/i18n/types';
 import { formatLocaleDate } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
-import { radii, spacing } from '@/theme/tokens';
 
 type FieldErrors = Partial<Record<'monthlyIncome' | 'homeOwnership' | 'employmentLengthYears', string>>;
 
@@ -108,7 +88,7 @@ export function FinancialRiskProfileScreen() {
   const ekycProfile = useEkycStore((state) => state.profile);
   const isBorrower = currentUser?.role === 'borrower';
 
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.18)' : '#CBD5E1';
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.18)' : modernBankingColors.border;
 
   const [profile, setProfile] = useState<BorrowerRiskProfile | null>(null);
   const [monthlyIncome, setMonthlyIncome] = useState('');
@@ -311,13 +291,13 @@ export function FinancialRiskProfileScreen() {
                 style={[
                   styles.flatAlert,
                   {
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-                    borderColor: isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground,
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border,
                   },
                 ]}
               >
-                <CheckCircle2 color="#059669" size={15} />
-                <AppText style={{ color: '#059669', flex: 1, fontSize: 11, fontWeight: '600' }} variant="body">
+                <CheckCircle2 color={modernBankingColors.success} size={15} />
+                <AppText style={{ color: modernBankingColors.success, flex: 1, fontSize: 11, fontWeight: '600' }} variant="body">
                   {t('riskProfile.saved')}
                 </AppText>
               </View>
@@ -331,25 +311,25 @@ export function FinancialRiskProfileScreen() {
                   backgroundColor: isAllComplete
                     ? isDark
                       ? 'rgba(16, 185, 129, 0.12)'
-                      : '#F0FDF4'
+                      : modernBankingColors.successBackground
                     : isDark
                       ? 'rgba(245, 158, 11, 0.12)'
-                      : '#FFFBEB',
+                      : modernBankingColors.warningBackground,
                   borderColor: isAllComplete
                     ? isDark
                       ? 'rgba(16, 185, 129, 0.3)'
-                      : '#BBF7D0'
+                      : modernBankingColors.border
                     : isDark
                       ? 'rgba(245, 158, 11, 0.3)'
-                      : '#FDE68A',
+                      : modernBankingColors.border,
                 },
               ]}
             >
               <View style={styles.readinessRow}>
                 {isAllComplete ? (
-                  <CheckCircle2 color="#059669" size={16} strokeWidth={2.2} />
+                  <CheckCircle2 color={modernBankingColors.success} size={16} strokeWidth={2.2} />
                 ) : (
-                  <Sparkles color="#D97706" size={16} strokeWidth={2.2} />
+                  <Sparkles color={modernBankingColors.warning} size={16} strokeWidth={2.2} />
                 )}
                 <View style={{ flex: 1 }}>
                   <AppText style={styles.readinessTitleText} variant="bodyStrong">
@@ -371,13 +351,13 @@ export function FinancialRiskProfileScreen() {
                           : '#DCFCE7'
                         : isDark
                           ? 'rgba(245, 158, 11, 0.22)'
-                          : '#FEF3C7',
+                          : modernBankingColors.warningBackground,
                     },
                   ]}
                 >
                   <AppText
                     style={{
-                      color: isAllComplete ? '#059669' : '#D97706',
+                      color: isAllComplete ? modernBankingColors.success : modernBankingColors.warning,
                       fontSize: 9.5,
                       fontWeight: '700',
                     }}
@@ -391,14 +371,14 @@ export function FinancialRiskProfileScreen() {
               <View
                 style={[
                   styles.progressBarBg,
-                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.disabled },
                 ]}
               >
                 <View
                   style={[
                     styles.progressBarFill,
                     {
-                      backgroundColor: isAllComplete ? '#059669' : theme.primary,
+                      backgroundColor: isAllComplete ? modernBankingColors.success : theme.primary,
                       width: `${Math.max(completionPercentage, 6)}%`,
                     },
                   ]}
@@ -416,10 +396,10 @@ export function FinancialRiskProfileScreen() {
                   <View
                     style={[
                       styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF' },
+                      { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight },
                     ]}
                   >
-                    <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={14} />
+                    <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
@@ -437,21 +417,21 @@ export function FinancialRiskProfileScreen() {
                       backgroundColor: isEkycVerified
                         ? isDark
                           ? 'rgba(16, 185, 129, 0.15)'
-                          : '#ECFDF5'
+                          : modernBankingColors.successBackground
                         : isDark
                           ? 'rgba(156, 163, 175, 0.15)'
-                          : '#F3F4F6',
+                          : modernBankingColors.surfaceSecondary,
                       borderColor: isEkycVerified
                         ? isDark
                           ? 'rgba(16, 185, 129, 0.35)'
-                          : '#A7F3D0'
+                          : modernBankingColors.border
                         : theme.border,
                     },
                   ]}
                 >
                   <AppText
                     style={{
-                      color: isEkycVerified ? '#059669' : '#6B7280',
+                      color: isEkycVerified ? modernBankingColors.success : modernBankingColors.textSecondary,
                       fontSize: 9.5,
                       fontWeight: '700',
                     }}
@@ -464,7 +444,7 @@ export function FinancialRiskProfileScreen() {
               {/* Row 1: Họ và tên */}
               <View style={styles.flatRow}>
                 <View style={styles.flatRowLeft}>
-                  <Contact color={isDark ? '#9CA3AF' : '#6B7280'} size={13} />
+                  <Contact color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={13} />
                   <AppText style={styles.rowLabel} variant="bodyStrong">
                     Họ và tên
                   </AppText>
@@ -480,7 +460,7 @@ export function FinancialRiskProfileScreen() {
               {/* Row 2: Ngày sinh */}
               <View style={styles.flatRow}>
                 <View style={styles.flatRowLeft}>
-                  <Calendar color={isDark ? '#9CA3AF' : '#6B7280'} size={13} />
+                  <Calendar color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={13} />
                   <AppText style={styles.rowLabel} variant="bodyStrong">
                     {t('riskProfile.dateOfBirth')}
                   </AppText>
@@ -501,7 +481,7 @@ export function FinancialRiskProfileScreen() {
                   <View
                     style={[
                       styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.18)' : '#FEF3C7' },
+                      { backgroundColor: isDark ? 'rgba(240, 167, 56, 0.18)' : modernBankingColors.warningBackground },
                     ]}
                   >
                     <WalletCards color={theme.primary} size={14} />
@@ -546,7 +526,7 @@ export function FinancialRiskProfileScreen() {
                     <X color={theme.mutedForeground} size={13} />
                   </Pressable>
                 ) : null}
-                <View style={[styles.inlineSuffix, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
+                <View style={[styles.inlineSuffix, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : modernBankingColors.surfaceSecondary }]}>
                   <AppText style={{ color: theme.foreground, fontSize: 10, fontWeight: '700' }}>
                     VNĐ / tháng
                   </AppText>
@@ -573,7 +553,7 @@ export function FinancialRiskProfileScreen() {
                           backgroundColor: isSelected
                             ? isDark
                               ? 'rgba(240, 167, 56, 0.22)'
-                              : '#FEF3C7'
+                              : modernBankingColors.warningBackground
                             : theme.input,
                           borderColor: isSelected ? theme.primary : theme.border,
                           opacity: pressed ? 0.75 : 1,
@@ -607,10 +587,10 @@ export function FinancialRiskProfileScreen() {
                   <View
                     style={[
                       styles.sectionIconBox,
-                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground },
                     ]}
                   >
-                    <Home color={isDark ? '#34D399' : '#059669'} size={14} />
+                    <Home color={isDark ? '#34D399' : modernBankingColors.success} size={14} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.sectionHeaderTitle} variant="bodyStrong">
@@ -652,7 +632,7 @@ export function FinancialRiskProfileScreen() {
                       ]}
                     >
                       <IconComp
-                        color={isSelected ? theme.primary : isDark ? '#9CA3AF' : '#6B7280'}
+                        color={isSelected ? theme.primary : isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary}
                         size={16}
                       />
                       <AppText
@@ -724,7 +704,7 @@ export function FinancialRiskProfileScreen() {
                   style={({ pressed }) => [
                     styles.stepperIconButton,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.surfaceSecondary,
                       opacity: Number(employmentLengthYears) <= 0 ? 0.3 : pressed ? 0.7 : 1,
                     },
                   ]}
@@ -759,7 +739,7 @@ export function FinancialRiskProfileScreen() {
                   style={({ pressed }) => [
                     styles.stepperIconButton,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.surfaceSecondary,
                       opacity: Number(employmentLengthYears) >= 60 ? 0.3 : pressed ? 0.7 : 1,
                     },
                   ]}
@@ -789,7 +769,7 @@ export function FinancialRiskProfileScreen() {
                           backgroundColor: isSelected
                             ? isDark
                               ? 'rgba(240, 167, 56, 0.22)'
-                              : '#FEF3C7'
+                              : modernBankingColors.warningBackground
                             : theme.input,
                           borderColor: isSelected ? theme.primary : theme.border,
                           opacity: pressed ? 0.75 : 1,
@@ -830,7 +810,7 @@ export function FinancialRiskProfileScreen() {
                 style={styles.flatSaveButton}
               >
                 <AppText
-                  style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}
+                  style={{ color: modernBankingColors.white, fontSize: 13.5, fontWeight: '700' }}
                   variant="bodyStrong"
                 >
                   {t('riskProfile.save')}
@@ -851,7 +831,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 12,
     gap: 12,
   },
@@ -1073,7 +1053,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     bottom: 0,
     left: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 8,
     position: 'absolute',
     right: 0,

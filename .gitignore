@@ -106,6 +106,7 @@ mobile/assets/images/cccd/
 .env.test
 .env.*
 !.env.example
+/p2p-lending-system.pem
 
 # ==========================================
 # 11. IDE & OS Generated Files
@@ -128,4 +129,7 @@ backend/scripts/.overdue-scenario.lock
 backend/overdue-seed-run-*.log
 backend/overdue-regression.log
 
-.api_smartCA/
+# Local copies of external projects and documentation
+/api_smartCA/
+/docs/
+/fineract/

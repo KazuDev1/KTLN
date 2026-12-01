@@ -392,7 +392,7 @@ export class StaffAuthService {
     } catch {
       if (session) throw new AppException(ErrorCode.STAFF_AUDIT_WRITE_FAILED);
       this.logger.error(
-        `Staff authentication audit delivery failed for ${action}`,
+        'Staff authentication audit delivery failed for [redacted]',
       );
     }
   }

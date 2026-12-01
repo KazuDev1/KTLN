@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   FlatList,
@@ -14,14 +15,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import {
   Check,
-  ChevronRight,
-  ShieldCheck,
+
+  CircleCheck,
+  TriangleAlert,
+  OctagonAlert,
+  CircleHelp,
   SlidersHorizontal,
-  Tag,
+
   TrendingUp,
-  UserRound,
+
   X,
-  Zap,
+
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -147,7 +151,7 @@ export function InvestmentMarketplaceScreen() {
          rawPurpose.toLowerCase().includes(`khoản vay - ${loan.borrowerName.toLowerCase()}`)));
     const purpose = isRedundantPurpose ? '' : rawPurpose;
 
-    const { score, defaultProbability, riskLevel, status, tone } = getAiScoringDetails(loan);
+    const { score, defaultProbability, riskLevel, status } = getAiScoringDetails(loan);
     const riskLabel = riskLevel === 'LOW'
       ? t('ui.investor.riskLow')
       : riskLevel === 'MEDIUM'
@@ -160,57 +164,35 @@ export function InvestmentMarketplaceScreen() {
               ? t('ui.investor.riskUnavailable')
               : t('ui.investor.noScore');
 
+    const RiskIcon = riskLevel === 'LOW' ? CircleCheck
+      : riskLevel === 'MEDIUM' ? TriangleAlert
+      : riskLevel === 'HIGH' ? OctagonAlert : CircleHelp;
+    const riskColor = riskLevel === 'LOW' ? (isDark ? '#4ADE80' : '#15803D')
+      : riskLevel === 'MEDIUM' ? (isDark ? '#FBBF24' : '#A16207')
+      : riskLevel === 'HIGH' ? (isDark ? '#FB7185' : '#BE123C')
+      : theme.mutedForeground;
+
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Đầu tư vào khoản vay ${loan.id}`}
         onPress={() => handleInvestPress(loan)}
-        style={[styles.card, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}
+        style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: isDark ? '#374151' : modernBankingColors.border }]}
       >
-        {/* Header hàng */}
-        <View style={[styles.cardTopRow, !purpose && { alignItems: 'center' }]}>
-          <View style={{ flex: 1, marginRight: 10 }}>
-            {purpose ? (
-              <AppText numberOfLines={2} style={[styles.purposeTitle, { color: theme.foreground }]}>
-                {purpose}
-              </AppText>
-            ) : null}
-            <View style={[styles.metaSubRow, !purpose && { marginTop: 0 }]}>
-              <View style={styles.codeTag}>
-                <Tag color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
-                <AppText style={[styles.codeText, { color: theme.mutedForeground }]}>{loanCode}</AppText>
-              </View>
-              {loan.borrowerName ? (
-                <>
-                  <AppText style={{ color: theme.mutedForeground, fontSize: 10 }}>·</AppText>
-                  <View style={styles.borrowerRow}>
-                    <UserRound color={isDark ? '#9CA3AF' : '#6B7280'} size={10} />
-                    <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                      {t('ui.investor.borrower')}<AppText style={{ fontSize: 10.5, fontWeight: '600', color: theme.foreground }}>{loan.borrowerName}</AppText>
-                    </AppText>
-                  </View>
-                </>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={[styles.statusBadge, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7', borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A' }]}>
-            <AppText style={[styles.statusBadgeText, { color: isDark ? '#FBBF24' : '#D97706' }]}>
-              Đang gọi vốn
+        <View style={styles.cardTopRow}>
+          <View style={{ flex: 1 }}>
+            <AppText numberOfLines={1} style={[styles.purposeTitle, { color: theme.foreground }]}>
+              {loan.borrowerName || loanCode}
             </AppText>
+            {purpose ? (
+              <AppText numberOfLines={1} color="mutedForeground" variant="caption">{purpose}</AppText>
+            ) : null}
           </View>
+          <AppText color="mutedForeground" variant="caption">{loanCode}</AppText>
         </View>
 
         {/* Khung 3 thông số chính */}
-        <View
-          style={[
-            styles.statsBox,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F9FAFB',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E5E7EB',
-            },
-          ]}
-        >
+        <View style={styles.statsBox}>
           <View style={[styles.statCol, { flex: 1.25, alignItems: 'flex-start' }]}>
             <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>SỐ TIỀN VAY</AppText>
             <AppText numberOfLines={1} style={[styles.statValueAmount, { color: theme.foreground }]}>
@@ -236,60 +218,48 @@ export function InvestmentMarketplaceScreen() {
         {/* Dòng ước tính thu hồi gốc + lãi */}
         <View style={styles.estimateSubRow}>
           <AppText style={[styles.estimateSubText, { color: theme.mutedForeground }]}>
-            Ước tính thu hồi: <AppText style={{ fontSize: 10, fontWeight: '600', color: theme.foreground }}>{calcMonthlyEstimate(amount, termMonths, annualRate, locale)}/tháng</AppText> (gốc + lãi)
+            Ước tính thu hồi: <AppText style={{ fontSize: 13, fontWeight: '600', color: theme.foreground }}>{calcMonthlyEstimate(amount, termMonths, annualRate, locale)}/tháng</AppText> (gốc + lãi)
           </AppText>
         </View>
 
         {/* Khung điểm AI */}
-        <View
-          style={[
-            styles.aiScoreBox,
-            {
-              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}0a`,
-              borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}25`,
-            },
-          ]}
-        >
+        <View style={styles.aiScoreBox}>
           <View style={{ flex: 1 }}>
             <AppText style={[styles.aiPdText, { color: theme.foreground }]}>
-              {t('ui.loan.aiScore')}: <AppText style={{ fontSize: 10.5, fontWeight: '700', color: theme.primary }}>
+              {t('ui.loan.aiScore')}: <AppText style={{ fontSize: 13, fontWeight: '700', color: theme.primary }}>
                 {score !== null ? t('ui.investor.scorePoints', { score }) : t('ui.investor.noScore')}
               </AppText>
             </AppText>
-            <AppText style={[styles.aiGradeText, { color: theme.mutedForeground }]}>
-              {t('ui.loan.defaultProbability')}: {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : t('ui.investor.noScore')} · {riskLabel}
-            </AppText>
-          </View>
-          <View style={[styles.shieldBadge, { backgroundColor: `${tone}15` }]}>
-            <ShieldCheck color={tone} size={13} strokeWidth={2.4} />
+            <View style={[styles.riskHighlight, { backgroundColor: `${riskColor}12` }]}>
+              <RiskIcon color={riskColor} size={17} strokeWidth={2.2} />
+              <AppText style={{ flex: 1, color: riskColor, fontSize: 13, fontWeight: '600' }}>
+                {t('ui.loan.defaultProbability')}: <AppText style={{ color: riskColor, fontSize: 14, fontWeight: '800' }}>
+                  {defaultProbability !== null ? `${(defaultProbability * 100).toFixed(1)}%` : riskLabel}
+                </AppText>{defaultProbability !== null ? ` · ${riskLabel}` : ''}
+              </AppText>
+            </View>
           </View>
         </View>
 
         {/* Thanh tiến độ gọi vốn */}
         <View style={styles.progressSection}>
           <View style={styles.progressTextRow}>
-            <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{t('ui.investor.fundingProgress')}</AppText>
+            <AppText style={[styles.progressLabel, { color: theme.mutedForeground }]}>{formatVnd(funded, locale)} / {formatVnd(amount, locale)}</AppText>
             <AppText style={[styles.progressPercent, { color: theme.foreground }]}>{progressPercent}%</AppText>
           </View>
-          <View style={[styles.progressBarTrack, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]}>
+          <View style={[styles.progressBarTrack, { backgroundColor: isDark ? '#374151' : modernBankingColors.disabled }]}>
             <View
               style={[
                 styles.progressBarFill,
-                { width: `${Math.max(4, progressPercent)}%`, backgroundColor: theme.primary },
+                { width: `${progressPercent}%`, backgroundColor: theme.primary },
               ]}
             />
           </View>
-          <AppText style={{ fontSize: 9.5, color: theme.mutedForeground, marginTop: 3, textAlign: 'right' }}>
-            {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
-          </AppText>
+
         </View>
 
         {/* Chân mục: Mã xác thực + Nút Đầu tư */}
         <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : `${theme.border}70` }]}>
-          <AppText numberOfLines={1} style={[styles.verifiedCodeText, { color: theme.mutedForeground }]}>
-            {loan.createdAt ? `Đăng ngày ${new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US').format(new Date(loan.createdAt))}` : `${t('ui.investor.loanCode', { code: loanCode })} · ${t('ui.investor.verified')}`}
-          </AppText>
-
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => handleInvestPress(loan)}
@@ -300,11 +270,11 @@ export function InvestmentMarketplaceScreen() {
               },
             ]}
           >
-            <Zap color="#FFFFFF" fill="#FFFFFF" size={11} />
+
             <AppText numberOfLines={1} style={styles.investBtnPillText}>
               {t('ui.investor.invest')}
             </AppText>
-            <ChevronRight color="#FFFFFF" size={12} strokeWidth={2.4} />
+
           </TouchableOpacity>
         </View>
       </Pressable>
@@ -326,7 +296,7 @@ export function InvestmentMarketplaceScreen() {
       {resource.loading && !resource.data ? (
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={32} />
-          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
+          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 14 }}>
             {t('ui.investor.loadingOpportunities')}
           </AppText>
         </View>
@@ -334,7 +304,7 @@ export function InvestmentMarketplaceScreen() {
         <View style={styles.centerContainer}>
           <TrendingUp color={theme.mutedForeground} size={36} />
           <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>{t('ui.investor.noOpportunities')}</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 11.5 }}>
+          <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 13 }}>
             {t('ui.investor.noOpportunitiesMessage')}
           </AppText>
         </View>
@@ -404,7 +374,7 @@ export function InvestmentMarketplaceScreen() {
             ]}
           >
             <View style={styles.sheetHandleWrap}>
-              <View style={[styles.sheetHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1' }]} />
+              <View style={[styles.sheetHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : modernBankingColors.disabled }]} />
             </View>
 
             <View style={styles.modalHeaderRow}>
@@ -420,7 +390,7 @@ export function InvestmentMarketplaceScreen() {
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => setSortModalVisible(false)}
-                style={[styles.closeButton, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9' }]}
+                style={[styles.closeButton, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.surfaceSecondary }]}
               >
                 <X color={theme.foreground} size={15} />
               </TouchableOpacity>
@@ -446,7 +416,7 @@ export function InvestmentMarketplaceScreen() {
                           : 'transparent',
                         borderColor: isSelected
                           ? (isDark ? 'rgba(245, 158, 11, 0.35)' : `${theme.primary}40`)
-                          : (isDark ? 'rgba(255, 255, 255, 0.06)' : '#F1F5F9'),
+                          : (isDark ? 'rgba(255, 255, 255, 0.06)' : modernBankingColors.borderSubtle),
                       },
                     ]}
                   >
@@ -471,12 +441,12 @@ export function InvestmentMarketplaceScreen() {
                       style={[
                         styles.radioCircle,
                         {
-                          borderColor: isSelected ? theme.primary : (isDark ? '#475569' : '#CBD5E1'),
+                          borderColor: isSelected ? theme.primary : (isDark ? modernBankingColors.border : modernBankingColors.border),
                           backgroundColor: isSelected ? theme.primary : 'transparent',
                         },
                       ]}
                     >
-                      {isSelected ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
+                      {isSelected ? <Check color={modernBankingColors.white} size={12} strokeWidth={3} /> : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -496,8 +466,8 @@ const styles = StyleSheet.create({
   listContent: {
     gap: 0,
     paddingBottom: 10,
-    paddingHorizontal: 0,
-    paddingTop: 0,
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
   centerContainer: {
     alignItems: 'center',
@@ -508,9 +478,11 @@ const styles = StyleSheet.create({
 
   /* Edge-to-Edge card style */
   card: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     width: '100%',
   },
   cardTopRow: {
@@ -523,65 +495,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.1,
   },
-  metaSubRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 3,
-  },
-  codeTag: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 3,
-  },
-  codeText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  borrowerRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 3,
-  },
-  borrowerNameText: {
-    fontSize: 10.5,
-  },
-  statusBadge: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
 
   /* 4 Stats Grid */
   statsBox: {
-    borderRadius: 8,
-    borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
   statCol: {
     flex: 1,
   },
   microLabel: {
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.3,
     marginBottom: 2,
   },
   statValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   statValueAmount: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   estimateSubRow: {
@@ -590,32 +525,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   estimateSubText: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 13,
+    lineHeight: 19,
   },
   rateSub: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '500',
   },
 
   /* AI Score Box */
   aiScoreBox: {
     alignItems: 'center',
-    borderRadius: 8,
-    borderWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
   },
   aiPdText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '600',
   },
-  aiGradeText: {
-    fontSize: 9.5,
-    marginTop: 1,
+  riskHighlight: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
   },
   shieldBadge: {
     alignItems: 'center',
@@ -636,11 +572,11 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   progressLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '500',
   },
   progressPercent: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   progressBarTrack: {
@@ -659,23 +595,23 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 9,
+    marginTop: 8,
     paddingTop: 8,
   },
-  verifiedCodeText: {
-    fontSize: 10,
-  },
   investBtnPill: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 8,
     flexDirection: 'row',
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 5.5,
   },
   investBtnPillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
+    color: modernBankingColors.white,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -688,7 +624,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 10,
   },
   sheetHandleWrap: {
@@ -712,7 +648,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalSubtitle: {
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 2,
   },
   closeButton: {
@@ -736,11 +672,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   sortOptionLabel: {
-    fontSize: 13,
+    fontSize: 14,
   },
   sortOptionDesc: {
-    fontSize: 10.5,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 2,
   },
   radioCircle: {

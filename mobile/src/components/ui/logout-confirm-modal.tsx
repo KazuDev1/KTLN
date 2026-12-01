@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -7,23 +8,29 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { LogOut } from 'lucide-react-native';
+import { LogOut, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
-import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
+import { useI18n } from '@/i18n/i18n-provider';
 
-type LogoutConfirmModalProps = {
+export type LogoutConfirmModalProps = {
   visible: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
   loading?: boolean;
   title?: string;
-  message?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  userName?: string;
+  phoneNumber?: string;
+  statusLabel?: string;
+  /** Kept for backwards compatibility */
+  message?: string;
 };
 
 export function LogoutConfirmModal({
@@ -31,13 +38,42 @@ export function LogoutConfirmModal({
   onClose,
   onConfirm,
   loading = false,
-  title = 'Đăng xuất',
-  message = 'Bạn có chắc muốn đăng xuất khỏi tài khoản không? Mọi phiên hiện tại sẽ bị kết thúc.',
-  confirmLabel = 'Đăng xuất',
-  cancelLabel = 'Hủy',
+  title,
+  confirmLabel,
+  cancelLabel,
+  userName,
+  phoneNumber,
+  statusLabel,
 }: LogoutConfirmModalProps) {
-  const theme = useTheme();
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
   const insets = useSafeAreaInsets();
+  const { locale, t } = useI18n();
+
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const profile = useEkycStore((state) => state.profile);
+
+  // Resolved user info
+  const resolvedName =
+    userName ||
+    profile?.fullName ||
+    currentUser?.fullName ||
+    (locale === 'en' ? 'User' : 'Người dùng');
+  const displayName = resolvedName.toUpperCase();
+
+  const rawPhone = phoneNumber || currentUser?.phoneNumber || '';
+  const displayPhone = rawPhone
+    ? rawPhone.startsWith('SĐT:')
+      ? rawPhone
+      : `SĐT:  ${rawPhone}`
+    : 'SĐT:  —';
+
+  const modalTitle = title || t('profile.logoutTitle') || 'Đăng xuất tài khoản';
+  const modalCancel = cancelLabel || t('profile.cancel') || 'Hủy';
+  const modalConfirm = confirmLabel || t('profile.logout') || 'Đăng xuất';
+  const modalStatus =
+    statusLabel ||
+    (locale === 'en' ? '• Active' : '• Đang dùng');
 
   const [scaleAnim] = useState(() => new Animated.Value(0.88));
   const [opacityAnim] = useState(() => new Animated.Value(0));
@@ -72,21 +108,21 @@ export function LogoutConfirmModal({
 
   if (!visible) return null;
 
-  const DANGER_COLOR = '#EF4444';
-  const DANGER_SOFT = '#DC2626';
-
   return (
     <Modal
       animationType="none"
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={loading ? undefined : onClose}
       statusBarTranslucent
       transparent
       visible={visible}
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]}>
-        <BlurView intensity={18} tint="dark" style={StyleSheet.absoluteFill} />
-        <Pressable style={StyleSheet.absoluteFill} onPress={loading ? undefined : onClose} />
+        <BlurView intensity={14} tint="dark" style={StyleSheet.absoluteFill} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={loading ? undefined : onClose}
+        />
       </Animated.View>
 
       <View style={styles.centeredContainer}>
@@ -94,87 +130,140 @@ export function LogoutConfirmModal({
           style={[
             styles.card,
             {
-              backgroundColor: theme.surfaceElevated,
-              borderColor: theme.border,
+              backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
+              borderColor: isDark ? '#334155' : modernBankingColors.border,
               opacity: opacityAnim,
               transform: [{ scale: scaleAnim }],
-              marginBottom: Math.max(insets.bottom + 16, 20),
-              shadowColor: DANGER_COLOR,
+              marginBottom: Math.max(insets.bottom + 12, 16),
             },
           ]}
         >
-          {/* Icon zone */}
-          <View style={styles.iconZone}>
-            <LinearGradient
-              colors={[`${DANGER_COLOR}28`, `${DANGER_COLOR}08`, 'transparent']}
-              style={styles.halo}
-            />
-            <LinearGradient
-              colors={[DANGER_COLOR, DANGER_SOFT]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.iconCircle}
-            >
-              <LogOut color="#FFFFFF" size={26} strokeWidth={2.2} />
-            </LinearGradient>
-          </View>
-
-          {/* Title */}
-          <AppText style={styles.title} variant="title">
-            {title}
-          </AppText>
-
-          {/* Message */}
-          <AppText color="mutedForeground" style={styles.message} variant="body">
-            {message}
-          </AppText>
-
-          {/* Separator */}
-          <View style={[styles.separator, { backgroundColor: theme.border }]} />
-
-          {/* Actions */}
-          <View style={styles.actionsRow}>
-            <Pressable
-              disabled={loading}
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.btn,
-                styles.btnCancel,
+          {/* Top circular icon with double ring effect */}
+          <View
+            style={[
+              styles.iconOuterRing,
+              {
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
+                borderColor: isDark ? 'rgba(239, 68, 68, 0.28)' : '#FECDD3',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.iconInnerCircle,
                 {
-                  backgroundColor: pressed ? theme.border : theme.input,
-                  borderColor: theme.mutedForeground,
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.22)' : '#FDE8E8',
                 },
               ]}
             >
-              <AppText style={{ fontSize: 13, fontWeight: '700' }} color="foreground" variant="body">
-                {cancelLabel}
+              <LogOut color={modernBankingColors.error} size={15} strokeWidth={2.2} />
+            </View>
+          </View>
+
+          {/* Title */}
+          <AppText
+            style={[
+              styles.title,
+              { color: isDark ? '#F8FAFC' : modernBankingColors.textPrimary },
+            ]}
+          >
+            {modalTitle}
+          </AppText>
+
+          {/* User info card */}
+          <View
+            style={[
+              styles.userCard,
+              {
+                backgroundColor: isDark ? '#0F172A' : modernBankingColors.surface,
+                borderColor: isDark ? '#334155' : modernBankingColors.border,
+              },
+            ]}
+          >
+            {/* Avatar */}
+            <View style={styles.avatar}>
+              <UserRound color={modernBankingColors.white} size={16} strokeWidth={2.2} />
+            </View>
+
+            {/* User name & phone */}
+            <View style={styles.userInfo}>
+              <AppText
+                numberOfLines={1}
+                style={[
+                  styles.userName,
+                  { color: isDark ? '#F8FAFC' : modernBankingColors.textPrimary },
+                ]}
+              >
+                {displayName}
+              </AppText>
+              <AppText
+                numberOfLines={1}
+                style={[
+                  styles.userPhone,
+                  { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary },
+                ]}
+              >
+                {displayPhone}
+              </AppText>
+            </View>
+
+            {/* Active status pill */}
+            <View
+              style={[
+                styles.statusBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground,
+                  borderColor: isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border,
+                },
+              ]}
+            >
+              <AppText style={styles.statusText}>{modalStatus}</AppText>
+            </View>
+          </View>
+
+          {/* Action buttons */}
+          <View style={styles.actionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={modalCancel}
+              disabled={loading}
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.btnCancel,
+                {
+                  backgroundColor: pressed
+                    ? isDark ? '#475569' : modernBankingColors.disabled
+                    : isDark ? '#334155' : modernBankingColors.surfaceSecondary,
+                },
+              ]}
+            >
+              <AppText
+                style={[
+                  styles.btnCancelText,
+                  { color: isDark ? '#E2E8F0' : '#4B5563' },
+                ]}
+              >
+                {modalCancel}
               </AppText>
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={modalConfirm}
               disabled={loading}
               onPress={() => void onConfirm()}
               style={({ pressed }) => [
-                styles.btn,
-                styles.btnDanger,
+                styles.btnConfirm,
                 {
-                  backgroundColor: pressed ? DANGER_SOFT : DANGER_COLOR,
+                  backgroundColor: pressed ? modernBankingColors.error : modernBankingColors.error,
                   opacity: loading ? 0.75 : 1,
                 },
               ]}
             >
               {loading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={modernBankingColors.white} size="small" />
               ) : (
-                <>
-                  <LogOut color="#FFFFFF" size={15} strokeWidth={2.2} />
-                  <AppText
-                    style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700', letterSpacing: 0.2 }}
-                    variant="body"
-                  >
-                    {confirmLabel}
-                  </AppText>
-                </>
+                <AppText style={styles.btnConfirmText}>{modalConfirm}</AppText>
               )}
             </Pressable>
           </View>
@@ -187,110 +276,128 @@ export function LogoutConfirmModal({
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   centeredContainer: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    // Pointer events fall through to the backdrop underneath
+    paddingHorizontal: 20,
     pointerEvents: 'box-none',
   },
   card: {
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: 1,
+    elevation: 11,
+    maxWidth: 325,
+    paddingBottom: 15,
+    paddingHorizontal: 15,
+    paddingTop: 15,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
     width: '100%',
-    maxWidth: 320,
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingTop: 22,
-    paddingBottom: 16,
-    alignItems: 'center',
-    elevation: 24,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
   },
-  iconZone: {
+  iconOuterRing: {
     alignItems: 'center',
+    borderRadius: 21,
+    borderWidth: 1.5,
+    height: 42,
     justifyContent: 'center',
-    marginBottom: 10,
-    position: 'relative',
+    width: 42,
   },
-  halo: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-  },
-  iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  iconInnerCircle: {
     alignItems: 'center',
+    borderRadius: 15.5,
+    height: 31,
     justifyContent: 'center',
-    elevation: 8,
-    shadowColor: '#EF4444',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-  },
-  dangerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginBottom: 12,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    width: 31,
   },
   title: {
-    textAlign: 'center',
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: 15,
     fontWeight: '700',
-    marginBottom: 6,
-  },
-  message: {
+    letterSpacing: 0.1,
+    marginBottom: 11,
+    marginTop: 9,
     textAlign: 'center',
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 14,
-    paddingHorizontal: 4,
   },
-  separator: {
+  userCard: {
+    alignItems: 'center',
+    borderRadius: 11,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 13,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
     width: '100%',
-    height: StyleSheet.hairlineWidth,
-    marginBottom: 12,
+  },
+  avatar: {
+    alignItems: 'center',
+    backgroundColor: '#27585F',
+    borderRadius: 17.5,
+    height: 35,
+    justifyContent: 'center',
+    width: 35,
+  },
+  userInfo: {
+    flex: 1,
+    justifyContent: 'center',
+    marginLeft: 9,
+    marginRight: 6,
+  },
+  userName: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    textTransform: 'uppercase',
+  },
+  userPhone: {
+    fontSize: 10.5,
+    fontWeight: '400',
+    marginTop: 1.5,
+  },
+  statusBadge: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  statusText: {
+    color: modernBankingColors.success,
+    fontSize: 10,
+    fontWeight: '600',
   },
   actionsRow: {
-    width: '100%',
-    flexDirection: 'row',
-    gap: 10,
-  },
-  btn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 12,
     alignItems: 'center',
-    justifyContent: 'center',
     flexDirection: 'row',
-    gap: 5,
-  },
-  btnDanger: {
-    elevation: 4,
-    shadowColor: '#EF4444',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.28,
-    shadowRadius: 6,
+    gap: 9,
+    width: '100%',
   },
   btnCancel: {
-    borderWidth: 1.5,
+    alignItems: 'center',
+    borderRadius: 8,
+    flex: 3,
+    height: 45,
+    justifyContent: 'center',
+  },
+  btnCancelText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  btnConfirm: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flex: 7,
+    height: 45,
+    justifyContent: 'center',
+  },
+  btnConfirmText: {
+    color: modernBankingColors.white,
+    fontSize: 13.5,
+    fontWeight: '600',
   },
 });

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -157,7 +158,7 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
           <Circle
             cx={indicatorPos.x}
             cy={indicatorPos.y}
-            fill="#FFFFFF"
+            fill={modernBankingColors.white}
             r={8.5}
             stroke="#6D3CFF"
             strokeWidth={2.5}

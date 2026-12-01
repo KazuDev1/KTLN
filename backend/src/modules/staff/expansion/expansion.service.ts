@@ -2,23 +2,16 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
-import { ConfigService } from '@nestjs/config';
 import { Connection, mongo } from 'mongoose';
-import { randomUUID } from 'crypto';
-import { FINERACT_CLIENT } from '@integrations/integration.types';
-import type { FineractClientApi } from '@integrations/integration.types';
 import { StaffAnalyticsService } from '../analytics/staff-analytics.service';
 import { AnalyticsQueryDto } from '../analytics/analytics-query.dto';
 import {
   CreateSupportDto,
-  DocumentDraftDto,
-  EditDocumentDraftDto,
   ExpansionQueryDto,
   UpdateSupportDto,
   type SupportStatus,
@@ -29,10 +22,6 @@ import {
   maskContact,
   allowedSupportStatuses,
 } from './expansion.rules';
-import {
-  mapStaffLoanProduct,
-  mapStaffSavingsProduct,
-} from '../dto/staff-financial.dto';
 type Document = Record<string, unknown>;
 type Filter<T> = mongo.Filter<T & { _id: string }>;
 type StoredDocument = Document & {
@@ -63,29 +52,10 @@ const supportFields =
 
 @Injectable()
 export class ExpansionService {
-  private providerReads = 0;
   constructor(
     @InjectConnection() private readonly connection: Connection,
     private readonly analytics: StaffAnalyticsService,
-    @Inject(FINERACT_CLIENT) private readonly fineract: FineractClientApi,
-    private readonly config: ConfigService,
   ) {}
-  private async coreRead<T>(
-    read: (signal: AbortSignal) => Promise<T>,
-  ): Promise<T> {
-    if (this.config.get('integrations.fineractProvider') !== 'fineract')
-      throw new ServiceUnavailableException('REAL_PROVIDER_NOT_CONFIGURED');
-    if (this.config.get('integrations.fineractAuthMode', 'basic') !== 'basic')
-      throw new ServiceUnavailableException('BOUNDED_OAUTH_READ_UNAVAILABLE');
-    if (this.providerReads >= 2)
-      throw new ServiceUnavailableException('PROVIDER_READ_BUSY');
-    this.providerReads++;
-    try {
-      return await read(AbortSignal.timeout(5000));
-    } finally {
-      this.providerReads--;
-    }
-  }
   private collection(name: string) {
     if (!this.connection.db)
       throw new ServiceUnavailableException('ADMIN_DATABASE_UNAVAILABLE');
@@ -292,14 +262,8 @@ export class ExpansionService {
       allowedStatuses: allowedSupportStatuses(item.status as SupportStatus),
     };
   }
-  async history(
-    kind: 'support' | 'documents',
-    id: string,
-    query: ExpansionQueryDto,
-  ) {
-    const item = await this.collection(
-      kind === 'support' ? 'admin_support_requests' : 'admin_document_drafts',
-    ).findOne(
+  async history(id: string, query: ExpansionQueryDto) {
+    const item = await this.collection('admin_support_requests').findOne(
       { _id: id },
       { projection: { _id: 0, history: 1 }, maxTimeMS: 5000 },
     );
@@ -440,151 +404,6 @@ export class ExpansionService {
       throw new ConflictException('SUPPORT_VERSION_CONFLICT');
     return this.supportDetail(id);
   }
-  async documentCatalog(query: ExpansionQueryDto) {
-    const drafts = await this.list(
-      'admin_document_drafts',
-      {},
-      'id code name description productReference requirement displayOrder status version createdAt updatedAt',
-      query,
-    );
-    return {
-      ...drafts,
-      runtimeStatus: 'UNAVAILABLE',
-      reason:
-        'Runtime supports PURPOSE_SUPPORTING_DOCUMENT only. Drafts are not effective requirements; publishing is unavailable.',
-      supportedTypes: ['PURPOSE_SUPPORTING_DOCUMENT'],
-    };
-  }
-  async createDocument(dto: DocumentDraftDto, actorId: string) {
-    const id = 'docdraft_' + randomUUID();
-    const now = new Date();
-    await this.collection('admin_document_drafts').insertOne({
-      _id: id,
-      id,
-      ...dto,
-      status: 'DRAFT',
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      history: [{ action: 'DRAFT_CREATED', actorId, at: now, version: 1 }],
-    });
-    return { id, version: 1, status: 'DRAFT', effective: false };
-  }
-  async editDocument(id: string, dto: EditDocumentDraftDto, actorId: string) {
-    const { version, ...fields } = dto;
-    const now = new Date();
-    const current = await this.collection('admin_document_drafts').findOne({
-      _id: id,
-      version,
-      status: 'DRAFT',
-      'history.199': { $exists: false },
-    });
-    if (!current)
-      throw new ConflictException('DOCUMENT_DRAFT_VERSION_CONFLICT');
-    const result = await this.collection('admin_document_drafts').updateOne(
-      { _id: id, version, status: 'DRAFT' },
-      {
-        $set: {
-          ...fields,
-          version: version + 1,
-          updatedAt: now,
-          history: [
-            ...current.history,
-            {
-              action: 'DRAFT_EDITED',
-              actorId,
-              at: now,
-              version: version + 1,
-              fields,
-            },
-          ],
-        },
-      },
-    );
-    if (result.modifiedCount !== 1)
-      throw new ConflictException('DOCUMENT_DRAFT_VERSION_CONFLICT');
-    return { id, version: version + 1, status: 'DRAFT', effective: false };
-  }
-  async drift(query: ExpansionQueryDto) {
-    const local = await this.list(
-      'loans',
-      { fineractLoanId: { $nin: [null, ''], $exists: true } },
-      loanFields,
-      { ...query, limit: Math.min(query.limit, 10) },
-    );
-    // Provider type must be real; mock observations cannot establish reconciliation.
-    if (this.config.get<string>('integrations.fineractProvider') !== 'fineract')
-      return {
-        ...local,
-        status: 'UNAVAILABLE',
-        items: local.items.map((item) => ({
-          entityId: item.id,
-          localStatus: item.fineractStatus ?? item.status ?? null,
-          coreStatus: null,
-          mismatch: 'UNVERIFIED',
-          reconciliationStatus: 'UNAVAILABLE',
-          lastObserved: null,
-          href: '/loan-applications/' + item.id,
-        })),
-        reason: 'Real Fineract provider is not configured.',
-      };
-    const items: Document[] = [];
-    let unavailable = false;
-    for (const item of local.items) {
-      if (unavailable) {
-        items.push({
-          entityId: item.id,
-          localStatus: item.fineractStatus ?? item.status ?? null,
-          coreStatus: null,
-          mismatch: 'UNVERIFIED',
-          reconciliationStatus: 'UNAVAILABLE',
-          lastObserved: null,
-          href: '/loan-applications/' + item.id,
-        });
-        continue;
-      }
-      try {
-        const core = await this.coreRead((signal) =>
-          this.fineract.getLoan(String(item.fineractLoanId), { signal }),
-        );
-        const status = core?.status as
-          { code?: string; value?: string } | string | undefined;
-        const coreStatus =
-          typeof status === 'string'
-            ? status
-            : (status?.code ?? status?.value ?? null);
-        // Local lifecycle vocabulary differs from Fineract: do not invent status equivalence.
-        items.push({
-          entityId: item.id,
-          localStatus: item.fineractStatus ?? item.status ?? null,
-          coreStatus,
-          mismatch: core == null ? 'MISSING_CORE' : 'UNVERIFIED',
-          reconciliationStatus: 'OBSERVED_NOT_RECONCILED',
-          lastObserved: new Date(),
-          severity: core == null ? 'HIGH' : 'INFO',
-          href: '/loan-applications/' + item.id,
-        });
-      } catch {
-        unavailable = true;
-        items.push({
-          entityId: item.id,
-          localStatus: item.fineractStatus ?? item.status ?? null,
-          coreStatus: null,
-          mismatch: 'UNVERIFIED',
-          reconciliationStatus: 'UNAVAILABLE',
-          lastObserved: null,
-          href: '/loan-applications/' + item.id,
-        });
-      }
-    }
-    return {
-      ...local,
-      items,
-      status: unavailable ? 'UNAVAILABLE' : 'OBSERVED',
-      reason:
-        'Read-only provider observations; transaction, amount and status equivalence require authoritative reconciliation evidence.',
-    };
-  }
   async notifications(actorId: string, query: ExpansionQueryDto) {
     const queueQuery = new AnalyticsQueryDto();
     queueQuery.limit = 100;
@@ -686,53 +505,5 @@ export class ExpansionService {
       { upsert: true },
     );
     return { read: true };
-  }
-  async blockchain(query: ExpansionQueryDto) {
-    const refs = await this.list(
-      'contracts',
-      { blockchainTxId: { $type: 'string', $ne: '' } },
-      contractFields,
-      query,
-    );
-    return {
-      ...refs,
-      status: 'UNAVAILABLE',
-      verificationStatus: 'UNVERIFIED',
-      reason:
-        'Persisted contract references are unverified. An existing gateway GET supports loan application evidence only; a configured, reachable contract transaction verification source is unavailable. Not evidence of money settlement.',
-    };
-  }
-  async product(kind: string, id: string) {
-    if (!['loan-products', 'savings-products'].includes(kind))
-      throw new BadRequestException('INVALID_PRODUCT_KIND');
-    try {
-      const products =
-        kind === 'loan-products'
-          ? (
-              await this.coreRead((signal) =>
-                this.fineract.listLoanProducts({ signal }),
-              )
-            ).map(mapStaffLoanProduct)
-          : (
-              await this.coreRead((signal) =>
-                this.fineract.listSavingsProducts({ signal }),
-              )
-            ).map(mapStaffSavingsProduct);
-      const product = products.find((item) => String(item.id) === id);
-      if (!product) throw new NotFoundException('PRODUCT_NOT_FOUND');
-      return {
-        ...product,
-        sourceStatus:
-          this.config.get('integrations.fineractProvider') === 'fineract'
-            ? 'PROVIDER_READ'
-            : 'UNVERIFIED',
-        observedAt: new Date().toISOString(),
-        configVersion: null,
-        lastSyncedAt: null,
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new ServiceUnavailableException('PRODUCT_PROVIDER_UNAVAILABLE');
-    }
   }
 }

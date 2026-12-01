@@ -184,6 +184,11 @@ export interface BorrowerDetail {
     submittedAt: string | null;
     expectedDisbursementDate: string | null;
     actualDisbursementDate: string | null;
+    blockchainStatus: "NOT_RECORDED" | "PENDING" | "CONFIRMED" | "FAILED" | "SKIPPED";
+    blockchainEventId: string | null;
+    blockchainTxId: string | null;
+    blockchainBlockNumber: string | null;
+    blockchainRecordedAt: string | null;
   }>;
   fineract: FineractDetail;
 }

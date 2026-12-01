@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -436,7 +437,7 @@ export function AutoInvestConfirmationScreen() {
           </View>
 
           <AppText style={styles.mandateDescription}>
-            Bằng việc xác nhận thỏa thuận này, bạn ủy quyền cho hệ thống LendMate tự động tìm kiếm, khớp lệnh và xác
+            Bằng việc xác nhận thỏa thuận này, bạn ủy quyền cho hệ thống PERA tự động tìm kiếm, khớp lệnh và xác
             nhận hợp đồng vay trực tiếp với Bên vay khi thỏa mãn 100% tiêu chí đã cài đặt.
           </AppText>
 
@@ -456,11 +457,11 @@ export function AutoInvestConfirmationScreen() {
             <View
               style={[
                 styles.checkbox,
-                { borderColor: agreed ? theme.primary : '#94A3B8' },
+                { borderColor: agreed ? theme.primary : modernBankingColors.border },
                 agreed && { backgroundColor: theme.primary },
               ]}
             >
-              {agreed && <Check color="#FFFFFF" size={12} strokeWidth={3} />}
+              {agreed && <Check color={modernBankingColors.white} size={12} strokeWidth={3} />}
             </View>
             <AppText style={styles.agreementLabel}>
               Tôi đã đọc, hiểu rõ và đồng ý với{' '}
@@ -471,8 +472,8 @@ export function AutoInvestConfirmationScreen() {
             </AppText>
           </Pressable>
           <Pressable onPress={() => setRiskAcknowledged(!riskAcknowledged)} style={styles.agreementCheckRow}>
-            <View style={[styles.checkbox, { borderColor: riskAcknowledged ? theme.primary : '#94A3B8' }, riskAcknowledged && { backgroundColor: theme.primary }]}>
-              {riskAcknowledged && <Check color="#FFFFFF" size={12} strokeWidth={3} />}
+            <View style={[styles.checkbox, { borderColor: riskAcknowledged ? theme.primary : modernBankingColors.border }, riskAcknowledged && { backgroundColor: theme.primary }]}>
+              {riskAcknowledged && <Check color={modernBankingColors.white} size={12} strokeWidth={3} />}
             </View>
             <AppText style={styles.agreementLabel}>Tôi hiểu rủi ro khi mở rộng phạm vi đầu tư.</AppText>
           </Pressable>
@@ -487,11 +488,11 @@ export function AutoInvestConfirmationScreen() {
         {/* Platform Notes Card */}
         <View style={styles.notesCard}>
           <View style={styles.notesTitleRow}>
-            <ShieldCheck color="#64748B" size={19} />
+            <ShieldCheck color={modernBankingColors.textSecondary} size={19} />
             <AppText style={styles.notesTitle}>Lưu ý quan trọng</AppText>
           </View>
           {[
-            'LendMate cung cấp hạ tầng kết nối công nghệ; hợp đồng vay xác lập trực tiếp giữa bạn và người vay.',
+            'PERA cung cấp hạ tầng kết nối công nghệ; hợp đồng vay xác lập trực tiếp giữa bạn và người vay.',
             'Dòng tiền giải ngân được luân chuyển an toàn qua đối tác ngân hàng/trung gian thanh toán liên kết.',
             'Bạn có toàn quyền hủy ủy quyền hoặc tắt chế độ đầu tư tự động bất kỳ lúc nào.',
           ].map((note) => (
@@ -513,7 +514,7 @@ export function AutoInvestConfirmationScreen() {
             pressed && styles.pressed,
           ]}
         >
-          {requiresSignature ? <LockKeyhole color="#FFFFFF" size={16} /> : <Check color="#FFFFFF" size={16} />}
+          {requiresSignature ? <LockKeyhole color={modernBankingColors.white} size={16} /> : <Check color={modernBankingColors.white} size={16} />}
           <AppText style={styles.activateButtonText}>{submitting ? 'Đang lưu...' : requiresSignature ? 'Ký xác thực & Lưu thay đổi' : 'Lưu thay đổi'}</AppText>
         </Pressable>
 
@@ -648,7 +649,7 @@ export function AutoInvestConfirmationScreen() {
                 <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
                   <View style={styles.otpHeaderLeft}>
                     <View style={styles.otpShieldBox}>
-                      <ShieldCheck color="#FFFFFF" size={18} />
+                      <ShieldCheck color={modernBankingColors.white} size={18} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <AppText style={styles.otpHeaderTitle}>Xác thực ký Smart OTP</AppText>

@@ -25,15 +25,13 @@ export function formatLocaleDate(
 }
 
 export function formatLocaleDateTime(value: string | Date | null | undefined, locale: Locale = 'vi') {
-  const date = value instanceof Date ? value : new Date(value ?? '');
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(localeMap[locale], {
+  return formatLocaleDate(value, locale, {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(date);
+  });
 }
 
 export function fundingPercent(funded: number, target: number) {

@@ -40,6 +40,11 @@ export class EkycAdminController {
     return this.ekycService.startReview(id, user.id);
   }
 
+  @Post('reviews/:id/citizen-id')
+  revealCitizenId(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.ekycService.revealCitizenId(id, user.id);
+  }
+
   @Post('reviews/:id/decision')
   decision(
     @Param('id') id: string,

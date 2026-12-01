@@ -119,10 +119,9 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${input.objectKey}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: [redacted], Key: [redacted]):',
       );
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
@@ -163,9 +162,9 @@ export class ObjectStorageService implements OnModuleInit {
         }),
       );
       return true;
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `[MinIO/S3 Storage] Failed to delete loan supporting document (Bucket: ${this.supportingDocumentBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
+        '[MinIO/S3 Storage] Failed to delete loan supporting document (Bucket: [redacted], Key: [redacted]): [redacted]',
       );
       return false;
     }
@@ -193,10 +192,9 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to upload loan contract (Bucket: ${this.contractBucket}, Key: ${input.objectKey}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to upload loan contract (Bucket: [redacted], Key: [redacted]):',
       );
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
@@ -244,8 +242,7 @@ export class ObjectStorageService implements OnModuleInit {
     } catch (error) {
       if (error instanceof AppException) throw error;
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to read loan contract (Bucket: ${this.contractBucket}, Key: ${objectKey}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to read loan contract (Bucket: [redacted], Key: [redacted]):',
       );
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
@@ -278,10 +275,9 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to upload loan signature (Bucket: ${this.contractBucket}, Key: ${input.objectKey}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to upload loan signature (Bucket: [redacted], Key: [redacted]):',
       );
       throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
     }
@@ -290,6 +286,48 @@ export class ObjectStorageService implements OnModuleInit {
       fileSize: input.body.length,
       objectKey: input.objectKey,
     };
+  }
+
+  async uploadSmartCaSignedContract(input: {
+    body: Buffer;
+    contractId: string;
+    documentHash: string;
+    loanId: string;
+    objectKey: string;
+    providerTransactionId: string;
+    version: number;
+  }): Promise<{ contentType: string; fileSize: number; objectKey: string }> {
+    if (!input.body.length || input.body.length > 15 * 1024 * 1024) {
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Body: input.body,
+          Bucket: this.contractBucket,
+          ContentLength: input.body.length,
+          ContentType: 'application/pdf',
+          Key: input.objectKey,
+          Metadata: {
+            contractid: input.contractId,
+            documenthash: input.documentHash,
+            loanid: input.loanId,
+            providertransactionid: input.providerTransactionId,
+            version: String(input.version),
+          },
+        }),
+      );
+      return {
+        contentType: 'application/pdf',
+        fileSize: input.body.length,
+        objectKey: input.objectKey,
+      };
+    } catch {
+      this.logger.error(
+        '[MinIO/S3 Storage] Failed to upload SmartCA signed contract (Bucket: [redacted], Key: [redacted]):',
+      );
+      throw new AppException(ErrorCode.SIGNATURE_UPLOAD_FAILED);
+    }
   }
 
   async readLoanContractSignature(
@@ -308,8 +346,7 @@ export class ObjectStorageService implements OnModuleInit {
     } catch (error) {
       if (error instanceof AppException) throw error;
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to read loan signature (Bucket: ${this.contractBucket}, Key: ${objectKey}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to read loan signature (Bucket: [redacted], Key: [redacted]):',
       );
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
@@ -321,9 +358,9 @@ export class ObjectStorageService implements OnModuleInit {
         new DeleteObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
       );
       return true;
-    } catch (error) {
+    } catch {
       this.logger.warn(
-        `[MinIO/S3 Storage] Failed to delete loan signature (Bucket: ${this.contractBucket}, Key: ${objectKey}): ${error instanceof Error ? error.message : String(error)}`,
+        '[MinIO/S3 Storage] Failed to delete loan signature (Bucket: [redacted], Key: [redacted]): [redacted]',
       );
       return false;
     }
@@ -376,11 +413,8 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch (error) {
-      this.logger.error(
-        '[MinIO/S3 Storage] Failed to upload eKYC image',
-        error instanceof Error ? error.stack : String(error),
-      );
+    } catch {
+      this.logger.error('[MinIO/S3 Storage] Failed to upload eKYC image');
       throw this.unavailable();
     }
     return {
@@ -407,7 +441,6 @@ export class ObjectStorageService implements OnModuleInit {
       if (error instanceof AppException) throw error;
       this.logger.error(
         '[MinIO/S3 Storage] Failed to read private eKYC object',
-        error instanceof Error ? error.stack : String(error),
       );
       throw this.unavailable();
     }
@@ -440,11 +473,8 @@ export class ObjectStorageService implements OnModuleInit {
           (bucket): bucket is { creationDate: string | null; name: string } =>
             Boolean(bucket.name),
         );
-    } catch (error) {
-      this.logger.error(
-        '[MinIO/S3 Storage] Failed to list buckets:',
-        error instanceof Error ? error.stack : String(error),
-      );
+    } catch {
+      this.logger.error('[MinIO/S3 Storage] Failed to list buckets:');
       throw this.unavailable();
     }
 
@@ -492,10 +522,9 @@ export class ObjectStorageService implements OnModuleInit {
           0,
         ),
       };
-    } catch (error) {
+    } catch {
       this.logger.error(
-        `[MinIO/S3 Storage] Failed to list objects (Bucket: ${bucket}):`,
-        error instanceof Error ? error.stack : String(error),
+        '[MinIO/S3 Storage] Failed to list objects (Bucket: [redacted]):',
       );
       throw this.unavailable();
     }

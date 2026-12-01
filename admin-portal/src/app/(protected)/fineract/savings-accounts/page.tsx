@@ -1,5 +1,5 @@
-import { FineractResourcePage } from "@/features/fineract/components/fineract-resource-page";
+import { FineractSavingsAccountsPage } from "@/features/fineract/components/fineract-resource-page";
 
-export default function FineractSavingsAccountsPage() {
-  return <FineractResourcePage resource="savings-accounts" />;
+export default function Page() {
+  return <FineractSavingsAccountsPage />;
 }

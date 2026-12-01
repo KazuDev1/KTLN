@@ -182,7 +182,8 @@
     "goal": "Mục tiêu thăng hạng",
     "nextLimit": "Hạn mức sẽ đạt",
     "guideTitle": "Ý nghĩa & Thang điểm tín dụng",
-    "guideSubtitle": "Xem cách tính điểm và quyền lợi từng hạng"
+    "guideSubtitle": "Xem cách tính điểm và quyền lợi từng hạng",
+    "borrowerSubtitle": "Điểm tín dụng của người vay"
   },
   "home": {
     "title": "Tổng quan vay vốn",
@@ -240,8 +241,9 @@
     "title": "Tài khoản",
     "subtitle": "Quản lý bảo mật tài khoản và tùy chọn cá nhân.",
     "headerTitle": "Thông tin cá nhân & Thiết lập tài khoản",
-    "logoutTitle": "Đăng xuất",
-    "logoutMessage": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản LENDMATE?",
+    "logoutTitle": "Đăng xuất tài khoản",
+    "logoutMessage": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản PERA?",
+    "activeStatus": "• Đang dùng",
     "cancel": "Hủy",
     "logout": "Đăng xuất",
     "verified": "Đã xác minh",
@@ -259,8 +261,8 @@
     "linked": "Đã liên kết",
     "personalInfoTitle": "Thông tin cá nhân",
     "personalInfoSubtitle": "Xác thực giúp bảo vệ tài khoản",
-    "settingsTitle": "Cài đặt & Tiện ích",
-    "settingsSubtitle": "Tùy chỉnh tài khoản & liên kết",
+    "settingsTitle": "Cài đặt & Bảo mật",
+    "settingsSubtitle": "Quản lý tùy chọn và hồ sơ tài chính",
     "ekycVerification": "Xác thực eKYC",
     "linkedBank": "Liên kết tài khoản ngân hàng",
     "language": "Ngôn ngữ",
@@ -318,6 +320,9 @@
         "active": "Đang hoạt động"
       },
       "changePassword": {
+        "safetyHint": "Sử dụng mật khẩu tối thiểu 12 ký tự. Không chia sẻ mật khẩu cho bất kỳ ai.",
+        "showPassword": "Hiện mật khẩu",
+        "hidePassword": "Ẩn mật khẩu",
         "title": "Đổi mật khẩu",
         "headerSubtitle": "Dùng mật khẩu mới mạnh để bảo vệ tài khoản",
         "cardTitle": "Thông tin mật khẩu",
@@ -334,6 +339,7 @@
         "submit": "Lưu thay đổi"
       },
       "transactionPin": {
+        "safetyHint": "Mã PIN gồm 6 chữ số, dùng để xác nhận giao dịch. Không chia sẻ mã PIN cho bất kỳ ai.",
         "title": "Thiết lập mã PIN giao dịch",
         "headerSubtitle": "Mã PIN được yêu cầu khi xác nhận giao dịch",
         "cardTitle": "Thông tin mã PIN 6 số",
@@ -397,17 +403,26 @@
       }
     },
     "loanApply": {
+      "purposeStepTitle": "Mục đích và tài liệu vay",
+      "continue": "Tiếp tục",
       "headerTitle": "Đăng ký vay vốn",
       "chooseProductSubtitle": "Lựa chọn gói vay phù hợp với nhu cầu của bạn",
       "chooseProductHeader": "Chọn gói vay",
-      "productSubtitlePrefix": "Sản phẩm:",
       "noProductsTitle": "Không có gói vay",
       "noProductsMessage": "Hiện không có sản phẩm vay nào phù hợp với bạn.",
+      "noAvailableProductsTitle": "Hiện chưa thể đăng ký gói vay",
+      "maxConcurrentLoansReached": "Bạn đang có {{active}}/{{maximum}} khoản vay hoạt động hoặc chờ xử lý. Hãy xử lý xong ít nhất một khoản trước khi đăng ký khoản mới.",
+      "borrowingLimitExhausted": "Hạn mức vay khả dụng đã dùng hết. Hãy xử lý các khoản vay hiện tại để khôi phục hạn mức.",
+      "limitBelowProductMinimum": "Hạn mức còn lại {{amount}}, chưa đạt mức vay tối thiểu của các gói hiện có.",
+      "noEligibleProducts": "Hạn mức hoặc điều kiện tín dụng hiện tại chưa đáp ứng mức tối thiểu của các gói vay.",
       "limit": "Hạn mức",
       "interestRate": "Lãi suất",
       "term": "Thời hạn cho vay",
-      "chooseThisProduct": "Chọn vay gói này",
-      "unavailableProduct": "Chưa đủ điều kiện cho sản phẩm này",
+      "availableProductCount": "{{count}} gói khả dụng",
+      "creditScoreSummary": "Hạn mức và lãi suất theo điểm tín dụng AI của bạn.",
+      "limitInMillions": "{{min}}–{{max}} triệu đồng",
+      "productSecurityNote": "Khoản vay P2P được giải ngân trực tiếp và minh bạch qua hợp đồng thông minh. Dữ liệu được bảo mật an toàn.",
+      "unavailableProduct": "Không khả dụng với hạn mức hoặc số khoản vay hiện tại",
       "frequency": {
         "month": "tháng",
         "year": "năm",
@@ -420,7 +435,6 @@
       },
       "form": {
         "amount": "Số tiền cần vay (VNĐ)",
-        "intent": "Nhóm mục đích vay",
         "intentPlaceholder": "Chọn nhóm mục đích vay",
         "purposeCategoryUnavailable": "Sản phẩm này chưa có nhóm mục đích vay hợp lệ. Vui lòng tải lại danh sách sản phẩm.",
         "invalidInput": "Vui lòng kiểm tra lại thông tin khoản vay.",
@@ -432,11 +446,11 @@
           "HOMEIMPROVEMENT": "Cải tạo nhà ở",
           "DEBTCONSOLIDATION": "Hợp nhất khoản nợ"
         },
-        "purpose": "Mục đích vay",
-        "purposePlaceholder": "Nhập mục đích vay",
+        "purpose": "Mục đích vay (không bắt buộc)",
+        "purposePlaceholder": "Nhập mục đích vay nếu có",
         "purposeGenerate": "Tạo gợi ý mục đích vay",
         "purposeSuggestionTemplate": "Sử dụng khoản vay cho nhu cầu {{category}}",
-        "quickSelectHint": "Kéo để chọn nhanh",
+        "amountStepHint": "Bội số {{step}}",
         "supportingDocumentsTitle": "Tài liệu chứng minh mục đích vay",
         "supportingDocumentsSubtitle": "Không bắt buộc, dùng để bổ sung bằng chứng cho mục đích vay",
         "supportingDocumentsAdd": "Thêm tài liệu",
@@ -446,7 +460,7 @@
         "supportingDocumentsMax": "Bạn có thể thêm tối đa 5 tài liệu.",
         "supportingDocumentsRemove": "Xóa tài liệu",
         "supportingDocumentsFailed": "Tải lên thất bại",
-        "term": "Thời hạn cho vay",
+        "term": "Thời hạn vay",
         "interest": "Mức lãi suất yêu cầu",
         "submit": "Nộp yêu cầu vay",
         "preview": "Xem dự toán",
@@ -470,7 +484,6 @@
       "supportingDocumentsPending": "Chờ tải lên",
       "supportingDocumentsRemove": "Xóa",
       "supportingDocumentsRetry": "Thử tải tài liệu lại",
-
       "supportingDocumentsNetworkFailed": "Không thể tải tệp lên. Vui lòng kiểm tra kết nối.",
       "supportingDocumentsStorageFailed": "Tải tài liệu thất bại. Vui lòng thử lại.",
       "loanOverview": "Tổng quan khoản vay",
@@ -499,6 +512,7 @@
       "reviewApplication": "Xem hồ sơ vay"
     },
     "loanApplicationReview": {
+      "profileInformation": "Thông tin hồ sơ vay",
       "title": "Xem hồ sơ vay",
       "subtitle": "Kiểm tra và ký trước khi nộp thẩm định",
       "borrowerInformation": "Thông tin người vay",
@@ -551,7 +565,22 @@
       "clearSignature": "Xóa chữ ký",
       "signatureRequired": "Vui lòng ký vào vùng chữ ký trước khi xác nhận.",
       "signatureCaptureFailed": "Không thể tạo ảnh chữ ký. Vui lòng thử lại.",
-      "smartCaConfirmSuccess": "Ký số SmartCA thành công (mô phỏng)."
+      "smartCaConfirmSuccess": "Ký số SmartCA thành công (mô phỏng).",
+      "smartCaCancelled": "Giao dịch ký SmartCA đã bị hủy.",
+      "smartCaCheck": "...Đang chờ ký",
+      "smartCaExpired": "Giao dịch ký SmartCA đã hết hạn.",
+      "smartCaExpiresAt": "Hết hạn lúc",
+      "smartCaFailed": "Giao dịch ký SmartCA thất bại.",
+      "smartCaInvalidResponse": "SmartCA trả về thông tin giao dịch không hợp lệ. Vui lòng thử lại.",
+      "smartCaLink": "Liên kết SmartCA",
+      "smartCaLinkIncomplete": "SmartCA không trả về liên kết ký. Vui lòng thử lại.",
+      "smartCaLinkRequired": "Mở SmartCA để phê duyệt chữ ký số.",
+      "smartCaPrepare": "Chuẩn bị ký SmartCA",
+      "smartCaPreparing": "Đang chuẩn bị giao dịch ký SmartCA…",
+      "smartCaReferenceUnavailable": "Không có",
+      "smartCaRetry": "Thử lại",
+      "smartCaSelectCredential": "Chọn chứng thư ký số",
+      "smartCaSigned": "Đã ký số SmartCA thành công."
     }
   },
   "notifications": {
@@ -633,6 +662,7 @@
       "investorRole": "Tôi muốn đầu tư",
       "chooseRole": "Chọn vai trò đăng ký",
       "registerSuccess": "Đăng ký thành công!",
+      "ekycPendingReview": "Hồ sơ xác thực của bạn đang chờ duyệt.",
       "loginNow": "Đăng nhập ngay",
       "lastStep": "Một bước cuối để hoàn tất tài khoản của bạn.",
       "otpExpired": "Phiên xác thực đã hết hạn",
@@ -674,17 +704,17 @@
       "verificationWaitingMessage": "Kết quả eKYC chỉ được hiển thị sau khi hệ thống nhận phản hồi từ nhà cung cấp xác minh.",
       "unverified": "Chưa xác minh",
       "goHome": "Về trang chủ",
-      "loginToContinue": "Đăng nhập để tiếp tục"
-      ,"verifyAgain": "Xác minh lại"
-      ,"needsVerificationAgain": "Cần xác minh lại"
-      ,"verificationExpired": "Xác minh đã hết hạn"
-      ,"continueVerification": "Tiếp tục xác minh"
-      ,"verificationIncomplete": "Xác minh chưa hoàn tất"
-      ,"notVerifiedIdentity": "Chưa xác minh danh tính"
-      ,"hideVerificationReminder": "Ẩn lời nhắc xác minh"
-      ,"verificationLimitSubtitle": "Nâng cấp giới hạn giao dịch lên 500 triệu/tháng"
-      ,"startEkyc": "Bắt đầu xác thực eKYC"
-      ,"pciSecurity": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
+      "loginToContinue": "Đăng nhập để tiếp tục",
+      "verifyAgain": "Xác minh lại",
+      "needsVerificationAgain": "Cần xác minh lại",
+      "verificationExpired": "Xác minh đã hết hạn",
+      "continueVerification": "Tiếp tục xác minh",
+      "verificationIncomplete": "Xác minh chưa hoàn tất",
+      "notVerifiedIdentity": "Chưa xác minh danh tính",
+      "hideVerificationReminder": "Ẩn lời nhắc xác minh",
+      "verificationLimitSubtitle": "Nâng cấp giới hạn giao dịch lên 500 triệu/tháng",
+      "startEkyc": "Bắt đầu xác thực eKYC",
+      "pciSecurity": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
       "financeAvailableAfterEkyc": "Tính năng tài chính này sẽ khả dụng sau khi eKYC được phê duyệt.",
       "invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác",
       "inactiveUser": "Tài khoản hiện đang bị khóa",
@@ -765,19 +795,19 @@
       "availableAfterApproval": "Tính năng này sẽ sẵn sàng ngay sau khi hồ sơ eKYC được phê duyệt.",
       "verifyNow": "Xác thực ngay",
       "later": "Để sau",
-      "retry": "Thử lại"
-      ,"identityEkycDescription": "Xác thực danh tính điện tử giúp bảo vệ tài khoản và nâng cấp hạn mức giao dịch. Chỉ mất khoảng {{minutes}} phút."
-      ,"startEkycVerification": "Bắt đầu xác thực eKYC"
-      ,"pciDssNote": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS."
-      ,"preparingFront": "Đang chuẩn bị màn hình chụp CCCD mặt trước"
-      ,"preparingBack": "Đang chuẩn bị màn hình chụp CCCD mặt sau"
-      ,"documentStepFront": "Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD"
-      ,"documentStepBack": "Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD"
-      ,"documentInfoFront": "Thông tin mặt trước"
-      ,"documentInfoBack": "Thông tin mặt sau"
-      ,"documentProcessError": "Không thể xử lý ảnh giấy tờ. Vui lòng thử lại."
-      ,"documentExtractionError": "Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn."
-      ,"reextractError": "Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.",
+      "retry": "Thử lại",
+      "identityEkycDescription": "Xác thực danh tính điện tử giúp bảo vệ tài khoản và nâng cấp hạn mức giao dịch. Chỉ mất khoảng {{minutes}} phút.",
+      "startEkycVerification": "Bắt đầu xác thực eKYC",
+      "pciDssNote": "Thông tin của bạn được mã hóa và bảo mật tuyệt đối theo tiêu chuẩn PCI DSS.",
+      "preparingFront": "Đang chuẩn bị màn hình chụp CCCD mặt trước",
+      "preparingBack": "Đang chuẩn bị màn hình chụp CCCD mặt sau",
+      "documentStepFront": "Bước 1/3: Chụp hoặc tải ảnh mặt trước CCCD",
+      "documentStepBack": "Bước 2/3: Chụp hoặc tải ảnh mặt sau CCCD",
+      "documentInfoFront": "Thông tin mặt trước",
+      "documentInfoBack": "Thông tin mặt sau",
+      "documentProcessError": "Không thể xử lý ảnh giấy tờ. Vui lòng thử lại.",
+      "documentExtractionError": "Không thể trích xuất thông tin từ CCCD. Vui lòng chụp lại ảnh rõ hơn.",
+      "reextractError": "Không thể trích xuất lại tự động. Vui lòng chụp lại ảnh CCCD rõ nét hơn.",
       "reviewSubtitle": "Kiểm tra lại thông tin đã xác thực.",
       "reviewTitle": "Xác nhận thông tin",
       "extractedInfo": "Thông tin trích xuất eKYC",
@@ -823,80 +853,51 @@
       "startAgain": "Bắt đầu xác minh lại",
       "verificationFailed": "Không thể đối chiếu",
       "noResult": "Chưa có kết quả",
-      "needsVerificationAgain": "Yêu cầu xác minh lại"
-      ,"gender": "Giới tính"
-      ,"nationality": "Quốc tịch"
-      ,"vietnam": "Việt Nam"
-      ,"citizenIdShort": "Số CCCD",
-      "issueDate": "Ngày cấp",
-      "issuePlace": "Nơi cấp",
-      "faceStep": "Bước 3/3: Đưa khuôn mặt vào khung để xác thực.",
-      "faceTitle": "Xác thực khuôn mặt",
-      "verifiedFacePhoto": "Ảnh khuôn mặt vừa xác thực",
-      "faceMatch": "Độ khớp khuôn mặt với CCCD: {{score}}",
-      "verificationPassed": "Xác thực thành công",
-      "photoUnclear": "Ảnh không rõ",
-      "facePhotoCount": "3 ảnh khuôn mặt đã chụp",
-      "connectionVerificationError": "Không thể kết nối máy chủ để đối chiếu. Vui lòng kiểm tra mạng và chụp lại.",
-      "verificationCompleteError": "Không thể hoàn tất xác minh lúc này. Vui lòng thử lại.",
-      "consentSubtitle": "Xác nhận để hoàn tất xác minh tự động.",
-      "consentTitle": "Đồng ý xác minh",
-      "consentDescription": "Thông tin của bạn được sử dụng để xác minh danh tính tự động, phòng chống gian lận và đáp ứng yêu cầu tuân thủ của nền tảng.",
-      "consentIdentity": "Tôi đồng ý thực hiện xác minh danh tính.",
-      "consentProcessing": "Tôi đồng ý để P2P Lending xử lý dữ liệu cá nhân cho mục đích xác minh.",
-      "consentTruthful": "Tôi xác nhận thông tin đã cung cấp là trung thực và chính xác.",
-      "backToMain": "Quay lại màn hình chính",
-      "finishVerification": "Hoàn tất xác thực",
-      "verificationComplete": "Xác minh hoàn tất",
-      "verificationSuccessTitle": "Xác minh danh tính thành công",
-      "investBorrowAvailable": "Bạn đã có thể sử dụng các tính năng dành cho người vay và nhà đầu tư.",
-      "approvedAt": "Được duyệt lúc:",
-      "verificationRejectedTitle": "Xác minh danh tính chưa thành công",
-      "verificationRejectedDefault": "Hồ sơ cần được bổ sung thông tin.",
-      "retryVerification": "Thử xác minh lại",
-      "verificationExpiredTitle": "Cần xác minh lại",
-      "verificationExpiredMessage": "Thông tin xác minh trước đó đã hết hiệu lực.",
-      "startAgain": "Bắt đầu xác minh lại"
-      ,"invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác"
-      ,"inactiveUser": "Tài khoản hiện đang bị khóa"
-      ,"serverConnection": "Không thể kết nối máy chủ"
-      ,"requestTimeout": "Kết nối quá thời gian, thử lại sau"
-      ,"loginFailed": "Đăng nhập thất bại, vui lòng thử lại"
-      ,"biometricLoginFailed": "Không thể đăng nhập bằng sinh trắc học."
-      ,"welcomeBack": "Chào mừng bạn trở lại!"
-      ,"phoneNumber": "Số điện thoại"
-      ,"password": "Mật khẩu"
-      ,"passwordPlaceholder": "Nhập mật khẩu"
-      ,"rememberLogin": "Ghi nhớ đăng nhập"
-      ,"forgotPassword": "Quên mật khẩu?"
-      ,"login": "Đăng nhập"
-      ,"or": "Hoặc"
-      ,"noAccount": "Bạn chưa có tài khoản? "
-      ,"registerNow": "Đăng ký ngay"
-      ,"designedBy": "Được thiết kế và phát triển bởi"
-      ,"showPassword": "Hiện mật khẩu"
-      ,"hidePassword": "Ẩn mật khẩu"
-      ,"biometricLogin": "Đăng nhập bằng vân tay"
-      ,"sessionExpiredMessage": "Thông tin xác thực không còn hiệu lực hoặc đã kết thúc. Vui lòng quay lại để bắt đầu lại."
-      ,"back": "Quay lại"
-      ,"newOtpSent": "Mã xác thực mới đã được gửi."
-      ,"phoneNotRegistered": "Số điện thoại này chưa có tài khoản. Vui lòng đăng ký trước."
-      ,"registrationCompleting": "Đang hoàn tất đăng ký tài khoản của bạn..."
-      ,"loginCompleting": "Đang đăng nhập vào hệ thống..."
-      ,"phoneVerification": "Xác thực số điện thoại"
-      ,"stepTwoOfTwo": "Bước 2/2"
-      ,"otpSentSms": "Mã xác thực gồm 6 chữ số đã được gửi qua SMS đến số điện thoại"
-      ,"otpValidity": "Hiệu lực mã xác thực"
-      ,"resendPrompt": "Chưa nhận được mã? "
-      ,"resendOtp": "Gửi lại mã OTP"
-      ,"editPhone": "Quay lại sửa"
-      ,"requestFailed": "Không thể xử lý yêu cầu. Vui lòng thử lại."
-      ,"unregisteredPhone": "Số điện thoại chưa đăng ký tài khoản."
-      ,"invalidOtp": "Mã OTP không chính xác."
-      ,"invalidInfo": "Thông tin chưa hợp lệ."
-      ,"recoveryAccount": "Khôi phục tài khoản"
-      ,"stepOneOfTwo": "Bước 1/2"
-      ,"recoveryDescription": "Nhập số điện thoại đã đăng ký và xác thực mã OTP để tiếp tục đổi mật khẩu mới.",
+      "needsVerificationAgain": "Yêu cầu xác minh lại",
+      "gender": "Giới tính",
+      "nationality": "Quốc tịch",
+      "vietnam": "Việt Nam",
+      "citizenIdShort": "Số CCCD",
+      "invalidCredentials": "Tài khoản hoặc mật khẩu không chính xác",
+      "inactiveUser": "Tài khoản hiện đang bị khóa",
+      "serverConnection": "Không thể kết nối máy chủ",
+      "requestTimeout": "Kết nối quá thời gian, thử lại sau",
+      "loginFailed": "Đăng nhập thất bại, vui lòng thử lại",
+      "biometricLoginFailed": "Không thể đăng nhập bằng sinh trắc học.",
+      "welcomeBack": "Chào mừng bạn trở lại!",
+      "phoneNumber": "Số điện thoại",
+      "password": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu",
+      "rememberLogin": "Ghi nhớ đăng nhập",
+      "forgotPassword": "Quên mật khẩu?",
+      "login": "Đăng nhập",
+      "or": "Hoặc",
+      "noAccount": "Bạn chưa có tài khoản? ",
+      "registerNow": "Đăng ký ngay",
+      "designedBy": "Được thiết kế và phát triển bởi",
+      "showPassword": "Hiện mật khẩu",
+      "hidePassword": "Ẩn mật khẩu",
+      "biometricLogin": "Đăng nhập bằng vân tay",
+      "sessionExpiredMessage": "Thông tin xác thực không còn hiệu lực hoặc đã kết thúc. Vui lòng quay lại để bắt đầu lại.",
+      "back": "Quay lại",
+      "newOtpSent": "Mã xác thực mới đã được gửi.",
+      "phoneNotRegistered": "Số điện thoại này chưa có tài khoản. Vui lòng đăng ký trước.",
+      "registrationCompleting": "Đang hoàn tất đăng ký tài khoản của bạn...",
+      "loginCompleting": "Đang đăng nhập vào hệ thống...",
+      "phoneVerification": "Xác thực số điện thoại",
+      "stepTwoOfTwo": "Bước 2/2",
+      "otpSentSms": "Mã xác thực gồm 6 chữ số đã được gửi qua SMS đến số điện thoại",
+      "otpValidity": "Hiệu lực mã xác thực",
+      "resendPrompt": "Chưa nhận được mã? ",
+      "resendOtp": "Gửi lại mã OTP",
+      "editPhone": "Quay lại sửa",
+      "requestFailed": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+      "unregisteredPhone": "Số điện thoại chưa đăng ký tài khoản.",
+      "invalidOtp": "Mã OTP không chính xác.",
+      "invalidInfo": "Thông tin chưa hợp lệ.",
+      "recoveryAccount": "Khôi phục tài khoản",
+      "stepOneOfTwo": "Bước 1/2",
+      "recoveryDescription": "Nhập số điện thoại đã đăng ký và xác thực mã OTP để tiếp tục đổi mật khẩu mới.",
       "registeredPhone": "Số điện thoại đăng ký",
       "sentCountdown": "Đã gửi ({{seconds}}s)",
       "otpSend": "Gửi mã OTP",
@@ -916,11 +917,6 @@
       "confirmNewPassword": "Xác nhận mật khẩu mới",
       "confirmPasswordPlaceholder": "Nhập lại mật khẩu mới",
       "confirmPasswordChange": "Xác nhận đổi mật khẩu"
-      ,"verificationFailed": "Không thể đối chiếu"
-      ,"noResult": "Chưa có kết quả"
-      ,"needsVerificationAgain": "Yêu cầu xác minh lại"
-      ,"issueDate": "Ngày cấp"
-      ,"issuePlace": "Nơi cấp"
     },
     "investor": {
       "amountTitle": "Số tiền đầu tư",
@@ -942,6 +938,7 @@
       "borrower": "Người vay: ",
       "fundingProgress": "Tiến độ gọi vốn",
       "enterAmount": "NHẬP SỐ TIỀN ĐẦU TƯ",
+      "viewCreditScore": "Xem điểm tín dụng",
       "walletBalance": "Số dư ví: ",
       "investmentRule": "Số tiền đầu tư phải là bội số của {{amount}} đ",
       "minimumInvestmentError": "Số tiền đầu tư tối thiểu là {{amount}} VND",
@@ -1124,14 +1121,14 @@
       "investmentFailed": "Không thể hoàn tất giao dịch đầu tư. Vui lòng thử lại.",
       "termsAgreement": "Tôi đã đọc và đồng ý với",
       "and": "&",
-      "otpAutoGenerated": "M\u00e3 Smart OTP \u0111\u00e3 \u0111\u01b0\u1ee3c t\u1ea1o an to\u00e0n tr\u00ean thi\u1ebft b\u1ecb n\u00e0y",
-      "otpConfirmInstruction": "Ki\u1ec3m tra m\u00e3 6 ch\u1eef s\u1ed1, sau \u0111\u00f3 x\u00e1c nh\u1eadn \u0111\u1ea7u t\u01b0",
-      "pinVerifying": "\u0110ang x\u00e1c th\u1ef1c PIN v\u00e0 chu\u1ea9n b\u1ecb Smart OTP...",
-      "smartOtpNotActive": "Smart OTP ch\u01b0a \u0111\u01b0\u1ee3c k\u00edch ho\u1ea1t. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i trong C\u00e0i \u0111\u1eb7t b\u1ea3o m\u1eadt.",
-      "smartOtpCredentialMissing": "Kh\u00f4ng t\u00ecm th\u1ea5y credential Smart OTP tr\u00ean thi\u1ebft b\u1ecb. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i Smart OTP.",
-      "smartOtpGenerationFailed": "Kh\u00f4ng th\u1ec3 t\u1ea1o m\u00e3 Smart OTP tr\u00ean thi\u1ebft b\u1ecb. Vui l\u00f2ng k\u00edch ho\u1ea1t l\u1ea1i Smart OTP.",
-      "smartOtpUnavailableTitle": "Smart OTP ch\u01b0a s\u1eb5n s\u00e0ng",
-      "smartOtpReactivate": "K\u00edch ho\u1ea1t l\u1ea1i",
+      "otpAutoGenerated": "Mã Smart OTP đã được tạo an toàn trên thiết bị này",
+      "otpConfirmInstruction": "Kiểm tra mã 6 chữ số, sau đó xác nhận đầu tư",
+      "pinVerifying": "Đang xác thực PIN và chuẩn bị Smart OTP...",
+      "smartOtpNotActive": "Smart OTP chưa được kích hoạt. Vui lòng kích hoạt lại trong Cài đặt bảo mật.",
+      "smartOtpCredentialMissing": "Không tìm thấy credential Smart OTP trên thiết bị. Vui lòng kích hoạt lại Smart OTP.",
+      "smartOtpGenerationFailed": "Không thể tạo mã Smart OTP trên thiết bị. Vui lòng kích hoạt lại Smart OTP.",
+      "smartOtpUnavailableTitle": "Smart OTP chưa sẵn sàng",
+      "smartOtpReactivate": "Kích hoạt lại",
       "signatureTitle": "Ký xác nhận tham gia",
       "signatureSubtitle": "Vui lòng ký tay trước khi nhập PIN và Smart OTP.",
       "signaturePlaceholder": "Ký tay vào vùng này",

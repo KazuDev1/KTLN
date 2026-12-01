@@ -1,6 +1,7 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   ActivityIndicator,
@@ -19,15 +20,16 @@ import {
   Lock,
   Phone,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
+import { useToast } from '@/components/ui/toast';
 import { RegistrationRoleModal } from '@/features/auth/components/registration-role-modal';
 import { useLogin } from '@/features/auth/hooks/use-login';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useRegistrationStore } from '@/features/auth/stores/registration.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -61,6 +63,7 @@ function getLoginError(error: unknown, t: Translate) {
 
 export function LoginForm() {
   const router = useRouter();
+  const toast = useToast();
   const { theme, isDark } = useAppTheme();
   const { t } = useI18n();
   const login = useLogin();
@@ -69,6 +72,7 @@ export function LoginForm() {
   const passwordRef = useRef<TextInput>(null);
 
   const [rememberMe, setRememberMe] = useState(true);
+  const [loginPressed, setLoginPressed] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [focusedField, setFocusedField] = useState<'phoneNumber' | 'password' | null>(null);
 
@@ -93,6 +97,24 @@ export function LoginForm() {
     });
     return () => { active = false; };
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const prefill = useRegistrationStore.getState().postRegistrationPrefill;
+      if (!prefill) return;
+      const formattedPhone = formatPhoneInputDisplay(prefill.phoneNumber);
+      form.reset(
+        {
+          phoneNumber: formattedPhone,
+          password: prefill.password,
+        },
+        { keepErrors: false },
+      );
+      void form.trigger();
+      toast.showSuccess({ message: t('ui.auth.registerSuccess') });
+      useRegistrationStore.getState().clearPostRegistrationPrefill();
+    }, [form, t, toast]),
+  );
 
   async function handleConfirmBiometricEnroll() {
     setBiometricEnrolling(true);
@@ -147,12 +169,6 @@ export function LoginForm() {
   return (
     <View style={styles.container}>
       <View style={styles.formContent}>
-        <View style={styles.header}>
-          <AppText style={[styles.title, { color: theme.foreground }]}>{t('ui.auth.login')}</AppText>
-          <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-            {t('ui.auth.welcomeBack')}
-          </AppText>
-        </View>
 
         {form.formState.errors.root?.message ? (
           <View
@@ -173,7 +189,7 @@ export function LoginForm() {
             name="phoneNumber"
             render={({ field, fieldState }) => (
               <View style={styles.fieldGroup}>
-                <AppText style={[styles.label, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                <AppText style={[styles.label, { color: theme.foreground }]}>
                   {t('ui.auth.phoneNumber')} <AppText style={styles.asterisk}>*</AppText>
                 </AppText>
                 <Pressable
@@ -181,20 +197,18 @@ export function LoginForm() {
                   style={[
                     styles.inputWrapper,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      backgroundColor: theme.input,
                       borderColor:
                         focusedField === 'phoneNumber'
-                          ? theme.primary
-                          : isDark
-                          ? '#334155'
-                          : '#E2E8F0',
+                          ? theme.focusRing
+                          : theme.border,
                       borderWidth: focusedField === 'phoneNumber' ? 1.5 : 1,
                     },
                     !!fieldState.error && styles.inputWrapperError,
                   ]}
                 >
                   <Phone
-                    color={focusedField === 'phoneNumber' ? theme.primary : isDark ? '#94A3B8' : '#64748B'}
+                    color={focusedField === 'phoneNumber' ? theme.primary : theme.mutedForeground}
                     size={18}
                     strokeWidth={1.8}
                   />
@@ -212,7 +226,7 @@ export function LoginForm() {
                     onFocus={() => setFocusedField('phoneNumber')}
                     onSubmitEditing={() => passwordRef.current?.focus()}
                     placeholder="0900 000 000"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                    placeholderTextColor={theme.placeholder}
                     returnKeyType="next"
                     style={[styles.textInput, { color: theme.foreground }]}
                     value={formatPhoneInputDisplay(field.value || '')}
@@ -233,7 +247,7 @@ export function LoginForm() {
             name="password"
             render={({ field, fieldState }) => (
               <View style={styles.fieldGroup}>
-                <AppText style={[styles.label, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                <AppText style={[styles.label, { color: theme.foreground }]}>
                   {t('ui.auth.password')} <AppText style={styles.asterisk}>*</AppText>
                 </AppText>
                 <Pressable
@@ -241,20 +255,18 @@ export function LoginForm() {
                   style={[
                     styles.inputWrapper,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      backgroundColor: theme.input,
                       borderColor:
                         focusedField === 'password'
-                          ? theme.primary
-                          : isDark
-                          ? '#334155'
-                          : '#E2E8F0',
+                          ? theme.focusRing
+                          : theme.border,
                       borderWidth: focusedField === 'password' ? 1.5 : 1,
                     },
                     !!fieldState.error && styles.inputWrapperError,
                   ]}
                 >
                   <Lock
-                    color={focusedField === 'password' ? theme.primary : isDark ? '#94A3B8' : '#64748B'}
+                    color={focusedField === 'password' ? theme.primary : theme.mutedForeground}
                     size={18}
                     strokeWidth={1.8}
                   />
@@ -271,7 +283,7 @@ export function LoginForm() {
                     onFocus={() => setFocusedField('password')}
                     onSubmitEditing={form.handleSubmit(submit)}
                     placeholder={t('ui.auth.passwordPlaceholder')}
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                    placeholderTextColor={theme.placeholder}
                     returnKeyType="done"
                     secureTextEntry={!passwordVisible}
                     style={[styles.textInput, { color: theme.foreground }]}
@@ -285,9 +297,9 @@ export function LoginForm() {
                     style={styles.eyeButton}
                   >
                     {passwordVisible ? (
-                      <EyeOff color={isDark ? '#94A3B8' : '#64748B'} size={18} strokeWidth={1.8} />
+                      <EyeOff color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                     ) : (
-                      <Eye color={isDark ? '#94A3B8' : '#64748B'} size={18} strokeWidth={1.8} />
+                      <Eye color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                     )}
                   </Pressable>
                 </Pressable>
@@ -311,14 +323,14 @@ export function LoginForm() {
               style={[
                 styles.checkbox,
                 {
-                  backgroundColor: rememberMe ? theme.primary : isDark ? '#1E293B' : '#FFFFFF',
-                  borderColor: rememberMe ? theme.primary : isDark ? '#475569' : '#CBD5E1',
+                  backgroundColor: rememberMe ? theme.primary : theme.surface,
+                  borderColor: rememberMe ? theme.primary : theme.border,
                 },
               ]}
             >
-              {rememberMe ? <Check color={isDark ? '#0F172A' : '#FFFFFF'} size={12} strokeWidth={3} /> : null}
+              {rememberMe ? <Check color={theme.primaryForeground} size={12} strokeWidth={3} /> : null}
             </View>
-            <AppText style={[styles.checkboxLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+            <AppText style={[styles.checkboxLabel, { color: theme.mutedForeground }]}>
               {t('ui.auth.rememberLogin')}
             </AppText>
           </Pressable>
@@ -329,7 +341,7 @@ export function LoginForm() {
             onPress={() => router.push('/forgot-password')}
             style={styles.linkButton}
           >
-            <AppText style={[styles.forgotPasswordText, { color: isDark ? '#FBBF24' : theme.primaryDark }]}>
+            <AppText style={[styles.forgotPasswordText, { color: theme.primary }]}>
               {t('ui.auth.forgotPassword')}
             </AppText>
           </Pressable>
@@ -339,61 +351,46 @@ export function LoginForm() {
           accessibilityRole="button"
           disabled={!form.formState.isValid || isSubmitting}
           onPress={form.handleSubmit(submit)}
+          onPressIn={() => setLoginPressed(true)}
+          onPressOut={() => setLoginPressed(false)}
           scaleTo={0.98}
           style={styles.buttonWrapper}
         >
-          <LinearGradient
-            colors={
-              !form.formState.isValid
-                ? isDark
-                  ? ['#1E293B', '#1E293B']
-                  : ['#E2E8F0', '#CBD5E1']
-                : isSubmitting
-                ? [`${theme.primary}B3`, `${theme.primaryDark}B3`]
-                : ['#FCD34D', '#F59E0B', '#D97706']
-            }
-            end={{ x: 1, y: 0 }}
-            start={{ x: 0, y: 0 }}
+          <View
             style={[
               styles.primaryButton,
-              form.formState.isValid && {
-                shadowColor: '#D97706',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: isDark ? 0.45 : 0.25,
-                shadowRadius: 10,
-                elevation: 4,
+              {
+                backgroundColor: form.formState.isValid
+                  ? loginPressed
+                    ? theme.primaryPressed
+                    : theme.primaryButton
+                  : theme.disabled,
               },
             ]}
           >
             {isSubmitting ? (
-              <ActivityIndicator color={isDark ? '#0F172A' : '#FFFFFF'} size="small" />
+              <ActivityIndicator color={form.formState.isValid ? theme.primaryForeground : theme.disabledForeground} size="small" />
             ) : (
               <AppText
                 style={[
                   styles.primaryButtonText,
-                  {
-                    color: !form.formState.isValid
-                      ? isDark
-                        ? '#64748B'
-                        : '#94A3B8'
-                      : '#0F172A',
-                  },
+                  { color: form.formState.isValid ? theme.primaryForeground : theme.disabledForeground },
                 ]}
               >
                 {t('ui.auth.login')}
               </AppText>
             )}
-          </LinearGradient>
+          </View>
         </AnimatedPressable>
 
         {biometricAvailable ? (
           <>
             <View style={styles.dividerRow}>
-              <View style={[styles.dividerLine, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0' }]} />
-              <AppText style={[styles.dividerText, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+              <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
+              <AppText style={[styles.dividerText, { color: theme.mutedForeground }]}>
                 {t('ui.auth.or')}
               </AppText>
-              <View style={[styles.dividerLine, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0' }]} />
+              <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
             </View>
 
             <AnimatedPressable
@@ -407,8 +404,8 @@ export function LoginForm() {
                 style={[
                   styles.biometricButton,
                   {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#F8FAFC',
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
+                    backgroundColor: theme.input,
+                    borderColor: theme.border,
                   },
                 ]}
               >
@@ -416,7 +413,7 @@ export function LoginForm() {
                 <AppText
                   style={[
                     styles.biometricButtonText,
-                    { color: isDark ? '#F1F5F9' : '#1E293B' },
+                    { color: theme.foreground },
                   ]}
                 >
                   {t('ui.auth.biometricLogin')}
@@ -428,13 +425,13 @@ export function LoginForm() {
 
         <View style={styles.registerRow}>
           <AppText style={styles.registerText}>
-            <AppText style={[styles.registerPrompt, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <AppText style={[styles.registerPrompt, { color: theme.mutedForeground }]}>
               {t('ui.auth.noAccount')}
             </AppText>
             <AppText
               accessibilityRole="link"
               onPress={() => setRegistrationRoleModalVisible(true)}
-              style={[styles.registerLink, { color: isDark ? '#FBBF24' : theme.primaryDark }]}
+              style={[styles.registerLink, { color: theme.primary }]}
             >
               {t('ui.auth.registerNow')}
             </AppText>
@@ -443,13 +440,13 @@ export function LoginForm() {
       </View>
 
       <View style={styles.appFooter}>
-        <AppText style={[styles.versionText, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+        <AppText style={[styles.versionText, { color: theme.mutedForeground }]}>
           {t('ui.common.version')}
         </AppText>
-        <AppText style={[styles.creditsText, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+        <AppText style={[styles.creditsText, { color: theme.mutedForeground }]}>
           {t('ui.auth.designedBy')}{' '}
-          <Text style={[styles.creditsBrand, { color: isDark ? '#FBBF24' : theme.primaryDark }]}>
-            Fusion Dream
+          <Text style={[styles.creditsBrand, { color: theme.primary }]}>
+            Pera
           </Text>
         </AppText>
       </View>
@@ -462,6 +459,7 @@ export function LoginForm() {
       />
 
       <RegistrationRoleModal
+        showBusinessRoles={false}
         onClose={() => setRegistrationRoleModalVisible(false)}
         onSelectRole={(selectedRole, customerType) => {
           setRegistrationRoleModalVisible(false);
@@ -482,22 +480,22 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   header: {
-    marginBottom: 16,
+    marginBottom: 12,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 22,
+    fontWeight: '600',
+    letterSpacing: -0.2,
     lineHeight: 28,
   },
   subtitle: {
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 4,
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FECACA',
+    backgroundColor: modernBankingColors.errorBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: 1,
     marginBottom: 12,
@@ -505,66 +503,66 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   errorBannerText: {
-    color: '#B91C1C',
-    fontSize: 12.5,
+    color: modernBankingColors.error,
+    fontSize: 13,
     fontWeight: '500',
   },
   fields: {
-    gap: 12,
+    gap: 8,
   },
   fieldGroup: {
-    gap: 5,
+    gap: 4,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
   },
   asterisk: {
-    color: '#EF4444',
+    color: modernBankingColors.error,
   },
   inputWrapper: {
     alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
-    height: 48,
-    paddingHorizontal: 14,
+    minHeight: 50,
+    paddingHorizontal: 12,
   },
   inputWrapperError: {
-    borderColor: '#EF4444',
+    borderColor: modernBankingColors.error,
   },
   textInput: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '400',
     height: '100%',
     paddingHorizontal: 10,
     paddingVertical: 0,
   },
   eyeButton: {
     alignItems: 'center',
-    height: 38,
+    height: 44,
     justifyContent: 'center',
     marginRight: -4,
-    width: 38,
+    width: 40,
   },
   fieldError: {
-    color: '#EF4444',
-    fontSize: 11.5,
+    color: modernBankingColors.error,
+    fontSize: 12,
     marginTop: 1,
   },
   optionsRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    marginTop: 10,
+    marginBottom: 12,
+    marginTop: 8,
   },
   checkboxRow: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 8,
-    minHeight: 28,
+    minHeight: 44,
   },
   checkbox: {
     alignItems: 'center',
@@ -575,15 +573,15 @@ const styles = StyleSheet.create({
     width: 19,
   },
   checkboxLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
   },
   linkButton: {
     justifyContent: 'center',
-    minHeight: 28,
+    minHeight: 40,
   },
   forgotPasswordText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   buttonWrapper: {
@@ -592,21 +590,21 @@ const styles = StyleSheet.create({
   primaryButton: {
     alignItems: 'center',
     borderRadius: 12,
-    height: 50,
+    minHeight: 52,
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 12,
     width: '100%',
   },
   primaryButtonText: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   dividerRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
-    marginVertical: 14,
+    gap: 8,
+    marginVertical: 12,
   },
   dividerLine: {
     flex: 1,
@@ -634,25 +632,25 @@ const styles = StyleSheet.create({
   registerRow: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    marginTop: 12,
     width: '100%',
   },
   registerText: {
     textAlign: 'center',
   },
   registerPrompt: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
   },
   registerLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
   },
   appFooter: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 32,
+    marginTop: 24,
     paddingBottom: 4,
     width: '100%',
   },

@@ -94,13 +94,6 @@ describe('Admin acceptance safety', () => {
         '/api/v1/staff/workspace/support/1',
       ),
     ).toBe(true);
-    expect(
-      acceptanceRequestAllowed(
-        'test-metadata',
-        'POST',
-        '/api/v1/staff/workspace/documents/1/publish',
-      ),
-    ).toBe(false);
     expect(acceptanceRequestAllowed('off', 'POST', '/api/v1/payments')).toBe(
       true,
     );

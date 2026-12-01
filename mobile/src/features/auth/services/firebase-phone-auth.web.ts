@@ -2,10 +2,6 @@ import type { PhoneVerificationConfirmation } from '@/features/auth/services/fir
 import { AuthError } from '@/features/auth/types/auth.types';
 
 function unsupported(): never {
-  console.warn('[firebase.phone-auth]', {
-    code: 'FIREBASE_WEB_UNSUPPORTED',
-    platform: 'web',
-  });
   throw new AuthError('FIREBASE_WEB_UNSUPPORTED');
 }
 

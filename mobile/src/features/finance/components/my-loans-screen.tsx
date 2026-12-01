@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   FlatList,
@@ -16,14 +17,12 @@ import {
   AlertCircle,
   Check,
   CheckCircle,
-  ChevronRight,
   Clock,
   Plus,
   ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   X,
-  Zap,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,6 +70,7 @@ export function getVietnameseStatus(status: string) {
     case 'DISBURSEMENT_FAILED': return 'Giải ngân thất bại';
     case 'RECONCILIATION_REQUIRED': return 'Cần đối soát giải ngân';
     case 'ACTIVE': return 'Đang trả nợ';
+    case 'RESCHEDULED': return 'Đã cơ cấu';
     case 'OVERDUE': return 'Quá hạn';
     case 'DELINQUENT': return 'Chậm trả';
     case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
@@ -98,6 +98,7 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
     case 'DISBURSEMENT_FAILED': return t('ui.loan.statuses.DISBURSEMENT_FAILED');
     case 'RECONCILIATION_REQUIRED': return t('ui.loan.statuses.RECONCILIATION_REQUIRED');
     case 'ACTIVE': return t('ui.loan.statuses.ACTIVE');
+    case 'RESCHEDULED': return 'Đã cơ cấu';
     case 'OVERDUE': return t('ui.loan.statuses.OVERDUE');
     case 'DELINQUENT': return t('ui.loan.statuses.DELINQUENT');
     case 'SERIOUS_DELINQUENT': return t('ui.loan.statuses.SERIOUS_DELINQUENT');
@@ -112,35 +113,36 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
 function getStatusBadge(status: string) {
   switch (status) {
     case 'ACTIVE':
+    case 'RESCHEDULED':
     case 'FUNDED':
     case 'APPROVED':
       return {
-        bg: '#10B98118',
-        border: '#10B98135',
-        color: '#10B981',
+        bg: modernBankingColors.successBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.success,
         icon: CheckCircle,
       };
     case 'FUNDING':
       return {
-        bg: '#0284C718',
-        border: '#0284C735',
-        color: '#0284C7',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
+        color: modernBankingColors.primary,
         icon: Activity,
       };
     case 'FINALIZING_AGREEMENT':
     case 'DISBURSING':
       return {
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.warning,
         icon: Clock,
       };
     case 'DISBURSEMENT_FAILED':
     case 'RECONCILIATION_REQUIRED':
       return {
-        bg: '#EF444418',
-        border: '#EF444435',
-        color: '#EF4444',
+        bg: modernBankingColors.errorBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.error,
         icon: AlertCircle,
       };
     case 'OVERDUE':
@@ -151,9 +153,9 @@ function getStatusBadge(status: string) {
     case 'REJECTED':
     case 'CANCELLED':
       return {
-        bg: '#EF444418',
-        border: '#EF444435',
-        color: '#EF4444',
+        bg: modernBankingColors.errorBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.error,
         icon: AlertCircle,
       };
     case 'DRAFT':
@@ -161,9 +163,9 @@ function getStatusBadge(status: string) {
     case 'SUBMITTED':
     case 'CREDIT_ASSESSMENT':
       return {
-        bg: '#F59E0B18',
-        border: '#F59E0B35',
-        color: '#F59E0B',
+        bg: modernBankingColors.warningBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.warning,
         icon: Clock,
       };
     case 'REPAID':
@@ -171,14 +173,14 @@ function getStatusBadge(status: string) {
       return {
         bg: '#6B728018',
         border: '#6B728035',
-        color: '#6B7280',
+        color: modernBankingColors.textSecondary,
         icon: CheckCircle,
       };
     default:
       return {
-        bg: '#8B5CF618',
-        border: '#8B5CF635',
-        color: '#8B5CF6',
+        bg: modernBankingColors.primaryLight,
+        border: modernBankingColors.border,
+        color: modernBankingColors.primary,
         icon: Clock,
       };
   }
@@ -189,6 +191,7 @@ type SortOption = 'NEWEST' | 'AMOUNT_DESC' | 'AMOUNT_ASC' | 'RATE_DESC';
 
 const STATUS_PRIORITY: Record<string, number> = {
   ACTIVE: 10,
+  RESCHEDULED: 11,
   FUNDING: 20,
   FUNDED: 30,
   FINALIZING_AGREEMENT: 35,
@@ -218,7 +221,7 @@ function isLoanInvested(loan: ApiLoan): boolean {
 }
 
 function getDisplayLoanStatus(loan: ApiLoan): string {
-  if (['ACTIVE', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
+  if (['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
     return loan.repaymentStatus;
   }
   if (loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED') {
@@ -434,7 +437,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           </View>
 
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
-            <StatusIcon color={statusBadge.color} size={10} />
+            <StatusIcon color={statusBadge.color} size={12} />
             <AppText style={[styles.statusText, { color: statusBadge.color }]}>
               {getLocalizedLoanStatus(displayStatus, t)}
             </AppText>
@@ -466,7 +469,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               <AppText numberOfLines={1} style={[styles.tableLabel, { color: theme.mutedForeground }]}>
                 {t('ui.loan.interestRate')}
               </AppText>
-              <AppText numberOfLines={1} style={[styles.tableValue, { color: '#10B981' }]}>
+              <AppText numberOfLines={1} style={[styles.tableValue, { color: modernBankingColors.success }]}>
                 {monthlyRate}%<AppText style={[styles.tableUnit, { color: theme.mutedForeground }]}>{t('ui.loan.perMonth')}</AppText>
               </AppText>
             </View>
@@ -491,8 +494,18 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                 {t('ui.loan.aiScoreLabel')}
               </AppText>
               <AppText numberOfLines={1} style={[styles.tableValue, { color: tone }]}>
-                {score !== null ? `${score} điểm` : t('ui.loan.noAiData')}
+                {score !== null
+                  ? defaultProbability !== null
+                    ? `${score} / ${(defaultProbability * 100).toFixed(1)}%`
+                    : `${score} điểm`
+                  : t('ui.loan.noAiData')}
               </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <ShieldCheck color={tone} size={11.5} strokeWidth={2.2} />
+                <AppText numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '600', color: tone }}>
+                  {riskLabel}
+                </AppText>
+              </View>
             </View>
           </View>
         </View>
@@ -515,12 +528,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             ]}
           >
             <View style={styles.fundingHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Zap color={theme.primary} fill={theme.primary} size={10} />
-                <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
-                  {t('ui.loan.fundingProgress')}
-                </AppText>
-              </View>
+              <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
+                {t('ui.loan.fundingProgress')}
+              </AppText>
               <AppText style={[styles.fundingPercentText, { color: theme.primary }]}>
                 {progressPercent}%
               </AppText>
@@ -542,32 +552,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             </View>
           </View>
         ) : null}
-
-        {/* Footer: Đánh giá rủi ro AI + Nút Chi tiết */}
-        <View style={[styles.cardFooter, { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : `${theme.border}70` }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <ShieldCheck color={tone} size={11} strokeWidth={2.2} />
-            <AppText style={{ fontSize: 9.5, fontWeight: '600', color: tone }}>
-              {riskLabel}
-              {defaultProbability !== null ? ` · ${(defaultProbability * 100).toFixed(1)}% rủi ro` : ''}
-            </AppText>
-          </View>
-
-          <View
-            style={[
-              styles.detailButton,
-              {
-                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.22)' : `${theme.primary}18`,
-                borderColor: isDark ? '#F59E0B' : `${theme.primary}50`,
-              },
-            ]}
-          >
-            <AppText numberOfLines={1} style={[styles.detailButtonText, { color: isDark ? '#FDE68A' : theme.primary }]}>
-              {t('ui.loan.detail')}
-            </AppText>
-            <ChevronRight color={isDark ? '#FDE68A' : theme.primary} size={11} strokeWidth={2.6} />
-          </View>
-        </View>
       </TouchableOpacity>
     );
   };
@@ -604,7 +588,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               numberOfLines={1}
               style={[
                 styles.filterChipText,
-                { color: selectedFilter === 'ALL' ? '#FFFFFF' : theme.foreground },
+                { color: selectedFilter === 'ALL' ? modernBankingColors.white : theme.foreground },
                 selectedFilter === 'ALL' && { fontWeight: '700' },
               ]}
             >
@@ -613,7 +597,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                 style={{
                   color: selectedFilter === 'ALL' ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
                   fontWeight: selectedFilter === 'ALL' ? '700' : '500',
-                  fontSize: 10.5,
+                  fontSize: 12.5,
                 }}
               >
                 ({counts.all})
@@ -644,7 +628,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                   numberOfLines={1}
                   style={[
                     styles.filterChipText,
-                    { color: isSelected ? '#FFFFFF' : theme.foreground },
+                    { color: isSelected ? modernBankingColors.white : theme.foreground },
                     isSelected && { fontWeight: '700' },
                   ]}
                 >
@@ -653,7 +637,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                     style={{
                       color: isSelected ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
                       fontWeight: isSelected ? '700' : '500',
-                      fontSize: 10.5,
+                      fontSize: 12.5,
                     }}
                   >
                     ({tab.count})
@@ -686,7 +670,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                   numberOfLines={1}
                   style={[
                     styles.filterChipText,
-                    { color: isSelected ? '#FFFFFF' : theme.foreground },
+                    { color: isSelected ? modernBankingColors.white : theme.foreground },
                     isSelected && { fontWeight: '700' },
                   ]}
                 >
@@ -695,7 +679,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                     style={{
                       color: isSelected ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
                       fontWeight: isSelected ? '700' : '500',
-                      fontSize: 10.5,
+                      fontSize: 12.5,
                     }}
                   >
                     ({tab.count})
@@ -716,7 +700,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               },
             ]}
           >
-            <SlidersHorizontal color={theme.primary} size={11} />
+            <SlidersHorizontal color={theme.primary} size={13.5} />
             <AppText style={[styles.filterChipText, { color: theme.foreground }]}>
               {getSortLabel()}
             </AppText>
@@ -727,15 +711,15 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       {loading && items.length === 0 ? (
         <View style={styles.centerContainer}>
           <IosSpokesSpinner color={theme.primary} size={32} />
-          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 12 }}>
+          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 13.5 }}>
             Đang tải khoản vay...
           </AppText>
         </View>
       ) : error && items.length === 0 ? (
         <View style={styles.centerContainer}>
           <AlertCircle color={theme.destructive} size={36} />
-          <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>Không thể tải khoản vay</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 11.5 }}>
+          <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 10 }}>Không thể tải khoản vay</AppText>
+          <AppText color="mutedForeground" style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 32, fontSize: 13 }}>
             {apiErrorMessage(error)}
           </AppText>
           <TouchableOpacity
@@ -748,8 +732,8 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       ) : displayLoans.length === 0 ? (
         <View style={styles.centerContainer}>
           <TrendingUp color={theme.mutedForeground} size={36} />
-          <AppText style={{ fontSize: 14, fontWeight: '700', marginTop: 10 }}>Chưa có khoản vay nào</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 3, textAlign: 'center', paddingHorizontal: 32, fontSize: 11.5 }}>
+          <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 10 }}>Chưa có khoản vay nào</AppText>
+          <AppText color="mutedForeground" style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 32, fontSize: 13 }}>
             {selectedFilter !== 'ALL'
               ? 'Không tìm thấy khoản vay nào phù hợp với bộ lọc hiện tại.'
               : 'Bạn chưa đăng ký khoản vay nào. Hãy tạo hồ sơ vay ngay để nhận nguồn vốn linh hoạt!'}
@@ -768,7 +752,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               onPress={() => router.push('/loans/apply')}
               style={[styles.actionButton, { backgroundColor: theme.primary, marginTop: 14, paddingHorizontal: 16, paddingVertical: 8 }]}
             >
-              <Plus color="#FFFFFF" size={13} />
+              <Plus color={modernBankingColors.white} size={13} />
               <AppText style={styles.actionButtonText}>Đăng ký vay ngay</AppText>
             </TouchableOpacity>
           )}
@@ -850,7 +834,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             ]}
           >
             <View style={styles.sheetHandleWrap}>
-              <View style={[styles.sheetHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1' }]} />
+              <View style={[styles.sheetHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : modernBankingColors.disabled }]} />
             </View>
 
             <View style={styles.modalHeaderRow}>
@@ -868,7 +852,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                 onPress={() => setSortModalVisible(false)}
                 style={[
                   styles.modalCloseBtn,
-                  { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9' },
+                  { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.surfaceSecondary },
                 ]}
               >
                 <X color={theme.foreground} size={18} />
@@ -896,10 +880,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                       {
                         backgroundColor: isSelected
                           ? (isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`)
-                          : (isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC'),
+                          : (isDark ? 'rgba(255,255,255,0.03)' : modernBankingColors.surfaceSecondary),
                         borderColor: isSelected
                           ? theme.primary
-                          : (isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0'),
+                          : (isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.border),
                       },
                     ]}
                   >
@@ -924,12 +908,12 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
                       style={[
                         styles.radioCircle,
                         {
-                          borderColor: isSelected ? theme.primary : (isDark ? '#475569' : '#CBD5E1'),
+                          borderColor: isSelected ? theme.primary : (isDark ? modernBankingColors.border : modernBankingColors.border),
                           backgroundColor: isSelected ? theme.primary : 'transparent',
                         },
                       ]}
                     >
-                      {isSelected ? <Check color="#FFFFFF" size={12} strokeWidth={3} /> : null}
+                      {isSelected ? <Check color={modernBankingColors.white} size={12} strokeWidth={3} /> : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -960,20 +944,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 5.5,
+    paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
     flexShrink: 0,
   },
   filterChipText: {
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '500',
   },
   statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 5,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: 6,
   },
   listContent: {
     paddingTop: 0,
@@ -991,36 +975,36 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderBottomWidth: 1,
   },
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   heroSubTitle: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '500',
-    marginTop: 1,
+    marginTop: 2,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3.5,
-    paddingHorizontal: 7.5,
-    paddingVertical: 2.5,
+    gap: 4,
+    paddingHorizontal: 8.5,
+    paddingVertical: 3.5,
     borderRadius: 10,
     borderWidth: 1,
   },
   statusText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -1028,7 +1012,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     overflow: 'hidden',
-    marginTop: 6,
+    marginTop: 8,
   },
   tableRow: {
     flexDirection: 'row',
@@ -1037,7 +1021,7 @@ const styles = StyleSheet.create({
   tableCell: {
     flex: 1,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 8,
     justifyContent: 'center',
   },
   cellBorderRight: {
@@ -1048,53 +1032,53 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   tableLabel: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '600',
-    letterSpacing: 0.25,
-    marginBottom: 2,
+    letterSpacing: 0.3,
+    marginBottom: 3,
     textTransform: 'uppercase',
   },
   tableAmountValue: {
-    fontSize: 14.5,
+    fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
   tableValue: {
-    fontSize: 11.5,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   tableUnit: {
-    fontSize: 9,
+    fontSize: 11.5,
     fontWeight: '500',
   },
   originalAmountText: {
-    fontSize: 9,
-    marginTop: 3,
+    fontSize: 12,
+    marginTop: 4,
     marginLeft: 2,
   },
 
   fundingSection: {
-    padding: 6,
+    padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    marginTop: 5,
+    marginTop: 8,
   },
   fundingHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 5,
   },
   fundingLabel: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '600',
   },
   fundingPercentText: {
-    fontSize: 9.5,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 3,
+    height: 4,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -1103,44 +1087,44 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   fundingSubRow: {
-    marginTop: 3,
+    marginTop: 4,
   },
   fundingSubText: {
-    fontSize: 8.5,
+    fontSize: 12,
   },
 
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 6,
-    paddingTop: 6,
+    marginTop: 8,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   detailButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
     borderRadius: 12,
     borderWidth: 1,
   },
   detailButtonText: {
-    fontSize: 10,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   actionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 10.5,
+    color: modernBankingColors.white,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
@@ -1181,11 +1165,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
   modalSubtitle: {
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 2,
   },
   modalCloseBtn: {
@@ -1208,10 +1192,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   sortOptionLabel: {
-    fontSize: 13,
+    fontSize: 14.5,
   },
   sortOptionDesc: {
-    fontSize: 11,
+    fontSize: 12.5,
     marginTop: 2,
   },
   radioCircle: {

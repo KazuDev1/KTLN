@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { User } from '@modules/users/schemas/user.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
@@ -25,6 +26,7 @@ export class CreditScoreService {
     @Optional()
     @InjectModel(SystemSetting.name)
     private readonly settings?: Model<SystemSetting>,
+    @InjectModel(User.name) private readonly users?: Model<User>,
   ) {}
   getDefaultScore() {
     return DEFAULT_P2P_CREDIT_SCORE;
@@ -51,7 +53,7 @@ export class CreditScoreService {
         ? this.loans
             .countDocuments({
               borrowerId: userId,
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
+              status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
             })
             .exec()
         : Promise.resolve(0),
@@ -60,7 +62,7 @@ export class CreditScoreService {
             .countDocuments({
               borrowerId: userId,
               repaymentStatus: 'DEFAULTED',
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
+              status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
             })
             .exec()
         : Promise.resolve(0),
@@ -98,23 +100,38 @@ export class CreditScoreService {
       maxConcurrentLoans: p.band?.maxConcurrentLoans ?? 1,
     };
   }
-  async getCreditSummary(userId: string): Promise<CreditScoreSummaryDto> {
+  async getCreditSummary(userId: string, { checkSetup = false } = {}): Promise<CreditScoreSummaryDto> {
     const p = await this.getCreditProfile(userId);
     if (!p.band) throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
     const next = p.bands.find((b) => b.minimumScore > p.score);
+    const [user, profile] = checkSetup && this.users ? await Promise.all([
+      this.users.findOne({ id: userId }).select('ekycStatus').lean().exec(),
+      this.profiles.findOne({ userId }).select('monthlyIncome homeOwnership employmentLengthYears').lean().exec(),
+    ]) : [null, null];
+    const needsEkyc = checkSetup && user?.ekycStatus !== 'APPROVED';
+    const needsFinancialProfile = checkSetup && !(
+      Number(profile?.monthlyIncome?.toString()) > 0 &&
+      profile?.homeOwnership &&
+      profile.employmentLengthYears != null &&
+      profile.employmentLengthYears >= 0
+    );
+    const ready = !needsEkyc && !needsFinancialProfile;
     return {
-      score: p.score,
+      needsEkyc,
+      needsFinancialProfile,
+      score: ready ? p.score : 0,
       minScore: Math.min(...p.bands.map((band) => band.minimumScore)),
       maxScore: Math.max(...p.bands.map((band) => band.maximumScore)),
       rating: p.band.rating,
       ratingLabel: p.band.ratingLabel,
-      maxLoanAmount: p.band.maxLoanAmount,
-      totalBorrowingLimit: p.band.totalBorrowingLimit,
+      maxLoanAmount: ready ? p.band.maxLoanAmount : 0,
+      totalBorrowingLimit: ready ? p.band.totalBorrowingLimit : 0,
       maxConcurrentLoans: p.band.maxConcurrentLoans,
       currency: 'VND',
       debtGroup: p.debtGroup,
       hasDefaultedLoan: p.hasDefaultedLoan,
       eligibleForNewLoan:
+        ready &&
         p.riskDataAvailable &&
         !p.hasDefaultedLoan &&
         p.band.maxLoanAmount > 0 &&
@@ -138,7 +155,7 @@ export class CreditScoreService {
           maxConcurrentLoans,
         }),
       ),
-      ...(next
+      ...(ready && next
         ? {
             nextBand: {
               minimumScore: next.minimumScore,

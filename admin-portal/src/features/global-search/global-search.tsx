@@ -225,10 +225,10 @@ export function GlobalSearch() {
       {/* Search Input Bar */}
       <div
         className={cn(
-          "relative flex h-11 w-full items-center rounded-full border border-border/80 bg-card/80 px-4 py-1 shadow-xs backdrop-blur-md transition-all duration-150",
-          "hover:border-primary/40 hover:bg-card",
-          "focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20",
-          open && "border-primary/60 ring-2 ring-primary/20 bg-card",
+          "relative flex h-10 w-full items-center rounded-[8px] border border-border/60 bg-card px-3.5 py-1 shadow-2xs transition-all duration-150",
+          "hover:border-primary/30 hover:bg-card",
+          "focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/15",
+          open && "border-primary/40 ring-1 ring-primary/15 bg-card",
         )}
       >
         <Search
@@ -299,7 +299,7 @@ export function GlobalSearch() {
         <div className="absolute left-0 right-0 top-full z-50 mt-2 w-full">
           <div
             aria-label={t("label")}
-            className="max-h-[min(75vh,32rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 p-2.5 text-card-foreground shadow-2xl backdrop-blur-xl scrollbar-thin"
+            className="max-h-[min(75vh,32rem)] overflow-y-auto rounded-[10px] border border-border/80 bg-card/95 p-2 text-card-foreground shadow-2xl backdrop-blur-xl scrollbar-thin"
             id="global-search-results"
             role="listbox"
           >

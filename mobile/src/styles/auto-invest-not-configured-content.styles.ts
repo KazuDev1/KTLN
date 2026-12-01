@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -18,7 +19,7 @@ export const styles = StyleSheet.create({
     zIndex: 1,
   },
   heroTitle: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 23,
     fontWeight: '800',
     letterSpacing: -0.35,
@@ -27,9 +28,9 @@ export const styles = StyleSheet.create({
   },
   heroDescription: {
     color: 'rgba(255,255,255,0.92)',
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: 19,
     maxWidth: 225,
   },
   roboImage: {
@@ -39,7 +40,7 @@ export const styles = StyleSheet.create({
     width: 91,
   },
   content: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     height: '100%',
@@ -63,9 +64,9 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyDescription: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
-    lineHeight: 17,
+    lineHeight: 19,
     maxWidth: 282,
     textAlign: 'center',
   },
@@ -79,7 +80,7 @@ export const styles = StyleSheet.create({
     width: '100%',
   },
   setupButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontWeight: '700',
     marginRight: 6,
   },
@@ -98,9 +99,9 @@ export const styles = StyleSheet.create({
     marginBottom: 8,
   },
   benefitsTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    lineHeight: 18,
+    lineHeight: 19,
     marginLeft: 7,
   },
   benefitRow: {
@@ -118,8 +119,8 @@ export const styles = StyleSheet.create({
   },
   benefitText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: 19,
   },
 });

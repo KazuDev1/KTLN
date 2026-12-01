@@ -4,6 +4,8 @@ import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { useTheme } from '@/hooks/use-theme';
+import { fontForWeight } from '@/theme/fonts';
+import { useAppTheme } from '@/theme/theme-provider';
 import { radii, spacing } from '@/theme/tokens';
 
 export type AppInputProps = TextInputProps & {
@@ -15,6 +17,11 @@ export type AppInputProps = TextInputProps & {
 
 export function AppInput({ label, error, leftAccessory, rightAccessory, style, editable = true, ...props }: AppInputProps) {
   const theme = useTheme();
+  const { activeFont } = useAppTheme();
+  const override = StyleSheet.flatten(style);
+  const font = activeFont && !override?.fontFamily
+    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight), fontWeight: 'normal' as const }
+    : undefined;
   const [isFocused, setFocused] = useState(false);
 
   return (
@@ -42,7 +49,7 @@ export function AppInput({ label, error, leftAccessory, rightAccessory, style, e
           }}
           placeholderTextColor={theme.placeholder}
           selectionColor={theme.focusRing}
-          style={[styles.input, { color: theme.inputForeground }, style]}
+          style={[styles.input, { color: theme.inputForeground }, style, font]}
           {...props}
         />
         {rightAccessory}
@@ -54,22 +61,22 @@ export function AppInput({ label, error, leftAccessory, rightAccessory, style, e
 
 const styles = StyleSheet.create({
   field: {
-    gap: spacing.xs,
+    gap: spacing.componentGap,
   },
   inputShell: {
     alignItems: 'center',
     borderRadius: radii.md,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
-    minHeight: 46,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.componentGap,
+    minHeight: 50,
+    paddingHorizontal: spacing.screenHorizontal,
   },
   input: {
     flex: 1,
-    fontSize: 13.5,
-    fontWeight: '500',
-    minHeight: 44,
+    fontSize: 14,
+    fontWeight: '400',
+    minHeight: 48,
     paddingVertical: 0,
   },
 });

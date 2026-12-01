@@ -1,27 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
-  Activity,
-  ArrowLeft,
-  Calendar,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Blocks,
   Coins,
   CreditCard,
-  Eye,
   FileText,
   Landmark,
-  Mail,
-  Phone,
-  RefreshCw,
+  Layers,
   Search,
-  Server,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   User,
   UserCheck,
   WalletCards,
@@ -33,13 +25,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyableId } from "@/components/ui/copyable-id";
 import { formatDate, formatMoney, loanStatusLabel } from "@/lib/business-format";
 import { statusLabel } from "@/lib/display-labels";
-import { RelatedWorkspace } from "@/features/workspace/workspace-panel";
 import type { BorrowerDetail } from "../types";
+import { EkycImagesInline } from "./ekyc-images-inline";
 import {
   type DetailModal,
   customerStatusBadgeClass as statusBadgeClass,
   documentTypeLabels,
-  fineractStatusLabels,
   genderLabels,
 } from "./customer-directory-shared";
 
@@ -72,24 +63,60 @@ const debtGroupLabels: Record<number, string> = {
   5: "Nhóm 5 (Khả năng mất vốn)",
 };
 
+type LoanBlockchainStatus = BorrowerDetail["recentLoans"][number]["blockchainStatus"];
+const blockchainStatusLabels: Record<LoanBlockchainStatus, string> = {
+  NOT_RECORDED: "Chưa ghi nhận",
+  PENDING: "Đang chờ ghi nhận",
+  CONFIRMED: "Đã ghi nhận",
+  FAILED: "Ghi nhận thất bại",
+  SKIPPED: "Đã bỏ qua ghi nhận",
+};
+const blockchainStatusClasses: Record<LoanBlockchainStatus, string> = {
+  NOT_RECORDED: "border-border bg-muted text-muted-foreground",
+  PENDING: "border-warning/30 bg-warning/10 text-warning",
+  CONFIRMED: "border-success/30 bg-success/10 text-success",
+  FAILED: "border-destructive/30 bg-destructive/10 text-destructive",
+  SKIPPED: "border-border bg-muted text-muted-foreground",
+};
+
 const formatFaceMatch = (score: number | null | undefined) => {
   if (score == null) return "—";
   const percent = score <= 1 ? Math.round(score * 100) : Math.round(score);
   return `${percent}%`;
 };
 
+function CompactEmpty({ message }: { message: string }) {
+  return <p className="rounded-[4px] border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">{message}</p>;
+}
+
+function DetailField({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`min-w-0 ${className ?? ""}`}>
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="mt-0.5 break-words text-base font-medium text-foreground">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
 export function BorrowerDetailView({
   borrower,
-  onRefresh,
-  isRefreshing = false,
   onOpenModal,
 }: {
   borrower: BorrowerDetail;
-  onRefresh: () => void;
-  isRefreshing?: boolean;
   onOpenModal: (modal: DetailModal) => void;
 }) {
   const [loanSearch, setLoanSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<"personal" | "ekyc" | "credit" | "activity" | "loans" | "blockchain">("personal");
   const [loanCategory, setLoanCategory] = useState<
     "all" | "funding" | "inRepayment" | "settled" | "cancelled"
   >("all");
@@ -194,181 +221,64 @@ export function BorrowerDetailView({
     };
   }, [borrower.capacity, counts.inRepayment]);
 
-  // Initials for avatar
-  const initials = borrower.user.fullName
-    ? borrower.user.fullName
-        .split(" ")
-        .map((p) => p[0])
-        .filter(Boolean)
-        .slice(-2)
-        .join("")
-        .toUpperCase()
-    : "NV";
-
   // Resolved personal info
   const dateOfBirth = borrower.user.dateOfBirth || borrower.ekyc?.dateOfBirth;
   const rawGender = borrower.user.gender || borrower.ekyc?.gender;
   const genderLabel = rawGender ? (genderLabels[rawGender] ?? rawGender) : "Chưa cập nhật";
   const permanentAddress = borrower.ekyc?.permanentAddress || "Chưa cập nhật";
   const currentAddress = borrower.ekyc?.currentAddress || borrower.ekyc?.permanentAddress || "Chưa cập nhật";
-  const nationality = borrower.ekyc?.nationality || "Việt Nam";
+  const nationalityCode = borrower.ekyc?.nationality?.trim();
+  const nationality = !nationalityCode
+    ? "Việt Nam"
+    : nationalityCode.toUpperCase() === "VIETNAMESE"
+      ? "Việt Nam"
+      : nationalityCode;
+  const ekycNationality = !nationalityCode
+    ? "—"
+    : nationalityCode.toUpperCase() === "VIETNAMESE"
+      ? "Việt Nam"
+      : nationalityCode;
+  type ActivityEntry = { title: string; detail: string; at: string };
+  const recentActivity: ActivityEntry[] = (
+    [
+    borrower.user.lastLoginAt
+      ? { title: "Đăng nhập hệ thống", detail: "Lần đăng nhập gần nhất", at: borrower.user.lastLoginAt }
+      : null,
+    borrower.ekyc?.approvedAt
+      ? { title: "Phê duyệt eKYC", detail: "Hồ sơ eKYC được phê duyệt", at: borrower.ekyc.approvedAt }
+      : null,
+    borrower.user.updatedAt
+      ? { title: "Cập nhật hồ sơ", detail: "Thời điểm cập nhật thông tin tài khoản", at: borrower.user.updatedAt }
+      : null,
+    borrower.user.createdAt
+      ? { title: "Tạo tài khoản", detail: "Tài khoản người vay được tạo", at: borrower.user.createdAt }
+      : null,
+    ] as Array<ActivityEntry | null>
+  )
+    .filter((activity): activity is ActivityEntry => activity !== null)
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .slice(0, 4);
 
   return (
     <div className="space-y-4">
-      {/* 1. Header / Navigation Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          asChild
-          className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground w-fit"
-        >
-          <Link href="/borrowers">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Quay lại danh sách người vay
-          </Link>
-        </Button>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenModal("account")}
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
-          >
-            <Eye className="h-3.5 w-3.5 text-primary" />
-            Xem hồ sơ tài khoản đầy đủ
-          </Button>
-        </div>
-      </div>
-
-      {/* Profile Summary Card */}
-      <Card className="border-border/80 shadow-xs">
-        <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            {/* Avatar circle */}
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 font-bold text-primary text-base">
-              {initials}
-            </div>
-
-            {/* Profile Info */}
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
-                  {borrower.user.fullName}
-                </h1>
-
-                {/* Account Status */}
-                <Badge
-                  variant="outline"
-                  className={statusBadgeClass(borrower.user.status, "status")}
-                >
-                  {statusLabel(borrower.user.status)}
-                </Badge>
-
-                {/* eKYC Status */}
-                <Badge
-                  variant="outline"
-                  className={statusBadgeClass(borrower.ekyc?.status, "ekyc")}
-                >
-                  {borrower.ekyc?.status === "APPROVED" ? (
-                    <ShieldCheck className="h-3 w-3 shrink-0 mr-1 text-emerald-500" />
-                  ) : (
-                    <ShieldAlert className="h-3 w-3 shrink-0 mr-1 text-amber-500" />
-                  )}
-                  {statusLabel(borrower.ekyc?.status ?? "NOT_STARTED")}
-                </Badge>
-
-                {/* Credit Rating Badge */}
-                {borrower.credit.score != null && (
-                  <Badge
-                    variant="outline"
-                    className="border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                  >
-                    Hạng {borrower.credit.rating ?? "—"}
-                    {borrower.credit.rating && creditRatingLabels[borrower.credit.rating]
-                      ? ` (${creditRatingLabels[borrower.credit.rating]})`
-                      : ""}{" "}
-                    · {borrower.credit.score} điểm
-                  </Badge>
-                )}
-              </div>
-
-              {/* Subtitle / Metadata items */}
-              <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-muted-foreground">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground/80">Mã KH:</span>
-                  <CopyableId id={borrower.user.id} label="mã người vay" prefixLength={10} suffixLength={5} />
-                </div>
-
-                {borrower.user.phoneNumber && (
-                  <div className="flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                    <span className="font-medium text-foreground select-all">
-                      {borrower.user.phoneNumber}
-                    </span>
-                  </div>
-                )}
-
-                {borrower.user.email && (
-                  <div className="flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                    <span className="font-medium text-foreground select-all">
-                      {borrower.user.email}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                  <span>Tham gia: {formatDate(borrower.user.createdAt)}</span>
-                </div>
-
-                {borrower.user.lastLoginAt && (
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                    <span>Đăng nhập cuối: {formatDate(borrower.user.lastLoginAt)}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* 2. Tổng quan tài chính (4 KPI Cards) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Card 1: Tổng tiền vay lịch sử */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Tổng vốn vay lịch sử</span>
-            <Landmark className="h-4 w-4 text-primary shrink-0" />
-          </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
-            {formatMoney(borrower.loanSummary.totalAmount)}
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
-            {borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)
+        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Landmark className="h-5 w-5 text-primary" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
+            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
+            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
           </div>
         </div>
 
         {/* Card 2: Dư nợ hiện tại */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Dư nợ hiện tại</span>
-            <Coins className="h-4 w-4 text-amber-500 shrink-0" />
-          </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Coins className="h-5 w-5 text-primary" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
+            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
             {outstandingInfo.isVerified ? (
               outstandingInfo.display
             ) : (
@@ -376,211 +286,200 @@ export function BorrowerDetailView({
                 {outstandingInfo.display}
               </span>
             )}
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>
-            {outstandingInfo.subtext}
+            </div>
+            <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>{outstandingInfo.subtext}</div>
           </div>
         </div>
 
         {/* Card 3: Khoản vay đang hoạt động */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Khoản vay đang hoạt động</span>
-            <Activity className="h-4 w-4 text-emerald-500 shrink-0" />
-          </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
-            {borrower.loanSummary.activeCount} khoản
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
-            {counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ
+        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Layers className="h-5 w-5 text-primary" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
+            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
+            <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
           </div>
         </div>
 
         {/* Card 4: Hạn mức tín dụng */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 transition-shadow hover:shadow-xs">
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Hạn mức tín dụng</span>
-            <CreditCard className="h-4 w-4 text-blue-500 shrink-0" />
-          </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><CreditCard className="h-5 w-5 text-primary" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
+            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
             {borrower.credit.creditLimit ? (
               formatMoney(borrower.credit.creditLimit)
             ) : (
               <span className="text-muted-foreground text-sm font-normal">Chưa có hạn mức</span>
             )}
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground truncate">
-            {borrower.credit.rating
-              ? `Xếp hạng ${borrower.credit.rating}${
-                  creditRatingLabels[borrower.credit.rating]
-                    ? ` (${creditRatingLabels[borrower.credit.rating]})`
-                    : ""
-                } · Tối đa/khoản`
+            </div>
+            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.credit.rating
+              ? `Xếp hạng ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating} · Tối đa/khoản`
               : "Chưa phân hạng tín dụng"}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Hiển thị ĐẦY ĐỦ thông tin khách hàng (3 Cards phân cấp logic) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Card 1: Thông tin cá nhân & Cư trú */}
+      <nav aria-label="Mục chi tiết người vay" role="tablist" className="flex gap-2 overflow-x-auto rounded-[6px] border border-border bg-card px-3">
+        <button role="tab" aria-selected={activeTab === "personal"} type="button" onClick={() => setActiveTab("personal")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "personal" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <User className="h-4 w-4" /> Thông tin cá nhân
+          {activeTab === "personal" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "ekyc"} type="button" onClick={() => setActiveTab("ekyc")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "ekyc" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <UserCheck className="h-4 w-4" /> Kết quả xác thực từ hệ thống eKYC
+          {activeTab === "ekyc" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "credit"} type="button" onClick={() => setActiveTab("credit")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "credit" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <Shield className="h-4 w-4" /> Hồ sơ tín dụng & Khả năng vay
+          {activeTab === "credit" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "activity"} type="button" onClick={() => setActiveTab("activity")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <Clock className="h-4 w-4" /> Hoạt động gần đây
+          {activeTab === "activity" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "loans"} type="button" onClick={() => setActiveTab("loans")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "loans" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <WalletCards className="h-4 w-4" /> Khoản vay
+          {activeTab === "loans" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "blockchain"} type="button" onClick={() => setActiveTab("blockchain")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "blockchain" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <Blocks className="h-4 w-4" /> Lịch sử Blockchain
+          {activeTab === "blockchain" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+      </nav>
+
+      <div className="space-y-4">
+        {activeTab === "personal" ? (
         <Card className="border-border/80 shadow-xs flex flex-col justify-between">
           <CardHeader className="p-4 pb-3 border-b border-border/60">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-semibold">
-                  Thông tin cá nhân & Liên hệ
+                <CardTitle className="text-base font-semibold">
+                  Thông tin cá nhân
                 </CardTitle>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenModal("account")}
-                className="h-7 gap-1 px-2.5 text-xs font-medium"
-              >
-                <Eye className="h-3 w-3 text-muted-foreground" />
-                Xem thêm
-              </Button>
             </div>
           </CardHeader>
-          <CardContent className="p-4 space-y-3 text-xs flex-1">
-            <dl className="grid grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Họ và tên:</dt>
-                <dd className="font-semibold text-foreground truncate" title={borrower.user.fullName}>
+          <CardContent className="p-4 space-y-3 text-sm flex-1">
+            <dl className="grid grid-cols-1 gap-x-3 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <DetailField label="Mã người dùng">
+                <CopyableId id={borrower.user.id} label="mã người dùng" prefixLength={10} suffixLength={6} maxLength={20} className="text-base" />
+              </DetailField>
+              <DetailField label="Họ và tên">
+                <span className="block truncate" title={borrower.user.fullName}>
                   {borrower.user.fullName}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Số điện thoại:</dt>
-                <dd className="font-semibold text-foreground select-all">
-                  {borrower.user.phoneNumber || "Chưa cập nhật"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Email:</dt>
-                <dd className="font-semibold text-foreground truncate select-all" title={borrower.user.email ?? ""}>
-                  {borrower.user.email || "Chưa cập nhật"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Ngày sinh:</dt>
-                <dd className="text-foreground">
-                  {dateOfBirth ? formatDate(dateOfBirth) : "Chưa cập nhật"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Giới tính:</dt>
-                <dd className="text-foreground">{genderLabel}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Quốc tịch:</dt>
-                <dd className="text-foreground">{nationality}</dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Số định danh (CCCD):</dt>
-                <dd className="text-foreground">
-                  {borrower.ekyc?.citizenIdMasked ? (
+                </span>
+              </DetailField>
+              <DetailField label="Số điện thoại">
+                <span className="select-all">{borrower.user.phoneNumber || "—"}</span>
+              </DetailField>
+              <DetailField label="Email">
+                <span className="select-all">{borrower.user.email || "—"}</span>
+              </DetailField>
+              <DetailField label="Ngày sinh">
+                {dateOfBirth ? formatDate(dateOfBirth) : "—"}
+              </DetailField>
+              <DetailField label="Giới tính">{genderLabel}</DetailField>
+              <DetailField label="Quốc tịch">{nationality}</DetailField>
+              <DetailField label="Vai trò">
+                {statusLabel(borrower.user.primaryRole)}
+              </DetailField>
+              <DetailField label="Số định danh (CCCD)">
+                {borrower.ekyc?.citizenIdMasked ? (
                     <CopyableId id={borrower.ekyc.citizenIdMasked} label="số CCCD" maxLength={20} mono={true} />
                   ) : (
-                    "Chưa cập nhật"
+                    "—"
                   )}
+              </DetailField>
+              <DetailField label="Ngày tham gia">
+                {formatDate(borrower.user.createdAt)}
+              </DetailField>
+              <DetailField label="Đăng nhập cuối">
+                {formatDate(borrower.user.lastLoginAt)}
+              </DetailField>
+              <DetailField label="Cập nhật tài khoản">
+                {formatDate(borrower.user.updatedAt)}
+              </DetailField>
+              <DetailField label="Tạo hồ sơ người vay">
+                {formatDate(borrower.profile?.createdAt)}
+              </DetailField>
+              <DetailField label="Cập nhật hồ sơ người vay">
+                {formatDate(borrower.profile?.updatedAt)}
+              </DetailField>
+              <DetailField label="Địa chỉ thường trú" className="sm:col-span-2 lg:col-span-3">
+                <span className="block truncate" title={permanentAddress}>{permanentAddress}</span>
+              </DetailField>
+              <DetailField label="Địa chỉ hiện tại" className="sm:col-span-2 lg:col-span-3">
+                <span className="block truncate" title={currentAddress}>{currentAddress}</span>
+              </DetailField>
+            </dl>
+
+          </CardContent>
+        </Card>
+        ) : null}
+
+        {activeTab === "credit" ? (
+        <Card className="border-border/80 shadow-xs flex flex-col justify-between">
+          <CardHeader className="p-4 pb-3 border-b border-border/60">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base font-semibold">
+                Hồ sơ tín dụng & Khả năng vay
+              </CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-4 space-y-3.5 text-sm flex-1">
+            <dl className="grid grid-cols-1 gap-x-3 gap-y-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Điểm tín dụng</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {borrower.credit.score ?? "—"}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Địa chỉ thường trú:</dt>
-                <dd className="text-foreground truncate" title={permanentAddress}>
-                  {permanentAddress}
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Xếp hạng</dt>
+                <dd className="mt-0.5 truncate font-semibold text-primary" title={borrower.credit.rating ?? ""}>
+                  {borrower.credit.rating ? creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating : "—"}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Địa chỉ hiện tại:</dt>
-                <dd className="text-foreground truncate" title={currentAddress}>
-                  {currentAddress}
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Nhóm nợ</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {borrower.credit.debtGroup ? `Nhóm ${borrower.credit.debtGroup}` : "Nhóm 1"}
                 </dd>
               </div>
             </dl>
 
-            <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
-              <span>Ngày tạo tài khoản:</span>
-              <span className="font-medium text-foreground">{formatDate(borrower.user.createdAt)}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Hồ sơ tín dụng & Khả năng vay */}
-        <Card className="border-border/80 shadow-xs flex flex-col justify-between">
-          <CardHeader className="p-4 pb-3 border-b border-border/60">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-semibold">
-                  Hồ sơ tín dụng & Khả năng vay
-                </CardTitle>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenModal("credit")}
-                className="h-7 gap-1 px-2.5 text-xs font-medium"
-              >
-                <Eye className="h-3 w-3 text-muted-foreground" />
-                Chi tiết
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 space-y-3.5 text-xs flex-1">
-            <div className="grid grid-cols-3 gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-2.5">
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Điểm tín dụng</span>
-                <span className="text-base font-bold text-foreground">
-                  {borrower.credit.score ?? "—"}
-                </span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Xếp hạng</span>
-                <span className="text-base font-bold text-primary truncate block" title={borrower.credit.rating ?? ""}>
-                  {borrower.credit.rating ? `Hạng ${borrower.credit.rating}` : "—"}
-                </span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Nhóm nợ</span>
-                <span className="text-base font-bold text-foreground">
-                  {borrower.credit.debtGroup ? `Nhóm ${borrower.credit.debtGroup}` : "Nhóm 1"}
-                </span>
-              </div>
-            </div>
-
-            <dl className="grid grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Hạn mức tối đa/khoản:</dt>
+            <dl className="grid grid-cols-1 gap-x-3 gap-y-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Hạn mức tối đa/khoản:</dt>
                 <dd className="font-semibold text-foreground">
                   {borrower.credit.creditLimit ? formatMoney(borrower.credit.creditLimit) : "—"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Thu nhập khai báo:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Thu nhập khai báo:</dt>
                 <dd className="font-semibold text-foreground">
                   {borrower.profile?.monthlyIncome ? formatMoney(borrower.profile.monthlyIncome) : "Chưa khai báo"}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Nơi làm việc:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Nơi làm việc:</dt>
                 <dd className="text-foreground truncate" title={borrower.profile?.employerName ?? ""}>
                   {borrower.profile?.employerName || "Chưa cập nhật"}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Tình trạng việc làm:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Tình trạng việc làm:</dt>
                 <dd className="text-foreground">
                   {borrower.profile?.employmentStatus
-                    ? (employmentStatusLabels[borrower.profile.employmentStatus] ?? borrower.profile.employmentStatus)
+                    ? employmentStatusLabels[borrower.profile.employmentStatus] ?? borrower.profile.employmentStatus
                     : "Chưa cập nhật"}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Trạng thái phân hạng:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Trạng thái phân hạng:</dt>
                 <dd className="text-foreground">
                   {borrower.credit.rating
                     ? `${debtGroupLabels[borrower.credit.debtGroup ?? 1] ?? "Nhóm 1"} · ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating}`
@@ -589,7 +488,7 @@ export function BorrowerDetailView({
               </div>
             </dl>
 
-            <div className="rounded-md border border-border/60 bg-muted/20 p-2 text-[11px] text-muted-foreground">
+            <div className="rounded-md border border-border/60 bg-muted/20 p-2 text-sm text-muted-foreground">
               <span className="font-medium text-foreground">Khả năng vay: </span>
               {borrower.capacity ? (
                 <span>Hạn mức còn lại: {formatMoney(borrower.capacity.availableBorrowingLimit)}</span>
@@ -598,7 +497,7 @@ export function BorrowerDetailView({
               )}
             </div>
 
-            <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
+            <div className="pt-2 border-t border-border/50 text-sm text-muted-foreground flex items-center justify-between">
               <span>Cập nhật điểm gần nhất:</span>
               <span className="font-medium text-foreground">
                 {borrower.credit.updatedAt ? formatDate(borrower.credit.updatedAt) : "Chưa cập nhật"}
@@ -606,42 +505,34 @@ export function BorrowerDetailView({
             </div>
           </CardContent>
         </Card>
+        ) : null}
 
-        {/* Card 3: Xác thực danh tính (eKYC) */}
+        {activeTab === "ekyc" ? (
         <Card className="border-border/80 shadow-xs flex flex-col justify-between">
           <CardHeader className="p-4 pb-3 border-b border-border/60">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-primary" />
-                <CardTitle className="text-sm font-semibold">
-                  Xác thực danh tính (eKYC)
-                </CardTitle>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenModal("ekyc")}
-                className="h-7 gap-1 px-2.5 text-xs font-medium"
-              >
-                <Eye className="h-3 w-3 text-muted-foreground" />
-                Xem ảnh
-              </Button>
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base font-semibold">
+                Kết quả xác thực từ hệ thống eKYC
+              </CardTitle>
             </div>
           </CardHeader>
-          <CardContent className="p-4 space-y-3.5 text-xs flex-1 flex flex-col justify-between">
-            <div className="grid grid-cols-3 gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-2.5">
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Trạng thái eKYC</span>
-                <Badge
-                  variant="outline"
-                  className={`mt-0.5 text-[11px] ${statusBadgeClass(borrower.ekyc?.status, "ekyc")}`}
-                >
-                  {statusLabel(borrower.ekyc?.status ?? "NOT_STARTED")}
-                </Badge>
+          <CardContent className="p-4 space-y-4 text-sm flex-1 flex flex-col justify-start">
+            <dl className="grid grid-cols-1 gap-x-3 gap-y-2.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Trạng thái eKYC</dt>
+                <dd className="mt-0.5">
+                  <Badge
+                    variant="outline"
+                    className={`text-sm ${statusBadgeClass(borrower.ekyc?.status, "ekyc")}`}
+                  >
+                    {statusLabel(borrower.ekyc?.status ?? "NOT_STARTED")}
+                  </Badge>
+                </dd>
               </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Kiểm tra thực thể</span>
-                <span className="mt-0.5 inline-flex items-center gap-1 font-semibold text-foreground">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Kiểm tra thực thể</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
                   {borrower.ekyc?.livenessResult == null ? (
                     <span className="text-muted-foreground font-normal">Chưa kiểm tra</span>
                   ) : borrower.ekyc.livenessResult ? (
@@ -653,27 +544,27 @@ export function BorrowerDetailView({
                       <XCircle className="h-3.5 w-3.5" /> Không đạt
                     </span>
                   )}
-                </span>
+                </dd>
               </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Khớp khuôn mặt</span>
-                <span className="text-base font-bold text-foreground">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Khớp khuôn mặt</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
                   {formatFaceMatch(borrower.ekyc?.faceMatchScore)}
-                </span>
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            <dl className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="col-span-2">
-                <dt className="text-muted-foreground text-[11px]">Loại giấy tờ:</dt>
+            <dl className="grid grid-cols-1 gap-x-3 gap-y-2.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Loại giấy tờ:</dt>
                 <dd className="font-semibold text-foreground">
                   {borrower.ekyc?.documentType
                     ? (documentTypeLabels[borrower.ekyc.documentType] ?? borrower.ekyc.documentType)
-                    : "Căn cước công dân (CCCD)"}
+                    : "—"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Số định danh (CCCD):</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Số định danh (CCCD):</dt>
                 <dd className="font-semibold text-foreground">
                   {borrower.ekyc?.citizenIdMasked ? (
                     <CopyableId id={borrower.ekyc.citizenIdMasked} label="số CCCD" maxLength={20} mono={true} />
@@ -682,38 +573,95 @@ export function BorrowerDetailView({
                   )}
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Số lần thực hiện:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Số lần thực hiện:</dt>
                 <dd className="text-foreground">{borrower.ekyc?.retryCount ?? 0} lần</dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground text-[11px]">Thời điểm nộp hồ sơ:</dt>
+              <div className="min-w-0">
+                <dt className="text-muted-foreground text-sm">Thời điểm nộp hồ sơ:</dt>
                 <dd className="text-foreground">
                   {borrower.ekyc?.submittedAt ? formatDate(borrower.ekyc.submittedAt) : "Chưa nộp"}
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground text-[11px]">Thời điểm phê duyệt:</dt>
+                <dt className="text-muted-foreground text-sm">Thời điểm phê duyệt:</dt>
                 <dd className="text-foreground">
                   {borrower.ekyc?.approvedAt ? formatDate(borrower.ekyc.approvedAt) : "Chưa duyệt"}
                 </dd>
               </div>
             </dl>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenModal("ekyc")}
-              className="w-full text-xs gap-1.5 h-8 mt-1 border-dashed"
-            >
-              <Eye className="h-3.5 w-3.5 text-primary" />
-              Mở hình ảnh giấy tờ & hồ sơ eKYC chi tiết
-            </Button>
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                <h3 className="text-base font-semibold text-foreground">Thông tin bổ sung</h3>
+              </div>
+              <dl className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                <DetailField label="Mã eKYC">
+                  {borrower.ekyc?.id ? <CopyableId id={borrower.ekyc.id} label="mã eKYC" maxLength={28} /> : "—"}
+                </DetailField>
+                <DetailField label="Họ và tên eKYC">{borrower.ekyc?.fullName || "—"}</DetailField>
+                <DetailField label="Ngày sinh eKYC">
+                  {borrower.ekyc?.dateOfBirth ? formatDate(borrower.ekyc.dateOfBirth) : "—"}
+                </DetailField>
+                <DetailField label="Giới tính eKYC">
+                  {borrower.ekyc?.gender
+                    ? genderLabels[borrower.ekyc.gender] ?? borrower.ekyc.gender
+                    : "—"}
+                </DetailField>
+                <DetailField label="Quốc tịch eKYC">{ekycNationality}</DetailField>
+                <DetailField label="Địa chỉ thường trú eKYC">{borrower.ekyc?.permanentAddress || "—"}</DetailField>
+                <DetailField label="Địa chỉ hiện tại eKYC">{borrower.ekyc?.currentAddress || "—"}</DetailField>
+                <DetailField label="Thời điểm xem xét">
+                  {borrower.ekyc?.reviewedAt ? formatDate(borrower.ekyc.reviewedAt) : "—"}
+                </DetailField>
+                <DetailField label="Thời điểm hết hạn">
+                  {borrower.ekyc?.expiredAt ? formatDate(borrower.ekyc.expiredAt) : "—"}
+                </DetailField>
+                <DetailField label="Thời điểm tạo eKYC">
+                  {borrower.ekyc?.createdAt ? formatDate(borrower.ekyc.createdAt) : "—"}
+                </DetailField>
+                <DetailField label="Thời điểm cập nhật eKYC">
+                  {borrower.ekyc?.updatedAt ? formatDate(borrower.ekyc.updatedAt) : "—"}
+                </DetailField>
+              </dl>
+            </div>
+
+            <EkycImagesInline ekyc={borrower.ekyc} />
           </CardContent>
         </Card>
+        ) : null}
+
+        {activeTab === "activity" ? (
+        <Card className="border-border/80 shadow-xs">
+          <CardHeader className="border-b border-border/60 px-4 py-3">
+            <div className="flex items-center gap-2"><Clock className="h-4 w-4 text-primary" /><CardTitle className="text-base font-semibold">Hoạt động gần đây</CardTitle></div>
+          </CardHeader>
+          <CardContent className="p-4">
+            {recentActivity.length ? (
+              <ol className="space-y-3">
+                {recentActivity.map((activity, index) => (
+                  <li className="flex gap-3" key={`${activity.title}-${activity.at}`}>
+                    <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${index === 0 ? "bg-primary" : "bg-slate-400"}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                        <p className="text-base font-semibold text-foreground">{activity.title}</p>
+                        <time className="text-sm text-muted-foreground">{formatDate(activity.at)}</time>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{activity.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : <CompactEmpty message="Chưa có hoạt động để hiển thị." />}
+          </CardContent>
+        </Card>
+        ) : null}
       </div>
 
       {/* 4. Hoạt động khoản vay (Loan Activity Section) */}
+      {activeTab === "loans" ? (
+        <>
       <Card className="border-border/80 shadow-xs">
         <CardHeader className="p-4 pb-3 border-b border-border/60">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -925,137 +873,60 @@ export function BorrowerDetailView({
           )}
         </CardContent>
       </Card>
+        </>
+      ) : null}
 
-      {/* 5. Phân tách thông tin kỹ thuật & Hệ thống (Collapsible Section) */}
-      <details className="rounded-xl border border-border/70 bg-card overflow-hidden shadow-xs">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/30 transition-colors flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-primary" />
-            <span>Thông tin kỹ thuật & Hệ thống liên kết (Core Banking, Fineract & Metadata)</span>
-          </div>
-          <span className="text-[11px] font-normal text-muted-foreground/80">
-            Mặc định thu gọn · Nhấn để tra cứu mã ID hệ thống
-          </span>
-        </summary>
-
-        <div className="border-t border-border/60 p-4 space-y-4 bg-muted/10 text-xs">
-          {/* Section A: Internal IDs */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5" /> Định danh hệ thống & Dữ liệu nội bộ
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 rounded-lg border border-border/60 bg-card p-3">
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Mã người dùng (User ID):</span>
-                <CopyableId id={borrower.user.id} maxLength={50} label="User ID" />
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Vai trò chính:</span>
-                <span className="font-medium text-foreground">{borrower.user.primaryRole}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Tất cả vai trò:</span>
-                <span className="font-medium text-foreground">{borrower.user.roles.join(", ")}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Mã hồ sơ eKYC:</span>
-                {borrower.ekyc?.id ? (
-                  <CopyableId id={borrower.ekyc.id} maxLength={50} label="eKYC ID" />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Mã hồ sơ người vay:</span>
-                {borrower.profile?.userId ? (
-                  <CopyableId id={borrower.profile.userId} maxLength={50} label="Profile ID" />
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">Cập nhật bản ghi lần cuối:</span>
-                <span className="text-foreground">{formatDate(borrower.user.updatedAt)}</span>
-              </div>
+      {activeTab === "blockchain" ? (
+        <Card className="border-border/80 shadow-xs">
+          <CardHeader className="p-4 pb-3 border-b border-border/60">
+            <div className="flex items-center gap-2">
+              <Blocks className="h-4 w-4 text-primary" />
+              <CardTitle className="text-sm font-semibold">Lịch sử Blockchain</CardTitle>
             </div>
-          </div>
-
-          {/* Section B: Fineract Core Banking */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
-              <Landmark className="h-3.5 w-3.5" /> Đồng bộ Fineract Core Banking
-            </h3>
-            {borrower.fineract.client ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-border/60 bg-card p-3 mb-3">
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Fineract Client ID:</span>
-                  <CopyableId id={borrower.fineract.client.clientId} maxLength={50} label="Client ID" />
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Số tài khoản Fineract:</span>
-                  {borrower.fineract.client.accountNo ? (
-                    <CopyableId id={borrower.fineract.client.accountNo} maxLength={50} label="Account No" />
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Trạng thái Core:</span>
-                  <span className="font-medium text-foreground">
-                    {fineractStatusLabels[borrower.fineract.client.status] ?? borrower.fineract.client.status}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Đồng bộ lần cuối:</span>
-                  <span className="text-foreground">{formatDate(borrower.fineract.client.lastSyncedAt)}</span>
-                </div>
-              </div>
+          </CardHeader>
+          <CardContent className="p-4 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Bằng chứng ghi nhận theo tối đa 20 khoản vay gần nhất. Trạng thái được lưu tại PERA, chưa phải kết quả đối chiếu trực tiếp với ledger.
+            </p>
+            {recentLoans.length === 0 ? (
+              <CompactEmpty message="Chưa có khoản vay để hiển thị lịch sử Blockchain." />
             ) : (
-              <div className="rounded-lg border border-dashed border-border p-3 text-muted-foreground italic mb-3">
-                Chưa có thông tin khách hàng Core Banking (Fineract).
-              </div>
-            )}
-
-            {/* Savings accounts list */}
-            {borrower.fineract.savingsAccounts.length > 0 && (
               <div className="overflow-x-auto rounded-lg border border-border/80">
-                <table className="w-full text-left text-xs min-w-[650px]">
-                  <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground text-[11px] uppercase tracking-wide">
+                <table className="w-full min-w-[900px] text-left text-xs">
+                  <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
-                      <th className="py-2 px-3">Số tài khoản</th>
-                      <th className="py-2 px-3">Fineract Savings ID</th>
-                      <th className="py-2 px-3">Ngân hàng / Cổng</th>
-                      <th className="py-2 px-3">Tiền tệ</th>
-                      <th className="py-2 px-3 text-center">Mặc định</th>
-                      <th className="py-2 px-3">Trạng thái</th>
+                      <th className="px-3 py-2.5">Khoản vay</th>
+                      <th className="px-3 py-2.5">Trạng thái ghi nhận</th>
+                      <th className="px-3 py-2.5">Mã sự kiện</th>
+                      <th className="px-3 py-2.5">Mã giao dịch</th>
+                      <th className="px-3 py-2.5">Block</th>
+                      <th className="px-3 py-2.5">Thời điểm ghi nhận</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60 bg-card">
-                    {borrower.fineract.savingsAccounts.map((acc) => (
-                      <tr key={acc.id} className="hover:bg-muted/20">
-                        <td className="py-2 px-3 font-mono">
-                          {acc.accountNo ? (
-                            <CopyableId id={acc.accountNo} label="số tài khoản" maxLength={20} />
-                          ) : (
-                            "—"
-                          )}
+                  <tbody className="divide-y divide-border/60">
+                    {recentLoans.map((loan) => (
+                      <tr className="transition-colors hover:bg-muted/30" key={loan.id}>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={5} />
                         </td>
-                        <td className="py-2 px-3 font-mono text-[11px]">
-                          <CopyableId id={acc.fineractSavingsAccountId} label="savings ID" maxLength={20} />
-                        </td>
-                        <td className="py-2 px-3 text-foreground">{acc.bankName || acc.provider || "—"}</td>
-                        <td className="py-2 px-3">{acc.currency || "VND"}</td>
-                        <td className="py-2 px-3 text-center">
-                          {acc.isDefault ? (
-                            <span className="text-emerald-500 font-semibold">✓</span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="py-2 px-3">
-                          <Badge variant="outline" className={statusBadgeClass(acc.status)}>
-                            {fineractStatusLabels[acc.status] ?? acc.status}
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <Badge variant="outline" className={blockchainStatusClasses[loan.blockchainStatus]}>
+                            {blockchainStatusLabels[loan.blockchainStatus]}
                           </Badge>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          {loan.blockchainEventId ? (
+                            <CopyableId id={loan.blockchainEventId} label="mã sự kiện Blockchain" prefixLength={10} suffixLength={6} maxLength={20} />
+                          ) : "—"}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          {loan.blockchainTxId ? (
+                            <CopyableId id={loan.blockchainTxId} label="mã giao dịch Blockchain" prefixLength={10} suffixLength={6} maxLength={20} />
+                          ) : "—"}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{loan.blockchainBlockNumber ?? "—"}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          {loan.blockchainRecordedAt ? formatDate(loan.blockchainRecordedAt) : "—"}
                         </td>
                       </tr>
                     ))}
@@ -1063,12 +934,10 @@ export function BorrowerDetailView({
                 </table>
               </div>
             )}
-          </div>
-        </div>
-      </details>
+          </CardContent>
+        </Card>
+      ) : null}
 
-      {/* 6. Hồ sơ khách hàng 360° (Customer 360 Workspace) */}
-      <RelatedWorkspace entity="customer" id={borrower.user.id} kind="borrower" />
     </div>
   );
 }

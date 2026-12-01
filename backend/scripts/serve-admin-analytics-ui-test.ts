@@ -7,9 +7,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateOrReject } from 'class-validator';
 import { loadBackendEnvironment } from './lib/load-backend-env';
 import { StaffAnalyticsService } from '../src/modules/staff/analytics/staff-analytics.service';
-import { StaffAnalyticsController } from '../src/modules/staff/analytics/staff-analytics.controller';
 import { AnalyticsQueryDto } from '../src/modules/staff/analytics/analytics-query.dto';
-import { JobMonitorService } from '../src/modules/job-monitor/job-monitor.service';
 
 /** Loopback-only UI fixture server. Never imports AppModule or starts business workers. */
 async function main() {
@@ -83,8 +81,6 @@ async function main() {
       completedAt: now,
       createdAt: now,
     });
-  const monitor = new JobMonitorService(connection);
-  const controller = new StaffAnalyticsController(analytics, monitor);
   const jwt = new JwtService({ secret: randomBytes(32).toString('hex') });
   const user = {
     id: 'isolated-ui-test-staff',
@@ -146,16 +142,11 @@ async function main() {
       });
       const path = req.path.slice('/api/v1/staff/analytics/'.length);
       if (path === 'overview')
-        res.json(envelope(await analytics.overview(query, true)));
+        res.json(envelope(await analytics.overview(query)));
       else if (path === 'queue')
         res.json(envelope(await analytics.queue(query)));
-      else if (path === 'jobs') res.json(envelope(await monitor.read()));
       else if (path === 'policies')
         res.json(envelope(await analytics.policyHistory()));
-      else if (/^reports\/[a-z]+\/export$/.test(path))
-        await controller.export(path.split('/')[1], query, res);
-      else if (/^reports\/[a-z]+$/.test(path))
-        res.json(envelope(await analytics.report(path.split('/')[1], query)));
       else res.sendStatus(404);
     } catch {
       if (!res.headersSent)

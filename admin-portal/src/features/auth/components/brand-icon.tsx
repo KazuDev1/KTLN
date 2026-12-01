@@ -13,7 +13,7 @@ export function BrandIcon({
       aria-hidden="true"
       className={`shrink-0 object-contain ${className}`}
       height={size}
-      src="/p2p-brand-icon.png"
+      src="/p2p-brand-mark-v2.png"
       width={size}
     />
   );

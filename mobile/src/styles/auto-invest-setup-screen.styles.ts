@@ -1,13 +1,14 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     flex: 1,
   },
   navigationBar: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 12,

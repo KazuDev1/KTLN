@@ -69,6 +69,19 @@ import { PlatformFeeSettlementService } from './platform-fee-settlement.service'
 import { FundingLifecycleService } from './funding-lifecycle.service';
 import { RefundBatch, RefundBatchSchema } from '@modules/investment/schemas/refund-batch.schema';
 import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund-item.schema';
+import {
+  RescheduleRequest,
+  RescheduleRequestSchema,
+} from './schemas/reschedule-request.schema';
+import {
+  RescheduleVote,
+  RescheduleVoteSchema,
+} from './schemas/reschedule-vote.schema';
+import { LoanRescheduleService } from './loan-reschedule.service';
+import { InvestorRescheduleVoteController } from './investor-reschedule-vote.controller';
+import { RescheduleResolutionService } from './reschedule-resolution.service';
+import { RescheduleAddendum, RescheduleAddendumSchema } from './schemas/reschedule-addendum.schema';
+import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
   controllers: [
@@ -76,6 +89,7 @@ import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund
     StaffLoanController,
     LoanSupportingDocumentController,
     StaffLoanSupportingDocumentController,
+    InvestorRescheduleVoteController,
   ],
   exports: [LoanService, ReducingBalanceService, BorrowingCapacityService, FundingLifecycleService],
   imports: [
@@ -100,6 +114,10 @@ import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund
       { name: PlatformFeeTransaction.name, schema: PlatformFeeTransactionSchema },
       { name: RefundBatch.name, schema: RefundBatchSchema },
       { name: RefundItem.name, schema: RefundItemSchema },
+      { name: RescheduleRequest.name, schema: RescheduleRequestSchema },
+      { name: RescheduleVote.name, schema: RescheduleVoteSchema },
+      { name: RescheduleAddendum.name, schema: RescheduleAddendumSchema },
+      { name: AuditLog.name, schema: AuditLogSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
@@ -115,6 +133,8 @@ import { RefundItem, RefundItemSchema } from '@modules/investment/schemas/refund
   ],
   providers: [
     LoanService,
+    LoanRescheduleService,
+    RescheduleResolutionService,
     BorrowingCapacityService,
     PlatformFeePolicyService,
     PlatformFeeSettlementService,

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +13,8 @@ import { TransactionManagerService } from '@infra/database/transaction/transacti
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { LoanService } from '@modules/loan/loan.service';
+import { SmartCaAccountService } from '@modules/smart-ca/smart-ca-account.service';
+import { SmartCaOAuthService } from '@modules/smart-ca/smart-ca-oauth.service';
 import { User } from '@modules/users/schemas/user.schema';
 import { LoanSupportingDocument } from '@modules/loan/schemas/loan-supporting-document.schema';
 
@@ -41,6 +44,8 @@ describe('ContractService SmartCA signing', () => {
   const loanId = '46188047-3f87-47c9-96fd-fba449cb9462';
   const contractId = 'contract-v1';
   const transactionId = 'transaction-v1';
+  const contractPdf = Buffer.from('%PDF-1.4\nunit test contract\n%%EOF\n');
+  const contractHash = createHash('sha256').update(contractPdf).digest('hex');
 
   const loan = {
     id: loanId,
@@ -72,7 +77,7 @@ describe('ContractService SmartCA signing', () => {
     type: 'LOAN',
     version: 1,
     status: 'PENDING',
-    documentHash: 'contract-hash-v1',
+    documentHash: contractHash,
     documentMimeType: 'application/pdf',
     documentObjectKey: 'loans/contract-v1.pdf',
     generatedAt: new Date(),
@@ -86,7 +91,7 @@ describe('ContractService SmartCA signing', () => {
     loanId,
     contractId,
     contractVersion: 1,
-    contractHash: 'contract-hash-v1',
+    contractHash,
     action: 'LOAN_APPLICATION_SIGN',
     provider: 'VNPT_SMART_CA_MOCK',
     providerTransactionId: 'mock-tran-1',
@@ -111,7 +116,8 @@ describe('ContractService SmartCA signing', () => {
     transactionModel = {
       create: jest.fn(),
       findOne: jest.fn(),
-      updateOne: jest.fn(),
+      findOneAndUpdate: jest.fn().mockReturnValue(query(baseTransaction())),
+      updateOne: jest.fn().mockReturnValue(query(null)),
     };
     loanModel = { findOne: jest.fn(), findOneAndUpdate: jest.fn() };
     userModel = { findOne: jest.fn() };
@@ -123,7 +129,7 @@ describe('ContractService SmartCA signing', () => {
       uploadLoanContractSignature: jest
         .fn()
         .mockResolvedValue({ objectKey: 'signature.png' }),
-      readLoanContractObject: jest.fn(),
+      readLoanContractObject: jest.fn().mockResolvedValue({ body: contractPdf }),
       createLoanContractReadUrl: jest
         .fn()
         .mockResolvedValue('https://storage.local/contract.pdf'),
@@ -131,6 +137,7 @@ describe('ContractService SmartCA signing', () => {
     provider = {
       name: 'VNPT_SMART_CA_MOCK',
       environment: 'MOCK',
+      checkCertificate: jest.fn(),
       createSigningTransaction: jest.fn().mockResolvedValue({
         ...baseTransaction(),
         providerTransactionId: 'mock-tran-1',
@@ -197,6 +204,14 @@ describe('ContractService SmartCA signing', () => {
               .mockResolvedValue(loan),
           },
         },
+        {
+          provide: SmartCaAccountService,
+          useValue: { selectCredential: jest.fn() },
+        },
+        {
+          provide: SmartCaOAuthService,
+          useValue: { getAccessToken: jest.fn() },
+        },
         { provide: ConfigService, useValue: config },
       ],
     }).compile();
@@ -240,7 +255,7 @@ describe('ContractService SmartCA signing', () => {
     );
     expect(result).toEqual(
       expect.objectContaining({
-        contractHash: 'contract-hash-v1',
+        contractHash,
         status: 'PENDING_USER_CONFIRMATION',
         provider: 'VNPT_SMART_CA_MOCK',
       }),
@@ -249,15 +264,24 @@ describe('ContractService SmartCA signing', () => {
       expect.objectContaining({
         action: 'LOAN_APPLICATION_SIGN',
         borrowerId,
-        contractHash: 'contract-hash-v1',
+        contractHash,
         contractVersion: 1,
       }),
     );
     expect(transactionModel.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        status: 'PENDING_USER_CONFIRMATION',
-        certificateStatus: 'NOT_AVAILABLE_IN_MOCK',
+        status: 'CREATED',
       }),
+    );
+    expect(transactionModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'CREATED' }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: 'PENDING_USER_CONFIRMATION',
+          certificateStatus: 'NOT_AVAILABLE_IN_MOCK',
+        }),
+      }),
+      expect.objectContaining({ returnDocument: 'after' }),
     );
   });
 
@@ -273,7 +297,7 @@ describe('ContractService SmartCA signing', () => {
       'mock-tran-1',
     );
     expect(contractModel.findOneAndUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ documentHash: 'contract-hash-v1', version: 1 }),
+      expect.objectContaining({ documentHash: contractHash, version: 1 }),
       expect.objectContaining({
         $set: expect.objectContaining({ signatureMethod: 'SMART_CA' }),
       }),

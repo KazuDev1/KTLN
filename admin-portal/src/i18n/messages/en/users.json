@@ -1,4 +1,7 @@
 {
+  "breadcrumbs": {
+    "users": "Users"
+  },
   "ekyc": {
     "actions": {
       "approve": "Approve",

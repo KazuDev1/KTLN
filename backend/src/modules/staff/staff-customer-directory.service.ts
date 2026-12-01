@@ -1,3 +1,7 @@
+import {
+  mapDirectoryEkyc,
+  toDirectoryNumber as toNumber,
+} from './staff-customer-directory.mapper';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
@@ -16,34 +20,17 @@ import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/inv
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
-import { maskContact } from './expansion/expansion.rules';
 
 const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
+  'RESCHEDULED',
   'OVERDUE',
-] as const;
-const INVESTMENT_VALUE_STATUSES = [
-  'PENDING',
-  'CONFIRMED',
-  'ACTIVE',
-  'COMPLETED',
 ] as const;
 const ACTIVE_INVESTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'ACTIVE'] as const;
 
 type CustomerKind = 'borrower' | 'investor';
-
-function toNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-  const numberValue = typeof value === 'number' ? value : Number(String(value));
-  return Number.isFinite(numberValue) ? numberValue : null;
-}
-
-function maskAccount(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return value.length <= 4 ? '••••' : `••••${value.slice(-4)}`;
-}
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -521,7 +508,7 @@ export class StaffCustomerDirectoryService {
         this.loans
           .find({ borrowerId: userId })
           .select(
-            'id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate',
+            'id amount fundedAmount outstandingPrincipal currency termMonths loanProductId purpose status createdAt submittedAt expectedDisbursementDate actualDisbursementDate blockchainStatus blockchainEventId blockchainTxId blockchainBlockNumber blockchainRecordedAt',
           )
           .sort({ createdAt: -1, _id: -1 })
           .limit(20)
@@ -564,7 +551,7 @@ export class StaffCustomerDirectoryService {
               creditScore: score,
             }
           : null,
-        ekyc: this.safeEkyc(ekyc),
+        ekyc: mapDirectoryEkyc(ekyc),
         credit: {
           score,
           rating: band?.rating ?? null,
@@ -583,6 +570,11 @@ export class StaffCustomerDirectoryService {
           amount: toNumber(loan.amount) ?? 0,
           fundedAmount: toNumber(loan.fundedAmount) ?? 0,
           outstandingPrincipal: toNumber(loan.outstandingPrincipal) ?? 0,
+          blockchainStatus: loan.blockchainStatus ?? 'NOT_RECORDED',
+          blockchainEventId: loan.blockchainEventId ?? null,
+          blockchainTxId: loan.blockchainTxId ?? null,
+          blockchainBlockNumber: loan.blockchainBlockNumber ?? null,
+          blockchainRecordedAt: loan.blockchainRecordedAt ?? null,
         })),
         fineract: this.safeFineract(fineractClient, savingsAccounts),
       };
@@ -629,7 +621,7 @@ export class StaffCustomerDirectoryService {
     return {
       user,
       profile: profile ? { ...profile, bankAccount: undefined } : null,
-      ekyc: this.safeEkyc(ekyc),
+      ekyc: mapDirectoryEkyc(ekyc),
       investmentSummary: {
         totalCount: Number(investmentSummary[0]?.totalCount ?? 0),
         activeCount: Number(investmentSummary[0]?.activeCount ?? 0),
@@ -640,31 +632,6 @@ export class StaffCustomerDirectoryService {
         amount: toNumber(investment.amount) ?? 0,
       })),
       fineract: this.safeFineract(fineractClient, savingsAccounts),
-    };
-  }
-
-  private safeEkyc(profile: any) {
-    if (!profile) return null;
-    return {
-      id: profile.id ?? null,
-      status: profile.status ?? null,
-      documentType: profile.documentType ?? null,
-      citizenIdMasked: profile.citizenIdMasked ?? null,
-      fullName: profile.fullName ?? null,
-      dateOfBirth: profile.dateOfBirth ?? null,
-      gender: profile.gender ?? null,
-      nationality: profile.nationality ?? null,
-      permanentAddress: profile.permanentAddress ?? null,
-      currentAddress: profile.currentAddress ?? null,
-      livenessResult: profile.livenessResult ?? null,
-      faceMatchScore: toNumber(profile.faceMatchScore),
-      submittedAt: profile.submittedAt ?? null,
-      reviewedAt: profile.reviewedAt ?? null,
-      approvedAt: profile.approvedAt ?? null,
-      expiredAt: profile.expiredAt ?? null,
-      retryCount: profile.retryCount ?? 0,
-      createdAt: profile.createdAt ?? null,
-      updatedAt: profile.updatedAt ?? null,
     };
   }
 

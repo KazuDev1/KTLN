@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { earlySettlementDisplayRows, isPayoffQuoteExpired } from '../src/features/finance/utils/early-settlement-display.ts';
-import { formatVnd } from '../src/features/finance/utils/formatters.ts';
+import { formatVnd, formatSignedVnd, formatLocaleDate, formatLocaleDateTime } from '../src/features/finance/utils/formatters.ts';
 
 const quote = { outstandingPrincipal: 100000000, dueUnpaidInterest: 0, accruedNotDueInterest: 32877,
   overdueInterest: 0, accruedInterest: 32877, earlySettlementFee: 5000000, earlySettlementRate: .05, lateFees: 0, otherFees: 0 };
@@ -38,4 +38,30 @@ test('expiry is inclusive and invalid dates cannot be confirmed', () => {
 });
 test('VND formatter has no fractional currency amount', () => {
   assert.equal(formatVnd(105032877, 'vi').replace(/\s/g, ''), '105.032.877₫');
+});
+
+test('date formatters preserve missing and invalid value placeholders', () => {
+  for (const value of [null, undefined, '', 'invalid', new Date(NaN)]) {
+    for (const locale of ['vi', 'en']) {
+      assert.equal(formatLocaleDate(value, locale), '—');
+      assert.equal(formatLocaleDateTime(value, locale), '—');
+    }
+  }
+});
+
+test('localized dates and times preserve Intl options and local timezone', () => {
+  const date = new Date('2026-10-23T01:02:03Z');
+  for (const [locale, language] of [['vi', 'vi-VN'], ['en', 'en-US']]) {
+    const options = { day: '2-digit', hour: '2-digit', minute: '2-digit', month: '2-digit', year: 'numeric' };
+    const expected = new Intl.DateTimeFormat(language, options).format(date);
+    assert.equal(formatLocaleDateTime(date, locale), expected);
+    assert.equal(formatLocaleDateTime(date.toISOString(), locale), expected);
+    assert.equal(formatLocaleDate(date, locale, options), expected);
+  }
+});
+
+test('display formatting retains existing rounding and signs', () => {
+  assert.equal(formatVnd(-1234.5, 'vi'), '1.234\u00a0₫');
+  assert.equal(formatSignedVnd(-1234.5, 'en'), '-1,234\u00a0₫');
+  assert.equal(formatSignedVnd(0), '+0\u00a0₫');
 });

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
   BorrowerProfile,
@@ -19,6 +20,7 @@ import {
 @Module({
   imports: [
     MongooseModule.forFeature([
+      { name: User.name, schema: UserSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: CreditScoreHistory.name, schema: CreditScoreHistorySchema },

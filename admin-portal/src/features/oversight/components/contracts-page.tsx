@@ -1,7 +1,7 @@
 "use client";
 import { formatDate } from "@/lib/business-format";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, FileCheck2, FileSignature, FileText } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
-import { getPaginationPages } from "@/lib/pagination";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
+import { createLatestRequest } from "@/lib/latest-request";
 import { cn } from "@/lib/utils";
 import { getStaffContracts } from "../services/oversight-api";
 import type { ContractListResponse } from "../types";
@@ -54,31 +55,34 @@ export function ContractsPage() {
   const [data, setData] = useState<ContractListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requests = useRef(createLatestRequest());
 
   const load = useCallback(async () => {
     if (!accessToken) return;
+    const isCurrent = requests.current.begin("contracts");
     setLoading(true);
     setError("");
     try {
-      setData(
-        await getStaffContracts(accessToken, {
-          page,
-          limit: PAGE_SIZE,
-          search: search || undefined,
-          status: status || undefined,
-          scope: scope || undefined,
-        }),
-      );
+      const result = await getStaffContracts(accessToken, {
+        page,
+        limit: PAGE_SIZE,
+        search: search || undefined,
+        status: status || undefined,
+        scope: scope || undefined,
+      });
+      if (isCurrent()) setData(result);
     } catch {
-      setError(t("error"));
+      if (isCurrent()) setError(t("error"));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [accessToken, page, search, status, scope, t]);
 
   useEffect(() => {
+    const gate = requests.current;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    return () => gate.invalidate();
   }, [load]);
 
   const columns = [
@@ -309,28 +313,7 @@ export function ContractsPage() {
                   {tSection("pagination.previous")}
                 </Button>
 
-                {getPaginationPages(data.page, Math.max(1, data.totalPages)).map((pageItem, idx) =>
-                  typeof pageItem === "number" ? (
-                    <Button
-                      className={cn(
-                        "h-8 min-w-8 px-2 text-xs font-medium",
-                        pageItem === data.page
-                          ? "bg-primary font-semibold text-primary-foreground shadow-xs"
-                          : "hover:bg-muted",
-                      )}
-                      key={pageItem}
-                      onClick={() => setPage(pageItem)}
-                      size="sm"
-                      variant={pageItem === data.page ? "default" : "outline"}
-                    >
-                      {pageItem}
-                    </Button>
-                  ) : (
-                    <span className="select-none px-1 text-xs text-muted-foreground" key={`ellipsis-${idx}`}>
-                      ...
-                    </span>
-                  ),
-                )}
+                <PaginationPageButtons page={data.page} totalPages={Math.max(1, data.totalPages)} onPageChange={setPage} />
 
                 <Button
                   className="h-8 gap-1 px-2.5 text-xs font-medium"

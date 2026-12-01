@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -219,7 +220,7 @@ export function AutoInvestActiveView({
                 styles.progressBar,
                 {
                   width: `${progressPercent}%`,
-                  backgroundColor: isPaused ? '#94A3B8' : accentColor,
+                  backgroundColor: isPaused ? modernBankingColors.disabled : accentColor,
                 },
               ]}
             />
@@ -383,7 +384,7 @@ export function AutoInvestActiveView({
               {isPaused ? (
                 <CheckCircle2 color={accentColor} size={28} strokeWidth={2.3} />
               ) : (
-                <AlertTriangle color="#D97706" size={28} strokeWidth={2.3} />
+                <AlertTriangle color={modernBankingColors.warning} size={28} strokeWidth={2.3} />
               )}
             </View>
 
@@ -493,7 +494,7 @@ export function AutoInvestActiveView({
                 keyboardType="number-pad"
                 onChangeText={handleTopUpAmountChange}
                 placeholder="Ví dụ: 10.000.000"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={modernBankingColors.textMuted}
                 style={styles.topUpInput}
                 value={topUpAmount}
               />
@@ -508,7 +509,7 @@ export function AutoInvestActiveView({
                   setTopUpError(null);
                 }}
                 placeholder="Mã PIN giao dịch (6 số)"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={modernBankingColors.textMuted}
                 secureTextEntry
                 style={styles.topUpInput}
                 value={topUpPin}
@@ -519,7 +520,7 @@ export function AutoInvestActiveView({
                 editable={false}
                 maxLength={6}
                 placeholder="Smart OTP chưa được kích hoạt"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={modernBankingColors.textMuted}
                 style={styles.topUpInput}
                 value={topUpOtp}
               />
@@ -539,11 +540,11 @@ export function AutoInvestActiveView({
                 onPress={() => void handleConfirmTopUp()}
                 style={[
                   styles.modalConfirmBtn,
-                  { backgroundColor: maximumTopUp > 0 ? accentColor : '#CBD5E1' },
+                  { backgroundColor: maximumTopUp > 0 ? accentColor : modernBankingColors.disabled },
                 ]}
               >
                 {topUpSubmitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={modernBankingColors.white} />
                 ) : (
                   <AppText style={styles.modalConfirmText}>Xác nhận</AppText>
                 )}

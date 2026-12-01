@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -51,31 +52,31 @@ function getStatusConfig(status: ApiOfficialRepaymentInstallment['status'], isDa
     case 'PAID':
       return {
         label: 'Đã thanh toán',
-        color: '#10B981',
-        bg: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-        border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+        color: modernBankingColors.success,
+        bg: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+        border: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
       };
     case 'OVERDUE':
       return {
         label: 'Quá hạn',
-        color: '#EF4444',
-        bg: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-        border: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+        color: modernBankingColors.error,
+        bg: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
+        border: isDark ? 'rgba(239, 68, 68, 0.3)' : modernBankingColors.border,
       };
     case 'DUE':
       return {
         label: 'Đến hạn',
-        color: '#F59E0B',
-        bg: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-        border: isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+        color: modernBankingColors.warning,
+        bg: isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
+        border: isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
       };
     case 'PENDING':
     default:
       return {
         label: 'Chưa đến hạn',
-        color: isDark ? '#94A3B8' : '#64748B',
-        bg: isDark ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
-        border: isDark ? 'rgba(148, 163, 184, 0.25)' : '#E2E8F0',
+        color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary,
+        bg: isDark ? 'rgba(148, 163, 184, 0.1)' : modernBankingColors.surfaceSecondary,
+        border: isDark ? 'rgba(148, 163, 184, 0.25)' : modernBankingColors.border,
       };
   }
 }
@@ -235,7 +236,7 @@ export function RepaymentScheduleScreen() {
             onPress={() => void fetchSchedule()}
             style={[styles.retryBtn, { backgroundColor: theme.primary }]}
           >
-            <RefreshCw color="#FFFFFF" size={13} />
+            <RefreshCw color={modernBankingColors.white} size={13} />
             <AppText style={styles.retryBtnText}>Thử lại</AppText>
           </TouchableOpacity>
         </View>
@@ -322,10 +323,10 @@ export function RepaymentScheduleScreen() {
 
         <View style={styles.contentWrap}>
           {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
-            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#FECACA', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : '#FEF2F2' }}>
+            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <AlertCircle color="#DC2626" size={16} />
-                <AppText style={{ color: '#DC2626', fontSize: 13, fontWeight: '700' }}>
+                <AlertCircle color={modernBankingColors.error} size={16} />
+                <AppText style={{ color: modernBankingColors.error, fontSize: 13, fontWeight: '700' }}>
                   {isDefaulted ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống' : overdueLabel ?? 'Khoản vay quá hạn'}
                 </AppText>
               </View>
@@ -386,13 +387,13 @@ export function RepaymentScheduleScreen() {
                 style={[
                   styles.statusBadge,
                   {
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-                    borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
                   },
                 ]}
               >
-                <ShieldCheck color="#10B981" size={10} />
-                <AppText style={[styles.statusBadgeText, { color: '#10B981' }]}>
+                <ShieldCheck color={modernBankingColors.success} size={10} />
+                <AppText style={[styles.statusBadgeText, { color: modernBankingColors.success }]}>
                   Lịch đã cập nhật
                 </AppText>
               </View>
@@ -448,7 +449,7 @@ export function RepaymentScheduleScreen() {
                     styles.progressBarFill,
                     {
                       width: `${Math.max(3, progressPercent)}%`,
-                      backgroundColor: progressPercent === 100 ? '#10B981' : theme.primary,
+                      backgroundColor: progressPercent === 100 ? modernBankingColors.success : theme.primary,
                     },
                   ]}
                 />
@@ -495,7 +496,7 @@ export function RepaymentScheduleScreen() {
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                   LÃI CÒN LẠI THEO LỊCH
                 </AppText>
-                <AppText style={[styles.metricVal, { color: '#10B981' }]}>
+                <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
                   {formatVnd(schedule.remainingInterest, locale)}
                 </AppText>
                 <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
@@ -515,7 +516,7 @@ export function RepaymentScheduleScreen() {
                     {
                       color:
                         schedule.remainingFees > 0
-                          ? '#EF4444'
+                          ? modernBankingColors.error
                           : theme.mutedForeground,
                     },
                   ]}
@@ -560,7 +561,7 @@ export function RepaymentScheduleScreen() {
                     ]}
                   >
                     <CalendarClock
-                      color={next.status === 'OVERDUE' ? '#EF4444' : theme.primary}
+                      color={next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary}
                       size={15}
                     />
                   </View>
@@ -600,18 +601,18 @@ export function RepaymentScheduleScreen() {
                       next.status === 'OVERDUE'
                         ? isDark
                           ? 'rgba(239, 68, 68, 0.08)'
-                          : '#FEF2F2'
+                          : modernBankingColors.errorBackground
                         : isDark
                         ? 'rgba(245, 158, 11, 0.08)'
-                        : '#FFFBEB',
+                        : modernBankingColors.warningBackground,
                     borderColor:
                       next.status === 'OVERDUE'
                         ? isDark
                           ? 'rgba(239, 68, 68, 0.28)'
-                          : '#FECACA'
+                          : modernBankingColors.border
                         : isDark
                         ? 'rgba(245, 158, 11, 0.25)'
-                        : '#FDE68A',
+                        : modernBankingColors.border,
                   },
                 ]}
               >
@@ -619,7 +620,7 @@ export function RepaymentScheduleScreen() {
                 <View style={styles.highlightHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <Clock
-                      color={next.status === 'OVERDUE' ? '#EF4444' : theme.mutedForeground}
+                      color={next.status === 'OVERDUE' ? modernBankingColors.error : theme.mutedForeground}
                       size={13}
                     />
                     <AppText style={[styles.highlightSubText, { color: theme.mutedForeground }]}>
@@ -627,7 +628,7 @@ export function RepaymentScheduleScreen() {
                       <AppText
                         style={{
                           fontWeight: '700',
-                          color: next.status === 'OVERDUE' ? '#EF4444' : theme.foreground,
+                          color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.foreground,
                           fontSize: 11,
                         }}
                       >
@@ -645,7 +646,7 @@ export function RepaymentScheduleScreen() {
                   <AppText
                     style={[
                       styles.highlightBigAmount,
-                      { color: next.status === 'OVERDUE' ? '#EF4444' : theme.primary },
+                      { color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary },
                     ]}
                   >
                     {formatVnd(next.remainingTotal, locale)}
@@ -691,10 +692,10 @@ export function RepaymentScheduleScreen() {
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#EF4444' }]}>
+                        <AppText style={[styles.detailKey, { color: modernBankingColors.error }]}>
                           Khoản quá hạn:
                         </AppText>
-                        <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>
+                        <AppText style={[styles.detailVal, { color: modernBankingColors.error, fontWeight: '700' }]}>
                           +{formatVnd(next.penaltyRemaining ?? next.penaltyDue, locale)}
                         </AppText>
                       </View>
@@ -705,8 +706,8 @@ export function RepaymentScheduleScreen() {
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Số ngày quá hạn:</AppText>
-                        <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{next.overdueDays} ngày</AppText>
+                        <AppText style={[styles.detailKey, { color: modernBankingColors.error }]}>Số ngày quá hạn:</AppText>
+                        <AppText style={[styles.detailVal, { color: modernBankingColors.error }]}>{next.overdueDays} ngày</AppText>
                       </View>
                     </>
                   ) : null}
@@ -716,19 +717,19 @@ export function RepaymentScheduleScreen() {
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       {(next.overduePrincipalInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi trên dư nợ gốc quá hạn (lũy kế):</AppText>
-                          <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.overduePrincipalInterest ?? 0, locale)}</AppText>
+                          <AppText style={[styles.detailKey, { color: modernBankingColors.error }]}>Lãi trên dư nợ gốc quá hạn (lũy kế):</AppText>
+                          <AppText style={[styles.detailVal, { color: modernBankingColors.error }]}>{formatVnd(next.overduePrincipalInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       {(next.lateInterestOnUnpaidInterest ?? 0) > 0 ? (
                         <View style={styles.detailRow}>
-                          <AppText style={[styles.detailKey, { color: '#EF4444' }]}>Lãi chậm trả trên tiền lãi (lũy kế):</AppText>
-                          <AppText style={[styles.detailVal, { color: '#EF4444' }]}>{formatVnd(next.lateInterestOnUnpaidInterest ?? 0, locale)}</AppText>
+                          <AppText style={[styles.detailKey, { color: modernBankingColors.error }]}>Lãi chậm trả trên tiền lãi (lũy kế):</AppText>
+                          <AppText style={[styles.detailVal, { color: modernBankingColors.error }]}>{formatVnd(next.lateInterestOnUnpaidInterest ?? 0, locale)}</AppText>
                         </View>
                       ) : null}
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#EF4444', fontWeight: '700' }]}>Khoản quá hạn chờ ghi nhận:</AppText>
-                        <AppText style={[styles.detailVal, { color: '#EF4444', fontWeight: '700' }]}>{formatVnd(next.unpostedOverdueCharges ?? 0, locale)}</AppText>
+                        <AppText style={[styles.detailKey, { color: modernBankingColors.error, fontWeight: '700' }]}>Khoản quá hạn chờ ghi nhận:</AppText>
+                        <AppText style={[styles.detailVal, { color: modernBankingColors.error, fontWeight: '700' }]}>{formatVnd(next.unpostedOverdueCharges ?? 0, locale)}</AppText>
                       </View>
                     </>
                   ) : null}
@@ -737,10 +738,10 @@ export function RepaymentScheduleScreen() {
                     <>
                       <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
                       <View style={styles.detailRow}>
-                        <AppText style={[styles.detailKey, { color: '#10B981' }]}>
+                        <AppText style={[styles.detailKey, { color: modernBankingColors.success }]}>
                           Đã thanh toán trước:
                         </AppText>
-                        <AppText style={[styles.detailVal, { color: '#10B981', fontWeight: '700' }]}>
+                        <AppText style={[styles.detailVal, { color: modernBankingColors.success, fontWeight: '700' }]}>
                           -{formatVnd(next.totalPaid, locale)}
                         </AppText>
                       </View>
@@ -756,11 +757,11 @@ export function RepaymentScheduleScreen() {
                     style={[
                       styles.cardPayBtn,
                       {
-                        backgroundColor: next.status === 'OVERDUE' ? '#EF4444' : theme.primary,
+                        backgroundColor: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
                       },
                     ]}
                   >
-                    <CreditCard color="#FFFFFF" size={14} />
+                    <CreditCard color={modernBankingColors.white} size={14} />
                     <AppText style={styles.cardPayBtnText}>
                       Thanh toán kỳ này ({formatVnd(next.remainingTotal, locale)})
                     </AppText>
@@ -774,17 +775,17 @@ export function RepaymentScheduleScreen() {
                 style={[
                   styles.allPaidBox,
                   {
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.1)' : '#ECFDF5',
-                    borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0',
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.1)' : modernBankingColors.successBackground,
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : modernBankingColors.border,
                   },
                 ]}
               >
-                <CheckCircle2 color="#10B981" size={24} />
+                <CheckCircle2 color={modernBankingColors.success} size={24} />
                 <View style={{ flex: 1 }}>
-                  <AppText style={[styles.allPaidTitle, { color: '#10B981' }]}>
+                  <AppText style={[styles.allPaidTitle, { color: modernBankingColors.success }]}>
                     Đã hoàn tất toàn bộ nghĩa vụ trả nợ
                   </AppText>
-                  <AppText style={[styles.allPaidDesc, { color: isDark ? '#A7F3D0' : '#047857' }]}>
+                  <AppText style={[styles.allPaidDesc, { color: isDark ? '#A7F3D0' : modernBankingColors.success }]}>
                     Khoản vay này đã được thanh toán toàn bộ. Không còn kỳ trả nợ nào tồn đọng.
                   </AppText>
                 </View>
@@ -836,7 +837,7 @@ export function RepaymentScheduleScreen() {
                   styles.tabItem,
                   activeTab === 'ALL' && [
                     styles.tabItemActive,
-                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF' },
+                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.surface },
                   ],
                 ]}
               >
@@ -860,7 +861,7 @@ export function RepaymentScheduleScreen() {
                   styles.tabItem,
                   activeTab === 'UNPAID' && [
                     styles.tabItemActive,
-                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF' },
+                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.surface },
                   ],
                 ]}
               >
@@ -884,7 +885,7 @@ export function RepaymentScheduleScreen() {
                   styles.tabItem,
                   activeTab === 'PAID' && [
                     styles.tabItemActive,
-                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF' },
+                    { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.surface },
                   ],
                 ]}
               >
@@ -933,7 +934,7 @@ export function RepaymentScheduleScreen() {
                           : 'rgba(0,0,0,0.015)',
                         borderColor: isCurrent
                           ? installment.status === 'OVERDUE'
-                            ? '#EF4444'
+                            ? modernBankingColors.error
                             : isDark
                             ? 'rgba(245, 158, 11, 0.4)'
                             : `${theme.primary}60`
@@ -953,7 +954,7 @@ export function RepaymentScheduleScreen() {
                                 ? `${theme.primary}20`
                                 : isDark
                                 ? 'rgba(255,255,255,0.08)'
-                                : '#F1F5F9',
+                                : modernBankingColors.surfaceSecondary,
                             },
                           ]}
                         >
@@ -1054,11 +1055,11 @@ export function RepaymentScheduleScreen() {
                             {
                               color:
                                 installment.remainingTotal === 0
-                                  ? '#10B981'
+                                  ? modernBankingColors.success
                                   : installment.status === 'OVERDUE'
-                                  ? '#EF4444'
+                                  ? modernBankingColors.error
                                   : installment.status === 'DUE'
-                                  ? '#F59E0B'
+                                  ? modernBankingColors.warning
                                   : theme.primary,
                             },
                           ]}
@@ -1075,7 +1076,7 @@ export function RepaymentScheduleScreen() {
                         <AppText
                           style={{
                             fontWeight: '600',
-                            color: installment.totalPaid > 0 ? '#10B981' : theme.foreground,
+                            color: installment.totalPaid > 0 ? modernBankingColors.success : theme.foreground,
                           }}
                         >
                           {formatVnd(installment.totalPaid, locale)}
@@ -1083,7 +1084,7 @@ export function RepaymentScheduleScreen() {
                       </AppText>
 
                       {installment.penaltyDue > 0 ? (
-                        <AppText style={{ fontSize: 9.5, color: '#EF4444', fontWeight: '600' }}>
+                        <AppText style={{ fontSize: 9.5, color: modernBankingColors.error, fontWeight: '600' }}>
                           Khoản quá hạn: +{formatVnd(installment.penaltyDue, locale)}
                         </AppText>
                       ) : installment.feesDue > 0 ? (
@@ -1095,10 +1096,10 @@ export function RepaymentScheduleScreen() {
                     {((installment.overdueDays ?? 0) > 0 || (installment.unpostedOverdueCharges ?? 0) > 0) ? (
                       <View style={{ marginTop: 8, gap: 3 }}>
                         {(installment.overdueDays ?? 0) > 0 ? (
-                          <AppText style={{ fontSize: 10, color: '#EF4444' }}>Quá hạn {installment.overdueDays} ngày</AppText>
+                          <AppText style={{ fontSize: 10, color: modernBankingColors.error }}>Quá hạn {installment.overdueDays} ngày</AppText>
                         ) : null}
                         {(installment.unpostedOverdueCharges ?? 0) > 0 ? (
-                          <AppText style={{ fontSize: 10, color: '#EF4444' }}>
+                          <AppText style={{ fontSize: 10, color: modernBankingColors.error }}>
                             {installment.overdueChargeCollectionStatus === 'POSTED'
                               ? `Quá hạn ${installment.overdueDays ?? 0} ngày · phí đã ghi nhận`
                               : `Khoản quá hạn đang được xác nhận: ${formatVnd(installment.unpostedOverdueCharges ?? 0, locale)}`}
@@ -1136,7 +1137,7 @@ export function RepaymentScheduleScreen() {
             <AppText
               style={[
                 styles.bottomInfoAmount,
-                { color: next.status === 'OVERDUE' ? '#EF4444' : theme.primary },
+                { color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary },
               ]}
             >
               {formatVnd(next.remainingTotal, locale)}
@@ -1149,11 +1150,11 @@ export function RepaymentScheduleScreen() {
             style={[
               styles.primaryActionBtn,
               {
-                backgroundColor: next.status === 'OVERDUE' ? '#EF4444' : theme.primary,
+                backgroundColor: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
               },
             ]}
           >
-            <CreditCard color="#FFFFFF" size={15} />
+            <CreditCard color={modernBankingColors.white} size={15} />
             <AppText style={styles.primaryActionBtnText}>Thanh toán ngay</AppText>
           </TouchableOpacity>
         </View>
@@ -1174,9 +1175,9 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     width: '100%',
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
   },
   centerContainer: {
@@ -1195,7 +1196,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   retryBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 11.5,
     fontWeight: '700',
   },
@@ -1386,7 +1387,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   cardPayBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1431,15 +1432,15 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tabItemText: {
-    fontSize: 10.5,
+    fontSize: 11,
   },
 
   emptyCard: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 24,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
   emptyCardText: {
@@ -1526,16 +1527,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     borderTopWidth: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 6,
+    gap: 8,
   },
   bottomInfoCol: {
     flex: 1,
@@ -1553,19 +1549,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 42,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
+    height: 44,
+    borderRadius: 10,
+    paddingHorizontal: 12,
   },
   primaryActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    color: modernBankingColors.white,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
 });

@@ -103,6 +103,52 @@ export type BlockchainOperation =
 // boundary; Fabric SDK credentials stay entirely in the existing gateway.
 @Injectable()
 export class BlockchainService {
+  private explorerHealth?: {
+    expires: number;
+    connection: string;
+    observedAt: string;
+  };
+
+  async explorerOverview() {
+    let connection = 'DISABLED';
+    if (this.enabled) {
+      if (this.explorerHealth && this.explorerHealth.expires > Date.now()) {
+        connection = this.explorerHealth.connection;
+      } else {
+        try {
+          const result: unknown = await this.gatewayRequest('/health');
+          connection =
+            result &&
+            typeof result === 'object' &&
+            'status' in result &&
+            result.status === 'ok'
+              ? 'GATEWAY_REACHABLE'
+              : 'UNAVAILABLE';
+        } catch {
+          connection = 'UNAVAILABLE';
+        }
+        this.explorerHealth = {
+          expires: Date.now() + 15_000,
+          connection,
+          observedAt: new Date().toISOString(),
+        };
+      }
+    }
+    return {
+      technology: 'Hyperledger Fabric',
+      networkName: null,
+      channel: null,
+      chaincode: null,
+      transactionCount: null,
+      ledgerHeight: null,
+      connection,
+      ledgerConnection: 'NOT_CHECKED',
+      observedAt: this.enabled
+        ? this.explorerHealth?.observedAt
+        : new Date().toISOString(),
+    };
+  }
+
   private readonly gatewayUrl = (
     process.env.BLOCKCHAIN_GATEWAY_URL ?? ''
   ).replace(/\/+$/, '');

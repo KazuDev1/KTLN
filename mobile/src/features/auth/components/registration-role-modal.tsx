@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useState } from 'react';
 import {
   Animated,
@@ -39,7 +40,7 @@ const ROLE_OPTIONS: RoleOptionItem[] = [
     role: 'BORROWER',
     customerType: 'INDIVIDUAL',
     icon: HandCoins,
-    color: '#D97706', // Cam hổ phách
+    color: modernBankingColors.warning, // Cam hổ phách
   },
   {
     id: 'investor_individual',
@@ -47,7 +48,7 @@ const ROLE_OPTIONS: RoleOptionItem[] = [
     role: 'INVESTOR',
     customerType: 'INDIVIDUAL',
     icon: TrendingUp,
-    color: '#059669', // Xanh ngọc
+    color: modernBankingColors.success, // Xanh ngọc
   },
   {
     id: 'borrower_business',
@@ -55,7 +56,7 @@ const ROLE_OPTIONS: RoleOptionItem[] = [
     role: 'BORROWER',
     customerType: 'BUSINESS',
     icon: Building2,
-    color: '#2563EB', // Xanh dương
+    color: modernBankingColors.primary, // Xanh dương
   },
   {
     id: 'investor_business',
@@ -63,18 +64,20 @@ const ROLE_OPTIONS: RoleOptionItem[] = [
     role: 'INVESTOR',
     customerType: 'BUSINESS',
     icon: Landmark,
-    color: '#7C3AED', // Tím chàm
+    color: modernBankingColors.primary, // Tím chàm
   },
 ];
 
 type RegistrationRoleModalProps = {
   visible: boolean;
+  showBusinessRoles?: boolean;
   onClose: () => void;
   onSelectRole: (role: RegistrationRole, customerType: CustomerType) => void;
 };
 
 export function RegistrationRoleModal({
   visible,
+  showBusinessRoles = true,
   onClose,
   onSelectRole,
 }: RegistrationRoleModalProps) {
@@ -171,7 +174,7 @@ export function RegistrationRoleModal({
         ]}
       >
         <IconComponent
-          color="#FFFFFF"
+          color={modernBankingColors.white}
           size={15}
           strokeWidth={2.4}
         />
@@ -221,7 +224,7 @@ export function RegistrationRoleModal({
           style={[
             styles.card,
             {
-              backgroundColor: theme.surfaceElevated || '#FFFFFF',
+              backgroundColor: theme.surfaceElevated || modernBankingColors.surface,
               opacity: opacityAnim,
               transform: [{ scale: scaleAnim }],
             },
@@ -261,7 +264,7 @@ export function RegistrationRoleModal({
                 >
                   <devRole.icon color={devRole.color} size={28} strokeWidth={2.2} />
                   <View style={styles.devSparkleBadge}>
-                    <Sparkles color="#D97706" size={11} strokeWidth={2.5} />
+                    <Sparkles color={modernBankingColors.warning} size={11} strokeWidth={2.5} />
                   </View>
                 </View>
 
@@ -348,10 +351,12 @@ export function RegistrationRoleModal({
                   {renderButton(ROLE_OPTIONS[0])}
                   {renderButton(ROLE_OPTIONS[1])}
                 </View>
-                <View style={styles.gridRow}>
-                  {renderButton(ROLE_OPTIONS[2])}
-                  {renderButton(ROLE_OPTIONS[3])}
-                </View>
+                {showBusinessRoles && (
+                  <View style={styles.gridRow}>
+                    {renderButton(ROLE_OPTIONS[2])}
+                    {renderButton(ROLE_OPTIONS[3])}
+                  </View>
+                )}
               </View>
             </Animated.View>
           )}
@@ -374,7 +379,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: modernBankingColors.border,
     maxWidth: 372,
     paddingHorizontal: 16,
     paddingVertical: 18,
@@ -397,7 +402,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   roleButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 10,
     fontWeight: '700',
     lineHeight: 13,
@@ -452,8 +457,8 @@ const styles = StyleSheet.create({
     width: 56,
   },
   devSparkleBadge: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: modernBankingColors.warningBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 10,
     borderWidth: 1,
     padding: 2.5,
@@ -462,7 +467,7 @@ const styles = StyleSheet.create({
     top: -2,
   },
   devTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 15.5,
     fontWeight: '700',
     marginBottom: 6,
@@ -488,13 +493,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   devDescription: {
-    color: '#475569',
+    color: modernBankingColors.textSecondary,
     fontSize: 12.5,
     lineHeight: 18,
     textAlign: 'center',
   },
   devSubDescription: {
-    color: '#94A3B8',
+    color: modernBankingColors.textMuted,
     fontSize: 11.5,
     lineHeight: 16,
     marginTop: 4,
@@ -513,7 +518,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   devPrimaryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 13.5,
     fontWeight: '700',
   },

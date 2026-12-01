@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -9,19 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bell,
-  BellOff,
-  CheckCheck,
-  ChevronRight,
-  Clock,
-  Gauge,
-  HandCoins,
-  ReceiptText,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCheck, Gauge, HandCoins, ReceiptText, ShieldCheck } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
@@ -34,7 +23,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
-import { formatLocaleDate, formatLocaleDateTime } from '@/features/finance/utils/formatters';
+import { formatLocaleDate } from '@/features/finance/utils/formatters';
 import { settlementNotificationRoute } from '@/features/investor/investor-settlement-actions';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 
@@ -123,8 +112,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
         category,
         typeLabel: t('notifications.categoryLoan'),
         icon: AlertCircle,
-        iconBg: '#FEE2E2',
-        iconColor: '#EF4444',
+        iconBg: modernBankingColors.errorBackground,
+        iconColor: modernBankingColors.error,
         tone: 'danger',
         targetRoute: '/(app)/(tabs)/loans',
         targetLabel: t('notifications.reviewLoan'),
@@ -135,8 +124,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
         category,
         typeLabel: t('notifications.categoryLoan'),
         icon: HandCoins,
-        iconBg: '#D1FAE5',
-        iconColor: '#10B981',
+        iconBg: modernBankingColors.successBackground,
+        iconColor: modernBankingColors.success,
         tone: 'success',
         targetRoute: '/(app)/(tabs)/loans',
         targetLabel: t('notifications.viewLoan'),
@@ -159,8 +148,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
       category,
       typeLabel: t('notifications.categoryTransaction'),
       icon: ReceiptText,
-      iconBg: '#E0F2FE',
-      iconColor: '#0284C7',
+      iconBg: modernBankingColors.primaryLight,
+      iconColor: modernBankingColors.primary,
       tone: 'info',
       targetRoute: '/(app)/(tabs)/transactions',
       targetLabel: t('notifications.viewTransactions'),
@@ -172,8 +161,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
       category,
       typeLabel: t('notifications.categorySecurity'),
       icon: ShieldCheck,
-      iconBg: '#FEF3C7',
-      iconColor: '#D97706',
+      iconBg: modernBankingColors.warningBackground,
+      iconColor: modernBankingColors.warning,
       tone: 'warning',
       targetRoute: '/(app)/(tabs)/profile',
       targetLabel: t('notifications.securitySettings'),
@@ -198,8 +187,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
       category,
       typeLabel: t('notifications.categoryAlert'),
       icon: AlertTriangle,
-      iconBg: '#FEE2E2',
-      iconColor: '#DC2626',
+      iconBg: modernBankingColors.errorBackground,
+      iconColor: modernBankingColors.error,
       tone: 'danger',
       targetRoute: '/(app)/(tabs)/loans',
       targetLabel: t('notifications.payNow'),
@@ -210,8 +199,8 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
     category,
     typeLabel: t('notifications.categorySystem'),
     icon: Bell,
-    iconBg: '#F1F5F9',
-    iconColor: '#64748B',
+    iconBg: modernBankingColors.surfaceSecondary,
+    iconColor: modernBankingColors.textSecondary,
     tone: 'primary',
   };
 }
@@ -293,8 +282,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       );
       try {
         await financeApi.markNotificationRead(notif.id);
-      } catch (e) {
-        console.warn('Failed to mark read on server:', e);
+      } catch {
+        console.warn("Notification read acknowledgement failed");
       }
     }
     const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
@@ -325,8 +314,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
 
     try {
       await financeApi.markAllNotificationsRead();
-    } catch (e) {
-      console.warn('Failed to mark all read:', e);
+    } catch {
+      console.warn("Notification read acknowledgement failed");
     }
   };
 
@@ -394,7 +383,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         )}
 
         <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={16} strokeWidth={2.2} />
+          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
         </View>
 
         <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
@@ -432,8 +421,6 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
               {item.body}
             </AppText>
           </View>
-
-          <ChevronRight color={theme.mutedForeground} size={13} />
         </View>
       </TouchableOpacity>
     );
@@ -485,7 +472,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                   numberOfLines={1}
                   style={[
                     styles.filterPillText,
-                    { color: isActive ? '#FFFFFF' : theme.foreground },
+                    { color: isActive ? modernBankingColors.white : theme.foreground },
                     isActive && { fontWeight: '700' },
                   ]}
                 >
@@ -494,7 +481,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                     style={{
                       color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
                       fontWeight: isActive ? '700' : '500',
-                      fontSize: 10.5,
+                      fontSize: 12.5,
                     }}
                   >
                     ({filter.count})
@@ -515,7 +502,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         </View>
       ) : error ? (
         <View style={styles.centerBox}>
-          <AlertCircle color="#EF4444" size={48} />
+          <AlertCircle color={modernBankingColors.error} size={48} />
           <AppText style={[styles.errorTitle, { color: theme.foreground }]}>
             {t('notifications.loadError')}
           </AppText>
@@ -576,11 +563,11 @@ const styles = StyleSheet.create({
   },
 
   filterBarWrap: {
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
   },
   filterScrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -588,15 +575,15 @@ const styles = StyleSheet.create({
   filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 5.5,
-    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
     borderWidth: 1,
     flexShrink: 0,
   },
   filterPillText: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 13.5,
+    fontWeight: '600',
   },
 
   listContainer: {
@@ -607,20 +594,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 0,
-    minHeight: 64,
+    minHeight: 72,
   },
   unreadStripe: {
-    width: 3,
+    width: 3.5,
     alignSelf: 'stretch',
   },
   itemIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 14,
-    marginRight: 10,
+    marginRight: 12,
     flexShrink: 0,
   },
   itemRight: {
@@ -628,17 +615,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   itemContent: {
     flex: 1,
-    marginRight: 8,
   },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2.5,
+    marginBottom: 3.5,
   },
   titleRow: {
     flex: 1,
@@ -647,30 +633,31 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   typeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   typeBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
   },
   unreadDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   itemTime: {
-    fontSize: 9.5,
+    fontSize: 12,
+    fontWeight: '400',
   },
   itemTitle: {
     flexShrink: 1,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   itemBody: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 13,
+    lineHeight: 18,
   },
 
   centerBox: {
@@ -680,29 +667,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   loadingText: {
-    fontSize: 11.5,
+    fontSize: 14,
     marginTop: 10,
   },
   errorTitle: {
-    fontSize: 13.5,
+    fontSize: 16,
     fontWeight: '700',
     marginTop: 12,
   },
   errorSubtitle: {
-    fontSize: 11,
+    fontSize: 13.5,
     textAlign: 'center',
     marginTop: 4,
-    lineHeight: 16,
+    lineHeight: 19,
   },
   retryButton: {
     marginTop: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: 10,
   },
   retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 11.5,
+    color: modernBankingColors.white,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -722,14 +709,14 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 13.5,
+    fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 11,
+    fontSize: 13.5,
     textAlign: 'center',
     marginTop: 4,
-    lineHeight: 16,
+    lineHeight: 19,
   },
 });

@@ -118,10 +118,6 @@ export class FineractService {
       .exec();
   }
 
-  listClients() {
-    return this.client.listClients();
-  }
-
   listLoanProducts() {
     return this.client.listLoanProducts();
   }
@@ -237,6 +233,26 @@ export class FineractService {
 
   async getLoan(loanId: string) {
     return this.client.getLoan(loanId);
+  }
+
+  createLoanReschedule(input: Parameters<FineractClientApi['createLoanReschedule']>[0]) {
+    return this.client.createLoanReschedule(input);
+  }
+
+  getLoanReschedule(requestId: string) { return this.client.getLoanReschedule(requestId); }
+  previewLoanReschedule(requestId: string) { return this.client.previewLoanReschedule(requestId); }
+  approveLoanReschedule(requestId: string, approvedOnDate: string) {
+    return this.client.approveLoanReschedule(requestId, approvedOnDate);
+  }
+  rejectLoanReschedule(requestId: string, rejectedOnDate: string) {
+    return this.client.rejectLoanReschedule(requestId, rejectedOnDate);
+  }
+
+  getLoanRescheduleReasonId(): number {
+    const configured = this.config?.get<string>('integrations.fineractLoanRescheduleReasonId');
+    if (configured && Number.isInteger(Number(configured))) return Number(configured);
+    if (this.isDevelopmentProvider()) return 1;
+    throw new Error('FINERACT_LOAN_RESCHEDULE_REASON_ID is not configured');
   }
 
   async approveLoan(loanId: string, input: any) {

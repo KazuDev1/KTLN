@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -107,7 +108,7 @@ export function BiometricPromptModal({
               end={{ x: 1, y: 1 }}
               style={styles.iconGradient}
             >
-              <Fingerprint color="#FFFFFF" size={30} strokeWidth={2.2} />
+              <Fingerprint color={modernBankingColors.white} size={27} strokeWidth={2.2} />
             </LinearGradient>
           </View>
 
@@ -136,7 +137,7 @@ export function BiometricPromptModal({
               style={[styles.btn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
             >
               {loading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={modernBankingColors.white} size="small" />
               ) : (
                 <AppText color="primaryForeground" style={{ fontSize: 13, fontWeight: '700' }} variant="body">
                   {confirmLabel}
@@ -158,13 +159,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    width: '100%',
-    maxWidth: 330,
-    borderRadius: 24,
+    width: '90%',
+    maxWidth: 297,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 16,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 14,
     alignItems: 'center',
     position: 'relative',
     elevation: 12,
@@ -188,19 +189,19 @@ const styles = StyleSheet.create({
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
     position: 'relative',
   },
   iconGradientHalo: {
     position: 'absolute',
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
   },
   iconGradient: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
@@ -211,14 +212,14 @@ const styles = StyleSheet.create({
   },
   title: {
     textAlign: 'center',
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: '700',
   },
   subtitle: {
     textAlign: 'center',
     marginTop: 6,
-    marginBottom: 18,
+    marginBottom: 14,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   btn: {
     flex: 1,

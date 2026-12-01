@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { isEntityIdentifier } from '@common/utils/id-generator';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { ContractService } from './contract.service';
@@ -13,6 +13,8 @@ import { SignLoanApplicationContractDto } from './dto/sign-loan-application-cont
 import { CreateSmartCaSigningTransactionDto } from './dto/create-smart-ca-signing-transaction.dto';
 import { SignFundedContractDto } from './dto/sign-funded-contract.dto';
 import { CheckSmartCaCertificateDto } from './dto/check-smart-ca-certificate.dto';
+import { SmartCaSigningTransactionResponseDto } from './dto/smart-ca-signing-transaction-response.dto';
+import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 
 @ApiBearerAuth()
 @ApiTags('Contracts')
@@ -82,6 +84,7 @@ export class ContractController {
 
   @Post(':loanId/application-contract/smart-ca/transactions')
   @Roles(P2pRole.BORROWER)
+  @ApiCreatedResponse({ type: SmartCaSigningTransactionResponseDto })
   createSmartCaSigningTransaction(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,
@@ -92,6 +95,7 @@ export class ContractController {
       user.id,
       loanId,
       input.contractId,
+      input.credentialId,
     );
   }
 
@@ -112,6 +116,12 @@ export class ContractController {
 
   @Get(':loanId/application-contract/smart-ca/transactions/:transactionId')
   @Roles(P2pRole.BORROWER)
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smartca-transaction-poll',
+    limit: 30,
+    ttlSeconds: 60,
+  })
   getSmartCaSigningTransaction(
     @CurrentUser() user: AuthenticatedUser,
     @Param('loanId') loanId: string,
@@ -123,6 +133,22 @@ export class ContractController {
       loanId,
       transactionId,
     );
+  }
+
+  @Get(':loanId/application-contract/smart-ca/current-transaction')
+  @Roles(P2pRole.BORROWER)
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smartca-current-transaction',
+    limit: 30,
+    ttlSeconds: 60,
+  })
+  getCurrentSmartCaSigningTransaction(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
+    this.assertLoanId(loanId);
+    return this.service.getCurrentSmartCaSigningTransaction(user.id, loanId);
   }
 
   @Post(

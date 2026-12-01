@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   Alert,
@@ -109,67 +110,76 @@ export function InvestPaymentSourceScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.amountCard, { borderBottomColor: isDark ? '#374151' : '#E5E7EB' }]}>
-          <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-            {t('ui.investor.paymentAmount')}
-          </AppText>
-          <AppText style={[styles.amountValue, { color: theme.foreground }]}>
-            {formatVnd(investmentAmount, locale)}
-          </AppText>
-          <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
-            {t('ui.investor.investmentSize', { quantity, code: loanId?.slice(-4).toUpperCase() || '—' })}
-          </AppText>
+        <View style={[styles.paymentCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.timelineStep}>
+            <View style={[styles.timelineLine, { backgroundColor: theme.border }]} />
+            <View style={[styles.timelineMarker, { backgroundColor: theme.primary }]}>
+              <AppText color="primaryForeground" variant="caption">1</AppText>
+            </View>
+            <View style={styles.timelineContent}>
+              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                {t('ui.investor.paymentAmount')}
+              </AppText>
+              <AppText style={[styles.amountValue, { color: theme.foreground }]}>
+                {formatVnd(investmentAmount, locale)}
+              </AppText>
+              <AppText style={[styles.amountSub, { color: theme.mutedForeground }]}>
+                {t('ui.investor.investmentSize', { quantity, code: loanId?.slice(-4).toUpperCase() || '—' })}
+              </AppText>
+            </View>
+          </View>
+          <View style={styles.timelineStep}>
+            <View style={[styles.timelineMarker, { backgroundColor: theme.primary }]}>
+              <AppText color="primaryForeground" variant="caption">2</AppText>
+            </View>
+            <View style={styles.timelineContent}>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                {t('ui.investor.sourceAccounts')}
+              </AppText>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => selectedAccount && setSelectedWalletId(selectedAccount.id)}
+                style={styles.walletCard}
+              >
+                <View style={styles.walletLeft}>
+                  <View style={[styles.walletIconBox, { backgroundColor: `${theme.primary}15` }]}>
+                    <Wallet color={theme.primary} size={18} />
+                  </View>
+                  <View>
+                    <AppText style={[styles.walletName, { color: theme.foreground }]}>
+                      {selectedAccount?.bankName ?? t('ui.investor.mainWallet')}
+                    </AppText>
+                    <AppText style={[styles.walletAccount, { color: theme.mutedForeground }]}>
+                      {t('ui.investor.accountNumber', { number: walletAccountNumber })}
+                    </AppText>
+                  </View>
+                </View>
+
+                <View style={styles.walletRight}>
+                  <View style={styles.balanceRow}>
+                    <AppText style={[styles.balanceText, { color: theme.foreground }]}>
+                      {formatVnd(walletBalance, locale)}
+                    </AppText>
+                    {selectedAccount ? (
+                      <CheckCircle2 color={modernBankingColors.success} fill={modernBankingColors.success} size={16} />
+                    ) : null}
+                  </View>
+                  <AppText
+                    style={[
+                      styles.statusSubText,
+                      { color: isSufficient ? modernBankingColors.success : theme.destructive },
+                    ]}
+                  >
+                    {isSufficient ? t('ui.investor.enoughBalance') : t('ui.investor.insufficientBalance')}
+                  </AppText>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
 
-        <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-          {t('ui.investor.sourceAccounts')}
-        </AppText>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => selectedAccount && setSelectedWalletId(selectedAccount.id)}
-          style={[
-            styles.walletCard,
-            {
-              borderBottomColor: isDark ? '#374151' : '#E5E7EB',
-            },
-          ]}
-        >
-          <View style={styles.walletLeft}>
-            <View style={[styles.walletIconBox, { backgroundColor: `${theme.primary}15` }]}>
-              <Wallet color={theme.primary} size={18} />
-            </View>
-            <View>
-              <AppText style={[styles.walletName, { color: theme.foreground }]}>
-                {selectedAccount?.bankName ?? t('ui.investor.mainWallet')}
-              </AppText>
-              <AppText style={[styles.walletAccount, { color: theme.mutedForeground }]}>
-                {t('ui.investor.accountNumber', { number: walletAccountNumber })}
-              </AppText>
-            </View>
-          </View>
-
-          <View style={styles.walletRight}>
-            <View style={styles.balanceRow}>
-              <AppText style={[styles.balanceText, { color: theme.foreground }]}>
-                {formatVnd(walletBalance, locale)}
-              </AppText>
-              {selectedAccount ? (
-                <CheckCircle2 color="#10B981" fill="#10B981" size={16} />
-              ) : null}
-            </View>
-            <AppText
-              style={[
-                styles.statusSubText,
-                { color: isSufficient ? '#10B981' : theme.destructive },
-              ]}
-            >
-              {isSufficient ? t('ui.investor.enoughBalance') : t('ui.investor.insufficientBalance')}
-            </AppText>
-          </View>
-        </TouchableOpacity>
-
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        <View style={{ marginTop: 12 }}>
           <AppButton
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={handleContinue}
@@ -189,21 +199,44 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 8,
     paddingBottom: 24,
   },
 
-  amountCard: {
-    width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+  paymentCard: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    gap: 16,
+  },
+  timelineLine: {
+    position: 'absolute',
+    top: 13,
+    bottom: -20,
+    left: 12,
+    width: 2,
+  },
+  timelineStep: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  timelineMarker: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timelineContent: {
+    flex: 1,
+    minWidth: 0,
   },
   microLabel: {
-    fontSize: 8.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
@@ -213,31 +246,27 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   amountSub: {
-    fontSize: 10.5,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '400',
     marginTop: 2,
   },
 
   sectionTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginTop: 4,
-    paddingHorizontal: 16,
+    fontSize: 15,
+    fontWeight: '600',
   },
-
   walletCard: {
-    width: '100%',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    gap: 8,
+    paddingTop: 6,
   },
   walletLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   walletIconBox: {
     width: 36,
@@ -247,11 +276,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   walletName: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   walletAccount: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -265,12 +294,12 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   balanceText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   statusSubText: {
-    fontSize: 9.5,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
   },
 
   continueButton: {
@@ -282,7 +311,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,

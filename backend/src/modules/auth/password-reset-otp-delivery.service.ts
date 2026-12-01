@@ -48,7 +48,7 @@ export class PasswordResetOtpDeliveryService {
       });
       if (!response.ok) {
         this.logger.error(
-          `[PasswordResetOtpDelivery] provider rejected request status=${response.status}`,
+          '[PasswordResetOtpDelivery] provider rejected request status=[redacted]',
         );
         throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
       }

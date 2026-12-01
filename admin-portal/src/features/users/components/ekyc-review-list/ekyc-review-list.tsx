@@ -1,8 +1,11 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- Images use authorized, short-lived URLs. */
 import { formatDate } from "@/lib/business-format";
+import { displayError } from "@/lib/display-error";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
@@ -20,7 +23,7 @@ import {
   RefreshToolbarButton,
 } from "@/components/toolbar/filter-card";
 import { useAuth } from "@/features/auth/auth-context";
-import { apiRequest } from "@/services/api-client";
+import { apiRequest, type ApiError } from "@/services/api-client";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
@@ -41,6 +44,148 @@ function statusLabel(status: string, t: ReturnType<typeof useTranslations>) {
 
 const PAGE_SIZE = 10;
 
+function CitizenIdCell({ id, maskedCitizenId }: Pick<Review, "id" | "maskedCitizenId">) {
+  const { accessToken } = useAuth();
+  const [result, setResult] = useState<{ citizenId?: string; error?: string }>();
+
+  useEffect(() => {
+    if (!accessToken || !maskedCitizenId) return;
+    let active = true;
+    void apiRequest<{ citizenId: string }>(
+        `/api/v1/admin/ekyc/reviews/${encodeURIComponent(id)}/citizen-id`,
+        { accessToken, method: "POST" },
+      )
+      .then((value) => { if (active) setResult(value); })
+      .catch((error: ApiError) => {
+        if (!active) return;
+        const endpointMissing = error.status === 404 && error.message?.includes("Cannot POST");
+        setResult({
+          error: endpointMissing
+            ? "Backend chưa nạp API đọc số CCCD."
+            : error.message ? displayError(error.message) : "Không tải được số CCCD.",
+        });
+      });
+    return () => { active = false; };
+  }, [accessToken, id, maskedCitizenId]);
+
+  return (
+    <td className="px-4 py-3">
+      <span className="font-mono text-xs">{result?.citizenId ?? (maskedCitizenId && !result ? "Đang đọc…" : maskedCitizenId ?? "—")}</span>
+      {result?.error ? <p className="text-xs text-destructive">{result.error}</p> : null}
+    </td>
+  );
+}
+
+type ReviewDetail = Pick<Review, "status" | "reviewerId"> & {
+  version: number;
+  images: { side: string; url: string }[];
+  rejectionReason: string | null;
+  updateRequestReason: string | null;
+};
+
+const imageLabels: Record<string, string> = { FRONT: "Mặt trước", BACK: "Mặt sau", SELFIE: "Khuôn mặt" };
+const claimable = (status: string) => ["SUBMITTED", "PENDING", "MANUAL_REVIEW"].includes(status);
+
+function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<void> }) {
+  const { accessToken, user } = useAuth();
+  const t = useTranslations("users.ekyc");
+  const [detail, setDetail] = useState<ReviewDetail | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [preview, setPreview] = useState<ReviewDetail["images"][number] | null>(null);
+  const lock = useRef(false);
+  const path = `/api/v1/admin/ekyc/reviews/${encodeURIComponent(id)}`;
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    void apiRequest<ReviewDetail>(path, { accessToken })
+      .then((result) => { if (active) setDetail(result); })
+      .catch(() => { if (active) setError("Không tải được ảnh hồ sơ."); });
+    return () => { active = false; };
+  }, [accessToken, path, attempt]);
+
+  const canDecide = Boolean(detail && user && (
+    claimable(detail.status) || (detail.status === "UNDER_REVIEW" && detail.reviewerId === user.id)
+  ));
+
+  async function decide(action: "APPROVE" | "REJECT") {
+    if (!accessToken || !detail || !canDecide || lock.current) return;
+    if (action === "REJECT" && reason.trim().length < 5) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      let version = detail.version;
+      if (claimable(detail.status)) {
+        const claim = await apiRequest<{ version: number }>(`${path}/claim`, { accessToken, method: "POST" });
+        version = claim.version;
+        setDetail({ ...detail, version, status: "UNDER_REVIEW", reviewerId: user?.id ?? null });
+      }
+      await apiRequest(`${path}/decision`, {
+        accessToken,
+        method: "POST",
+        body: JSON.stringify({ action, expectedVersion: version, reason: action === "APPROVE" ? t("dialogs.approveComment") : reason.trim() }),
+      });
+      setRejectOpen(false);
+      await onDecided();
+    } catch (caught) {
+      setError(caught instanceof Error ? displayError(caught.message) : "Không thể xử lý hồ sơ.");
+      setAttempt((value) => value + 1);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <td className="px-4 py-3">
+        {detail ? (
+          <div className="flex gap-2">
+            {detail.images.length === 0 ? "—" : detail.images.map((image) => (
+              <button type="button" key={image.side} onClick={() => setPreview(image)} className="rounded border p-1 text-center text-xs hover:bg-muted">
+                <img src={image.url} alt={imageLabels[image.side] ?? image.side} className="h-16 w-20 object-contain" />
+                <span>{imageLabels[image.side] ?? image.side}</span>
+              </button>
+            ))}
+          </div>
+        ) : error ? (
+          <Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Tải lại ảnh</Button>
+        ) : <span className="text-muted-foreground">Đang tải ảnh…</span>}
+      </td>
+      <td className="px-4 py-3 text-right">
+        {canDecide ? (
+          <div className="flex justify-end gap-2">
+            <Button size="sm" disabled={busy} onClick={() => void decide("APPROVE")}>{t("actions.approve")}</Button>
+            <Button size="sm" variant="destructive" disabled={busy} onClick={() => { setReason(""); setError(""); setRejectOpen(true); }}>{t("actions.reject")}</Button>
+          </div>
+        ) : <span className="text-muted-foreground">{detail?.rejectionReason ?? detail?.updateRequestReason ?? "—"}</span>}
+        {error && !rejectOpen ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
+        <Dialog open={rejectOpen} onOpenChange={(open) => { if (!open && !busy) setRejectOpen(false); }}>
+          <DialogContent>
+            <DialogTitle>{t("actions.reject")}</DialogTitle>
+            <Textarea aria-label={t("dialogs.rejectReason")} placeholder={t("dialogs.rejectReason")} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} />
+            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+            <Button disabled={busy || !canDecide || reason.trim().length < 5} variant="destructive" onClick={() => void decide("REJECT")}>
+              {t("actions.reject")}
+            </Button>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogTitle>{preview ? imageLabels[preview.side] ?? preview.side : t("document.title")}</DialogTitle>
+            {preview ? <img src={preview.url} alt={imageLabels[preview.side] ?? preview.side} className="max-h-[75vh] w-full object-contain" /> : null}
+          </DialogContent>
+        </Dialog>
+      </td>
+    </>
+  );
+}
+
 export function EkycReviewList() {
   const { accessToken } = useAuth();
   const t = useTranslations("users.ekycList");
@@ -49,7 +194,7 @@ export function EkycReviewList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -73,11 +218,13 @@ export function EkycReviewList() {
     const matchesSearch = !search ||
       (row.fullName?.toLowerCase().includes(search.toLowerCase())) ||
       (row.maskedCitizenId?.toLowerCase().includes(search.toLowerCase()));
-    const matchesStatus = statusFilter === "all" || row.status === statusFilter;
+    const matchesStatus = statusFilter === "all" ||
+      (statusFilter === "PENDING" ? claimable(row.status) : row.status === statusFilter);
     return matchesSearch && matchesStatus;
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const page = Math.min(requestedPage, totalPages);
   const paginatedRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleExport = () =>
@@ -166,6 +313,7 @@ export function EkycReviewList() {
                   <th className="px-4 py-3">{t("columns.citizenId")}</th>
                   <th className="px-4 py-3">{t("columns.verificationStatus")}</th>
                   <th className="px-4 py-3">{t("columns.submittedAt")}</th>
+                  <th className="px-4 py-3">Ảnh định danh</th>
                   <th className="px-4 py-3 text-right">{t("columns.actions")}</th>
                 </tr>
               </thead>
@@ -176,7 +324,7 @@ export function EkycReviewList() {
                       {(page - 1) * PAGE_SIZE + index + 1}
                     </td>
                     <td className="px-4 py-3 font-medium">{row.fullName ?? t("columns.applicantName")}</td>
-                    <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{row.maskedCitizenId ?? "—"}</td>
+                    <CitizenIdCell id={row.id} maskedCitizenId={row.maskedCitizenId} />
                     <td className="px-4 py-3">
                       <Badge
                         className={
@@ -194,11 +342,7 @@ export function EkycReviewList() {
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       {row.submittedAt ? formatDate(row.submittedAt) : "—"}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/ekyc-reviews/${row.id}`}>{t("actions.review")}</Link>
-                      </Button>
-                    </td>
+                    <ReviewCells id={row.id} onDecided={load} />
                   </tr>
                 ))}
               </tbody>
@@ -214,7 +358,7 @@ export function EkycReviewList() {
                 size="sm"
                 variant="outline"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => p - 1)}
+                onClick={() => setPage(page - 1)}
                 className="h-8 px-2.5 text-xs font-medium"
               >
                 Trước
@@ -243,7 +387,7 @@ export function EkycReviewList() {
                 size="sm"
                 variant="outline"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => setPage(page + 1)}
                 className="h-8 px-2.5 text-xs font-medium"
               >
                 Tiếp

@@ -31,14 +31,14 @@ export function FeaturePlaceholderScreen({ icon, title, subtitle }: FeaturePlace
 const styles = StyleSheet.create({
   container: {
     justifyContent: 'center',
-    padding: spacing.xl,
+    padding: spacing.cardPadding,
   },
   card: {
     alignItems: 'center',
-    borderRadius: radii.xl,
+    borderRadius: radii.md,
     borderWidth: 1,
-    gap: spacing.md,
-    padding: spacing.xxl,
+    gap: spacing.componentGap,
+    padding: spacing.cardPadding,
   },
   iconWrap: {
     alignItems: 'center',

@@ -10,7 +10,6 @@ import {
 import { ArrowLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -21,6 +20,7 @@ export interface AppHeaderProps {
   title?: string;
   /** Subtitle or secondary description */
   subtitle?: string;
+  showBrand?: boolean;
   /** Callback when back button is pressed. If undefined, no back button is rendered */
   onBack?: () => void;
   /** Optional icon component to display on the right */
@@ -44,6 +44,7 @@ export interface AppHeaderProps {
 export function AppHeader({
   title,
   subtitle,
+  showBrand = true,
   onBack,
   rightIcon: RightIcon,
   rightIconColor,
@@ -67,8 +68,9 @@ export function AppHeader({
       style={[
         styles.headerBlur,
         {
-          borderBottomColor: isDark ? '#374151' : '#CBD5E1',
-          borderBottomWidth: 1,
+          backgroundColor: theme.surface,
+          borderBottomColor: theme.border,
+          borderBottomWidth: StyleSheet.hairlineWidth,
           paddingTop: Math.max(insets.top, 8) + 4,
         },
         isAbsolute && styles.headerAbsolute,
@@ -76,19 +78,6 @@ export function AppHeader({
       ]}
       tint={isDark ? 'dark' : 'light'}
     >
-      {/* Nền màu vàng nhạt nhẹ nhàng */}
-      <LinearGradient
-        colors={
-          isDark
-            ? ['rgba(245, 158, 11, 0.12)', 'rgba(15, 23, 42, 0.85)']
-            : ['rgba(254, 240, 138, 0.35)', 'rgba(255, 251, 235, 0.20)', 'rgba(255, 255, 255, 0.65)']
-        }
-        end={{ x: 1, y: 1 }}
-        pointerEvents="none"
-        start={{ x: 0, y: 0 }}
-        style={StyleSheet.absoluteFill}
-      />
-
       <View style={styles.headerRow}>
         <View style={styles.leftGroup}>
           {onBack ? (
@@ -99,9 +88,9 @@ export function AppHeader({
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.85)',
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(217, 119, 6, 0.35)',
-                  borderWidth: 1.2,
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  borderWidth: 1,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
@@ -111,15 +100,17 @@ export function AppHeader({
           ) : null}
 
           <View style={styles.titleColumn}>
-            <View style={styles.brandRow}>
-              <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
-                LEND<AppText style={{ color: theme.foreground, fontSize: 18, fontWeight: '800' }}>MATE</AppText>
-              </AppText>
-            </View>
+            {showBrand ? (
+              <View style={styles.brandRow}>
+                <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
+                  PERA
+                </AppText>
+              </View>
+            ) : null}
 
             <AppText
               numberOfLines={1}
-              style={[styles.subtitleText, { color: isDark ? '#E2E8F0' : '#475569' }]}
+              style={[styles.subtitleText, { color: theme.foreground }, !showBrand && { fontWeight: '700' }]}
             >
               {subtitle || title || ''}
             </AppText>
@@ -135,14 +126,14 @@ export function AppHeader({
             style={({ pressed }) => [
               styles.iconBtn,
               {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.85)',
-                borderColor: isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(217, 119, 6, 0.35)',
-                borderWidth: 1.2,
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                borderWidth: 1,
                 opacity: pressed ? 0.7 : 1,
               },
             ]}
           >
-            <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} />
+            <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} strokeWidth={1.5} />
           </Pressable>
         ) : null}
       </View>
@@ -156,7 +147,7 @@ const styles = StyleSheet.create({
   headerBlur: {
     overflow: 'hidden',
     paddingBottom: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     width: '100%',
   },
   headerAbsolute: {
@@ -175,7 +166,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   titleColumn: {
     flex: 1,
@@ -185,14 +176,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   subtitleText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginTop: 1.5,
+    fontSize: 15,
+    fontWeight: '500',
+    marginTop: 2,
   },
   iconBtn: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
+    height: 40,
     justifyContent: 'center',
-    padding: 6,
+    width: 40,
   },
 });

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   RefreshControl,
@@ -52,9 +53,9 @@ function getInstallmentStatusConfig(status: string, daysLate: number | null, isD
     return {
       label: 'Đã thanh toán đúng hạn',
       badgeText: 'Đúng hạn',
-      color: '#10B981',
-      bg: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-      border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+      color: modernBankingColors.success,
+      bg: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+      border: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
       icon: CheckCircle2,
       isHighlighted: false,
     };
@@ -64,45 +65,45 @@ function getInstallmentStatusConfig(status: string, daysLate: number | null, isD
     return {
       label: `Thanh toán trễ${daysLate != null ? ` ${daysLate} ngày` : ''}`,
       badgeText: latenessText,
-      color: '#F59E0B',
-      bg: isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
-      border: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+      color: modernBankingColors.warning,
+      bg: isDark ? 'rgba(245, 158, 11, 0.14)' : modernBankingColors.warningBackground,
+      border: isDark ? 'rgba(245, 158, 11, 0.35)' : modernBankingColors.border,
       icon: Clock,
       isHighlighted: true,
-      highlightColor: '#F59E0B',
+      highlightColor: modernBankingColors.warning,
     };
   }
   if (status === 'PARTIAL') {
     return {
       label: 'Thanh toán một phần',
       badgeText: 'Một phần',
-      color: '#3B82F6',
-      bg: isDark ? 'rgba(59, 130, 246, 0.12)' : '#EFF6FF',
+      color: modernBankingColors.primary,
+      bg: isDark ? 'rgba(59, 130, 246, 0.12)' : modernBankingColors.primaryLight,
       border: isDark ? 'rgba(59, 130, 246, 0.3)' : '#BFDBFE',
       icon: Clock,
       isHighlighted: true,
-      highlightColor: '#3B82F6',
+      highlightColor: modernBankingColors.primary,
     };
   }
   if (status === 'OVERDUE') {
     return {
       label: 'Đang quá hạn',
       badgeText: 'Quá hạn',
-      color: '#EF4444',
-      bg: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
-      border: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+      color: modernBankingColors.error,
+      bg: isDark ? 'rgba(239, 68, 68, 0.14)' : modernBankingColors.errorBackground,
+      border: isDark ? 'rgba(239, 68, 68, 0.35)' : modernBankingColors.border,
       icon: AlertCircle,
       isHighlighted: true,
-      highlightColor: '#EF4444',
+      highlightColor: modernBankingColors.error,
     };
   }
   if (status === 'PAID_DATE_UNKNOWN') {
     return {
       label: 'Đã thanh toán',
       badgeText: 'Đã trả',
-      color: '#10B981',
-      bg: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-      border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+      color: modernBankingColors.success,
+      bg: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
+      border: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
       icon: CheckCircle2,
       isHighlighted: false,
     };
@@ -110,9 +111,9 @@ function getInstallmentStatusConfig(status: string, daysLate: number | null, isD
   return {
     label: 'Chưa thanh toán',
     badgeText: 'Chưa trả',
-    color: isDark ? '#94A3B8' : '#64748B',
-    bg: isDark ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
-    border: isDark ? 'rgba(148, 163, 184, 0.25)' : '#E2E8F0',
+    color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary,
+    bg: isDark ? 'rgba(148, 163, 184, 0.1)' : modernBankingColors.surfaceSecondary,
+    border: isDark ? 'rgba(148, 163, 184, 0.25)' : modernBankingColors.border,
     icon: Clock,
     isHighlighted: false,
   };
@@ -151,7 +152,7 @@ export function PaymentHistoryScreen() {
         financeApi.borrowerLoanDetail(loanId),
         isRefresh ? new Promise((resolve) => setTimeout(resolve, 350)) : Promise.resolve(),
       ]);
-      const official = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loanDetail.status)
+      const official = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loanDetail.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
         : null;
 
@@ -321,7 +322,7 @@ export function PaymentHistoryScreen() {
             onPress={() => void loadData()}
             style={[styles.retryBtn, { backgroundColor: theme.primary }]}
           >
-            <RefreshCw color="#FFFFFF" size={13} />
+            <RefreshCw color={modernBankingColors.white} size={13} />
             <AppText style={styles.retryBtnText}>Thử lại</AppText>
           </TouchableOpacity>
         </View>
@@ -406,23 +407,23 @@ export function PaymentHistoryScreen() {
                 styles.loanStatusBadge,
                 {
                   backgroundColor: isSettledLoan
-                    ? (isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5')
-                    : (isDark ? 'rgba(59, 130, 246, 0.14)' : '#EFF6FF'),
+                    ? (isDark ? 'rgba(16, 185, 129, 0.14)' : modernBankingColors.successBackground)
+                    : (isDark ? 'rgba(59, 130, 246, 0.14)' : modernBankingColors.primaryLight),
                   borderColor: isSettledLoan
-                    ? (isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0')
+                    ? (isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border)
                     : (isDark ? 'rgba(59, 130, 246, 0.35)' : '#BFDBFE'),
                 },
               ]}
             >
               {isSettledLoan ? (
-                <CheckCircle2 color="#10B981" size={11} strokeWidth={2.4} />
+                <CheckCircle2 color={modernBankingColors.success} size={11} strokeWidth={2.4} />
               ) : (
-                <ShieldCheck color="#3B82F6" size={11} strokeWidth={2.4} />
+                <ShieldCheck color={modernBankingColors.primary} size={11} strokeWidth={2.4} />
               )}
               <AppText
                 style={[
                   styles.loanStatusText,
-                  { color: isSettledLoan ? '#10B981' : '#3B82F6' },
+                  { color: isSettledLoan ? modernBankingColors.success : modernBankingColors.primary },
                 ]}
               >
                 {getVietnameseStatus(loan.status)}
@@ -436,17 +437,17 @@ export function PaymentHistoryScreen() {
               styles.completionBanner,
               {
                 backgroundColor: isSettledLoan
-                  ? (isDark ? 'rgba(16, 185, 129, 0.08)' : '#F0FDF4')
-                  : (isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC'),
+                  ? (isDark ? 'rgba(16, 185, 129, 0.08)' : modernBankingColors.successBackground)
+                  : (isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary),
                 borderColor: isSettledLoan
-                  ? (isDark ? 'rgba(16, 185, 129, 0.25)' : '#BBF7D0')
+                  ? (isDark ? 'rgba(16, 185, 129, 0.25)' : modernBankingColors.border)
                   : dividerColor,
               },
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {isSettledLoan ? (
-                <CheckCircle2 color="#10B981" size={13} strokeWidth={2.2} />
+                <CheckCircle2 color={modernBankingColors.success} size={13} strokeWidth={2.2} />
               ) : (
                 <History color={theme.primary} size={13} strokeWidth={2.2} />
               )}
@@ -457,7 +458,7 @@ export function PaymentHistoryScreen() {
             <AppText
               style={[
                 styles.completionValText,
-                { color: isSettledLoan ? '#10B981' : theme.mutedForeground },
+                { color: isSettledLoan ? modernBankingColors.success : theme.mutedForeground },
               ]}
             >
               {completionText}
@@ -478,7 +479,7 @@ export function PaymentHistoryScreen() {
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${Math.max(4, progressPercent)}%`, backgroundColor: isSettledLoan ? '#10B981' : theme.primary },
+                  { width: `${Math.max(4, progressPercent)}%`, backgroundColor: isSettledLoan ? modernBankingColors.success : theme.primary },
                 ]}
               />
             </View>
@@ -495,14 +496,14 @@ export function PaymentHistoryScreen() {
 
             <View style={[styles.statCol, styles.statBorderRight, { borderColor: dividerColor }]}>
               <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>ĐÃ TRẢ</AppText>
-              <AppText style={[styles.statNumber, { color: '#10B981' }]}>
+              <AppText style={[styles.statNumber, { color: modernBankingColors.success }]}>
                 {paidInstallments}
               </AppText>
             </View>
 
             <View style={styles.statCol}>
               <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
-              <AppText style={[styles.statNumber, { color: remainingInstallments > 0 ? '#F59E0B' : theme.mutedForeground }]}>
+              <AppText style={[styles.statNumber, { color: remainingInstallments > 0 ? modernBankingColors.warning : theme.mutedForeground }]}>
                 {remainingInstallments}
               </AppText>
             </View>
@@ -511,14 +512,14 @@ export function PaymentHistoryScreen() {
           <View style={[styles.moneyStatsRow, { borderColor: dividerColor }]}>
             <View style={[styles.moneyCol, styles.statBorderRight, { borderColor: dividerColor }]}>
               <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>TỔNG ĐÃ THANH TOÁN</AppText>
-              <AppText style={[styles.moneyValueText, { color: '#10B981' }]}>
+              <AppText style={[styles.moneyValueText, { color: modernBankingColors.success }]}>
                 {formatVnd(totalPaidAmount, locale)}
               </AppText>
             </View>
 
             <View style={styles.moneyCol}>
               <AppText style={[styles.statLabel, { color: theme.mutedForeground }]}>TỔNG CÒN PHẢI TRẢ</AppText>
-              <AppText style={[styles.moneyValueText, { color: totalRemainingAmount > 0 ? theme.primary : '#10B981' }]}>
+              <AppText style={[styles.moneyValueText, { color: totalRemainingAmount > 0 ? theme.primary : modernBankingColors.success }]}>
                 {formatVnd(totalRemainingAmount, locale)}
               </AppText>
             </View>
@@ -541,7 +542,7 @@ export function PaymentHistoryScreen() {
             <AppText
               style={[
                 styles.filterTabText,
-                { color: activeFilter === 'ALL' ? '#FFFFFF' : theme.foreground },
+                { color: activeFilter === 'ALL' ? modernBankingColors.white : theme.foreground },
                 activeFilter === 'ALL' && { fontWeight: '700' },
               ]}
             >
@@ -563,7 +564,7 @@ export function PaymentHistoryScreen() {
             <AppText
               style={[
                 styles.filterTabText,
-                { color: activeFilter === 'PAID' ? '#FFFFFF' : theme.foreground },
+                { color: activeFilter === 'PAID' ? modernBankingColors.white : theme.foreground },
                 activeFilter === 'PAID' && { fontWeight: '700' },
               ]}
             >
@@ -586,7 +587,7 @@ export function PaymentHistoryScreen() {
               <AppText
                 style={[
                   styles.filterTabText,
-                  { color: activeFilter === 'UNPAID' ? '#FFFFFF' : theme.foreground },
+                  { color: activeFilter === 'UNPAID' ? modernBankingColors.white : theme.foreground },
                   activeFilter === 'UNPAID' && { fontWeight: '700' },
                 ]}
               >
@@ -627,7 +628,7 @@ export function PaymentHistoryScreen() {
                   {/* Header của Card: Kỳ số + Badge Trạng thái */}
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.installmentBadgeBox}>
-                      <View style={[styles.periodNumberPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
+                      <View style={[styles.periodNumberPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : modernBankingColors.surfaceSecondary }]}>
                         <Calendar color={theme.primary} size={12} />
                         <AppText style={[styles.periodNumberText, { color: theme.foreground }]}>
                           Kỳ {row.installmentNumber}
@@ -653,7 +654,7 @@ export function PaymentHistoryScreen() {
                   </View>
 
                   {/* Thông tin thời gian */}
-                  <View style={[styles.datesBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : '#F8FAFC', borderColor: dividerColor }]}>
+                  <View style={[styles.datesBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : modernBankingColors.surfaceSecondary, borderColor: dividerColor }]}>
                     <View style={styles.dateCol}>
                       <AppText style={[styles.dateLabel, { color: theme.mutedForeground }]}>HẠN THANH TOÁN</AppText>
                       <AppText style={[styles.dateValue, { color: theme.foreground }]}>
@@ -670,7 +671,7 @@ export function PaymentHistoryScreen() {
                           styles.dateValue,
                           {
                             color: row.actualPaidAt
-                              ? (statusCfg.isHighlighted && row.daysLate ? '#F59E0B' : '#10B981')
+                              ? (statusCfg.isHighlighted && row.daysLate ? modernBankingColors.warning : modernBankingColors.success)
                               : theme.mutedForeground,
                           },
                         ]}
@@ -685,7 +686,7 @@ export function PaymentHistoryScreen() {
                     <View style={styles.specRow}>
                       <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Gốc phải trả / đã trả:</AppText>
                       <AppText style={[styles.specVal, { color: theme.foreground }]}>
-                        {formatVnd(row.principalDue, locale)} / <AppText style={{ color: '#10B981', fontWeight: '700' }}>{formatVnd(row.principalPaid, locale)}</AppText>
+                        {formatVnd(row.principalDue, locale)} / <AppText style={{ color: modernBankingColors.success, fontWeight: '700' }}>{formatVnd(row.principalPaid, locale)}</AppText>
                       </AppText>
                     </View>
                     <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
@@ -693,7 +694,7 @@ export function PaymentHistoryScreen() {
                     <View style={styles.specRow}>
                       <AppText style={[styles.specKey, { color: theme.mutedForeground }]}>Lãi phải trả / đã trả:</AppText>
                       <AppText style={[styles.specVal, { color: theme.foreground }]}>
-                        {formatVnd(row.interestDue, locale)} / <AppText style={{ color: '#10B981', fontWeight: '700' }}>{formatVnd(row.interestPaid, locale)}</AppText>
+                        {formatVnd(row.interestDue, locale)} / <AppText style={{ color: modernBankingColors.success, fontWeight: '700' }}>{formatVnd(row.interestPaid, locale)}</AppText>
                       </AppText>
                     </View>
                     <View style={[styles.dashedLine, { borderBottomColor: dashedBorderColor }]} />
@@ -703,7 +704,7 @@ export function PaymentHistoryScreen() {
                       <AppText
                         style={[
                           styles.specVal,
-                          { color: (row.overduePrincipalInterest ?? 0) > 0 ? '#EF4444' : theme.foreground },
+                          { color: (row.overduePrincipalInterest ?? 0) > 0 ? modernBankingColors.error : theme.foreground },
                         ]}
                       >
                         {row.overduePrincipalInterest != null ? formatVnd(row.overduePrincipalInterest, locale) : '0 đ'}
@@ -716,7 +717,7 @@ export function PaymentHistoryScreen() {
                       <AppText
                         style={[
                           styles.specVal,
-                          { color: (row.lateInterestOnUnpaidInterest ?? 0) > 0 ? '#EF4444' : theme.foreground },
+                          { color: (row.lateInterestOnUnpaidInterest ?? 0) > 0 ? modernBankingColors.error : theme.foreground },
                         ]}
                       >
                         {row.lateInterestOnUnpaidInterest != null ? formatVnd(row.lateInterestOnUnpaidInterest, locale) : '0 đ'}
@@ -727,7 +728,7 @@ export function PaymentHistoryScreen() {
                   {/* Footer của Card: Tổng số tiền đã thanh toán */}
                   <View style={[styles.cardFooterWrap, { borderTopColor: dividerColor }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <Coins color={row.totalPaid > 0 ? '#10B981' : theme.mutedForeground} size={14} />
+                      <Coins color={row.totalPaid > 0 ? modernBankingColors.success : theme.mutedForeground} size={14} />
                       <AppText style={[styles.footerLabel, { color: theme.mutedForeground }]}>
                         Tổng đã thanh toán:
                       </AppText>
@@ -735,7 +736,7 @@ export function PaymentHistoryScreen() {
                     <AppText
                       style={[
                         styles.footerAmount,
-                        { color: row.totalPaid > 0 ? '#10B981' : theme.mutedForeground },
+                        { color: row.totalPaid > 0 ? modernBankingColors.success : theme.mutedForeground },
                       ]}
                     >
                       {formatVnd(row.totalPaid, locale)}
@@ -757,7 +758,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   centerContainer: {
     flex: 1,
@@ -775,7 +776,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   retryBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 11.5,
     fontWeight: '700',
   },
@@ -948,7 +949,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   cardHighlightGlow: {
-    shadowColor: '#F59E0B',
+    shadowColor: modernBankingColors.warning,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 4,

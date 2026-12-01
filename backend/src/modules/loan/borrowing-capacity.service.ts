@@ -9,7 +9,7 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { toDecimal128 } from '@common/utils/decimal.util';
 
-const OUTSTANDING_STATUSES = ['ACTIVE', 'OVERDUE'] as const;
+const OUTSTANDING_STATUSES = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] as const;
 const RESERVED_STATUSES = [
   'SUBMITTED',
   'CREDIT_ASSESSMENT',

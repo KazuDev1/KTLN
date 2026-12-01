@@ -39,16 +39,14 @@ import { NotificationModule } from '@modules/notification/notification.module';
 import { PaymentModule } from '@modules/payment/payment.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { StaffModule } from '@modules/staff/staff.module';
-import { AuditLogModule } from '@modules/audit-log/audit-log.module';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
-import { JobMonitorModule } from '@modules/job-monitor/job-monitor.module';
 import { InvestorSettlementModule } from '@modules/investor-settlement/investor-settlement.module';
+import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
 
 @Module({
   imports: [
-    JobMonitorModule,
     ConfigModule.forRoot({
       envFilePath: resolve(process.cwd(), '.env'),
       isGlobal: true,
@@ -92,11 +90,11 @@ import { InvestorSettlementModule } from '@modules/investor-settlement/investor-
     FineractModule,
     AiCreditModule,
     StaffModule,
-    AuditLogModule,
     SystemSettingsModule,
     FinancialMovementModule,
     AutoInvestModule,
     InvestorSettlementModule,
+    SmartCaModule,
   ],
   providers: [
     {

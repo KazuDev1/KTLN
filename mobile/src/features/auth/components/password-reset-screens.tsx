@@ -1,17 +1,14 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   Check,
   CheckCircle2,
-  Clock,
   Eye,
   EyeOff,
-  KeyRound,
   LockKeyhole,
   Phone,
-  RotateCcw,
-  Send,
   ShieldAlert,
   ShieldCheck,
   X,
@@ -69,10 +66,6 @@ function resetErrorMessage(error: unknown, t: Translate) {
   if (error.code === 'NETWORK_ERROR') return t('ui.auth.serverConnection');
   if (error.code === 'REQUEST_TIMEOUT') return t('ui.auth.requestTimeout');
   return error.message || t('ui.auth.requestFailed');
-}
-
-function formatCountdown(seconds: number) {
-  return `00:${Math.max(seconds, 0).toString().padStart(2, '0')}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -138,12 +131,20 @@ function OtpInputs({
               }
             }}
             placeholder="-"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={theme.placeholder}
             selectTextOnFocus
             style={[
               styles.otpDigit,
-              isFilled && styles.otpDigitFilled,
-              isFocused && [styles.otpDigitFocused, { borderColor: theme.primary }],
+              {
+                backgroundColor: isFilled ? theme.surface : theme.input,
+                borderColor: error
+                  ? modernBankingColors.error
+                  : isFocused
+                    ? theme.focusRing
+                    : theme.border,
+                color: theme.foreground,
+              },
+              isFocused && styles.otpDigitFocused,
               error && styles.otpDigitError,
             ]}
             textAlign="center"
@@ -173,7 +174,6 @@ export function PasswordResetRequestScreen() {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isFocusedPhone, setIsFocusedPhone] = useState(false);
-  const timerWidthAnim = useRef(new Animated.Value(1)).current;
 
   const schema = useMemo(() => passwordResetStep1Schema, []);
   const form = useForm<PasswordResetStep1Values, unknown, PasswordResetStep1SubmitValues>({
@@ -197,22 +197,9 @@ export function PasswordResetRequestScreen() {
     return () => clearInterval(interval);
   }, [secondsLeft]);
 
-  // Animated progress bar fill
-  useEffect(() => {
-    Animated.timing(timerWidthAnim, {
-      duration: 1000,
-      toValue: Math.max(0, secondsLeft / RESEND_SECONDS),
-      useNativeDriver: false,
-    }).start();
-  }, [secondsLeft, timerWidthAnim]);
-
-  const timerWidthPercent = timerWidthAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
-
   const phoneNumberValue = form.watch('phoneNumber');
   const isSubmitting = form.formState.isSubmitting;
+  const isStep1Submittable = form.formState.isValid && !isSubmitting;
 
   async function handleSendOtp() {
     if (isSendingOtp || isSubmitting) return;
@@ -227,7 +214,6 @@ export function PasswordResetRequestScreen() {
       await authService.requestPasswordReset(phoneNumberValue);
       setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
       setSecondsLeft(RESEND_SECONDS);
-      timerWidthAnim.setValue(1);
       toast.showSuccess({ message: 'Mã xác thực OTP mới đã được gửi.' });
     } catch (error) {
       form.setError('root', { message: resetErrorMessage(error, t) });
@@ -248,6 +234,14 @@ export function PasswordResetRequestScreen() {
     }
   }
 
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/login');
+    }
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: theme.surface }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -261,7 +255,7 @@ export function PasswordResetRequestScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: insets.top + 16,
+              paddingTop: Math.max(insets.top, 12) + 12,
               paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
           ]}
@@ -274,27 +268,18 @@ export function PasswordResetRequestScreen() {
               {/* Header: Bước 1/2 */}
               <View style={styles.header}>
                 <View style={styles.topMetaRow}>
-                  <View
-                    style={[
-                      styles.roleBadge,
-                      { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
-                    ]}
-                  >
-                    <KeyRound color="#B45309" size={12} strokeWidth={2.4} />
-                    <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
-                      {t('ui.auth.recoveryAccount')}
-                    </AppText>
-                  </View>
-                  <AppText style={[styles.stepBadge, { color: theme.primaryDark }]}>
+                  <AppText style={[styles.stepBadge, { color: theme.primary }]}>
                     {t('ui.auth.stepOneOfTwo')}
                   </AppText>
                 </View>
 
                 <View style={styles.titleRow}>
-                  <AppText style={styles.title}>{t('ui.auth.passwordResetTitle')}</AppText>
+                  <AppText style={[styles.title, { color: theme.foreground }]}>
+                    {t('ui.auth.passwordResetTitle')}
+                  </AppText>
                 </View>
 
-                <View style={styles.progressBarBackground}>
+                <View style={[styles.progressBarBackground, { backgroundColor: theme.border }]}>
                   <View
                     style={[
                       styles.progressBarFill,
@@ -303,7 +288,7 @@ export function PasswordResetRequestScreen() {
                   />
                 </View>
 
-                <AppText style={styles.subtitle}>
+                <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
                   {t('ui.auth.recoveryDescription')}
                 </AppText>
               </View>
@@ -324,45 +309,17 @@ export function PasswordResetRequestScreen() {
                   name="phoneNumber"
                   render={({ field, fieldState }) => (
                     <View style={styles.fieldGroup}>
-                      <View style={styles.labelRow}>
-                        <AppText style={styles.label}>
-                          {t('ui.auth.registeredPhone')} <AppText style={styles.asterisk}>*</AppText>
-                        </AppText>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={secondsLeft > 0 || isSendingOtp || isSubmitting}
-                          hitSlop={8}
-                          onPress={handleSendOtp}
-                          style={styles.inlineSendButton}
-                        >
-                          {isSendingOtp ? (
-                            <ActivityIndicator color={theme.primary} size="small" />
-                          ) : (
-                            <View style={styles.inlineSendContent}>
-                              <Send
-                                color={secondsLeft > 0 ? '#94A3B8' : theme.primary}
-                                size={12}
-                                strokeWidth={2.4}
-                              />
-                              <AppText
-                                style={[
-                                  styles.inlineSendText,
-                                  { color: secondsLeft > 0 ? '#94A3B8' : theme.primaryDark },
-                                ]}
-                              >
-                                {secondsLeft > 0 ? t('ui.auth.sentCountdown', { seconds: secondsLeft }) : t('ui.auth.otpSend')}
-                              </AppText>
-                            </View>
-                          )}
-                        </Pressable>
-                      </View>
+                      <AppText style={[styles.label, { color: theme.foreground }]}>
+                        {t('ui.auth.registeredPhone')} <AppText style={styles.asterisk}>*</AppText>
+                      </AppText>
 
                       <View
                         style={[
                           styles.inputWrapper,
-                          isFocusedPhone && {
-                            borderColor: theme.primary,
-                            borderWidth: 1.5,
+                          {
+                            backgroundColor: theme.input,
+                            borderColor: isFocusedPhone ? theme.focusRing : theme.border,
+                            borderWidth: isFocusedPhone ? 1.5 : 1,
                           },
                           fieldState.error && styles.inputWrapperError,
                         ]}
@@ -372,11 +329,11 @@ export function PasswordResetRequestScreen() {
                             isFocusedPhone
                               ? theme.primary
                               : fieldState.error
-                                ? '#EF4444'
-                                : '#94A3B8'
+                                ? modernBankingColors.error
+                                : theme.mutedForeground
                           }
-                          size={16}
-                          strokeWidth={2}
+                          size={18}
+                          strokeWidth={1.8}
                         />
                         <TextInput
                           editable={!isSubmitting}
@@ -388,9 +345,9 @@ export function PasswordResetRequestScreen() {
                           onChangeText={(text) => field.onChange(sanitizePhoneInput(text))}
                           onFocus={() => setIsFocusedPhone(true)}
                           placeholder="0900 000 000"
-                          placeholderTextColor="#94A3B8"
+                          placeholderTextColor={theme.placeholder}
                           returnKeyType="next"
-                          style={styles.textInput}
+                          style={[styles.textInput, { color: theme.foreground }]}
                           value={formatPhoneInputDisplay(field.value || '')}
                         />
                       </View>
@@ -404,9 +361,34 @@ export function PasswordResetRequestScreen() {
 
               {/* Section: Mã xác thực OTP */}
               <View style={styles.otpSectionHeader}>
-                <AppText style={styles.label}>
+                <AppText style={[styles.label, { color: theme.foreground }]}>
                   Mã xác thực OTP (6 chữ số) <AppText style={styles.asterisk}>*</AppText>
                 </AppText>
+                {secondsLeft > 0 ? (
+                  <AppText
+                    style={[
+                      styles.otpCountdownText,
+                      { color: secondsLeft <= 10 ? modernBankingColors.error : theme.mutedForeground },
+                    ]}
+                  >
+                    {t('ui.auth.sentCountdown', { seconds: secondsLeft })}
+                  </AppText>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSendingOtp || isSubmitting}
+                    hitSlop={8}
+                    onPress={handleSendOtp}
+                  >
+                    {isSendingOtp ? (
+                      <ActivityIndicator color={theme.primary} size="small" />
+                    ) : (
+                      <AppText style={[styles.otpResendLink, { color: theme.primary }]}>
+                        {t('ui.auth.resendOtp')}
+                      </AppText>
+                    )}
+                  </Pressable>
+                )}
               </View>
 
               {/* 6 OTP Input Boxes */}
@@ -419,96 +401,10 @@ export function PasswordResetRequestScreen() {
                 onFocusChange={setFocusedIndex}
               />
 
-              {/* 1-Minute Countdown Progress Bar & Resend OTP */}
-              {secondsLeft > 0 ? (
-                <View
-                  style={[
-                    styles.timerCard,
-                    secondsLeft <= 10 && styles.timerCardWarning,
-                  ]}
-                >
-                  <View style={styles.timerHeader}>
-                    <View style={styles.timerLabelRow}>
-                      <View
-                        style={[
-                          styles.clockBadge,
-                          secondsLeft <= 10 && styles.clockBadgeWarning,
-                        ]}
-                      >
-                        <Clock
-                          color={secondsLeft <= 10 ? '#DC2626' : '#B45309'}
-                          size={12}
-                          strokeWidth={2.4}
-                        />
-                      </View>
-                      <AppText
-                        style={[
-                          styles.timerLabel,
-                          secondsLeft <= 10 && { color: '#991B1B' },
-                        ]}
-                      >
-                        Hiệu lực mã xác thực
-                      </AppText>
-                    </View>
-                    <View
-                      style={[
-                        styles.timerBadge,
-                        secondsLeft <= 10 && styles.timerBadgeWarning,
-                      ]}
-                    >
-                      <AppText
-                        style={[
-                          styles.timerCountdown,
-                          { color: secondsLeft <= 10 ? '#DC2626' : '#B45309' },
-                        ]}
-                      >
-                        {formatCountdown(secondsLeft)}
-                      </AppText>
-                    </View>
-                  </View>
-                  <View
-                    style={[
-                      styles.timerBarBackground,
-                      secondsLeft <= 10 && styles.timerBarBackgroundWarning,
-                    ]}
-                  >
-                    <Animated.View
-                      style={[
-                        styles.timerBarFill,
-                        {
-                          backgroundColor: secondsLeft <= 10 ? '#EF4444' : theme.primary,
-                          width: timerWidthPercent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.resendCard}>
-                  <View style={styles.resendLeft}>
-                    <View style={styles.clockBadge}>
-                      <RotateCcw color="#B45309" size={12} strokeWidth={2.4} />
-                    </View>
-              <AppText style={styles.resendPrompt}>{t('ui.auth.resendPrompt')}</AppText>
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isSendingOtp || isSubmitting}
-                    hitSlop={8}
-                    onPress={handleSendOtp}
-                    style={styles.resendLinkButton}
-                  >
-                    <AppText style={[styles.resendLinkText, { color: theme.primaryDark }]}>
-                        {t('ui.auth.resendOtp')}
-                    </AppText>
-                  </Pressable>
-                </View>
-              )}
-
               {/* Primary Submit Button -> Nhảy sang Bước 2 (Màn hình 2) */}
               <AnimatedPressable
                 accessibilityRole="button"
-                disabled={!form.formState.isValid || isSubmitting}
+                disabled={!isStep1Submittable}
                 onPress={form.handleSubmit(submit)}
                 scaleTo={0.98}
                 style={styles.buttonWrapper}
@@ -516,27 +412,36 @@ export function PasswordResetRequestScreen() {
                 <View
                   style={[
                     styles.primaryButton,
-                    { backgroundColor: theme.primary },
-                    (!form.formState.isValid || isSubmitting) && styles.buttonDisabled,
+                    { backgroundColor: isStep1Submittable ? theme.primaryButton : theme.disabled },
                   ]}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color={theme.primaryForeground} size="small" />
                   ) : (
-                    <AppText style={styles.primaryButtonText}>{t('ui.auth.continue')}</AppText>
+                    <AppText
+                      style={[
+                        styles.primaryButtonText,
+                        { color: isStep1Submittable ? theme.primaryForeground : theme.disabledForeground },
+                      ]}
+                    >
+                      {t('ui.auth.continue')}
+                    </AppText>
                   )}
                 </View>
               </AnimatedPressable>
 
               {/* Back to Login Link */}
               <View style={styles.loginRow}>
-                  <AppText style={styles.loginPrompt}>{t('ui.auth.rememberedPassword')}</AppText>
+                <AppText style={[styles.loginPrompt, { color: theme.mutedForeground }]}>
+                  {t('ui.auth.rememberedPassword')}
+                </AppText>
                 <Pressable
                   accessibilityRole="link"
+                  hitSlop={8}
                   onPress={() => router.replace('/login')}
                   style={styles.linkButton}
                 >
-                  <AppText style={[styles.loginLink, { color: theme.primaryDark }]}>
+                  <AppText style={[styles.loginLink, { color: theme.primary }]}>
                     {t('ui.auth.loginNow')}
                   </AppText>
                 </Pressable>
@@ -596,8 +501,8 @@ export function PasswordResetConfirmScreen() {
             },
           ]}
         >
-          <View style={[styles.fallbackIconCircle, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-            <ShieldAlert color="#EF4444" size={38} strokeWidth={2} />
+          <View style={[styles.fallbackIconCircle, { backgroundColor: modernBankingColors.errorBackground, borderColor: modernBankingColors.border }]}>
+            <ShieldAlert color={modernBankingColors.error} size={38} strokeWidth={2} />
           </View>
           <AppText style={styles.fallbackTitle}>{t('ui.auth.otpNotVerifiedTitle')}</AppText>
           <AppText style={styles.fallbackDesc}>
@@ -673,6 +578,7 @@ export function PasswordResetConfirmScreen() {
   ];
 
   const allRulesPassed = passwordRules.every((rule) => rule.passed);
+  const isStep2Submittable = form.formState.isValid && !isSubmitting;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.surface }]}>
@@ -687,7 +593,7 @@ export function PasswordResetConfirmScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: insets.top + 16,
+              paddingTop: Math.max(insets.top, 12) + 12,
               paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
           ]}
@@ -706,10 +612,12 @@ export function PasswordResetConfirmScreen() {
                   },
                 ]}
               >
-                <CheckCircle2 color="#059669" size={48} strokeWidth={2.2} />
+                <CheckCircle2 color={modernBankingColors.success} size={48} strokeWidth={2.2} />
               </Animated.View>
-              <AppText style={styles.successTitle}>{t('ui.auth.passwordResetSuccess')}</AppText>
-              <AppText style={styles.successSubtitle}>
+              <AppText style={[styles.successTitle, { color: theme.foreground }]}>
+                {t('ui.auth.passwordResetSuccess')}
+              </AppText>
+              <AppText style={[styles.successSubtitle, { color: theme.mutedForeground }]}>
                 {t('ui.auth.resetSuccessMessage')}
               </AppText>
               <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 20 }} />
@@ -720,27 +628,18 @@ export function PasswordResetConfirmScreen() {
                 {/* Header: Bước 2/2 */}
                 <View style={styles.header}>
                   <View style={styles.topMetaRow}>
-                    <View
-                      style={[
-                        styles.roleBadge,
-                        { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
-                      ]}
-                    >
-                      <LockKeyhole color="#B45309" size={12} strokeWidth={2.4} />
-                      <AppText style={[styles.roleBadgeText, { color: '#B45309' }]}>
-                        {t('ui.auth.newPasswordSetup')}
-                      </AppText>
-                    </View>
-                    <AppText style={[styles.stepBadge, { color: theme.primaryDark }]}>
+                    <AppText style={[styles.stepBadge, { color: theme.primary }]}>
                       {t('ui.auth.stepTwoOfTwo')}
                     </AppText>
                   </View>
 
                   <View style={styles.titleRow}>
-                    <AppText style={styles.title}>{t('ui.auth.passwordResetTitle')}</AppText>
+                    <AppText style={[styles.title, { color: theme.foreground }]}>
+                      {t('ui.auth.passwordResetTitle')}
+                    </AppText>
                   </View>
 
-                  <View style={styles.progressBarBackground}>
+                  <View style={[styles.progressBarBackground, { backgroundColor: theme.border }]}>
                     <View
                       style={[
                         styles.progressBarFill,
@@ -749,9 +648,9 @@ export function PasswordResetConfirmScreen() {
                     />
                   </View>
 
-                  <AppText style={styles.subtitle}>
+                  <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
                     {t('ui.auth.otpApprovedPassword')}{' '}
-                    <Text style={[styles.phoneHighlight, { color: theme.primaryDark }]}>
+                    <Text style={[styles.phoneHighlight, { color: theme.primary }]}>
                       {maskPhoneNumber(verifiedPhoneNumber)}
                     </Text>
                   </AppText>
@@ -773,15 +672,16 @@ export function PasswordResetConfirmScreen() {
                     name="password"
                     render={({ field, fieldState }) => (
                       <View style={styles.fieldGroup}>
-                        <AppText style={styles.label}>
+                        <AppText style={[styles.label, { color: theme.foreground }]}>
                           {t('ui.auth.newPassword')} <AppText style={styles.asterisk}>*</AppText>
                         </AppText>
                         <View
                           style={[
                             styles.inputWrapper,
-                            focusedField === 'password' && {
-                              borderColor: theme.primary,
-                              borderWidth: 1.5,
+                            {
+                              backgroundColor: theme.input,
+                              borderColor: focusedField === 'password' ? theme.focusRing : theme.border,
+                              borderWidth: focusedField === 'password' ? 1.5 : 1,
                             },
                             fieldState.error && styles.inputWrapperError,
                           ]}
@@ -791,11 +691,11 @@ export function PasswordResetConfirmScreen() {
                               focusedField === 'password'
                                 ? theme.primary
                                 : fieldState.error
-                                  ? '#EF4444'
-                                  : '#94A3B8'
+                                  ? modernBankingColors.error
+                                  : theme.mutedForeground
                             }
-                            size={16}
-                            strokeWidth={2}
+                            size={18}
+                            strokeWidth={1.8}
                           />
                           <TextInput
                             ref={passwordRef}
@@ -810,10 +710,10 @@ export function PasswordResetConfirmScreen() {
                             onFocus={() => setFocusedField('password')}
                             onSubmitEditing={() => confirmPasswordRef.current?.focus()}
                             placeholder={t('ui.auth.newPasswordPlaceholder')}
-                            placeholderTextColor="#94A3B8"
+                            placeholderTextColor={theme.placeholder}
                             returnKeyType="next"
                             secureTextEntry={!passwordVisible}
-                            style={styles.textInput}
+                            style={[styles.textInput, { color: theme.foreground }]}
                             value={field.value}
                           />
                           <Pressable
@@ -823,9 +723,9 @@ export function PasswordResetConfirmScreen() {
                             style={styles.eyeButton}
                           >
                             {passwordVisible ? (
-                              <EyeOff color="#64748B" size={17} strokeWidth={2} />
+                              <EyeOff color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                             ) : (
-                              <Eye color="#64748B" size={17} strokeWidth={2} />
+                              <Eye color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                             )}
                           </Pressable>
                         </View>
@@ -841,15 +741,16 @@ export function PasswordResetConfirmScreen() {
                     name="confirmPassword"
                     render={({ field, fieldState }) => (
                       <View style={styles.fieldGroup}>
-                        <AppText style={styles.label}>
+                        <AppText style={[styles.label, { color: theme.foreground }]}>
                           {t('ui.auth.confirmNewPassword')} <AppText style={styles.asterisk}>*</AppText>
                         </AppText>
                         <View
                           style={[
                             styles.inputWrapper,
-                            focusedField === 'confirmPassword' && {
-                              borderColor: theme.primary,
-                              borderWidth: 1.5,
+                            {
+                              backgroundColor: theme.input,
+                              borderColor: focusedField === 'confirmPassword' ? theme.focusRing : theme.border,
+                              borderWidth: focusedField === 'confirmPassword' ? 1.5 : 1,
                             },
                             fieldState.error && styles.inputWrapperError,
                           ]}
@@ -859,11 +760,11 @@ export function PasswordResetConfirmScreen() {
                               focusedField === 'confirmPassword'
                                 ? theme.primary
                                 : fieldState.error
-                                  ? '#EF4444'
-                                  : '#94A3B8'
+                                  ? modernBankingColors.error
+                                  : theme.mutedForeground
                             }
-                            size={16}
-                            strokeWidth={2}
+                            size={18}
+                            strokeWidth={1.8}
                           />
                           <TextInput
                             ref={confirmPasswordRef}
@@ -877,10 +778,10 @@ export function PasswordResetConfirmScreen() {
                             onFocus={() => setFocusedField('confirmPassword')}
                             onSubmitEditing={form.handleSubmit(submit)}
                             placeholder={t('ui.auth.confirmPasswordPlaceholder')}
-                            placeholderTextColor="#94A3B8"
+                            placeholderTextColor={theme.placeholder}
                             returnKeyType="done"
                             secureTextEntry={!confirmPasswordVisible}
-                            style={styles.textInput}
+                            style={[styles.textInput, { color: theme.foreground }]}
                             value={field.value}
                           />
                           <Pressable
@@ -890,9 +791,9 @@ export function PasswordResetConfirmScreen() {
                             style={styles.eyeButton}
                           >
                             {confirmPasswordVisible ? (
-                              <EyeOff color="#64748B" size={17} strokeWidth={2} />
+                              <EyeOff color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                             ) : (
-                              <Eye color="#64748B" size={17} strokeWidth={2} />
+                              <Eye color={theme.mutedForeground} size={18} strokeWidth={1.8} />
                             )}
                           </Pressable>
                         </View>
@@ -906,25 +807,25 @@ export function PasswordResetConfirmScreen() {
 
                 {/* 6 Password Requirements Box (Auto-hides when allRulesPassed) */}
                 {!allRulesPassed && (
-                  <View style={styles.requirementsBox}>
+                  <View style={[styles.requirementsBox, { backgroundColor: theme.input, borderColor: theme.border }]}>
                     {passwordRules.map((rule) => (
                       <View key={rule.id} style={styles.requirementRow}>
                         <View
                           style={[
                             styles.requirementDot,
-                            { backgroundColor: rule.passed ? '#10B981' : '#EF4444' },
+                            { backgroundColor: rule.passed ? modernBankingColors.success : modernBankingColors.error },
                           ]}
                         >
                           {rule.passed ? (
-                            <Check color="#FFFFFF" size={9} strokeWidth={3} />
+                            <Check color={modernBankingColors.white} size={9} strokeWidth={3} />
                           ) : (
-                            <X color="#FFFFFF" size={9} strokeWidth={3} />
+                            <X color={modernBankingColors.white} size={9} strokeWidth={3} />
                           )}
                         </View>
                         <AppText
                           style={[
                             styles.requirementText,
-                            { color: rule.passed ? '#047857' : '#DC2626' },
+                            { color: rule.passed ? modernBankingColors.success : modernBankingColors.error },
                           ]}
                         >
                           {rule.label}
@@ -937,7 +838,7 @@ export function PasswordResetConfirmScreen() {
                 {/* Primary Button */}
                 <AnimatedPressable
                   accessibilityRole="button"
-                  disabled={!form.formState.isValid || isSubmitting}
+                  disabled={!isStep2Submittable}
                   onPress={form.handleSubmit(submit)}
                   scaleTo={0.98}
                   style={styles.buttonWrapper}
@@ -945,27 +846,36 @@ export function PasswordResetConfirmScreen() {
                   <View
                     style={[
                       styles.primaryButton,
-                      { backgroundColor: theme.primary },
-                      (!form.formState.isValid || isSubmitting) && styles.buttonDisabled,
+                      { backgroundColor: isStep2Submittable ? theme.primaryButton : theme.disabled },
                     ]}
                   >
                     {isSubmitting ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <ActivityIndicator color={theme.primaryForeground} size="small" />
                     ) : (
-                      <AppText style={styles.primaryButtonText}>{t('ui.auth.confirmPasswordChange')}</AppText>
+                      <AppText
+                        style={[
+                          styles.primaryButtonText,
+                          { color: isStep2Submittable ? theme.primaryForeground : theme.disabledForeground },
+                        ]}
+                      >
+                        {t('ui.auth.confirmPasswordChange')}
+                      </AppText>
                     )}
                   </View>
                 </AnimatedPressable>
 
                 {/* Back to Step 1 Link */}
                 <View style={styles.loginRow}>
-                  <AppText style={styles.loginPrompt}>{t('ui.auth.changePhone')}</AppText>
+                  <AppText style={[styles.loginPrompt, { color: theme.mutedForeground }]}>
+                    {t('ui.auth.changePhone')}
+                  </AppText>
                   <Pressable
                     accessibilityRole="link"
+                    hitSlop={8}
                     onPress={() => router.replace('/forgot-password')}
                     style={styles.linkButton}
                   >
-                    <AppText style={[styles.loginLink, { color: theme.primaryDark }]}>
+                    <AppText style={[styles.loginLink, { color: theme.primary }]}>
                       {t('ui.auth.backToStepOne')}
                     </AppText>
                   </Pressable>
@@ -984,11 +894,16 @@ export function PasswordResetConfirmScreen() {
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
   asterisk: {
-    color: '#EF4444',
-    fontSize: 12.5,
+    color: modernBankingColors.error,
+    fontSize: 14,
   },
-  buttonDisabled: {
-    backgroundColor: '#CBD5E1',
+  backIconButton: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
   },
   buttonWrapper: {
     marginTop: 8,
@@ -997,30 +912,27 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  contentWrapper: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
   errorBanner: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: modernBankingColors.errorBackground,
     borderColor: '#FCA5A5',
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     width: '100%',
   },
   errorBannerText: {
-    color: '#DC2626',
-    fontSize: 12.5,
-    lineHeight: 17,
+    color: modernBankingColors.error,
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   eyeButton: {
     alignItems: 'center',
-    height: 38,
+    height: 44,
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    marginRight: -4,
+    width: 40,
   },
   fallbackContent: {
     alignItems: 'center',
@@ -1029,8 +941,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   fallbackDesc: {
-    color: '#64748B',
-    fontSize: 13,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
   },
@@ -1044,140 +956,114 @@ const styles = StyleSheet.create({
     width: 72,
   },
   fallbackTitle: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
   fieldError: {
-    color: '#EF4444',
-    fontSize: 11.5,
-    marginTop: 0,
+    color: modernBankingColors.error,
+    fontSize: 12.5,
+    marginTop: 2,
   },
   fieldGroup: {
-    gap: 3,
+    gap: 5,
   },
   fields: {
-    gap: 8,
+    gap: 12,
     width: '100%',
   },
   flex: {
     flex: 1,
   },
   formContainer: {
+    alignSelf: 'center',
+    maxWidth: 430,
     width: '100%',
   },
   formContent: {
-    alignItems: 'center',
     width: '100%',
   },
   header: {
-    marginBottom: 8,
+    marginBottom: 16,
     width: '100%',
-  },
-  inlineSendButton: {
-    justifyContent: 'center',
-  },
-  inlineSendContent: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 4,
-  },
-  inlineSendText: {
-    fontSize: 11.5,
-    fontWeight: '700',
   },
   inputWrapper: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    borderRadius: 9,
+    borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
-    height: 44,
+    height: 48,
     paddingHorizontal: 12,
   },
   inputWrapperError: {
-    borderColor: '#EF4444',
+    borderColor: modernBankingColors.error,
     borderWidth: 1.5,
   },
   label: {
-    color: '#334155',
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '600',
-  },
-  labelRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
   },
   linkButton: {
     justifyContent: 'center',
   },
   loginLink: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '700',
   },
   loginPrompt: {
-    color: '#64748B',
-    fontSize: 12.5,
+    fontSize: 14,
   },
   loginRow: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: 6,
     justifyContent: 'center',
-    marginTop: 10,
+    marginTop: 14,
     minHeight: 28,
+  },
+  otpCountdownText: {
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '500',
   },
   otpDigit: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
     borderRadius: 10,
     borderWidth: 1.5,
-    color: '#0F172A',
     flex: 1,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    height: 52,
+    height: 48,
     justifyContent: 'center',
-    marginHorizontal: 3,
     maxWidth: 48,
     padding: 0,
   },
   otpDigitError: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#EF4444',
-  },
-  otpDigitFilled: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#94A3B8',
+    backgroundColor: modernBankingColors.errorBackground,
+    borderColor: modernBankingColors.error,
   },
   otpDigitFocused: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    ...(Platform.OS === 'ios'
-      ? {
-        shadowColor: '#D97706',
-        shadowOffset: { height: 2, width: 0 },
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-      }
-      : {
-        elevation: 2,
-      }),
+  },
+  otpResendLink: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   otpRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: 10,
+    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 14,
     width: '100%',
   },
   otpSectionHeader: {
-    marginBottom: 5,
-    marginTop: 8,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    marginTop: 14,
     width: '100%',
   },
   phoneHighlight: {
@@ -1185,23 +1071,21 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: 9,
+    borderRadius: 12,
     flexDirection: 'row',
-    height: 44,
+    height: 50,
     justifyContent: 'center',
     paddingHorizontal: 16,
     width: '100%',
   },
   primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
   progressBarBackground: {
-    backgroundColor: '#E2E8F0',
     borderRadius: 999,
-    height: 4,
-    marginBottom: 8,
+    height: 3,
+    marginBottom: 10,
     overflow: 'hidden',
     width: '100%',
   },
@@ -1222,60 +1106,44 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   requirementText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 14,
+    lineHeight: 19,
   },
   requirementsBox: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     gap: 6,
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    marginTop: 12,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     width: '100%',
   },
-
-  roleBadge: {
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  roleBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
   scrollContent: {
-    paddingHorizontal: 20,
+    flexGrow: 1,
+    paddingHorizontal: 16,
   },
   stepBadge: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   subtitle: {
-    color: '#64748B',
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginTop: 2,
+    fontSize: 14,
+    lineHeight: 20,
   },
   successContainer: {
     alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingVertical: 40,
   },
   successIconCircle: {
     alignItems: 'center',
-    backgroundColor: '#D1FAE5',
-    borderColor: '#A7F3D0',
+    backgroundColor: modernBankingColors.successBackground,
+    borderColor: modernBankingColors.border,
     borderRadius: 40,
     borderWidth: 2,
     height: 80,
@@ -1284,179 +1152,38 @@ const styles = StyleSheet.create({
     width: 80,
   },
   successSubtitle: {
-    color: '#64748B',
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 19,
     textAlign: 'center',
   },
   successTitle: {
-    color: '#0F172A',
     fontSize: 20,
     fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
-
   textInput: {
-    color: '#0F172A',
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     height: '100%',
-    marginLeft: 8,
+    marginLeft: 10,
     padding: 0,
   },
-  timerBarBackground: {
-    backgroundColor: '#FDE68A',
-    borderRadius: 999,
-    height: 5,
-    marginTop: 8,
-    overflow: 'hidden',
-    width: '100%',
-  },
-  timerBarBackgroundWarning: {
-    backgroundColor: '#FECACA',
-  },
-  timerBarFill: {
-    borderRadius: 999,
-    height: '100%',
-  },
-  timerCard: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    width: '100%',
-    ...(Platform.OS === 'ios'
-      ? {
-        shadowColor: '#B45309',
-        shadowOffset: { height: 1, width: 0 },
-        shadowOpacity: 0.06,
-        shadowRadius: 3,
-      }
-      : {
-        elevation: 1,
-      }),
-  },
-  timerCardWarning: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    ...(Platform.OS === 'ios'
-      ? {
-        shadowColor: '#DC2626',
-      }
-      : {}),
-  },
-  timerCountdown: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  timerHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  timerLabel: {
-    color: '#92400E',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  timerLabelRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 7,
-  },
-  clockBadge: {
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-    borderRadius: 12,
-    borderWidth: 1,
-    height: 22,
-    justifyContent: 'center',
-    width: 22,
-  },
-  clockBadgeWarning: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FCA5A5',
-  },
-  timerBadge: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-    borderRadius: 6,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  timerBadgeWarning: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FCA5A5',
-  },
-  resendCard: {
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    width: '100%',
-    ...(Platform.OS === 'ios'
-      ? {
-        shadowColor: '#B45309',
-        shadowOffset: { height: 1, width: 0 },
-        shadowOpacity: 0.06,
-        shadowRadius: 3,
-      }
-      : {
-        elevation: 1,
-      }),
-  },
-  resendLeft: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 7,
-  },
-  resendPrompt: {
-    color: '#92400E',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  resendLinkButton: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-    borderRadius: 6,
-    borderWidth: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  resendLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
   title: {
-    color: '#0F172A',
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '700',
     letterSpacing: -0.3,
   },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   topMetaRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 12,
   },
 });

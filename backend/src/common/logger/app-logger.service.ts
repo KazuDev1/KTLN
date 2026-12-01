@@ -16,27 +16,7 @@ export class AppLogger extends Logger {
     return new AppLogger(contextName);
   }
 
-  logAction(action: string, details?: Record<string, unknown>): void {
-    const detailString = details ? ` | ${JSON.stringify(details)}` : '';
-    this.log(`[${action}]${detailString}`);
-  }
 
-  logSuccess(action: string, details?: Record<string, unknown>): void {
-    const detailString = details ? ` | ${JSON.stringify(details)}` : '';
-    this.log(`[${action}] SUCCESS${detailString}`);
-  }
-
-  logFailure(
-    action: string,
-    error: unknown,
-    details?: Record<string, unknown>,
-  ): void {
-    const message = error instanceof Error ? error.message : String(error);
-    const detailString = details
-      ? ` | Details: ${JSON.stringify(details)}`
-      : '';
-    this.warn(`[${action}] FAILED: ${message}${detailString}`);
-  }
 }
 
 export function createLogger(context: string | Function): AppLogger {

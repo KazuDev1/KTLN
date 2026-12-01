@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,20 +39,20 @@ const RISK_PRESENTATION: Record<
   }
 > = {
   LOW: {
-    background: '#ECFDF5',
-    color: '#10B981',
+    background: modernBankingColors.successBackground,
+    color: modernBankingColors.success,
     description: 'An toàn, rủi ro thấp',
     label: 'Thấp',
   },
   MEDIUM: {
     background: '#FFF8E5',
-    color: '#F59E0B',
+    color: modernBankingColors.warning,
     description: 'Cân bằng, rủi ro vừa',
     label: 'Trung bình',
   },
   HIGH: {
-    background: '#FEF2F2',
-    color: '#EF4444',
+    background: modernBankingColors.errorBackground,
+    color: modernBankingColors.error,
     description: 'Lợi nhuận & rủi ro cao',
     label: 'Cao',
   },
@@ -87,12 +88,12 @@ function MoneyField({ errorText, label, onChangeText, placeholder, value }: Fiel
       <View style={contentStyles.labelRow}>
         <AppText style={contentStyles.fieldLabel}>{label}</AppText>
       </View>
-      <View style={[contentStyles.inputShell, Boolean(errorText) && { borderColor: '#EF4444' }]}>
+      <View style={[contentStyles.inputShell, Boolean(errorText) && { borderColor: modernBankingColors.error }]}>
         <TextInput
           keyboardType="number-pad"
           onChangeText={(text) => onChangeText(formatNumberWithDots(text))}
           placeholder={placeholder}
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={modernBankingColors.textMuted}
           style={contentStyles.moneyInput}
           value={value}
         />
@@ -122,7 +123,7 @@ function Checkbox({
           checked && { backgroundColor: primaryColor, borderColor: primaryColor },
         ]}
       >
-        {checked && <Check color="#FFFFFF" size={10} strokeWidth={3} />}
+        {checked && <Check color={modernBankingColors.white} size={10} strokeWidth={3} />}
       </View>
       <AppText style={contentStyles.checkboxLabel}>{label}</AppText>
     </Pressable>
@@ -428,7 +429,7 @@ export function AutoInvestSetupScreen() {
                 onPress={() => handleMinStep(-1)}
                 style={[contentStyles.stepBtn, minimumRate <= 0 && contentStyles.stepBtnDisabled]}
               >
-                <Minus color={minimumRate <= 0 ? '#94A3B8' : '#0F172A'} size={15} />
+                <Minus color={minimumRate <= 0 ? modernBankingColors.textMuted : modernBankingColors.textPrimary} size={15} />
               </TouchableOpacity>
 
               <View style={contentStyles.stepInputShell}>
@@ -452,7 +453,7 @@ export function AutoInvestSetupScreen() {
                   minimumRate >= maximumRate && contentStyles.stepBtnDisabled,
                 ]}
               >
-                <Plus color={minimumRate >= maximumRate ? '#94A3B8' : '#0F172A'} size={15} />
+                <Plus color={minimumRate >= maximumRate ? modernBankingColors.textMuted : modernBankingColors.textPrimary} size={15} />
               </TouchableOpacity>
             </View>
           </View>
@@ -473,7 +474,7 @@ export function AutoInvestSetupScreen() {
                   maximumRate <= minimumRate && contentStyles.stepBtnDisabled,
                 ]}
               >
-                <Minus color={maximumRate <= minimumRate ? '#94A3B8' : '#0F172A'} size={15} />
+                <Minus color={maximumRate <= minimumRate ? modernBankingColors.textMuted : modernBankingColors.textPrimary} size={15} />
               </TouchableOpacity>
 
               <View style={contentStyles.stepInputShell}>
@@ -494,7 +495,7 @@ export function AutoInvestSetupScreen() {
                 onPress={() => handleMaxStep(1)}
                 style={[contentStyles.stepBtn, maximumRate >= 20 && contentStyles.stepBtnDisabled]}
               >
-                <Plus color={maximumRate >= 20 ? '#94A3B8' : '#0F172A'} size={15} />
+                <Plus color={maximumRate >= 20 ? modernBankingColors.textMuted : modernBankingColors.textPrimary} size={15} />
               </TouchableOpacity>
             </View>
           </View>
@@ -543,7 +544,7 @@ export function AutoInvestSetupScreen() {
                   contentStyles.riskCard,
                   {
                     backgroundColor: presentation.background,
-                    borderColor: selected ? presentation.color : '#E2E8F0',
+                    borderColor: selected ? presentation.color : modernBankingColors.border,
                   },
                 ]}
               >
@@ -557,7 +558,7 @@ export function AutoInvestSetupScreen() {
                       },
                     ]}
                   >
-                    {selected && <Check color="#FFFFFF" size={10} strokeWidth={3} />}
+                    {selected && <Check color={modernBankingColors.white} size={10} strokeWidth={3} />}
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText
@@ -612,8 +613,8 @@ export function AutoInvestSetupScreen() {
           <AppText style={contentStyles.toggleLabel}>Tự động tái đầu tư tiền hoàn trả</AppText>
           <Switch
             onValueChange={setAutoReinvest}
-            thumbColor="#FFFFFF"
-            trackColor={{ false: '#CBD5E1', true: theme.primary }}
+            thumbColor={modernBankingColors.white}
+            trackColor={{ false: modernBankingColors.textMuted, true: theme.primary }}
             value={autoReinvest}
           />
         </View>
@@ -624,7 +625,7 @@ export function AutoInvestSetupScreen() {
           onPress={handleContinue}
           style={({ pressed }) => [
             contentStyles.continueButton,
-            { backgroundColor: isFormValid ? theme.primary : '#CBD5E1' },
+            { backgroundColor: isFormValid ? theme.primary : modernBankingColors.disabled },
             !isFormValid && contentStyles.continueButtonDisabled,
             pressed && isFormValid && contentStyles.pressed,
           ]}

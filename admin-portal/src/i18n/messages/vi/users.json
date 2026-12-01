@@ -1,4 +1,7 @@
 {
+  "breadcrumbs": {
+    "users": "Người dùng"
+  },
   "ekyc": {
     "actions": {
       "approve": "Phê duyệt",

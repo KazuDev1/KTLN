@@ -12,7 +12,6 @@ import { ExecutionContext } from '@nestjs/common';
 import { Permission } from '@common/constants/permission.constant';
 import { createConnection, Connection, Types } from 'mongoose';
 import { config } from 'dotenv';
-import { JobMonitorService } from '@modules/job-monitor/job-monitor.service';
 import { resolve } from 'path';
 
 describe('Analytics dates and CSV security', () => {
@@ -113,15 +112,6 @@ describe('Unavailable sources and bounded export', () => {
       ),
     ).toBe(true);
     expect(data.sections.cashflow).toBe('UNAVAILABLE');
-  });
-  it('rejects over-limit export before creating a data cursor', async () => {
-    const service = new StaffAnalyticsService({} as Connection);
-    jest
-      .spyOn(service as any, 'aggregate')
-      .mockResolvedValue([{ count: 50001 }]);
-    await expect(
-      service.exportCursor('loans', new AnalyticsQueryDto()),
-    ).rejects.toThrow('50,000');
   });
 });
 const realDatabase =
@@ -306,32 +296,14 @@ realDatabase(
       );
       expect(data).toEqual([{ date: '2026-10-01', value: '0' }]);
     });
-    it('persists actual worker history without executing a worker during read', async () => {
-      const monitor = new JobMonitorService(connection);
-      const run = monitor.start('funding-lifecycle');
-      monitor.finish(run, true);
-      await Promise.all([
-        ...(monitor as unknown as { pending: Set<Promise<unknown>> }).pending,
-      ]);
-      const result = await monitor.read();
-      const job = result.jobs.find(
-        (item) => item.name === 'funding-lifecycle',
-      )!;
-      expect(job.recentHistory[0].status).toBe('FAILED');
-      expect(job.running).toBeNull();
-      expect(job.recentHistory[0].safeErrorCode).toBe(
-        'WORKER_EXECUTION_FAILED',
-      );
-    });
-    it('empty real database reports verified zeros and no fabricated jobs or activity', async () => {
+    it('empty real database reports verified zeros without fabricating records', async () => {
       const empty = new StaffAnalyticsService(
         connection.useDb(`${dbName}_empty`),
       );
-      const result = await empty.overview(query, true);
+      const result = await empty.overview(query);
       expect(
         result.metrics.find((metric) => metric.id === 'repayment')?.value,
       ).toBe('0');
-      expect(result.activity).toEqual([]);
       expect((await empty.queue(query)).total).toBe(0);
     });
     it('secondary transfer contributes no new primary capital or funding amount', async () => {

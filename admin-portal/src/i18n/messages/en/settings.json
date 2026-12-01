@@ -33,7 +33,6 @@
     "localization": "Localization",
     "organization": "Organization",
     "roles": "Roles & Permissions",
-    "auditLogs": "Audit Logs",
     "apiWebhooks": "API & Webhooks",
     "storage": "Storage",
     "system": "System",
@@ -249,20 +248,6 @@
     "permissionsCount": "System Permissions",
     "adminCount": "Administrators Active",
     "manageButton": "Manage Roles & Permissions"
-  },
-  "auditLogs": {
-    "title": "Audit Logs Summary",
-    "description": "Latest system configurations actions logged in the audits trail.",
-    "columnTime": "Timestamp",
-    "columnUser": "Administrator",
-    "columnModule": "Module",
-    "columnAction": "Action",
-    "columnOld": "Original Value",
-    "columnNew": "Updated Value",
-    "columnStatus": "Status",
-    "viewDetails": "Details",
-    "shortcutLink": "View Full Audits Trail",
-    "emptyRecent": "No settings changes recorded yet."
   },
   "apiWebhooks": {
     "title": "API Keys & Webhooks",

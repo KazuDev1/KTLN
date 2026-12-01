@@ -1,8 +1,9 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   content: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     paddingHorizontal: 16,
   },
   sectionTitleRow: {
@@ -20,8 +21,8 @@ export const styles = StyleSheet.create({
     width: 28,
   },
   sectionNumberText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: modernBankingColors.white,
+    fontSize: 14,
     fontWeight: '700',
   },
   sectionTitle: {
@@ -40,7 +41,7 @@ export const styles = StyleSheet.create({
   },
   fieldLabel: {
     color: '#263246',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   inputShell: {
@@ -61,7 +62,7 @@ export const styles = StyleSheet.create({
   },
   currency: {
     color: '#687386',
-    fontSize: 11,
+    fontSize: 13,
   },
   rateRow: {
     marginBottom: 8,
@@ -76,14 +77,14 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   stepperSublabel: {
-    color: '#64748B',
-    fontSize: 11,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
     marginBottom: 5,
   },
   stepperBox: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderColor: '#D8DEE8',
     borderRadius: 8,
     borderWidth: 1,
@@ -93,7 +94,7 @@ export const styles = StyleSheet.create({
   },
   stepBtn: {
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     height: '100%',
     justifyContent: 'center',
     width: 36,
@@ -109,7 +110,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   stepInput: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
     minWidth: 24,
@@ -117,8 +118,8 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
   },
   stepPercent: {
-    color: '#64748B',
-    fontSize: 12,
+    color: modernBankingColors.textSecondary,
+    fontSize: 14,
     fontWeight: '700',
     marginLeft: 2,
   },
@@ -128,24 +129,24 @@ export const styles = StyleSheet.create({
     paddingTop: 20,
   },
   stepperDividerText: {
-    color: '#94A3B8',
-    fontSize: 12,
+    color: modernBankingColors.textMuted,
+    fontSize: 14,
     fontWeight: '600',
   },
   rateHelperText: {
-    color: '#64748B',
-    fontSize: 11,
+    color: modernBankingColors.textSecondary,
+    fontSize: 13,
     marginBottom: 16,
     marginTop: 2,
   },
   fieldError: {
-    color: '#EF4444',
-    fontSize: 11,
+    color: modernBankingColors.error,
+    fontSize: 13,
     marginTop: 5,
   },
   groupLabel: {
     color: '#263246',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     marginBottom: 8,
   },
@@ -173,7 +174,7 @@ export const styles = StyleSheet.create({
   checkboxLabel: {
     color: '#536075',
     flex: 1,
-    fontSize: 11,
+    fontSize: 13,
   },
   riskRow: {
     flexDirection: 'row',
@@ -193,18 +194,18 @@ export const styles = StyleSheet.create({
     gap: 6,
   },
   riskTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   riskGrade: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
     marginTop: 2,
   },
   riskDescription: {
     color: '#7A8495',
-    fontSize: 8.5,
-    lineHeight: 12,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 6,
   },
   loading: {
@@ -218,12 +219,12 @@ export const styles = StyleSheet.create({
   },
   errorText: {
     color: '#C2410C',
-    fontSize: 11,
+    fontSize: 13,
     textAlign: 'center',
   },
   toggleRow: {
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: modernBankingColors.surfaceSecondary,
     borderRadius: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -234,9 +235,9 @@ export const styles = StyleSheet.create({
   toggleLabel: {
     color: '#263246',
     flex: 1,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    lineHeight: 17,
+    lineHeight: 19,
     marginRight: 12,
   },
   continueButton: {
@@ -246,16 +247,16 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueButtonDisabled: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: modernBankingColors.disabled,
     opacity: 0.6,
   },
   continueText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '700',
   },
   continueTextDisabled: {
-    color: '#94A3B8',
+    color: modernBankingColors.textMuted,
   },
   pressed: {
     opacity: 0.75,

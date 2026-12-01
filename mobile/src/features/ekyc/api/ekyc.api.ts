@@ -84,7 +84,8 @@ function emptyProfile(user: AuthUser): EkycProfile {
 function mapStatus(status: string): EkycProfile['status'] {
   const normalized = status.toLowerCase();
   if (['approved', 'verified'].includes(normalized)) return 'approved';
-  if (['rejected', 'failed'].includes(normalized)) return 'rejected';
+  if (['rejected', 'failed', 'needs_update'].includes(normalized)) return 'rejected';
+  if (['submitted', 'under_review', 'pending_review'].includes(normalized)) return 'pending_review';
   if (normalized === 'expired') return 'expired';
   if (normalized === 'in_progress') return 'in_progress';
   return 'not_started';
@@ -182,6 +183,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (payload.data ?? payload) as T;
 }
 
+function normalizeMimeType(mime?: string | null): 'image/jpeg' | 'image/png' | 'image/webp' {
+  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/webp') return 'image/webp';
+  return 'image/jpeg';
+}
+
 async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'camera'): Promise<string> {
   let result;
   if (source === 'camera') {
@@ -190,6 +197,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     result = await ImagePicker.launchCameraAsync({
       allowsEditing: false,
       base64: true,
+      quality: 0.85,
     });
   } else {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -204,16 +212,11 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
   if (result.canceled || !result.assets[0]) throw new Error('EKYC_CAPTURE_CANCELLED');
   const asset = result.assets[0];
   const side = path.endsWith('/front') ? 'front' : 'back';
-  const form = new FormData();
-  form.append('file', {
-    name: asset.fileName ?? 'ekyc.jpg',
-    type: asset.mimeType ?? 'image/jpeg',
-    uri: asset.uri,
-  } as never);
 
-  const uploadBase64 = async () => {
+  const uploadBase64 = async (b64Data: string) => {
+    const mimeType = normalizeMimeType(asset.mimeType);
     const upload = () => request(`/api/v1/ekyc/documents/${side}/base64`, {
-      body: JSON.stringify({ image: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg' }),
+      body: JSON.stringify({ image: b64Data, mimeType }),
       method: 'POST',
     });
 
@@ -228,19 +231,41 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
     }
   };
 
+  // 1. Ưu tiên upload JSON Base64 trực tiếp khi có base64 (tránh hoàn toàn lỗi Unsupported FormDataPart trên Android)
+  if (asset.base64) {
+    try {
+      await uploadBase64(asset.base64);
+      return asset.uri;
+    } catch {
+      // The multipart fallback below handles this failed Base64 attempt.
+    }
+  }
+
+  // 2. Fallback sang multipart nếu không có base64 hoặc base64 gặp lỗi
+  const form = new FormData();
+  try {
+    const fileResponse = await fetch(asset.uri);
+    const sourceBlob = await fileResponse.blob();
+    const blob = sourceBlob.type === 'image/jpeg'
+      ? sourceBlob
+      : new Blob([sourceBlob], { type: 'image/jpeg' });
+    form.append('file', blob, asset.fileName ?? `${side}.jpg`);
+  } catch {
+    form.append('file', {
+      name: asset.fileName ?? 'ekyc.jpg',
+      type: asset.mimeType ?? 'image/jpeg',
+      uri: asset.uri,
+    } as never);
+  }
+
   try {
     await request(path, { body: form, method: 'POST' });
-    console.log('[ekyc.document] upload completed', { side, transport: 'multipart' });
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       await request(path, { body: form, method: 'POST' });
-    } else if (asset.base64 && error instanceof TypeError) {
-      // Android native fetch can reject multipart file:// bodies before they
-      // leave the device. Send JSON Base64 through the same authenticated API.
-      console.warn('[ekyc.document] multipart upload failed; retrying Base64', { side });
-      await uploadBase64();
-      console.log('[ekyc.document] upload completed', { side, transport: 'base64' });
+    } else if (asset.base64) {
+      await uploadBase64(asset.base64);
     } else {
       throw error;
     }
@@ -272,10 +297,6 @@ export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string
 
 async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
   const form = new FormData();
-  console.log('[ekyc.liveness] upload started', {
-    photoCount: uris.length,
-    uriSchemes: uris.map((uri) => uri.split(':', 1)[0] || 'unknown'),
-  });
   try {
     for (const [index, uri] of uris.entries()) {
       // Expo Camera returns file:// URIs. Converting them to Blobs avoids an
@@ -287,50 +308,24 @@ async function uploadImageUris(path: string, uris: string[]): Promise<LivenessRe
         ? source
         : new Blob([source], { type: 'image/jpeg' });
       form.append('file', blob, `selfie_${index + 1}.jpg`);
-      console.log('[ekyc.liveness] selfie payload prepared', {
-        byteSize: blob.size,
-        index: index + 1,
-        mimeType: blob.type || 'image/jpeg',
-      });
     }
   } catch (error) {
-    console.warn('[ekyc.liveness] failed to prepare selfie payload', {
-      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
-    });
     throw error;
   }
   try {
     const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
-    console.log('[ekyc.liveness] server response received', {
-      faceMatched: result.faceMatched === true,
-      livenessPassed: result.livenessPassed === true,
-      verificationStatus: result.verificationStatus ?? 'invalid',
-    });
     return result;
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
       await request('/api/v1/ekyc/sessions', { method: 'POST' });
       const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
-      console.log('[ekyc.liveness] server response received', {
-        faceMatched: result.faceMatched === true,
-        livenessPassed: result.livenessPassed === true,
-        verificationStatus: result.verificationStatus ?? 'invalid',
-      });
       return result;
     }
-    console.warn('[ekyc.liveness] upload failed', {
-      reason: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
-      stage: 'multipart-request',
-    });
     throw error;
   }
 }
 
 async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
-  console.log('[ekyc.liveness] Base64 upload started', {
-    encodedByteSizes: images.map((image) => image.length),
-    photoCount: images.length,
-  });
   const submit = () => request<LivenessResult>('/api/v1/ekyc/selfie/base64', {
     body: JSON.stringify({ images }),
     method: 'POST',
@@ -345,7 +340,6 @@ async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
 
     // Sessions expire after a short period. Create a fresh session, then the
     // backend safely reuses the account's stored front CCCD for face matching.
-    console.log('[ekyc.liveness] session expired; creating a new session and retrying');
     await request('/api/v1/ekyc/sessions', { method: 'POST' });
     return submit();
   }
@@ -403,10 +397,14 @@ export const ekycService = {
     );
   },
 
-  async extractDocumentData(profile: EkycProfile) {
+  async extractDocumentData(profile: EkycProfile, { requireFreshIdentity = false } = {}) {
+    const result = await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' });
+    if (requireFreshIdentity && (!result.fullName?.trim() || !/^\d{12}$/.test(result.citizenId?.trim() ?? ''))) {
+      throw new Error('Chưa đọc được họ tên hoặc số CCCD từ ảnh. Vui lòng kiểm tra hai ảnh và thử lại.');
+    }
     return mergeApiProfile(
       { id: profile.userId, fullName: profile.fullName, phoneNumber: profile.phone, verificationStatus: 'verified', role: 'borrower', ekycStatus: profile.status },
-      await request<ApiProfile>('/api/v1/ekyc/ocr', { method: 'POST' }),
+      result,
       profile,
     );
   },
@@ -443,7 +441,6 @@ export const ekycService = {
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes('EKYC_SESSION_NOT_FOUND') || msg.includes('phiên eKYC') || msg.includes('404')) {
-        console.log('[ekyc.submit] Session expired; creating a new session and retrying submit');
         await request('/api/v1/ekyc/sessions', { method: 'POST' });
         result = await doSubmit();
       } else {

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -134,7 +135,7 @@ export function TransactionPinModal({
             <View
               style={[
                 styles.sheetHandle,
-                { backgroundColor: isDark ? '#475569' : '#CBD5E1' },
+                { backgroundColor: isDark ? '#475569' : modernBankingColors.disabled },
               ]}
             />
           </View>
@@ -233,14 +234,14 @@ export function TransactionPinModal({
             style={[
               styles.pinContinueBtn,
               {
-                backgroundColor: pin.length >= 4 ? theme.primary : (isDark ? '#334155' : '#E2E8F0'),
+                backgroundColor: pin.length >= 4 ? theme.primary : (isDark ? '#334155' : modernBankingColors.disabled),
               },
             ]}
           >
             <AppText
               style={[
                 styles.pinContinueText,
-                { color: pin.length >= 4 ? '#FFFFFF' : theme.mutedForeground },
+                { color: pin.length >= 4 ? modernBankingColors.white : theme.mutedForeground },
               ]}
             >
               {working ? 'Đang xác thực…' : continueButtonText}
@@ -441,7 +442,7 @@ export function TransactionSmartOtpModal({
               <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
                 <View style={styles.otpHeaderLeft}>
                   <View style={styles.otpShieldBox}>
-                    <ShieldCheck color="#FFFFFF" size={18} />
+                    <ShieldCheck color={modernBankingColors.white} size={18} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText style={styles.otpHeaderTitle}>{title}</AppText>
@@ -580,12 +581,12 @@ export function TransactionSmartOtpModal({
                             ? theme.primary
                             : isDark
                               ? '#334155'
-                              : '#CBD5E1',
+                              : modernBankingColors.disabled,
                       },
                     ]}
                   >
                     {working ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <ActivityIndicator color={modernBankingColors.white} size="small" />
                     ) : (
                       <AppText style={styles.otpConfirmText}>{submitButtonText}</AppText>
                     )}
@@ -787,7 +788,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pinErrorMessage: {
-    color: '#EF4444',
+    color: modernBankingColors.error,
     fontSize: 12,
     marginTop: 10,
     textAlign: 'center',
@@ -858,7 +859,7 @@ const styles = StyleSheet.create({
     width: 36,
   },
   otpHeaderTitle: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15.5,
     fontWeight: '800',
   },
@@ -869,14 +870,14 @@ const styles = StyleSheet.create({
   },
   otpTimerBadge: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 16,
     height: 32,
     justifyContent: 'center',
     width: 32,
   },
   otpTimerBadgeText: {
-    color: '#0F172A',
+    color: modernBankingColors.textPrimary,
     fontSize: 13.5,
     fontWeight: '800',
   },
@@ -942,7 +943,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   otpErrorMessage: {
-    color: '#EF4444',
+    color: modernBankingColors.error,
     fontSize: 12,
     marginTop: 8,
     textAlign: 'center',
@@ -972,7 +973,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   otpConfirmText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '800',
   },

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -20,7 +21,7 @@ export const styles = StyleSheet.create({
     opacity: 0.6,
   },
   navigationTitle: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
     lineHeight: 20,

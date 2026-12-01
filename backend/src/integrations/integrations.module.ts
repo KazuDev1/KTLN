@@ -23,7 +23,7 @@ import {
 } from './integration.types';
 import { MockSmartCaSigningProvider } from './mock-smart-ca-signing.provider';
 import { VnptSmartCaSigningProvider } from './smart-ca-signing.provider';
-import { SmartCaWebApiClient } from './smart-ca-web-api.client';
+import { SmartCaHttpClient } from './smart-ca-http.client';
 
 @Module({})
 export class IntegrationsModule {
@@ -37,6 +37,7 @@ export class IntegrationsModule {
         SMART_CA_SIGNING_PROVIDER,
         KeycloakAccessTokenService,
         ObjectStorageService,
+        SmartCaHttpClient,
       ],
       module: IntegrationsModule,
       providers: [
@@ -51,7 +52,7 @@ export class IntegrationsModule {
         DisabledCreditScoringAdapter,
         MockSmartCaSigningProvider,
         VnptSmartCaSigningProvider,
-        SmartCaWebApiClient,
+        SmartCaHttpClient,
         ObjectStorageService,
         {
           inject: [
@@ -113,12 +114,6 @@ export class IntegrationsModule {
             );
             const logger = new Logger('CreditScoringProvider');
             if (provider === 'http') {
-              const apiUrl = config.get<string>(
-                'integrations.creditScoringApiUrl',
-              );
-              logger.log(
-                `Credit scoring provider: HTTP REAL MODEL (${apiUrl ?? 'unconfigured'})`,
-              );
               return http;
             }
             if (provider === 'development') {

@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -83,7 +84,7 @@ export function AutoInvestNotConfigured({
             <AppText numberOfLines={1} style={styles.setupButtonText}>
               Thiết lập ngay
             </AppText>
-            <ChevronRight color="#FFFFFF" size={18} strokeWidth={2.2} />
+            <ChevronRight color={modernBankingColors.white} size={18} strokeWidth={2.2} />
           </Pressable>
         </View>
 
@@ -96,7 +97,7 @@ export function AutoInvestNotConfigured({
           {BENEFITS.map((benefit) => (
             <View key={benefit} style={styles.benefitRow}>
               <View style={[styles.checkIcon, { backgroundColor: primaryColor }]}> 
-                <Check color="#FFFFFF" size={9} strokeWidth={3.2} />
+                <Check color={modernBankingColors.white} size={9} strokeWidth={3.2} />
               </View>
               <AppText style={[styles.benefitText, { color: foregroundColor }]}>{benefit}</AppText>
             </View>

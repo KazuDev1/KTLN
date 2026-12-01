@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { useState } from 'react';
 import { StyleSheet, View, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
 
@@ -123,7 +124,7 @@ export function LoanSupportingDocumentGrid({
           )}
           {isUploading ? (
             <View style={styles.uploadingOverlay}>
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={modernBankingColors.white} />
             </View>
           ) : null}
         </View>
@@ -143,7 +144,7 @@ export function LoanSupportingDocumentGrid({
           onPress={() => onRemove(document.localId)}
           style={[styles.removeButton, { backgroundColor: theme.destructive }]}
         >
-          <XCircle color="#FFFFFF" size={16} />
+          <XCircle color={modernBankingColors.white} size={16} />
         </TouchableOpacity>
         {isFailed ? (
           <View style={[styles.failedOverlay, { backgroundColor: theme.destructive }]}>
@@ -158,13 +159,6 @@ export function LoanSupportingDocumentGrid({
 
   return (
     <View style={styles.container}>
-      <AppText style={[styles.title, { color: theme.foreground }]}>
-        {t('finance.loanApply.form.supportingDocumentsTitle')}
-      </AppText>
-      <AppText color="mutedForeground" style={styles.subtitle} variant="caption">
-        {t('finance.loanApply.form.supportingDocumentsSubtitle')}
-      </AppText>
-
       <View onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)} style={styles.grid}>
         {gridRows.map((row, rowIndex) => (
           <View key={`supporting-document-row-${rowIndex}`} style={styles.gridRow}>
@@ -182,8 +176,6 @@ export function LoanSupportingDocumentGrid({
 
 const styles = StyleSheet.create({
   container: { gap: 8 },
-  title: { fontSize: 13, fontWeight: '700' },
-  subtitle: { fontSize: 11 },
   grid: { gap: SUPPORTING_DOCUMENT_GRID_GAP },
   gridRow: { flexDirection: 'row', gap: SUPPORTING_DOCUMENT_GRID_GAP },
   addButton: {

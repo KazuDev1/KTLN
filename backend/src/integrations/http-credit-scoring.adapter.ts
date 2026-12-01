@@ -43,7 +43,6 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const endpoint = `${baseUrl}/predict`;
-      this.logger.log(`[AI] provider=HTTP loan=${loanId} endpoint=${endpoint}`);
       const response = await fetch(endpoint, {
         body: JSON.stringify({
           person_age: input.personAge,
@@ -68,7 +67,7 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
       const payload = await this.readPayload(response);
       if (!response.ok) {
         this.logger.warn(
-          `Credit scoring service rejected loan ${loanId} (HTTP ${response.status})`,
+          'Credit scoring service rejected loan [redacted] (HTTP [redacted])',
         );
         throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
           details: {
@@ -78,16 +77,11 @@ export class HttpCreditScoringAdapter implements CreditScoringPort {
         });
       }
       const result = this.toResult(payload);
-      this.logger.log(
-        `[AI] model=${result.modelVersion} scoring completed for loan ${loanId}`,
-      );
       return result;
     } catch (error) {
       if (error instanceof AppException) throw error;
       this.logger.warn(
-        `Credit scoring service is unavailable for loan ${loanId}: ${
-          error instanceof Error ? error.name : 'unknown error'
-        }`,
+        'Credit scoring service is unavailable for loan [redacted]: [redacted]',
       );
       throw new AppException(ErrorCode.AI_SCORING_UNAVAILABLE, {
         cause: error,

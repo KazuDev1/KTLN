@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -84,9 +85,9 @@ function getStatusBadgeConfig(status: string, isDark: boolean) {
     case 'BORROWER_ACCEPTED':
       return {
         label: statusLabel[status] ?? status,
-        color: '#10B981',
-        bg: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-        border: isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
+        color: modernBankingColors.success,
+        bg: isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground,
+        border: isDark ? 'rgba(16, 185, 129, 0.35)' : modernBankingColors.border,
         icon: CheckCircle2,
       };
     case 'INVESTOR_VOTING':
@@ -94,9 +95,9 @@ function getStatusBadgeConfig(status: string, isDark: boolean) {
     case 'SETTLING':
       return {
         label: statusLabel[status] ?? status,
-        color: '#F59E0B',
-        bg: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
-        border: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+        color: modernBankingColors.warning,
+        bg: isDark ? 'rgba(245, 158, 11, 0.15)' : modernBankingColors.warningBackground,
+        border: isDark ? 'rgba(245, 158, 11, 0.35)' : modernBankingColors.border,
         icon: Clock,
       };
     case 'BORROWER_REJECTED':
@@ -106,9 +107,9 @@ function getStatusBadgeConfig(status: string, isDark: boolean) {
     case 'EXPIRED':
       return {
         label: statusLabel[status] ?? status,
-        color: '#EF4444',
-        bg: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
-        border: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+        color: modernBankingColors.error,
+        bg: isDark ? 'rgba(239, 68, 68, 0.15)' : modernBankingColors.errorBackground,
+        border: isDark ? 'rgba(239, 68, 68, 0.35)' : modernBankingColors.border,
         icon: XCircle,
       };
     default:
@@ -121,7 +122,6 @@ function getStatusBadgeConfig(status: string, isDark: boolean) {
       };
   }
 }
-
 // ============================================================================
 // 1. INVESTOR SETTLEMENT PROPOSAL SCREEN (Screen Redesigned)
 // ============================================================================
@@ -192,8 +192,8 @@ export function InvestorSettlementProposalScreen() {
 
   const elapsedPercent = Math.min(100, Math.max(0, preview?.elapsedTermPercent ?? 0));
   const isCutoffExceeded = elapsedPercent > 50;
-  const dividerColor = isDark ? '#374151' : '#E5E7EB';
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.12)' : '#CBD5E1';
+  const dividerColor = isDark ? '#374151' : modernBankingColors.border;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -207,7 +207,7 @@ export function InvestorSettlementProposalScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.primary} size="large" />
-          <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 13 }}>
+          <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 14 }}>
             Đang tính toán dữ liệu tất toán...
           </AppText>
         </View>
@@ -238,15 +238,15 @@ export function InvestorSettlementProposalScreen() {
                 style={[
                   styles.errorBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
                     borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
                     marginHorizontal: 20,
                     marginTop: 16,
                   },
                 ]}
               >
-                <AlertCircle color="#EF4444" size={18} />
-                <AppText style={{ color: '#EF4444', flex: 1, fontSize: 13, fontWeight: '600' }}>
+                <AlertCircle color={modernBankingColors.error} size={18} />
+                <AppText style={{ color: modernBankingColors.error, flex: 1, fontSize: 14, fontWeight: '600' }}>
                   {error}
                 </AppText>
               </View>
@@ -262,17 +262,17 @@ export function InvestorSettlementProposalScreen() {
                       backgroundColor: preview.canCreateRequest
                         ? isDark
                           ? 'rgba(16, 185, 129, 0.1)'
-                          : '#ECFDF5'
+                          : modernBankingColors.successBackground
                         : isDark
-                        ? 'rgba(239, 68, 68, 0.1)'
-                        : '#FEF2F2',
-                      borderBottomColor: preview.canCreateRequest
+                          ? 'rgba(239, 68, 68, 0.1)'
+                          : modernBankingColors.errorBackground,
+                      borderColor: preview.canCreateRequest
                         ? isDark
                           ? 'rgba(16, 185, 129, 0.25)'
-                          : '#A7F3D0'
+                          : '#BBF7D0'
                         : isDark
-                        ? 'rgba(239, 68, 68, 0.25)'
-                        : '#FECACA',
+                          ? 'rgba(239, 68, 68, 0.25)'
+                          : '#FECACA',
                     },
                   ]}
                 >
@@ -284,17 +284,17 @@ export function InvestorSettlementProposalScreen() {
                           backgroundColor: preview.canCreateRequest
                             ? isDark
                               ? 'rgba(16, 185, 129, 0.2)'
-                              : '#D1FAE5'
+                              : modernBankingColors.successBackground
                             : isDark
-                            ? 'rgba(239, 68, 68, 0.2)'
-                            : '#FEE2E2',
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : modernBankingColors.errorBackground,
                         },
                       ]}
                     >
                       {preview.canCreateRequest ? (
-                        <CheckCircle2 color="#10B981" size={18} strokeWidth={2.4} />
+                        <CheckCircle2 color={modernBankingColors.success} size={18} strokeWidth={2.4} />
                       ) : (
-                        <ShieldAlert color="#EF4444" size={18} strokeWidth={2.4} />
+                        <ShieldAlert color={modernBankingColors.error} size={18} strokeWidth={2.4} />
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
@@ -306,17 +306,17 @@ export function InvestorSettlementProposalScreen() {
                               backgroundColor: preview.canCreateRequest
                                 ? isDark
                                   ? 'rgba(16, 185, 129, 0.25)'
-                                  : '#D1FAE5'
+                                  : modernBankingColors.successBackground
                                 : isDark
-                                ? 'rgba(239, 68, 68, 0.25)'
-                                : '#FEE2E2',
+                                  ? 'rgba(239, 68, 68, 0.25)'
+                                  : modernBankingColors.errorBackground,
                             },
                           ]}
                         >
                           <AppText
                             style={[
                               styles.badgePillText,
-                              { color: preview.canCreateRequest ? '#059669' : '#DC2626' },
+                              { color: preview.canCreateRequest ? modernBankingColors.success : modernBankingColors.error },
                             ]}
                           >
                             {preview.canCreateRequest
@@ -332,10 +332,10 @@ export function InvestorSettlementProposalScreen() {
                             color: preview.canCreateRequest
                               ? isDark
                                 ? '#6EE7B7'
-                                : '#065F46'
+                                : modernBankingColors.success
                               : isDark
-                              ? '#FCA5A5'
-                              : '#991B1B',
+                                ? '#FCA5A5'
+                                : '#991B1B',
                           },
                         ]}
                       >
@@ -347,7 +347,7 @@ export function InvestorSettlementProposalScreen() {
                         <AppText
                           style={[
                             styles.eligibilitySubtitle,
-                            { color: isDark ? '#A7F3D0' : '#047857' },
+                            { color: isDark ? '#A7F3D0' : modernBankingColors.success },
                           ]}
                         >
                           Thời gian khoản vay chưa vượt mốc 50% kỳ hạn gốc theo quy định.
@@ -358,7 +358,7 @@ export function InvestorSettlementProposalScreen() {
                 </View>
 
                 {/* 2. HERO TOTAL AMOUNT SECTION */}
-                <View style={[styles.seamlessHero, { borderBottomColor: dividerColor }]}>
+                <View style={[styles.seamlessHero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <AppText style={[styles.heroAmountLabel, { color: theme.mutedForeground }]}>
                     TỔNG DỰ KIẾN NGƯỜI VAY TRẢ
                   </AppText>
@@ -375,8 +375,8 @@ export function InvestorSettlementProposalScreen() {
                   style={[
                     styles.metricsStrip,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.015)',
-                      borderBottomColor: dividerColor,
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
                     },
                   ]}
                 >
@@ -395,7 +395,7 @@ export function InvestorSettlementProposalScreen() {
                     <AppText color="mutedForeground" style={styles.metricColLabel}>
                       LÃI TRONG HẠN
                     </AppText>
-                    <AppText style={[styles.metricColVal, { color: '#10B981' }]}>
+                    <AppText style={[styles.metricColVal, { color: modernBankingColors.success }]}>
                       +{formatVnd(preview.normalInterest, locale)}
                     </AppText>
                   </View>
@@ -412,8 +412,8 @@ export function InvestorSettlementProposalScreen() {
                   </View>
                 </View>
 
-                {/* 4. TERM PROGRESS & TIMELINE SECTION (SEAMLESS) */}
-                <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                {/* 4. TERM PROGRESS & TIMELINE SECTION (CARD) */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionHeaderRow}>
                     <View
                       style={[
@@ -437,17 +437,19 @@ export function InvestorSettlementProposalScreen() {
                     </View>
                   </View>
 
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 12 }} />
+
                   {/* Progress Bar Container */}
                   <View style={{ marginTop: 6, marginBottom: 14 }}>
                     <View style={styles.progressHeaderRow}>
-                      <AppText color="mutedForeground" style={{ fontSize: 12 }}>
+                      <AppText color="mutedForeground" style={{ fontSize: 14 }}>
                         Thời gian đã trôi qua:
                       </AppText>
                       <AppText
                         style={{
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: '800',
-                          color: isCutoffExceeded ? '#EF4444' : theme.primary,
+                          color: isCutoffExceeded ? modernBankingColors.error : theme.primary,
                         }}
                       >
                         {preview.elapsedTermPercent?.toFixed(3) ?? '0.000'}%
@@ -458,14 +460,14 @@ export function InvestorSettlementProposalScreen() {
                     <View
                       style={[
                         styles.trackContainer,
-                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.disabled },
                       ]}
                     >
                       {/* 50% Marker Line */}
                       <View
                         style={[
                           styles.cutoffIndicator,
-                          { backgroundColor: isDark ? '#F59E0B' : '#D97706' },
+                          { backgroundColor: isDark ? modernBankingColors.warning : modernBankingColors.warning },
                         ]}
                       />
                       {/* Elapsed Bar */}
@@ -474,7 +476,7 @@ export function InvestorSettlementProposalScreen() {
                           styles.trackFill,
                           {
                             width: `${elapsedPercent}%`,
-                            backgroundColor: isCutoffExceeded ? '#EF4444' : theme.primary,
+                            backgroundColor: isCutoffExceeded ? modernBankingColors.error : theme.primary,
                           },
                         ]}
                       />
@@ -489,7 +491,7 @@ export function InvestorSettlementProposalScreen() {
                         <AppText
                           style={[
                             styles.scaleLabel,
-                            { color: isDark ? '#FBBF24' : '#D97706', fontWeight: '700' },
+                            { color: isDark ? '#FBBF24' : modernBankingColors.warning, fontWeight: '700' },
                           ]}
                         >
                           Hạn chót 50%
@@ -538,8 +540,8 @@ export function InvestorSettlementProposalScreen() {
                   </View>
                 </View>
 
-                {/* 5. FINANCIAL BREAKDOWN SPECIFICATIONS (SEAMLESS) */}
-                <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                {/* 5. FINANCIAL BREAKDOWN SPECIFICATIONS (CARD) */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionHeaderRow}>
                     <View
                       style={[
@@ -562,6 +564,8 @@ export function InvestorSettlementProposalScreen() {
                       </AppText>
                     </View>
                   </View>
+
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 12 }} />
 
                   <View style={styles.specList}>
                     <SpecRow
@@ -601,8 +605,8 @@ export function InvestorSettlementProposalScreen() {
                   </View>
                 </View>
 
-                {/* 6. VOTING RULES & POLICY NOTICE (SEAMLESS) */}
-                <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                {/* 6. VOTING RULES & POLICY NOTICE (CARD) */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionHeaderRow}>
                     <View
                       style={[
@@ -614,7 +618,7 @@ export function InvestorSettlementProposalScreen() {
                         },
                       ]}
                     >
-                      <Users color={isDark ? '#60A5FA' : '#2563EB'} size={15} />
+                      <Users color={isDark ? '#60A5FA' : modernBankingColors.primary} size={15} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -626,6 +630,8 @@ export function InvestorSettlementProposalScreen() {
                     </View>
                   </View>
 
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 12 }} />
+
                   {/* 3 Metrics Badges */}
                   <View style={styles.ruleBadgesRow}>
                     <View
@@ -634,10 +640,10 @@ export function InvestorSettlementProposalScreen() {
                         {
                           backgroundColor: isDark
                             ? 'rgba(255, 255, 255, 0.04)'
-                            : '#F8FAFC',
+                            : modernBankingColors.surfaceSecondary,
                           borderColor: isDark
                             ? 'rgba(255, 255, 255, 0.08)'
-                            : '#E2E8F0',
+                            : modernBankingColors.border,
                         },
                       ]}
                     >
@@ -655,17 +661,17 @@ export function InvestorSettlementProposalScreen() {
                         {
                           backgroundColor: isDark
                             ? 'rgba(16, 185, 129, 0.08)'
-                            : '#ECFDF5',
+                            : modernBankingColors.successBackground,
                           borderColor: isDark
                             ? 'rgba(16, 185, 129, 0.25)'
-                            : '#A7F3D0',
+                            : modernBankingColors.border,
                         },
                       ]}
                     >
                       <AppText color="mutedForeground" style={styles.ruleBadgeLabel}>
                         ĐỒNG THUẬN YÊU CẦU
                       </AppText>
-                      <AppText style={[styles.ruleBadgeVal, { color: '#10B981' }]}>
+                      <AppText style={[styles.ruleBadgeVal, { color: modernBankingColors.success }]}>
                         100% Vốn
                       </AppText>
                     </View>
@@ -676,10 +682,10 @@ export function InvestorSettlementProposalScreen() {
                         {
                           backgroundColor: isDark
                             ? 'rgba(255, 255, 255, 0.04)'
-                            : '#F8FAFC',
+                            : modernBankingColors.surfaceSecondary,
                           borderColor: isDark
                             ? 'rgba(255, 255, 255, 0.08)'
-                            : '#E2E8F0',
+                            : modernBankingColors.border,
                         },
                       ]}
                     >
@@ -699,7 +705,7 @@ export function InvestorSettlementProposalScreen() {
                       <AppText
                         style={[
                           styles.policyBulletText,
-                          { color: isDark ? '#E2E8F0' : '#334155' },
+                          { color: isDark ? '#E2E8F0' : modernBankingColors.textPrimary },
                         ]}
                       >
                         Quyền biểu quyết phân bổ theo tỷ lệ vốn còn sở hữu của từng nhà đầu tư.
@@ -711,7 +717,7 @@ export function InvestorSettlementProposalScreen() {
                       <AppText
                         style={[
                           styles.policyBulletText,
-                          { color: isDark ? '#E2E8F0' : '#334155' },
+                          { color: isDark ? '#E2E8F0' : modernBankingColors.textPrimary },
                         ]}
                       >
                         Đề xuất chỉ chuyển đến người vay khi 100% vốn nhà đầu tư đồng thuận.
@@ -722,13 +728,13 @@ export function InvestorSettlementProposalScreen() {
                       <View
                         style={[
                           styles.bulletDot,
-                          { backgroundColor: '#F59E0B' },
+                          { backgroundColor: modernBankingColors.warning },
                         ]}
                       />
                       <AppText
                         style={[
                           styles.policyBulletText,
-                          { color: isDark ? '#FDE68A' : '#B45309', fontWeight: '600' },
+                          { color: isDark ? '#FDE68A' : modernBankingColors.warning, fontWeight: '600' },
                         ]}
                       >
                         {preview.futureInterestWarning ||
@@ -741,7 +747,7 @@ export function InvestorSettlementProposalScreen() {
                       <AppText
                         style={[
                           styles.policyBulletText,
-                          { color: isDark ? '#94A3B8' : '#64748B' },
+                          { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary },
                         ]}
                       >
                         Người vay có toàn quyền chấp nhận hoặc từ chối đề nghị tất toán này.
@@ -752,13 +758,13 @@ export function InvestorSettlementProposalScreen() {
 
                 {/* 7. AUTHENTICATION NOTICE & PRIMARY ACTION (NO INLINE PIN/OTP) */}
                 {preview.canCreateRequest ? (
-                  <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                  <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     <View
                       style={[
                         styles.authNoticeBox,
                         {
-                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
-                          borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
+                          borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : modernBankingColors.border,
                         },
                       ]}
                     >
@@ -793,10 +799,10 @@ export function InvestorSettlementProposalScreen() {
                       ]}
                     >
                       {working ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
+                        <ActivityIndicator color={modernBankingColors.white} size="small" />
                       ) : (
                         <>
-                          <Send color="#FFFFFF" size={18} />
+                          <Send color={modernBankingColors.white} size={18} />
                           <AppText style={styles.primaryBtnText}>
                             Gửi đề nghị biểu quyết
                           </AppText>
@@ -813,8 +819,8 @@ export function InvestorSettlementProposalScreen() {
                     style={[
                       styles.secondaryLinkBtn,
                       {
-                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E2E8F0',
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#F8FAFC',
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border,
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
                       },
                     ]}
                   >
@@ -856,7 +862,7 @@ export function InvestorSettlementListScreen() {
   const { isDark } = useAppTheme();
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
-  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9';
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.borderSubtle;
 
   const [items, setItems] = useState<ApiInvestorSettlementRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -917,7 +923,7 @@ export function InvestorSettlementListScreen() {
               styles.flatListHeaderStrip,
               {
                 borderBottomColor: dividerColor,
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#F8FAFC',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surfaceSecondary,
               },
             ]}
           >
@@ -937,7 +943,7 @@ export function InvestorSettlementListScreen() {
               <View
                 style={[
                   styles.flatEmptyIconBox,
-                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F1F5F9' },
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary },
                 ]}
               >
                 <FileText color={theme.mutedForeground} size={32} />
@@ -1012,7 +1018,7 @@ export function InvestorSettlementListScreen() {
                         {
                           backgroundColor: isDark
                             ? 'rgba(217, 119, 6, 0.12)'
-                            : '#FEF3C7',
+                            : modernBankingColors.warningBackground,
                         },
                       ]}
                     >
@@ -1037,7 +1043,7 @@ export function InvestorSettlementListScreen() {
                       <AppText
                         style={[
                           styles.flatProgressValue,
-                          { color: isApproved ? '#10B981' : theme.primary },
+                          { color: isApproved ? modernBankingColors.success : theme.primary },
                         ]}
                       >
                         {progress.approvedPercent.toFixed(1)}% vốn đồng ý
@@ -1057,7 +1063,7 @@ export function InvestorSettlementListScreen() {
                     <View
                       style={[
                         styles.miniTrack,
-                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0' },
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : modernBankingColors.disabled },
                       ]}
                     >
                       <View
@@ -1065,7 +1071,7 @@ export function InvestorSettlementListScreen() {
                           styles.miniTrackFill,
                           {
                             width: `${Math.min(100, Math.max(0, progress.approvedPercent))}%`,
-                            backgroundColor: isApproved ? '#10B981' : theme.primary,
+                            backgroundColor: isApproved ? modernBankingColors.success : theme.primary,
                           },
                         ]}
                       />
@@ -1112,25 +1118,25 @@ export function InvestorSettlementRequestScreen() {
   const voteAuth = useRef<ReturnType<typeof createSettlementVoteAuth> | null>(null);
   useEffect(() => {
     const auth = createSettlementVoteAuth({
-    changed: (state, message) => { setAuthState(state); setAuthError(message); },
-    verifyPin: accountSecurityApi.verifyTransactionPin,
-    verifyOtp: async (otp) => {
-      const userId = voteContext.current.currentUserId;
-      if (!userId) throw new Error('Chưa xác định tài khoản người dùng.');
-      return validateDeviceSmartOtp(userId, otp);
-    },
-    submit: async (decision, pin, otp) => {
-      const { id: requestId, item: request } = voteContext.current;
-      if (!requestId || !request || !canInvestorVote(request.status, request.myVote)) {
-        throw new Error('Bạn không thể biểu quyết đề xuất này.');
-      }
-      const updated = await financeApi.voteInvestorSettlement(requestId, {
-        decision, transactionPin: pin, smartOtp: otp,
-      });
-      setItem(updated);
-      Alert.alert('Thành công', 'Đã ghi nhận biểu quyết của bạn.');
-    },
-    message: apiErrorMessage,
+      changed: (state, message) => { setAuthState(state); setAuthError(message); },
+      verifyPin: accountSecurityApi.verifyTransactionPin,
+      verifyOtp: async (otp) => {
+        const userId = voteContext.current.currentUserId;
+        if (!userId) throw new Error('Chưa xác định tài khoản người dùng.');
+        return validateDeviceSmartOtp(userId, otp);
+      },
+      submit: async (decision, pin, otp) => {
+        const { id: requestId, item: request } = voteContext.current;
+        if (!requestId || !request || !canInvestorVote(request.status, request.myVote)) {
+          throw new Error('Bạn không thể biểu quyết đề xuất này.');
+        }
+        const updated = await financeApi.voteInvestorSettlement(requestId, {
+          decision, transactionPin: pin, smartOtp: otp,
+        });
+        setItem(updated);
+        Alert.alert('Thành công', 'Đã ghi nhận biểu quyết của bạn.');
+      },
+      message: apiErrorMessage,
     });
     voteAuth.current = auth;
     return () => auth.cancel();
@@ -1180,7 +1186,7 @@ export function InvestorSettlementRequestScreen() {
         >
           <ScrollView
             contentContainerStyle={[
-              styles.detailContent,
+              styles.seamlessScrollContent,
               { paddingBottom: Math.max(insets.bottom, 24) + 32 },
             ]}
             showsVerticalScrollIndicator={false}
@@ -1190,13 +1196,13 @@ export function InvestorSettlementRequestScreen() {
                 style={[
                   styles.errorBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
                     borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
                   },
                 ]}
               >
-                <AlertCircle color="#EF4444" size={18} />
-                <AppText style={{ color: '#EF4444', flex: 1, fontSize: 13, fontWeight: '600' }}>
+                <AlertCircle color={modernBankingColors.error} size={18} />
+                <AppText style={{ color: modernBankingColors.error, flex: 1, fontSize: 14, fontWeight: '600' }}>
                   {error}
                 </AppText>
               </View>
@@ -1204,13 +1210,8 @@ export function InvestorSettlementRequestScreen() {
 
             {item && badgeCfg ? (
               <>
-                {/* Proposal summary */}
-                <View
-                  style={[
-                    styles.detailSection,
-                    { borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.10)' : '#E2E8F0' },
-                  ]}
-                >
+                {/* 1. Proposal summary card */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.detailStatusRow}>
                     <View
                       style={[
@@ -1235,9 +1236,11 @@ export function InvestorSettlementRequestScreen() {
                   <AppText style={[styles.cardTitle, { color: theme.foreground, marginTop: 4 }]}>
                     Đề xuất tất toán khoản vay {formatShortLoanCode(item.loanId)}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 12 }}>
+                  <AppText color="mutedForeground" style={{ fontSize: 14 }}>
                     Khởi tạo bởi nhà đầu tư · Cần 100% vốn đồng thuận
                   </AppText>
+
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 10 }} />
 
                   {/* Financial Snapshot */}
                   <View style={styles.breakdownList}>
@@ -1251,7 +1254,7 @@ export function InvestorSettlementRequestScreen() {
                     <View
                       style={[
                         styles.dashedDivider,
-                        { borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                        { borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border },
                       ]}
                     />
                     <SpecRow
@@ -1259,8 +1262,8 @@ export function InvestorSettlementRequestScreen() {
                       value={formatVnd(
                         Number(
                           (item.previewSnapshot as any)?.estimatedSettlementAmount ??
-                            (item.previewSnapshot as any)?.totalBorrowerPayable ??
-                            0,
+                          (item.previewSnapshot as any)?.totalBorrowerPayable ??
+                          0,
                         ),
                         locale,
                       )}
@@ -1268,7 +1271,7 @@ export function InvestorSettlementRequestScreen() {
                     <View
                       style={[
                         styles.dashedDivider,
-                        { borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                        { borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border },
                       ]}
                     />
                     <SpecRow
@@ -1277,17 +1280,19 @@ export function InvestorSettlementRequestScreen() {
                     />
                   </View>
 
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 10 }} />
+
                   {/* Progress Block */}
                   <View style={styles.detailProgressBlock}>
                     <View style={styles.voteProgressHeader}>
-                      <AppText style={{ fontSize: 12.5, fontWeight: '700', color: theme.foreground }}>
+                      <AppText style={{ fontSize: 14, fontWeight: '700', color: theme.foreground }}>
                         Tiến độ biểu quyết
                       </AppText>
                       <AppText
                         style={{
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: '800',
-                          color: voteProgress.approvedPercent >= 100 ? '#10B981' : theme.primary,
+                          color: voteProgress.approvedPercent >= 100 ? modernBankingColors.success : theme.primary,
                         }}
                       >
                         {voteProgress.approvedPercent.toFixed(1)}%
@@ -1296,7 +1301,7 @@ export function InvestorSettlementRequestScreen() {
                     <View
                       style={[
                         styles.miniTrack,
-                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0', marginVertical: 6 },
+                        { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : modernBankingColors.disabled, marginVertical: 6 },
                       ]}
                     >
                       <View
@@ -1305,49 +1310,67 @@ export function InvestorSettlementRequestScreen() {
                           {
                             width: `${Math.min(100, voteProgress.approvedPercent)}%`,
                             backgroundColor:
-                              voteProgress.approvedPercent >= 100 ? '#10B981' : theme.primary,
+                              voteProgress.approvedPercent >= 100 ? modernBankingColors.success : theme.primary,
                           },
                         ]}
                       />
                     </View>
                     <View style={styles.voteProgressSubRow}>
-                      <AppText color="mutedForeground" style={{ fontSize: 11.5 }}>
+                      <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                         Vốn đồng thuận
                       </AppText>
-                      <AppText style={{ fontSize: 11.5, fontWeight: '700', color: theme.foreground }}>
+                      <AppText style={{ fontSize: 13, fontWeight: '700', color: theme.foreground }}>
                         {formatVnd(voteProgress.approvedOwnership, locale)} / {formatVnd(voteProgress.totalOwnership, locale)}
                       </AppText>
                     </View>
                   </View>
+                </View>
 
-                  {/* Voters List */}
-                  <AppText
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: '700',
-                      color: theme.foreground,
-                      marginTop: 14,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Danh sách nhà đầu tư biểu quyết:
-                  </AppText>
-                  {item.voters.map((v) => {
+                {/* 2. Voters List Card */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <View style={styles.sectionHeaderRow}>
+                    <View
+                      style={[
+                        styles.iconSquare,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(59, 130, 246, 0.12)'
+                            : '#DBEAFE',
+                        },
+                      ]}
+                    >
+                      <Users color={isDark ? '#60A5FA' : modernBankingColors.primary} size={15} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                        Danh sách nhà đầu tư biểu quyết
+                      </AppText>
+                      <AppText color="mutedForeground" style={styles.sectionSubtitle}>
+                        {item.voters.filter((v) => v.decision === 'APPROVED').length}/{item.voters.length} nhà đầu tư đã biểu quyết đồng ý
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 10 }} />
+
+                  {item.voters.map((v, idx) => {
                     const isApproved = v.decision === 'APPROVED';
                     const isRejected = v.decision === 'REJECTED';
+                    const isLast = idx === item.voters.length - 1;
                     return (
                       <View
                         key={v.investorId}
                         style={[
                           styles.detailVoterRow,
-                          { borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+                          !isLast && { borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border },
+                          isLast && { borderBottomWidth: 0, paddingBottom: 2 },
                         ]}
                       >
                         <View style={{ flex: 1 }}>
-                          <AppText style={{ fontSize: 12, fontWeight: '700', color: theme.foreground }}>
+                          <AppText style={{ fontSize: 14, fontWeight: '700', color: theme.foreground }}>
                             {formatShortUserId(v.investorId, v.investorId === currentUserId)}
                           </AppText>
-                          <AppText color="mutedForeground" style={{ fontSize: 11 }}>
+                          <AppText color="mutedForeground" style={{ fontSize: 13 }}>
                             Vốn: {formatVnd(Number(v.outstandingOwnershipCents) / 100, locale)} ({v.votingPowerPercent}%)
                           </AppText>
                         </View>
@@ -1358,14 +1381,14 @@ export function InvestorSettlementRequestScreen() {
                               backgroundColor: isApproved
                                 ? isDark
                                   ? 'rgba(16, 185, 129, 0.18)'
-                                  : '#D1FAE5'
+                                  : modernBankingColors.successBackground
                                 : isRejected
-                                ? isDark
-                                  ? 'rgba(239, 68, 68, 0.18)'
-                                  : '#FEE2E2'
-                                : isDark
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : '#F1F5F9',
+                                  ? isDark
+                                    ? 'rgba(239, 68, 68, 0.18)'
+                                    : modernBankingColors.errorBackground
+                                  : isDark
+                                    ? 'rgba(255, 255, 255, 0.08)'
+                                    : modernBankingColors.surfaceSecondary,
                             },
                           ]}
                         >
@@ -1373,7 +1396,7 @@ export function InvestorSettlementRequestScreen() {
                             style={[
                               styles.badgePillText,
                               {
-                                color: isApproved ? '#10B981' : isRejected ? '#EF4444' : theme.mutedForeground,
+                                color: isApproved ? modernBankingColors.success : isRejected ? modernBankingColors.error : theme.mutedForeground,
                               },
                             ]}
                           >
@@ -1385,14 +1408,9 @@ export function InvestorSettlementRequestScreen() {
                   })}
                 </View>
 
-                {/* 2. CAST VOTE SECTION */}
+                {/* 3. CAST VOTE SECTION CARD */}
                 {userCanVote ? (
-                  <View
-                    style={[
-                      styles.detailVoteSection,
-                      { borderTopColor: isDark ? 'rgba(255, 255, 255, 0.10)' : '#E2E8F0' },
-                    ]}
-                  >
+                  <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     <View style={styles.cardHeaderRow}>
                       <View
                         style={[
@@ -1420,17 +1438,17 @@ export function InvestorSettlementRequestScreen() {
                       <TouchableOpacity
                         disabled={busy}
                         onPress={() => voteAuth.current?.open('APPROVE')}
-                        style={[styles.voteActionBtn, { backgroundColor: '#059669', opacity: busy ? 0.5 : 1 }]}
+                        style={[styles.voteActionBtn, { backgroundColor: modernBankingColors.success, opacity: busy ? 0.5 : 1 }]}
                       >
-                        <CheckCircle2 color="#FFFFFF" size={18} />
+                        <CheckCircle2 color={modernBankingColors.white} size={18} />
                         <AppText style={styles.primaryBtnText}>Đồng ý</AppText>
                       </TouchableOpacity>
                       <TouchableOpacity
                         disabled={busy}
                         onPress={() => voteAuth.current?.open('REJECT')}
-                        style={[styles.voteActionBtn, { backgroundColor: '#DC2626', opacity: busy ? 0.5 : 1 }]}
+                        style={[styles.voteActionBtn, { backgroundColor: modernBankingColors.error, opacity: busy ? 0.5 : 1 }]}
                       >
-                        <XCircle color="#FFFFFF" size={18} />
+                        <XCircle color={modernBankingColors.white} size={18} />
                         <AppText style={styles.primaryBtnText}>Từ chối</AppText>
                       </TouchableOpacity>
                     </View>
@@ -1470,7 +1488,7 @@ export function BorrowerSettlementListScreen() {
   const { isDark } = useAppTheme();
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
-  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9';
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.borderSubtle;
 
   const [items, setItems] = useState<ApiInvestorSettlementRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1531,7 +1549,7 @@ export function BorrowerSettlementListScreen() {
               styles.flatListHeaderStrip,
               {
                 borderBottomColor: dividerColor,
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : '#F8FAFC',
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surfaceSecondary,
               },
             ]}
           >
@@ -1551,7 +1569,7 @@ export function BorrowerSettlementListScreen() {
               <View
                 style={[
                   styles.flatEmptyIconBox,
-                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F1F5F9' },
+                  { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surfaceSecondary },
                 ]}
               >
                 <FileText color={theme.mutedForeground} size={32} />
@@ -1583,7 +1601,7 @@ export function BorrowerSettlementListScreen() {
                     {
                       borderBottomColor: dividerColor,
                       borderBottomWidth: isLast ? 0 : 1,
-                      backgroundColor: isDark ? 'transparent' : '#FFFFFF',
+                      backgroundColor: isDark ? 'transparent' : modernBankingColors.surface,
                     },
                   ]}
                 >
@@ -1618,7 +1636,7 @@ export function BorrowerSettlementListScreen() {
                         {
                           backgroundColor: isDark
                             ? 'rgba(217, 119, 6, 0.12)'
-                            : '#FEF3C7',
+                            : modernBankingColors.warningBackground,
                         },
                       ]}
                     >
@@ -1637,7 +1655,7 @@ export function BorrowerSettlementListScreen() {
                     <ChevronRight color={theme.mutedForeground} size={18} />
                   </View>
 
-                  <AppText style={{ fontSize: 12, color: theme.mutedForeground }}>
+                  <AppText style={{ fontSize: 14, color: theme.mutedForeground }}>
                     Nhà đầu tư đề nghị tất toán sớm hợp đồng vay này
                   </AppText>
                 </TouchableOpacity>
@@ -1671,8 +1689,8 @@ export function BorrowerSettlementDetailScreen() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#F1F5F9';
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0';
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.borderSubtle;
+  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.border;
 
   const load = useCallback(async (silent = false, isInitial = false) => {
     if (!id) return;
@@ -1754,7 +1772,7 @@ export function BorrowerSettlementDetailScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.primary} size="large" />
-          <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 13 }}>
+          <AppText color="mutedForeground" style={{ marginTop: 12, fontSize: 14 }}>
             Đang tải dữ liệu tất toán...
           </AppText>
         </View>
@@ -1782,15 +1800,13 @@ export function BorrowerSettlementDetailScreen() {
                 style={[
                   styles.errorBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : modernBankingColors.errorBackground,
                     borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
-                    marginHorizontal: 20,
-                    marginTop: 16,
                   },
                 ]}
               >
-                <AlertCircle color="#EF4444" size={18} />
-                <AppText style={{ color: '#EF4444', flex: 1, fontSize: 13, fontWeight: '600' }}>
+                <AlertCircle color={modernBankingColors.error} size={18} />
+                <AppText style={{ color: modernBankingColors.error, flex: 1, fontSize: 14, fontWeight: '600' }}>
                   {error}
                 </AppText>
               </View>
@@ -1798,16 +1814,16 @@ export function BorrowerSettlementDetailScreen() {
 
             {item && badgeCfg ? (
               <>
-                {/* 1. SEAMLESS BORROWER RIGHTS NOTICE */}
+                {/* 1. BORROWER RIGHTS NOTICE CARD */}
                 <View
                   style={[
                     styles.seamlessEligibilityBanner,
                     {
                       backgroundColor: item.status === 'COMPLETED'
-                        ? (isDark ? 'rgba(16, 185, 129, 0.10)' : '#ECFDF5')
-                        : (isDark ? 'rgba(59, 130, 246, 0.1)' : '#EFF6FF'),
-                      borderBottomColor: item.status === 'COMPLETED'
-                        ? (isDark ? 'rgba(16, 185, 129, 0.25)' : '#A7F3D0')
+                        ? (isDark ? 'rgba(16, 185, 129, 0.10)' : modernBankingColors.successBackground)
+                        : (isDark ? 'rgba(59, 130, 246, 0.1)' : modernBankingColors.primaryLight),
+                      borderColor: item.status === 'COMPLETED'
+                        ? (isDark ? 'rgba(16, 185, 129, 0.25)' : '#BBF7D0')
                         : (isDark ? 'rgba(59, 130, 246, 0.25)' : '#BFDBFE'),
                     },
                   ]}
@@ -1816,16 +1832,16 @@ export function BorrowerSettlementDetailScreen() {
                     <View
                       style={[
                         styles.iconCircle,
-                        { backgroundColor: item.status === 'COMPLETED' ? (isDark ? 'rgba(16, 185, 129, 0.2)' : '#D1FAE5') : isDark ? 'rgba(59, 130, 246, 0.2)' : '#DBEAFE' },
+                        { backgroundColor: item.status === 'COMPLETED' ? (isDark ? 'rgba(16, 185, 129, 0.2)' : modernBankingColors.successBackground) : isDark ? 'rgba(59, 130, 246, 0.2)' : '#DBEAFE' },
                       ]}
                     >
-                      <Info color={item.status === 'COMPLETED' ? '#10B981' : isDark ? '#60A5FA' : '#2563EB'} size={18} />
+                      <Info color={item.status === 'COMPLETED' ? modernBankingColors.success : isDark ? '#60A5FA' : modernBankingColors.primary} size={18} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <AppText
                         style={[
                           styles.eligibilityTitle,
-                          { color: item.status === 'COMPLETED' ? '#10B981' : isDark ? '#93C5FD' : '#1D4ED8' },
+                          { color: item.status === 'COMPLETED' ? modernBankingColors.success : isDark ? '#93C5FD' : modernBankingColors.primary },
                         ]}
                       >
                         {item.status === 'COMPLETED' ? 'Đã hoàn tất tất toán' : 'Quyền quyết định của Người vay'}
@@ -1833,7 +1849,7 @@ export function BorrowerSettlementDetailScreen() {
                       <AppText
                         style={[
                           styles.eligibilitySubtitle,
-                          { color: item.status === 'COMPLETED' ? (isDark ? '#A7F3D0' : '#065F46') : isDark ? '#CBD5E1' : '#334155' },
+                          { color: item.status === 'COMPLETED' ? (isDark ? '#A7F3D0' : modernBankingColors.success) : isDark ? modernBankingColors.textMuted : modernBankingColors.textPrimary },
                         ]}
                       >
                         {item.status === 'COMPLETED' ? 'Khoản vay đã được tất toán thành công.' : 'Bạn có toàn quyền đồng ý hoặc từ chối đề xuất này. Bạn hoàn toàn không bắt buộc phải tất toán sớm.'}
@@ -1842,8 +1858,8 @@ export function BorrowerSettlementDetailScreen() {
                   </View>
                 </View>
 
-                {/* 2. SEAMLESS HERO TOTAL AMOUNT */}
-                <View style={[styles.seamlessHero, { borderBottomColor: dividerColor }]}>
+                {/* 2. HERO TOTAL AMOUNT CARD */}
+                <View style={[styles.seamlessHero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.heroBadgeRow}>
                     <View
                       style={[
@@ -1867,7 +1883,7 @@ export function BorrowerSettlementDetailScreen() {
                         <AppText
                           color="mutedForeground"
                           numberOfLines={1}
-                          style={{ fontSize: 11, fontWeight: '600' }}
+                          style={{ fontSize: 13, fontWeight: '600' }}
                         >
                           Hạn: {formatLocaleDateTime(item.expiresAt, locale)}
                         </AppText>
@@ -1882,8 +1898,8 @@ export function BorrowerSettlementDetailScreen() {
                     {formatVnd(
                       Number(
                         item.quoteSnapshot?.totalBorrowerPayable ??
-                          item.previewSnapshot?.estimatedSettlementAmount ??
-                          0,
+                        item.previewSnapshot?.estimatedSettlementAmount ??
+                        0,
                       ),
                       locale,
                     )}
@@ -1893,8 +1909,8 @@ export function BorrowerSettlementDetailScreen() {
                   </AppText>
                 </View>
 
-                {/* 3. FINANCIAL BREAKDOWN SPECIFICATIONS (SEAMLESS) */}
-                <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                {/* 3. FINANCIAL BREAKDOWN SPECIFICATIONS (CARD) */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionHeaderRow}>
                     <View
                       style={[
@@ -1918,14 +1934,16 @@ export function BorrowerSettlementDetailScreen() {
                     </View>
                   </View>
 
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 12 }} />
+
                   <View style={styles.specList}>
                     <SpecRow
                       label={item.status === 'COMPLETED' ? 'Dư nợ gốc đã tất toán' : 'Dư nợ gốc'}
                       value={formatVnd(
                         Number(
                           item.quoteSnapshot?.principal ??
-                            item.previewSnapshot?.outstandingPrincipal ??
-                            0,
+                          item.previewSnapshot?.outstandingPrincipal ??
+                          0,
                         ),
                         locale,
                       )}
@@ -1936,8 +1954,8 @@ export function BorrowerSettlementDetailScreen() {
                       value={formatVnd(
                         Number(
                           item.quoteSnapshot?.normalInterest ??
-                            item.previewSnapshot?.normalInterest ??
-                            0,
+                          item.previewSnapshot?.normalInterest ??
+                          0,
                         ),
                         locale,
                       )}
@@ -1962,8 +1980,8 @@ export function BorrowerSettlementDetailScreen() {
                   </View>
                 </View>
 
-                {/* 4. PROPOSAL TIMELINE & METADATA (SEAMLESS) */}
-                <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+                {/* 4. PROPOSAL TIMELINE & METADATA (CARD) */}
+                <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.sectionHeaderRow}>
                     <View
                       style={[
@@ -1975,7 +1993,7 @@ export function BorrowerSettlementDetailScreen() {
                         },
                       ]}
                     >
-                      <FileText color={isDark ? '#60A5FA' : '#2563EB'} size={15} />
+                      <FileText color={isDark ? '#60A5FA' : modernBankingColors.primary} size={15} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
@@ -1986,6 +2004,8 @@ export function BorrowerSettlementDetailScreen() {
                       </AppText>
                     </View>
                   </View>
+
+                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginVertical: 12 }} />
 
                   <View style={styles.timelineList}>
                     <TimelineRow
@@ -2023,15 +2043,15 @@ export function BorrowerSettlementDetailScreen() {
                   </View>
                 </View>
 
-                {/* 5. DECISION & ACTIONS (SEAMLESS, NO INLINE PIN/OTP) */}
+                {/* 5. DECISION & ACTIONS (CARD, NO INLINE PIN/OTP) */}
                 {canDecide || canResume ? (
-                  <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 28 }]}>
+                  <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     <View
                       style={[
                         styles.authNoticeBox,
                         {
-                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFBEB',
-                          borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FDE68A',
+                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
+                          borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : modernBankingColors.border,
                         },
                       ]}
                     >
@@ -2058,13 +2078,13 @@ export function BorrowerSettlementDetailScreen() {
                           style={[
                             styles.primaryBtn,
                             {
-                              backgroundColor: '#059669',
+                              backgroundColor: modernBankingColors.success,
                               opacity: !canAct ? 0.6 : 1,
                             },
                           ]}
                         >
                           {working ? (
-                            <ActivityIndicator color="#FFFFFF" size="small" />
+                            <ActivityIndicator color={modernBankingColors.white} size="small" />
                           ) : (
                             <AppText style={styles.primaryBtnText}>Tiếp tục tất toán</AppText>
                           )}
@@ -2081,7 +2101,7 @@ export function BorrowerSettlementDetailScreen() {
                             style={[
                               styles.voteActionBtn,
                               {
-                                backgroundColor: '#059669',
+                                backgroundColor: modernBankingColors.success,
                                 opacity: !canAct ? 0.6 : 1,
                               },
                             ]}
@@ -2100,7 +2120,7 @@ export function BorrowerSettlementDetailScreen() {
                               style={[
                                 styles.voteActionBtn,
                                 {
-                                  backgroundColor: '#DC2626',
+                                  backgroundColor: modernBankingColors.error,
                                   opacity: !canAct ? 0.6 : 1,
                                 },
                               ]}
@@ -2177,7 +2197,7 @@ function SpecRow({
           <View
             style={[
               styles.freePill,
-              { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : '#D1FAE5' },
+              { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : modernBankingColors.successBackground },
             ]}
           >
             <AppText style={styles.freePillText}>Miễn phí</AppText>
@@ -2239,7 +2259,6 @@ function TimelineRow({
     </View>
   );
 }
-
 // ============================================================================
 // STYLES
 // ============================================================================
@@ -2254,18 +2273,21 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   content: {
-    gap: 14,
-    padding: 16,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   detailContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   detailSection: {
-    borderBottomWidth: 1,
-    gap: 12,
-    paddingBottom: 18,
-    paddingTop: 4,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   detailStatusRow: {
     alignItems: 'flex-start',
@@ -2273,8 +2295,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   detailExpiryText: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 19,
   },
   detailProgressBlock: {
     gap: 8,
@@ -2291,76 +2313,83 @@ const styles = StyleSheet.create({
   },
   detailVoteSection: {
     borderTopWidth: 1,
-    gap: 14,
-    paddingTop: 18,
+    gap: 8,
+    paddingTop: 12,
   },
 
-  // Seamless Cardless Layout Styles
+  // Seamless Card Layout Styles
   seamlessScrollContent: {
-    padding: 0,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
   },
   seamlessEligibilityBanner: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   seamlessHero: {
     alignItems: 'center',
-    borderBottomWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   heroBigAmount: {
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: -0.5,
   },
   metricsStrip: {
     alignItems: 'center',
-    borderBottomWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   metricCol: {
     alignItems: 'center',
     flex: 1,
-    gap: 3,
+    gap: 4,
   },
   metricColLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
     letterSpacing: 0.4,
   },
   metricColVal: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14.5,
+    fontWeight: '700',
   },
   metricColDivider: {
     height: 24,
-    width: 1,
+    width: StyleSheet.hairlineWidth,
   },
   sectionBlock: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   sectionHeaderRow: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 4,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15.5,
+    fontWeight: '700',
     letterSpacing: -0.1,
   },
   sectionSubtitle: {
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 14,
+    marginTop: 2,
   },
   specList: {
     marginTop: 2,
@@ -2368,28 +2397,29 @@ const styles = StyleSheet.create({
 
   // Auth Notice Box (for modal trigger)
   authNoticeBox: {
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 10,
     padding: 12,
   },
   authNoticeTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     marginBottom: 2,
   },
   authNoticeText: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
   },
 
   // Cards & Blocks
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    gap: 12,
-    padding: 16,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   cardHeaderRow: {
     alignItems: 'center',
@@ -2416,15 +2446,16 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   cardSubtitle: {
-    fontSize: 11.5,
+    fontSize: 13,
     marginTop: 1,
   },
 
   // Eligibility Banner
   eligibilityBanner: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   eligibilityRow: {
     alignItems: 'flex-start',
@@ -2444,26 +2475,26 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   badgePillText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   eligibilityTitle: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
-    lineHeight: 18,
+    lineHeight: 19,
   },
   eligibilitySubtitle: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 2,
   },
 
   // Error Banner
   errorBanner: {
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 10,
     padding: 12,
@@ -2471,8 +2502,8 @@ const styles = StyleSheet.create({
 
   // Term Progress Bar
   progressBox: {
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
   },
   progressHeaderRow: {
@@ -2509,7 +2540,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   scaleLabel: {
-    fontSize: 10,
+    fontSize: 13,
   },
   cutoffLabelWrap: {
     alignItems: 'center',
@@ -2525,7 +2556,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     justifyContent: 'space-between',
-    paddingVertical: 2,
+    minHeight: 34,
+    paddingVertical: 4,
   },
   timelineLabelGroup: {
     alignItems: 'center',
@@ -2534,41 +2566,43 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   timelineLabel: {
-    fontSize: 12,
+    fontSize: 14,
   },
   timelineValue: {
-    fontSize: 12,
+    fontSize: 14,
     flexShrink: 1,
+    fontWeight: '600',
     textAlign: 'right',
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
-    marginVertical: 4,
+    marginVertical: 6,
   },
 
   // Hero Amount Banner
   heroAmountBox: {
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   heroAmountLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '600',
     letterSpacing: 0.5,
   },
   heroAmountVal: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.5,
   },
   heroAmountSub: {
-    fontSize: 10.5,
+    fontSize: 14,
     textAlign: 'center',
+    marginTop: 2,
   },
 
   // Spec Rows
@@ -2579,11 +2613,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    minHeight: 28,
-    paddingVertical: 3,
+    minHeight: 34,
+    paddingVertical: 4,
   },
   specLabel: {
-    fontSize: 12,
+    fontSize: 14,
   },
   specValueRow: {
     alignItems: 'center',
@@ -2591,23 +2625,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   specValue: {
-    fontSize: 12.5,
+    fontSize: 14,
+    fontWeight: '600',
   },
   freePill: {
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
   },
   freePillText: {
-    color: '#059669',
-    fontSize: 9.5,
+    color: modernBankingColors.success,
+    fontSize: 13,
     fontWeight: '700',
   },
 
   // Fee Sub Card
   feeSubCard: {
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
     padding: 12,
   },
@@ -2617,7 +2652,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   feeSubTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   feeSubRows: {
@@ -2636,19 +2671,19 @@ const styles = StyleSheet.create({
   },
   ruleBadgeCol: {
     alignItems: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     gap: 3,
     paddingVertical: 8,
   },
   ruleBadgeLabel: {
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '800',
     textAlign: 'center',
   },
   ruleBadgeVal: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '800',
   },
 
@@ -2663,7 +2698,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bulletDot: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: modernBankingColors.primary,
     borderRadius: 3,
     height: 6,
     marginTop: 6,
@@ -2671,8 +2706,8 @@ const styles = StyleSheet.create({
   },
   policyBulletText: {
     flex: 1,
-    fontSize: 11.5,
-    lineHeight: 16.5,
+    fontSize: 13,
+    lineHeight: 19,
   },
 
   // Auth Inputs
@@ -2685,7 +2720,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   fieldLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
@@ -2696,13 +2731,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   autoOtpText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   inputContainer: {
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 10,
     minHeight: 48,
@@ -2718,18 +2753,18 @@ const styles = StyleSheet.create({
   // Action Buttons
   primaryBtn: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 8,
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'center',
     minHeight: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 12,
   },
   primaryBtnText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   voteBtnRow: {
     flexDirection: 'row',
@@ -2737,7 +2772,7 @@ const styles = StyleSheet.create({
   },
   voteActionBtn: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 8,
     flex: 1,
     flexDirection: 'row',
     gap: 8,
@@ -2747,18 +2782,18 @@ const styles = StyleSheet.create({
   },
   secondaryLinkBtn: {
     alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'center',
     minHeight: 46,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 10,
   },
   secondaryLinkText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   // List Items
@@ -2826,7 +2861,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   emptySub: {
-    fontSize: 12,
+    fontSize: 14,
     textAlign: 'center',
   },
 
@@ -2835,22 +2870,22 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     borderBottomWidth: 1,
     gap: 5,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   flatListHeaderTitle: {
     fontSize: 15,
     fontWeight: '700',
   },
   flatListHeaderHint: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 19,
     paddingLeft: 25,
   },
   flatListItem: {
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
   flatItemTopRow: {
     alignItems: 'center',
@@ -2858,7 +2893,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   flatClockText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   flatItemMainRow: {
     alignItems: 'center',
@@ -2897,7 +2932,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   settlementViewButtonText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   flatIconSquare: {
@@ -2911,7 +2946,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   flatLoanLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -2925,10 +2960,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   flatProgressLabel: {
-    fontSize: 11.5,
+    fontSize: 13,
   },
   flatProgressValue: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   flatVoterCountRow: {
@@ -2938,7 +2973,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   flatVoterCountText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   flatEmptyBox: {
     alignItems: 'center',
@@ -2959,8 +2994,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   flatEmptySub: {
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 19,
     textAlign: 'center',
   },
   heroBadgeRow: {

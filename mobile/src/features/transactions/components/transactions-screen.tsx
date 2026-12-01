@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -8,15 +9,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CircleDollarSign,
-  Filter,
-  Landmark,
-  PiggyBank,
-  ReceiptText,
-} from 'lucide-react-native';
+import { ArrowDownToLine, ArrowUpFromLine, CircleDollarSign, Landmark, PiggyBank, ReceiptText } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/features/finance/components/account-screens';
@@ -55,36 +48,36 @@ function getTransactionMeta(tx: ApiPayment, theme: any) {
     category = isPayoff ? 'Tất toán' : 'Trả nợ';
     isPositive = false;
     IconComponent = ReceiptText;
-    iconColor = '#F59E0B';
-    iconBg = '#FEF3C7';
+    iconColor = modernBankingColors.warning;
+    iconBg = modernBankingColors.warningBackground;
   } else if (t === 'SETTLEMENT') {
     title = 'Tất toán khoản vay';
     category = 'Tất toán';
     isPositive = false;
     IconComponent = ReceiptText;
-    iconColor = '#10B981';
-    iconBg = '#D1FAE5';
+    iconColor = modernBankingColors.success;
+    iconBg = modernBankingColors.successBackground;
   } else if (t === 'PENALTY') {
     title = 'Phí phạt trễ hạn';
     category = 'Phí phạt';
     isPositive = false;
     IconComponent = ReceiptText;
-    iconColor = '#EF4444';
-    iconBg = '#FEE2E2';
+    iconColor = modernBankingColors.error;
+    iconBg = modernBankingColors.errorBackground;
   } else if (t.includes('DISBURSE')) {
     title = 'Giải ngân khoản vay';
     category = 'Vay vốn';
     isPositive = true;
     IconComponent = PiggyBank;
-    iconColor = '#3B82F6';
-    iconBg = '#DBEAFE';
+    iconColor = modernBankingColors.primary;
+    iconBg = modernBankingColors.primaryLight;
   } else if (t.includes('RETURN')) {
     title = 'Thu hồi vốn & lãi đầu tư';
     category = 'Lợi nhuận';
     isPositive = true;
     IconComponent = ArrowDownToLine;
-    iconColor = '#10B981';
-    iconBg = '#D1FAE5';
+    iconColor = modernBankingColors.success;
+    iconBg = modernBankingColors.successBackground;
   } else if (t.includes('INVEST')) {
     title = 'Đầu tư khoản vay';
     category = 'Đầu tư';
@@ -97,32 +90,32 @@ function getTransactionMeta(tx: ApiPayment, theme: any) {
     category = 'Nạp tiền';
     isPositive = true;
     IconComponent = ArrowDownToLine;
-    iconColor = '#10B981';
-    iconBg = '#D1FAE5';
+    iconColor = modernBankingColors.success;
+    iconBg = modernBankingColors.successBackground;
   } else if (t.includes('WITHDRAW')) {
     title = 'Rút tiền về ngân hàng';
     category = 'Rút tiền';
     isPositive = false;
     IconComponent = ArrowUpFromLine;
-    iconColor = '#6B7280';
-    iconBg = '#F3F4F6';
+    iconColor = modernBankingColors.textSecondary;
+    iconBg = modernBankingColors.surfaceSecondary;
   }
 
   let statusText = 'Đang xử lý';
-  let statusColor = '#F59E0B';
-  let statusBg = '#FEF3C7';
+  let statusColor: string = modernBankingColors.warning;
+  let statusBg: string = modernBankingColors.warningBackground;
   if (s === 'COMPLETED' || s === 'SUCCESS') {
     statusText = 'Thành công';
-    statusColor = '#10B981';
-    statusBg = '#D1FAE5';
+    statusColor = modernBankingColors.success;
+    statusBg = modernBankingColors.successBackground;
   } else if (s === 'FAILED' || s === 'REJECTED') {
     statusText = 'Thất bại';
-    statusColor = '#EF4444';
-    statusBg = '#FEE2E2';
+    statusColor = modernBankingColors.error;
+    statusBg = modernBankingColors.errorBackground;
   } else if (s === 'REVERSED') {
     statusText = 'Đã hoàn tác';
-    statusColor = '#6B7280';
-    statusBg = '#F3F4F6';
+    statusColor = modernBankingColors.textSecondary;
+    statusBg = modernBankingColors.surfaceSecondary;
   }
 
   return {
@@ -274,7 +267,7 @@ export function TransactionsScreen() {
                   style={[
                     styles.filterChipText,
                     {
-                      color: active ? '#FFFFFF' : theme.mutedForeground,
+                      color: active ? modernBankingColors.white : theme.mutedForeground,
                       fontWeight: active ? '700' : '500',
                     },
                   ]}
@@ -355,7 +348,7 @@ export function TransactionsScreen() {
                       <AppText
                         style={[
                           styles.txAmount,
-                          { color: meta.isPositive ? '#10B981' : theme.foreground },
+                          { color: meta.isPositive ? modernBankingColors.success : theme.foreground },
                         ]}
                       >
                         {meta.isPositive ? '+' : '-'}
@@ -405,15 +398,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 14,
-    gap: 12,
+    padding: 12,
+    gap: 8,
     paddingBottom: 32,
   },
 
   balanceCard: {
     borderRadius: 14,
     borderWidth: 1,
-    padding: 14,
+    padding: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -498,7 +491,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 12,
-    gap: 12,
+    gap: 8,
   },
   txIconBox: {
     width: 38,
@@ -588,7 +581,7 @@ const styles = StyleSheet.create({
   loadingBox: {
     paddingVertical: 48,
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   loadingText: {
     fontSize: 12.5,
@@ -597,7 +590,7 @@ const styles = StyleSheet.create({
   errorCard: {
     borderRadius: 12,
     borderWidth: 1,
-    padding: 14,
+    padding: 12,
     alignItems: 'center',
     gap: 8,
   },
@@ -611,7 +604,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   retryButtonText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 12,
     fontWeight: '700',
   },

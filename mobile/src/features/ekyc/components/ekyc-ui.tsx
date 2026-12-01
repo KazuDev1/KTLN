@@ -1,6 +1,8 @@
+import { maxFormWidth, modernBankingColors } from '@/theme/tokens';
 import {
   ActivityIndicator,
   Animated,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,28 +13,7 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Barcode,
-  Calendar,
-  Camera,
-  Check,
-  CheckCircle2,
-  Contact,
-  Globe,
-  Home,
-  IdCard,
-  MapPin,
-  RefreshCw,
-  Scan,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  User,
-  Users,
-  X,
-} from 'lucide-react-native';
+import { AlertTriangle, ArrowLeft, Barcode, Calendar, Camera, Check, Contact, Globe, Home, IdCard, MapPin, RefreshCw, Scan, ShieldCheck, Smartphone, Sun, User, Users, X } from 'lucide-react-native';
 import { cloneElement, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,7 +27,6 @@ import { AppText } from '@/components/ui/app-text';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
 import { useTheme } from '@/hooks/use-theme';
-import { maxFormWidth } from '@/theme/tokens';
 
 export function EkycStepLayout({
   children,
@@ -66,6 +46,16 @@ export function EkycStepLayout({
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+
+  useEffect(() => {
+    if (!onBack) return;
+    const backAction = () => {
+      onBack();
+      return true;
+    };
+    const subscription = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => subscription.remove();
+  }, [onBack]);
 
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
@@ -119,7 +109,7 @@ export function EkycStepTimeline({
   const steps = [
     {
       done: Boolean(frontDone),
-      icon: <Smartphone color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
+      icon: <Smartphone color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />,
       id: 1,
       subtitle: frontDone ? 'Đã tải lên ảnh mặt trước' : 'Chụp hoặc tải ảnh mặt trước thẻ CCCD',
       title: 'Mặt trước CCCD',
@@ -129,7 +119,7 @@ export function EkycStepTimeline({
     },
     {
       done: Boolean(backDone),
-      icon: <Barcode color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
+      icon: <Barcode color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />,
       id: 2,
       subtitle: backDone ? 'Đã tải lên ảnh mặt sau' : 'Chụp mặt sau có mã vạch / mã QR chip',
       title: 'Mặt sau CCCD',
@@ -139,7 +129,7 @@ export function EkycStepTimeline({
     },
     {
       done: Boolean(faceDone),
-      icon: <User color={isDark ? '#60A5FA' : '#2563EB'} size={14} />,
+      icon: <User color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />,
       id: 3,
       subtitle: faceDone ? 'Đã xác thực khuôn mặt' : 'Chụp selfie để đối chiếu với ảnh thẻ',
       title: 'Xác thực khuôn mặt',
@@ -150,7 +140,7 @@ export function EkycStepTimeline({
   ];
 
   return (
-    <View style={{ width: '100%', marginTop: 8 }}>
+    <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 12 }}>
       <View
         style={{
           alignItems: 'center',
@@ -163,7 +153,7 @@ export function EkycStepTimeline({
           <View
             style={{
               alignItems: 'center',
-              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
               borderRadius: 8,
               height: 32,
               justifyContent: 'center',
@@ -171,13 +161,13 @@ export function EkycStepTimeline({
               width: 32,
             }}
           >
-            <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+            <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+            <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
               Các bước thực hiện
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
               Quy trình định danh cá nhân an toàn
             </AppText>
           </View>
@@ -203,23 +193,23 @@ export function EkycStepTimeline({
                   width: 26,
                   height: 26,
                   borderRadius: 13,
-                  backgroundColor: step.done ? theme.success : isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3F4F6',
+                  backgroundColor: step.done ? theme.success : isDark ? 'rgba(255, 255, 255, 0.08)' : modernBankingColors.surfaceSecondary,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 {step.done ? (
-                  <Check color="#FFFFFF" size={14} />
+                  <Check color={modernBankingColors.white} size={14} />
                 ) : (
-                  <AppText style={{ fontSize: 11, fontWeight: '700', color: theme.primary }}>{step.id}</AppText>
+                  <AppText style={{ fontSize: 13, fontWeight: '700', color: theme.primary }}>{step.id}</AppText>
                 )}
               </View>
 
               <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 11.5, fontWeight: '700', color: step.done ? theme.success : theme.foreground }} variant="bodyStrong">
+                <AppText style={{ fontSize: 13, fontWeight: '700', color: step.done ? theme.success : theme.foreground }} variant="bodyStrong">
                   {step.title}
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                   {step.subtitle}
                 </AppText>
               </View>
@@ -253,6 +243,7 @@ export function DocumentCaptureFrame({
   remoteAvailable,
   onSelectSource,
   loading,
+  verified = false,
   compact = false,
 }: {
   side: 'front' | 'back';
@@ -260,6 +251,7 @@ export function DocumentCaptureFrame({
   remoteAvailable: boolean;
   onSelectSource: () => void;
   loading?: boolean;
+  verified?: boolean;
   compact?: boolean;
 }) {
   const theme = useTheme();
@@ -269,7 +261,7 @@ export function DocumentCaptureFrame({
   const uploadConfirmed = remoteAvailable;
 
   return (
-    <View style={{ width: '100%' }}>
+    <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 12 }}>
       <View
         style={{
           alignItems: 'center',
@@ -282,7 +274,7 @@ export function DocumentCaptureFrame({
           <View
             style={{
               alignItems: 'center',
-              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
               borderRadius: 8,
               height: 32,
               justifyContent: 'center',
@@ -290,30 +282,27 @@ export function DocumentCaptureFrame({
               width: 32,
             }}
           >
-            <IdCard color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+            <IdCard color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+            <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
               {side === 'front' ? 'Mặt trước CCCD' : 'Mặt sau CCCD'}
-            </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
-              {hasImage ? (uploadConfirmed ? 'Đã tải lên và xác nhận' : 'Ảnh đã chụp, sẵn sàng xử lý') : 'Chụp hoặc tải ảnh giấy tờ tùy thân'}
             </AppText>
           </View>
         </View>
 
         <View
           style={{
-            backgroundColor: hasImage ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5') : (isDark ? 'rgba(156, 163, 175, 0.15)' : '#F3F4F6'),
-            borderColor: hasImage ? '#10B981' : isDark ? '#4B5563' : '#9CA3AF',
+            backgroundColor: hasImage ? (isDark ? 'rgba(16, 185, 129, 0.15)' : modernBankingColors.successBackground) : (isDark ? 'rgba(156, 163, 175, 0.15)' : modernBankingColors.surfaceSecondary),
+            borderColor: hasImage ? modernBankingColors.success : isDark ? '#4B5563' : '#9CA3AF',
             borderRadius: 12,
             borderWidth: 1,
             paddingHorizontal: 8,
             paddingVertical: 2.5,
           }}
         >
-          <AppText style={{ color: hasImage ? '#10B981' : isDark ? '#9CA3AF' : '#6B7280', fontSize: 10.5, fontWeight: '600' }} variant="caption">
-            {hasImage ? (uploadConfirmed ? 'Đã lưu' : 'Đã chụp') : 'Chưa chụp'}
+          <AppText style={{ color: hasImage ? modernBankingColors.success : isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary, fontSize: 13, fontWeight: '600' }} variant="caption">
+            {verified ? 'Đã xác thực' : hasImage ? (uploadConfirmed ? 'Đã lưu' : 'Đã chụp') : 'Chưa chụp'}
           </AppText>
         </View>
       </View>
@@ -339,7 +328,7 @@ export function DocumentCaptureFrame({
         {loading ? (
           <View style={{ alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator color={theme.primary} size="large" />
-            <AppText style={{ fontSize: 11, fontWeight: '600', marginTop: 8 }} variant="caption">
+            <AppText style={{ fontSize: 13, fontWeight: '600', marginTop: 8 }} variant="caption">
               Đang phân tích hình ảnh...
             </AppText>
           </View>
@@ -354,7 +343,7 @@ export function DocumentCaptureFrame({
             <View style={{ position: 'absolute', bottom: 10, right: 10 }}>
               <View style={{ alignItems: 'center', backgroundColor: 'rgba(15, 23, 42, 0.72)', borderRadius: 6, flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 4 }}>
                 <RefreshCw color="#FFF" size={11} />
-                <AppText style={{ color: '#FFF', fontSize: 10, fontWeight: '600' }} variant="caption">
+                <AppText style={{ color: '#FFF', fontSize: 13, fontWeight: '600' }} variant="caption">
                   Chạm để chụp lại
                 </AppText>
               </View>
@@ -365,10 +354,10 @@ export function DocumentCaptureFrame({
             <View style={{ alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.12)', borderRadius: 20, height: 40, justifyContent: 'center', marginBottom: 8, width: 40 }}>
               <Camera color={theme.primary} size={22} />
             </View>
-            <AppText style={{ fontSize: 13, fontWeight: '600', textAlign: 'center' }} variant="bodyStrong">
+            <AppText style={{ fontSize: 14, fontWeight: '600', textAlign: 'center' }} variant="bodyStrong">
               Chạm để chụp {side === 'front' ? 'mặt trước' : 'mặt sau'} CCCD
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 4, textAlign: 'center' }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 4, textAlign: 'center' }} variant="caption">
               Đặt vừa khít trong khung hình chữ nhật, đủ ánh sáng và không chói
             </AppText>
 
@@ -516,56 +505,56 @@ export function AiOcrPreviewCard({
   const rows = side === 'back'
     ? [
         {
-          icon: <Calendar color="#6B7280" size={14} />,
+          icon: <Calendar color={modernBankingColors.textSecondary} size={14} />,
           label: 'Ngày cấp',
           value: data.citizenIdIssuedDate || 'Chưa cập nhật',
         },
         {
-          icon: <MapPin color="#6B7280" size={14} />,
+          icon: <MapPin color={modernBankingColors.textSecondary} size={14} />,
           label: 'Nơi cấp',
           value: data.citizenIdIssuedPlace || 'Chưa cập nhật',
         },
       ]
     : [
         {
-          icon: <Contact color="#6B7280" size={14} />,
+          icon: <Contact color={modernBankingColors.textSecondary} size={14} />,
           label: 'Tên',
           value: data.fullName || 'Chưa cập nhật',
         },
         {
-          icon: <Users color="#6B7280" size={14} />,
+          icon: <Users color={modernBankingColors.textSecondary} size={14} />,
           label: 'Giới tính',
           value: data.gender ? (data.gender === 'male' || data.gender === 'MALE' || data.gender === 'Nam' ? 'Nam' : 'Nữ') : 'Chưa cập nhật',
         },
         {
-          icon: <Calendar color="#6B7280" size={14} />,
+          icon: <Calendar color={modernBankingColors.textSecondary} size={14} />,
           label: 'Ngày sinh',
           value: data.dateOfBirth || 'Chưa cập nhật',
         },
         {
-          icon: <IdCard color="#6B7280" size={14} />,
+          icon: <IdCard color={modernBankingColors.textSecondary} size={14} />,
           label: 'CMND/CCCD',
           value: data.citizenId || 'Chưa cập nhật',
         },
         {
-          icon: <Globe color="#6B7280" size={14} />,
+          icon: <Globe color={modernBankingColors.textSecondary} size={14} />,
           label: 'Quốc gia',
           value: data.nationality || 'Việt Nam',
         },
         {
-          icon: <Home color="#6B7280" size={14} />,
+          icon: <Home color={modernBankingColors.textSecondary} size={14} />,
           label: 'Địa chỉ cư trú',
           value: data.currentAddress || 'Chưa cập nhật',
         },
         {
-          icon: <MapPin color="#6B7280" size={14} />,
+          icon: <MapPin color={modernBankingColors.textSecondary} size={14} />,
           label: 'Địa chỉ thường trú',
           value: data.permanentAddress || 'Chưa cập nhật',
         },
       ];
 
   return (
-    <View style={{ width: '100%', marginTop: 8 }}>
+    <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 12 }}>
       <View
         style={{
           alignItems: 'center',
@@ -578,7 +567,7 @@ export function AiOcrPreviewCard({
           <View
             style={{
               alignItems: 'center',
-              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+              backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
               borderRadius: 8,
               height: 32,
               justifyContent: 'center',
@@ -586,13 +575,13 @@ export function AiOcrPreviewCard({
               width: 32,
             }}
           >
-            <ShieldCheck color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+            <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+            <AppText style={{ fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
               {title}
             </AppText>
-            <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+            <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
               {side === 'back' ? 'Dữ liệu trích xuất từ mặt sau CCCD' : 'Xác thực giúp bảo vệ tài khoản'}
             </AppText>
           </View>
@@ -613,8 +602,8 @@ export function AiOcrPreviewCard({
             }}
           >
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-              {cloneElement(row.icon, { size: 14, color: isDark ? '#9CA3AF' : '#6B7280' })}
-              <AppText color="mutedForeground" style={{ fontSize: 11 }} variant="body">
+              {cloneElement(row.icon, { size: 14, color: isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary })}
+              <AppText color="mutedForeground" style={{ fontSize: 13 }} variant="body">
                 {row.label}
               </AppText>
             </View>
@@ -623,8 +612,8 @@ export function AiOcrPreviewCard({
             ) : (
               <AppText
                 style={{
-                  color: row.value === 'Chưa cập nhật' ? '#9CA3AF' : theme.foreground,
-                  fontSize: 11,
+                  color: row.value === 'Chưa cập nhật' ? modernBankingColors.textMuted : theme.foreground,
+                  fontSize: 13,
                   fontWeight: '600',
                   flex: 1,
                   textAlign: 'right',
@@ -711,7 +700,6 @@ export function RealtimeFaceDetectionCamera({
     // Some Android CameraView builds render a preview without firing
     // onCameraReady. Arm the retry-safe sequence after the preview mounts.
     const fallback = setTimeout(() => {
-      console.log('[ekyc.liveness] camera-ready fallback armed');
       setCameraReady(true);
     }, 1200);
     return () => clearTimeout(fallback);
@@ -731,7 +719,6 @@ export function RealtimeFaceDetectionCamera({
       if (cancelled || isCapturingRef.current) return;
       const camera = cameraRef.current;
       if (!camera) {
-        console.log('[ekyc.liveness] camera ref unavailable; retrying');
         schedule(700);
         return;
       }
@@ -744,7 +731,6 @@ export function RealtimeFaceDetectionCamera({
         capturedPhotosRef.current.push(photo.uri);
         if (photo.base64) capturedPhotosBase64Ref.current.push(photo.base64);
         const photoCount = capturedPhotosRef.current.length;
-        console.log('[ekyc.liveness] capture step completed', { photoCount });
 
         if (photoCount < steps.length) {
           setCurrentStep(photoCount);
@@ -754,12 +740,8 @@ export function RealtimeFaceDetectionCamera({
 
         const allPhotos = [...capturedPhotosRef.current];
         const allBase64 = [...capturedPhotosBase64Ref.current];
-        console.log('[ekyc.liveness] capture completed', { photoCount: allPhotos.length });
         onCompletedRef.current(allPhotos[0], allPhotos, allBase64);
-      } catch (captureError) {
-        console.warn('[ekyc.liveness] auto capture failed; retrying current step', {
-          reason: captureError instanceof Error ? captureError.message : 'UNKNOWN_ERROR',
-        });
+      } catch {
         schedule(700);
       } finally {
         isCapturingRef.current = false;
@@ -890,7 +872,6 @@ export function RealtimeFaceDetectionCamera({
           <CameraView
             facing="front"
             onCameraReady={() => {
-              console.log('[ekyc.liveness] camera ready; auto capture armed');
               setCameraReady(true);
             }}
             ref={cameraRef}
@@ -999,10 +980,10 @@ export function VerificationStatusCard({ title, message, tone }: { title: string
     >
       <ShieldCheck color={color} size={18} />
       <View style={{ flex: 1 }}>
-        <AppText style={{ color, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
+        <AppText style={{ color, fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
           {title}
         </AppText>
-        <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
+        <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
           {message}
         </AppText>
       </View>
@@ -1031,10 +1012,10 @@ export function RejectionReasonCard({ reason }: { reason: string }) {
     >
       <X color={theme.destructive} size={18} />
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.destructive, fontSize: 12, fontWeight: '700' }} variant="bodyStrong">
+        <AppText style={{ color: theme.destructive, fontSize: 14, fontWeight: '700' }} variant="bodyStrong">
           Cần bổ sung / Xác minh lại
         </AppText>
-        <AppText color="mutedForeground" style={{ fontSize: 10.5, marginTop: 1 }} variant="caption">
+        <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
           {reason}
         </AppText>
       </View>
@@ -1081,7 +1062,7 @@ export function StepNavigationButtons({
             <AppText
               color="foreground"
               numberOfLines={1}
-              style={{ flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+              style={{ flexShrink: 1, fontSize: 13, fontWeight: '600', textAlign: 'center' }}
               variant="caption"
             >
               {backLabel}
@@ -1095,7 +1076,7 @@ export function StepNavigationButtons({
           loading={loading}
           onPress={onContinue}
           style={{ borderRadius: 14, height: 48, minHeight: 48, paddingHorizontal: 4 }}
-          textStyle={{ fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+          textStyle={{ fontSize: 13, fontWeight: '600', textAlign: 'center' }}
         >
           {continueLabel}
         </AppButton>
@@ -1117,14 +1098,14 @@ export function EkycProfileSummary({ profile }: { profile: EkycProfile }) {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 16,
   },
   noScrollContent: {
     flex: 1,
     overflow: 'hidden',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 16,
   },
@@ -1150,7 +1131,7 @@ const styles = StyleSheet.create({
   },
   whiteBackBtn: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: modernBankingColors.surface,
     borderRadius: 18,
     elevation: 4,
     height: 36,
@@ -1165,24 +1146,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroTitleText: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
     fontSize: 17,
     fontWeight: '700',
     lineHeight: 23,
   },
   heroSubtitleText: {
     color: 'rgba(255,255,255,0.9)',
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 1,
   },
   timelineCard: {
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 10,
     padding: 12,
   },
   timelineCardTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -1204,7 +1185,7 @@ const styles = StyleSheet.create({
     width: 20,
   },
   stepNumberText: {
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '700',
   },
   timelineLine: {
@@ -1246,17 +1227,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   stepTitle: {
-    fontSize: 12.5,
+    fontSize: 14,
   },
   stepSubtitle: {
-    fontSize: 9.5,
+    fontSize: 13,
     marginTop: 1,
   },
   grow: { flex: 1, gap: 2 },
   captureWrap: { gap: 12 },
   uploadCard: {
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
     padding: 14,
   },
@@ -1270,10 +1251,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   captureTitleCompact: {
-    fontSize: 13,
+    fontSize: 14,
   },
   captureSubtitleCompact: {
-    fontSize: 10,
+    fontSize: 13,
   },
   stepBadge: {
     alignItems: 'center',
@@ -1283,7 +1264,7 @@ const styles = StyleSheet.create({
     width: 24,
   },
   stepBadgeText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
   },
   successBadge: {
@@ -1348,10 +1329,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: 'row',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 3,
   },
-  retakeBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  retakeBtnText: { color: modernBankingColors.white, fontSize: 13, fontWeight: '600' },
   imageSuccessBadge: {
     borderRadius: 12,
     padding: 2,
@@ -1511,8 +1492,8 @@ const styles = StyleSheet.create({
     width: '40%',
   },
   dataCard: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
     padding: 12,
   },
@@ -1532,7 +1513,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  aiBadgeText: { color: '#A855F7', fontSize: 10, fontWeight: '700' },
+  aiBadgeText: { color: '#A855F7', fontSize: 13, fontWeight: '700' },
   dataRow: {
     alignItems: 'center',
     flexDirection: 'row',

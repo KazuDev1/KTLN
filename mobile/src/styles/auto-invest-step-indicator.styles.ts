@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -22,15 +23,15 @@ export const styles = StyleSheet.create({
   },
   number: {
     color: '#8A94A6',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   activeNumber: {
-    color: '#FFFFFF',
+    color: modernBankingColors.white,
   },
   label: {
     color: '#7B8494',
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '500',
     marginTop: 7,
     textAlign: 'center',

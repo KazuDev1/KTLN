@@ -10,7 +10,7 @@ describe('LoanController public loan id contract', () => {
     getBorrowerLoanDetail: jest.fn(),
     listMine: jest.fn(),
   } as any;
-  const controller = new LoanController(service);
+  const controller = new LoanController(service, {} as any, {} as any);
   const user = { id: 'borrower-1' } as any;
 
   beforeEach(() => jest.clearAllMocks());

@@ -18,6 +18,11 @@ import { P2pRole } from '@common/constants/role.constant';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { LoanService } from './loan.service';
+import { LoanRescheduleService } from './loan-reschedule.service';
+import { ReschedulePreviewRequestDto } from './dto/reschedule-preview.dto';
+import { SubmitRescheduleRequestDto } from './dto/submit-reschedule-request.dto';
+import { AuthService } from '@modules/auth/auth.service';
+import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 import { LoanEligibilityResponse } from './dto/loan-eligibility.dto';
 import { LoanProductResponse } from './dto/loan-product.dto';
 import {
@@ -37,7 +42,11 @@ import {
 @ApiTags('Loans')
 @Controller({ path: 'borrower/loans', version: '1' })
 export class LoanController {
-  constructor(private readonly service: LoanService) {}
+  constructor(
+    private readonly service: LoanService,
+    private readonly rescheduleService: LoanRescheduleService,
+    private readonly authService: AuthService,
+  ) {}
 
   private assertPublicLoanId(id: string) {
     if (!isEntityIdentifier(id, 'loan', 'LN')) {
@@ -144,6 +153,50 @@ export class LoanController {
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.getOfficialRepaymentSchedule(id, user.id);
+  }
+
+  @Get(':id/reschedule/eligibility')
+  @Roles(P2pRole.BORROWER)
+  rescheduleEligibility(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    this.assertPublicLoanId(id);
+    return this.rescheduleService.eligibility(id, user.id);
+  }
+
+  @Post(':id/reschedule/preview')
+  @Roles(P2pRole.BORROWER)
+  reschedulePreview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: ReschedulePreviewRequestDto,
+  ) {
+    this.assertPublicLoanId(id);
+    return this.rescheduleService.preview(id, user.id, input);
+  }
+
+  @Post(':id/reschedule-requests')
+  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'reschedule-submit', limit: 3, ttlSeconds: 900 })
+  @Roles(P2pRole.BORROWER)
+  async submitRescheduleRequest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() input: SubmitRescheduleRequestDto,
+  ) {
+    this.assertPublicLoanId(id);
+    const verification = await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    return this.rescheduleService.submit(id, user.id, input, new Date(), {
+      verificationReference: verification.verificationReference,
+    });
+  }
+
+  @Get(':id/reschedule-requests/current')
+  @Roles(P2pRole.BORROWER)
+  borrowerRescheduleRequest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query('requestId') requestId?: string,
+  ) {
+    this.assertPublicLoanId(id);
+    return this.rescheduleService.getBorrowerRequest(id, user.id, requestId);
   }
 
   @Post(':id/submit')

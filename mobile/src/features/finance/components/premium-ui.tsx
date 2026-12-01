@@ -1,8 +1,8 @@
+import { modernBankingColors, typography } from '@/theme/tokens';
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
-import { typography } from '@/theme/tokens';
 
 export function StyledCard({ title, subtitle, icon, children, rightAction, onHeaderPress, titleStyle, subtitleStyle }: any) {
   const theme = useTheme();
@@ -25,7 +25,7 @@ export function StyledCard({ title, subtitle, icon, children, rightAction, onHea
         onPress={onHeaderPress}
         style={{ alignItems: 'center', flexDirection: 'row', marginBottom: children ? 8 : 0 }}
       >
-        <View style={{ backgroundColor: '#EFF6FF', borderRadius: 8, marginRight: 10, padding: 4 }}>
+        <View style={{ backgroundColor: modernBankingColors.primaryLight, borderRadius: 8, marginRight: 10, padding: 4 }}>
           {icon}
         </View>
         <View style={{ flex: 1 }}>

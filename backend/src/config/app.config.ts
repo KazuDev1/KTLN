@@ -59,6 +59,7 @@ export const integrationsConfig = registerAs('integrations', () => ({
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',
   fineractAuthMode: process.env.FINERACT_AUTH_MODE ?? 'basic',
   fineractOverdueChargeId: process.env.FINERACT_OVERDUE_CHARGE_ID,
+  fineractLoanRescheduleReasonId: process.env.FINERACT_LOAN_RESCHEDULE_REASON_ID,
   fineractPlatformFeeChargeId: process.env.FINERACT_PLATFORM_FEE_CHARGE_ID,
   fineractPlatformRevenueSavingsAccountId:
     process.env.FINERACT_PLATFORM_REVENUE_SAVINGS_ACCOUNT_ID,
@@ -67,14 +68,34 @@ export const integrationsConfig = registerAs('integrations', () => ({
     process.env.FINERACT_SETTLEMENT_SAVINGS_ACCOUNT_ID,
   devDefaultSavingsBalance: process.env.DEV_DEFAULT_SAVINGS_BALANCE,
   identityProvider: process.env.IDENTITY_PROVIDER,
+  smartCaAuthorizationUrl:
+    process.env.SMART_CA_AUTHORIZATION_URL ??
+    (process.env.SMART_CA_BASE_URL
+      ? `${process.env.SMART_CA_BASE_URL.replace(/\/$/, '')}/auth/authorize`
+      : undefined),
   smartCaBaseUrl: process.env.SMART_CA_BASE_URL,
-  smartCaEnabled: process.env.SMART_CA_ENABLED === 'true',
-  smartCaTokenUrl: process.env.SMART_CA_TOKEN_URL,
-  smartCaCallbackUrl: process.env.SMART_CA_CALLBACK_URL,
   smartCaClientId: process.env.SMART_CA_CLIENT_ID,
   smartCaClientSecret: process.env.SMART_CA_CLIENT_SECRET,
   smartCaEnvironment: process.env.SMART_CA_ENVIRONMENT ?? 'development',
+  smartCaNotifyUrl: process.env.SMART_CA_NOTIFY_URL,
+  smartCaOauthRedirectUri: process.env.SMART_CA_OAUTH_REDIRECT_URI,
+  smartCaPollingIntervalMs: Number(
+    process.env.SMART_CA_POLLING_INTERVAL_MS ?? 5_000,
+  ),
   smartCaProvider: process.env.SMART_CA_PROVIDER ?? 'mock',
+  smartCaRequestTimeoutMs: Number(
+    process.env.SMART_CA_REQUEST_TIMEOUT_MS ?? 15_000,
+  ),
+  smartCaResourceBaseUrl:
+    process.env.SMART_CA_RESOURCE_BASE_URL ?? process.env.SMART_CA_BASE_URL,
+  smartCaTokenUrl:
+    process.env.SMART_CA_TOKEN_URL ??
+    (process.env.SMART_CA_BASE_URL
+      ? `${process.env.SMART_CA_BASE_URL.replace(/\/$/, '')}/auth/token`
+      : undefined),
+  smartCaTransactionTimeoutMs: Number(
+    process.env.SMART_CA_TRANSACTION_TIMEOUT_MS ?? 300_000,
+  ),
 }));
 
 export const storageConfig = registerAs('storage', () => ({

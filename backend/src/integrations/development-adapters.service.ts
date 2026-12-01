@@ -346,10 +346,6 @@ export class DevelopmentFineractClient implements FineractClientApi {
     return Promise.resolve(null);
   }
 
-  listClients(): Promise<FineractClient[]> {
-    return Promise.resolve([...this.clients.values()]);
-  }
-
   async verifySavingsAccountOwnership(
     clientId: string,
     accountId: string,
@@ -598,7 +594,10 @@ export class DevelopmentFineractClient implements FineractClientApi {
   }
 
   private readonly loans = new Map<string, any>();
+  private readonly loanReschedules = new Map<string, any>();
+  private readonly loanRescheduleByCorrelation = new Map<string, string>();
   private nextLoanId = 1000;
+  private nextLoanRescheduleId = 1;
   private nextTransactionId = 50000;
 
   async createLoan(
@@ -641,6 +640,64 @@ export class DevelopmentFineractClient implements FineractClientApi {
       this.loans.set(input.externalId, loan);
     }
     return loan;
+  }
+
+  async createLoanReschedule(input: any): Promise<{ resourceId: string }> {
+    const existing = this.loanRescheduleByCorrelation.get(input.correlationKey);
+    if (existing) return { resourceId: existing };
+    const resourceId = String(this.nextLoanRescheduleId++);
+    this.loanReschedules.set(resourceId, { id: resourceId, status: 'PENDING', ...input });
+    this.loanRescheduleByCorrelation.set(input.correlationKey, resourceId);
+    return { resourceId };
+  }
+
+  async getLoanReschedule(requestId: string) { return this.loanReschedules.get(requestId) ?? null; }
+  async previewLoanReschedule(requestId: string) {
+    const request = this.loanReschedules.get(requestId);
+    if (!request) throw new Error('Development reschedule request not found');
+    return { repaymentSchedule: { periods: this.toFineractReschedulePeriods(request.proposedSchedule ?? []) } };
+  }
+  async approveLoanReschedule(requestId: string, approvedOnDate: string) {
+    const request = this.loanReschedules.get(requestId);
+    if (!request) throw new Error('Development reschedule request not found');
+    request.status = 'APPROVED'; request.approvedOnDate = approvedOnDate;
+    const loan = await this.getLoan(String(request.loanId));
+    if (loan && request.proposedSchedule) {
+      const periods = this.toFineractReschedulePeriods(request.proposedSchedule);
+      loan.repaymentSchedule = {
+        periods,
+        totalPrincipalExpected: periods.reduce((sum: number, period: any) => sum + period.principalDue, 0),
+        totalInterestCharged: periods.reduce((sum: number, period: any) => sum + period.interestDue, 0),
+        totalRepaymentExpected: periods.reduce((sum: number, period: any) => sum + period.totalDueForPeriod, 0),
+      };
+    }
+    return request;
+  }
+
+  private toFineractReschedulePeriods(items: any[]) {
+    return items.map((item) => {
+      const parsed = new Date(item.dueDate);
+      if (Number.isNaN(parsed.getTime())) throw new Error('Development reschedule due date is invalid');
+      return {
+        period: Number(item.installmentNumber),
+        dueDate: [parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate()],
+        principalDue: Number(item.principal ?? 0),
+        principalPaid: 0,
+        interestDue: Number(item.interest ?? 0),
+        interestPaid: 0,
+        feeChargesDue: Number(item.fees ?? 0),
+        feeChargesPaid: 0,
+        penaltyChargesDue: Number(item.penalties ?? 0),
+        penaltyChargesPaid: 0,
+        totalDueForPeriod: Number(item.total ?? 0),
+      };
+    });
+  }
+  async rejectLoanReschedule(requestId: string, rejectedOnDate: string) {
+    const request = this.loanReschedules.get(requestId);
+    if (!request) throw new Error('Development reschedule request not found');
+    request.status = 'REJECTED'; request.rejectedOnDate = rejectedOnDate;
+    return request;
   }
 
   async findLoanByExternalId(externalId: string): Promise<{

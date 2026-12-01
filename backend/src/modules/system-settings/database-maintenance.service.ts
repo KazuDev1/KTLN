@@ -103,7 +103,7 @@ export class DatabaseMaintenanceService {
     });
 
     this.logger.warn(
-      `Local database reset by staff ${staffId}; deleted ${totalDeleted} documents`,
+      'Local database reset by staff [redacted]; deleted [redacted] documents',
     );
 
     return {

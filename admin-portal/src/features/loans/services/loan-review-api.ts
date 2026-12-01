@@ -20,6 +20,9 @@ export interface LoanReviewQuery {
   repaymentStatus?: string;
   reviewReadyOnly?: string;
   overdueOnly?: string;
+  servicingOverdueOnly?: string;
+  upcomingDueOnly?: string;
+  exactStatusOnly?: string;
   fundingDeadlineDays?: string;
   reviewScope?: "ALL" | "NEEDS_REVIEW" | "AUTO" | "ASSISTED" | "MANUAL";
   search?: string;

@@ -1,8 +1,11 @@
 import { authenticatedRequest } from '@/services/api/authenticated-request';
-import { useEffect, useState, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useState, useCallback } from 'react';
 
 export type CreditScoreSummary = {
   score: number;
+  needsEkyc?: boolean;
+  needsFinancialProfile?: boolean;
   minScore: number;
   maxScore: number;
   rating: string;
@@ -16,8 +19,11 @@ export type CreditScoreSummary = {
 };
 
 export const creditScoreApi = {
-  async getSummary(): Promise<CreditScoreSummary> {
-    const response = await authenticatedRequest('/api/v1/borrower/credit-score');
+  async getSummary(loanId?: string): Promise<CreditScoreSummary> {
+    const endpoint = loanId
+      ? `/api/v1/investor/loans/${encodeURIComponent(loanId)}/credit-score`
+      : '/api/v1/borrower/credit-score';
+    const response = await authenticatedRequest(endpoint);
     if (!response.ok) {
       throw new Error('Failed to fetch credit score');
     }
@@ -26,7 +32,7 @@ export const creditScoreApi = {
   },
 };
 
-export function useCreditScore() {
+export function useCreditScore(loanId?: string) {
   const [data, setData] = useState<CreditScoreSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -35,22 +41,18 @@ export function useCreditScore() {
     setLoading(true);
     setError(null);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      const summary = await creditScoreApi.getSummary();
+      const summary = await creditScoreApi.getSummary(loanId);
       setData(summary);
     } catch (err: any) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loanId]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      void fetchScore();
-    }, 0);
-    return () => clearTimeout(timeout);
-  }, [fetchScore]);
+  useFocusEffect(useCallback(() => {
+    void fetchScore();
+  }, [fetchScore]));
 
   return { data, loading, error, refetch: fetchScore };
 }

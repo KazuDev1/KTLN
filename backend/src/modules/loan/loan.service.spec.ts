@@ -852,7 +852,7 @@ describe('LoanService', () => {
       expect(mockLoanModel.countDocuments).toHaveBeenCalledWith({
         borrowerId: 'user-1',
         repaymentStatus: 'DEFAULTED',
-        status: { $in: ['ACTIVE', 'OVERDUE'] },
+        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
       });
     });
 
@@ -2572,6 +2572,7 @@ describe('LoanService', () => {
         CREDIT_ASSESSMENT: 2,
         APPROVED: 7,
         REJECTED: 1,
+        RESCHEDULED: 0,
         SETTLED: 0,
         CLOSED: 3,
       };

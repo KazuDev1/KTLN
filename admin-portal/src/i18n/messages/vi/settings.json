@@ -33,7 +33,6 @@
     "localization": "Định dạng vùng",
     "organization": "Tổ chức",
     "roles": "Vai trò & Quyền",
-    "auditLogs": "Nhật ký kiểm toán",
     "apiWebhooks": "Kết nối API và thông báo tự động",
     "storage": "Lưu trữ",
     "system": "Hệ thống",
@@ -249,20 +248,6 @@
     "permissionsCount": "Quyền hạn hệ thống",
     "adminCount": "Quản trị viên hoạt động",
     "manageButton": "Quản lý Vai trò & Quyền"
-  },
-  "auditLogs": {
-    "title": "Nhật ký kiểm toán tóm tắt",
-    "description": "Các thay đổi cấu hình hệ thống gần đây nhất được ghi lại.",
-    "columnTime": "Thời gian",
-    "columnUser": "Quản trị viên",
-    "columnModule": "Phân hệ",
-    "columnAction": "Thao tác",
-    "columnOld": "Giá trị cũ",
-    "columnNew": "Giá trị mới",
-    "columnStatus": "Trạng thái",
-    "viewDetails": "Chi tiết",
-    "shortcutLink": "Xem toàn bộ nhật ký kiểm toán",
-    "emptyRecent": "Chưa có thay đổi cài đặt nào được ghi nhận."
   },
   "apiWebhooks": {
     "title": "Khóa API và thông báo tự động",

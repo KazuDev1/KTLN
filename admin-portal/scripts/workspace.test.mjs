@@ -1,36 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import {
-  displayValue,
-  rowHref,
-} from "../src/features/workspace/workspace-model.ts";
 import { navigationGroups } from "../src/config/navigation.ts";
 import { visibleNavigation } from "../src/features/auth/config/navigation-access.ts";
 
-test("missing financial evidence is distinct from zero", () => {
-  assert.equal(displayValue(null), "—");
-  assert.equal(displayValue(0), "0");
-  assert.equal(
-    displayValue({ $numberDecimal: "9007199254740993.25" }),
-    "9007199254740993.25",
-  );
-});
-test("drill-down accepts internal routes and safely encodes identifiers", () => {
-  assert.equal(rowHref({ href: "/support/ticket" }), "/support/ticket");
-  assert.equal(
-    rowHref({ loanId: "loan/a?b" }),
-    "/loan-applications/loan%2Fa%3Fb",
-  );
-  for (const href of [
-    "https://example.test",
-    "//example.test",
-    "/\\example.test",
-    "/\n/example.test",
-    "javascript:alert(1)",
-  ])
-    assert.equal(rowHref({ href }), undefined);
-});
 test("each menu entry has an existing route and Vietnamese/English messages", () => {
   const vi = JSON.parse(
     readFileSync(
@@ -77,13 +50,12 @@ test("employee menu excludes configuration and staff management", () => {
     .flatMap((g) => g.items)
     .map((i) => i.href);
   for (const path of [
-    "/support",
-    "/notifications",
     "/borrowers",
-    "/fineract/loan-products",
+    "/investors",
+    "/ekyc-reviews",
   ])
     assert.ok(visible.includes(path));
-  for (const path of ["/documents", "/sync-drift", "/users", "/roles", "/jobs"])
+  for (const path of ["/policy-history", "/settings", "/storage", "/users", "/roles"])
     assert.ok(!visible.includes(path));
 });
 test("workspace message catalogs have matching keys", () => {

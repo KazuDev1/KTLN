@@ -1,36 +1,8 @@
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  Calendar,
-  ChevronRight,
-  CircleAlert,
-  CircleDollarSign,
-  Contact,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  Globe,
-  Home,
-  IdCard,
-  KeyRound,
-  Landmark,
-  LockKeyhole,
-  LogOut,
-  MonitorCog,
-  Moon,
-  Phone,
-  Settings,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  UserRoundPen,
-  Users,
-  WalletCards,
-  X,
-} from 'lucide-react-native';
+import { modernBankingColors, radii, spacing, typography } from '@/theme/tokens';
+import { ArrowLeftRight, Calendar, ChevronRight, CircleAlert, CircleDollarSign, Contact, Eye, EyeOff, Fingerprint, Globe, Home, IdCard, KeyRound, Landmark, Languages, LockKeyhole, LogOut, MonitorCog, Moon, Phone, Settings, ShieldCheck, Smartphone, Sun, UserRoundPen, Users, WalletCards } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Animated, Image, Pressable, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,8 +22,8 @@ import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/fina
 import { formatLocaleDateTime, formatSignedVnd } from '@/features/finance/utils/formatters';
 import { useAppTheme, type ThemeMode } from '@/theme/theme-provider';
 import { useTheme } from '@/hooks/use-theme';
+import { FontPicker } from '@/components/ui/font-picker';
 import { useI18n } from '@/i18n/i18n-provider';
-import { radii, spacing, typography, iconSizes } from '@/theme/tokens';
 import { BiometricPromptModal } from '@/components/ui/biometric-prompt-modal';
 import { LogoutConfirmModal } from '@/components/ui/logout-confirm-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
@@ -160,8 +132,8 @@ export function ProfileSkeleton() {
           }
         }}
         style={{
-          borderBottomColor: isDark ? '#374151' : '#CBD5E1',
-          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+          borderBottomWidth: StyleSheet.hairlineWidth,
           left: 0,
           overflow: 'hidden',
           paddingBottom: 8,
@@ -211,8 +183,8 @@ export function ProfileSkeleton() {
         contentContainerStyle={{
           alignItems: 'center',
           paddingBottom: Math.max(insets.bottom, 12) + 16,
-          paddingHorizontal: 16,
-          paddingTop: headerHeight + 18,
+          paddingHorizontal: 12,
+          paddingTop: headerHeight + 8,
         }}
         overScrollMode="never"
         scrollEnabled={false}
@@ -369,6 +341,185 @@ function formatDob(dateStr?: string | null, fallback = 'Chưa cập nhật'): st
   return trimmed;
 }
 
+function LanguageSwitchPill({ locale }: { locale: 'vi' | 'en' }) {
+  const { mode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const isEn = locale === 'en';
+  const animValue = useState(() => new Animated.Value(isEn ? 1 : 0))[0];
+
+  useEffect(() => {
+    Animated.spring(animValue, {
+      toValue: isEn ? 1 : 0,
+      useNativeDriver: true,
+      bounciness: 4,
+      speed: 16,
+    }).start();
+  }, [isEn, animValue]);
+
+  const translateX = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [2.5, 31.5],
+  });
+
+  const leftOpacity = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.35],
+  });
+
+  const rightOpacity = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 1],
+  });
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        backgroundColor: isDark ? '#334155' : modernBankingColors.disabled,
+        borderRadius: 16,
+        height: 32,
+        justifyContent: 'center',
+        position: 'relative',
+        width: 60,
+      }}
+    >
+      <Animated.View
+        style={{
+          backgroundColor: modernBankingColors.surface,
+          borderRadius: 13,
+          elevation: 2,
+          height: 26,
+          left: 0,
+          position: 'absolute',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1.5 },
+          shadowOpacity: 0.15,
+          shadowRadius: 2.5,
+          top: 3,
+          transform: [{ translateX }],
+          width: 26,
+        }}
+      />
+      <Animated.View
+        style={{
+          alignItems: 'center',
+          height: 26,
+          justifyContent: 'center',
+          left: 2.5,
+          opacity: leftOpacity,
+          position: 'absolute',
+          top: 3,
+          width: 26,
+        }}
+      >
+        <Text style={{ fontSize: 14 }}>🇻🇳</Text>
+      </Animated.View>
+      <Animated.View
+        style={{
+          alignItems: 'center',
+          height: 26,
+          justifyContent: 'center',
+          left: 31.5,
+          opacity: rightOpacity,
+          position: 'absolute',
+          top: 3,
+          width: 26,
+        }}
+      >
+        <Text style={{ fontSize: 14 }}>🇬🇧</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+function ThemeSwitchPill({ isDark }: { isDark: boolean }) {
+  const animValue = useState(() => new Animated.Value(isDark ? 1 : 0))[0];
+
+  useEffect(() => {
+    Animated.spring(animValue, {
+      toValue: isDark ? 1 : 0,
+      useNativeDriver: true,
+      bounciness: 4,
+      speed: 16,
+    }).start();
+  }, [isDark, animValue]);
+
+  const translateX = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [2.5, 31.5],
+  });
+
+  const leftOpacity = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.35],
+  });
+
+  const rightOpacity = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 1],
+  });
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        backgroundColor: isDark ? '#334155' : modernBankingColors.disabled,
+        borderRadius: 16,
+        height: 32,
+        justifyContent: 'center',
+        position: 'relative',
+        width: 60,
+      }}
+    >
+      <Animated.View
+        style={{
+          backgroundColor: modernBankingColors.surface,
+          borderRadius: 13,
+          elevation: 2,
+          height: 26,
+          left: 0,
+          position: 'absolute',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1.5 },
+          shadowOpacity: 0.15,
+          shadowRadius: 2.5,
+          top: 3,
+          transform: [{ translateX }],
+          width: 26,
+        }}
+      />
+      <Animated.View
+        style={{
+          alignItems: 'center',
+          height: 26,
+          justifyContent: 'center',
+          left: 2.5,
+          opacity: leftOpacity,
+          position: 'absolute',
+          top: 3,
+          width: 26,
+        }}
+      >
+        <Sun color={modernBankingColors.warning} size={15} strokeWidth={2.2} />
+      </Animated.View>
+      <Animated.View
+        style={{
+          alignItems: 'center',
+          height: 26,
+          justifyContent: 'center',
+          left: 31.5,
+          opacity: rightOpacity,
+          position: 'absolute',
+          top: 3,
+          width: 26,
+        }}
+      >
+        <Moon color={isDark ? modernBankingColors.textSecondary : modernBankingColors.textMuted} size={14} strokeWidth={2.2} />
+      </Animated.View>
+    </View>
+  );
+}
+
 export function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -382,7 +533,7 @@ export function ProfileScreen() {
   const isEkycHydrated = useEkycStore((state) => state.isHydrated);
 
   const isDark = mode === 'dark';
-  const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
+  const dashedBorderColor = isDark ? '#374151' : modernBankingColors.border;
   const [pulseAnim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
@@ -430,7 +581,7 @@ export function ProfileScreen() {
 
   const infoRows = [
     {
-      icon: <Contact color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <Contact color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.fullName'),
       value: profile?.fullName
         ? profile.fullName.toUpperCase()
@@ -441,28 +592,28 @@ export function ProfileScreen() {
       isMultiline: false,
     },
     {
-      icon: <Phone color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <Phone color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.phoneNumber'),
       value: currentUser?.phoneNumber || t('profile.notUpdated'),
       skeletonWidth: 95,
       isMultiline: false,
     },
     {
-      icon: <IdCard color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <IdCard color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.citizenId'),
       value: profile?.citizenId || t('profile.notUpdated'),
       skeletonWidth: 105,
       isMultiline: false,
     },
     {
-      icon: <Calendar color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <Calendar color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.dateOfBirth'),
       value: formatDob(profile?.dateOfBirth, t('profile.notUpdated')),
       skeletonWidth: 80,
       isMultiline: false,
     },
     {
-      icon: <Users color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <Users color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.gender'),
       value: profile?.gender
         ? profile.gender === 'male' || profile.gender === 'MALE' || profile.gender === 'Nam'
@@ -473,7 +624,7 @@ export function ProfileScreen() {
       isMultiline: false,
     },
     {
-      icon: <Home color={isDark ? '#9CA3AF' : '#6B7280'} size={15} />,
+      icon: <Home color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('profile.permanentAddress'),
       value: profile?.permanentAddress || t('profile.notUpdated'),
       skeletonWidth: 160,
@@ -502,21 +653,31 @@ export function ProfileScreen() {
       />
 
       <ScrollView
-        bounces={false}
         contentContainerStyle={{
           alignItems: 'center',
-          paddingBottom: Math.max(insets.bottom, 12) + 16,
-          paddingHorizontal: 16,
-          paddingTop: headerHeight + 18,
+          paddingBottom: Math.max(insets.bottom, 12) + 24,
+          paddingHorizontal: 12,
+          paddingTop: headerHeight + 8,
         }}
-        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
       >
         <View style={{ maxWidth: 520, width: '100%' }}>
-          {/* Section 1: Thông tin cá nhân (Dạng Flat không dùng Card) */}
-          <View style={{ width: '100%' }}>
+          {/* Section 1: Thông tin cá nhân dạng Card */}
+          <View
+            style={{
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: 8,
+              borderWidth: StyleSheet.hairlineWidth,
+              marginBottom: 8,
+              paddingHorizontal: 12,
+              paddingVertical: 11,
+              width: '100%',
+            }}
+          >
             {/* Header mục Thông tin cá nhân */}
             <View
               style={{
@@ -530,21 +691,21 @@ export function ProfileScreen() {
                 <View
                   style={{
                     alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#E0F2FE',
-                    borderRadius: 8,
-                    height: 32,
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
+                    borderRadius: 10,
+                    height: 36,
                     justifyContent: 'center',
-                    marginRight: 9,
-                    width: 32,
+                    marginRight: 10,
+                    width: 36,
                   }}
                 >
-                  <Contact color={isDark ? '#60A5FA' : '#0284C7'} size={16} />
+                  <Contact color={isDark ? '#60A5FA' : modernBankingColors.primary} size={18} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                     {t('profile.personalInfoTitle')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                     {t('profile.personalInfoSubtitle')}
                   </AppText>
                 </View>
@@ -555,9 +716,9 @@ export function ProfileScreen() {
                   style={{
                     backgroundColor: theme.border,
                     borderRadius: 6,
-                    height: 18,
+                    height: 22,
                     opacity: pulseAnim,
-                    width: 64,
+                    width: 76,
                   }}
                 />
               ) : (
@@ -566,25 +727,25 @@ export function ProfileScreen() {
                     backgroundColor: isApproved
                       ? isDark
                         ? 'rgba(16, 185, 129, 0.15)'
-                        : '#ECFDF5'
+                        : modernBankingColors.successBackground
                       : isDark
                         ? 'rgba(156, 163, 175, 0.15)'
-                        : '#F3F4F6',
+                        : modernBankingColors.surfaceSecondary,
                     borderColor: isApproved
                       ? isDark
                         ? 'rgba(16, 185, 129, 0.35)'
-                        : '#A7F3D0'
+                        : modernBankingColors.border
                       : theme.border,
-                    borderRadius: 6,
+                    borderRadius: 8,
                     borderWidth: 1,
-                    paddingHorizontal: 6,
-                    paddingVertical: 2,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3.5,
                   }}
                 >
                   <AppText
                     style={{
-                      color: isApproved ? '#059669' : '#6B7280',
-                      fontSize: 9.5,
+                      color: isApproved ? modernBankingColors.success : modernBankingColors.textSecondary,
+                      fontSize: 13,
                       fontWeight: '600',
                     }}
                     variant="caption"
@@ -595,16 +756,17 @@ export function ProfileScreen() {
               )}
             </View>
 
-            {/* Đường phân cách hairline dưới tiêu đề mục */}
+            {/* Đường phân cách dưới tiêu đề */}
             <View
               style={{
-                borderBottomColor: theme.border,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                marginBottom: 2,
+                backgroundColor: theme.border,
+                height: StyleSheet.hairlineWidth,
+                marginBottom: 3,
+                marginTop: 5,
               }}
             />
 
-            {/* Các hàng thông tin cá nhân dạng Flat */}
+            {/* Các hàng thông tin cá nhân */}
             {infoRows.map((row, index) => (
               <View key={index}>
                 <View
@@ -612,16 +774,16 @@ export function ProfileScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    minHeight: 32,
-                    paddingVertical: 5.5,
+                    minHeight: 38,
+                    paddingVertical: 7,
                   }}
                 >
-                  <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 8 }}>
+                  <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 10 }}>
                     {row.icon}
                     <AppText
                       style={{
-                        fontSize: 11,
-                        fontWeight: '700',
+                        fontSize: 13.5,
+                        fontWeight: '600',
                       }}
                       variant="bodyStrong"
                     >
@@ -631,23 +793,23 @@ export function ProfileScreen() {
 
                   {isDataLoading ? (
                     row.isMultiline ? (
-                      <View style={{ alignItems: 'flex-end', flex: 1, gap: 2, marginLeft: 12 }}>
+                      <View style={{ alignItems: 'flex-end', flex: 1, gap: 3, marginLeft: 14 }}>
                         <Animated.View
                           style={{
                             backgroundColor: theme.border,
                             borderRadius: 4,
-                            height: 10,
+                            height: 12,
                             opacity: pulseAnim,
-                            width: 110,
+                            width: 120,
                           }}
                         />
                         <Animated.View
                           style={{
                             backgroundColor: theme.border,
                             borderRadius: 4,
-                            height: 10,
+                            height: 12,
                             opacity: pulseAnim,
-                            width: 65,
+                            width: 75,
                           }}
                         />
                       </View>
@@ -656,8 +818,8 @@ export function ProfileScreen() {
                         style={{
                           backgroundColor: theme.border,
                           borderRadius: 4,
-                          height: 11,
-                          marginLeft: 12,
+                          height: 13,
+                          marginLeft: 14,
                           opacity: pulseAnim,
                           width: row.skeletonWidth,
                         }}
@@ -669,12 +831,12 @@ export function ProfileScreen() {
                       style={{
                         color:
                           row.value === t('profile.notUpdated') || row.value === t('profile.notLinked')
-                            ? '#9CA3AF'
+                            ? modernBankingColors.textMuted
                             : theme.foreground,
                         flex: 1,
-                        fontSize: 11,
+                        fontSize: 13.5,
                         fontWeight: '600',
-                        marginLeft: 12,
+                        marginLeft: 14,
                         textAlign: 'right',
                       }}
                       variant="bodyStrong"
@@ -696,9 +858,20 @@ export function ProfileScreen() {
             ))}
           </View>
 
-          {/* Section 2: Cài đặt & Tiện ích (Dạng Flat không dùng Card) */}
-          <View style={{ marginTop: 14, width: '100%' }}>
-            {/* Header mục Cài đặt & Tiện ích */}
+          {/* Section 2: Cài đặt & Bảo mật dạng Card */}
+          <View
+            style={{
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: 8,
+              borderWidth: StyleSheet.hairlineWidth,
+              marginBottom: 8,
+              paddingHorizontal: 12,
+              paddingVertical: 11,
+              width: '100%',
+            }}
+          >
+            {/* Header mục Cài đặt & Bảo mật */}
             <View
               style={{
                 alignItems: 'center',
@@ -712,32 +885,33 @@ export function ProfileScreen() {
                   style={{
                     alignItems: 'center',
                     backgroundColor: isDark ? 'rgba(13, 148, 136, 0.15)' : '#CCFBF1',
-                    borderRadius: 8,
-                    height: 32,
+                    borderRadius: 10,
+                    height: 36,
                     justifyContent: 'center',
-                    marginRight: 9,
-                    width: 32,
+                    marginRight: 10,
+                    width: 36,
                   }}
                 >
-                  <Settings color={isDark ? '#2DD4BF' : '#0D9488'} size={16} />
+                  <Settings color={isDark ? '#2DD4BF' : '#0D9488'} size={18} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                     {t('profile.settingsTitle')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 1 }} variant="caption">
                     {t('profile.settingsSubtitle')}
                   </AppText>
                 </View>
               </View>
             </View>
 
-            {/* Đường phân cách hairline dưới tiêu đề mục */}
+            {/* Đường phân cách dưới tiêu đề */}
             <View
               style={{
-                borderBottomColor: theme.border,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                marginBottom: 2,
+                backgroundColor: theme.border,
+                height: StyleSheet.hairlineWidth,
+                marginBottom: 3,
+                marginTop: 5,
               }}
             />
 
@@ -749,28 +923,28 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 38,
                 opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
+                paddingVertical: 7,
               })}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <ShieldCheck color={isApproved ? '#0D9488' : isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                <ShieldCheck color={isApproved ? '#0D9488' : isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={17} />
+                <AppText color="foreground" style={{ fontSize: 13.5 }} variant="body">
                   {t('profile.ekycVerification')}
                 </AppText>
               </View>
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
                 <AppText
                   style={{
-                    color: isApproved ? '#0D9488' : '#9CA3AF',
-                    fontSize: 10.5,
+                    color: isApproved ? '#0D9488' : modernBankingColors.textMuted,
+                    fontSize: 13,
                     fontWeight: '600',
                   }}
                 >
                   {ekycStatusText}
                 </AppText>
-                <ChevronRight color="#9CA3AF" size={13} />
+                <ChevronRight color={modernBankingColors.textMuted} size={16} />
               </View>
             </Pressable>
             <View
@@ -789,28 +963,28 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 38,
                 opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
+                paddingVertical: 7,
               })}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <Landmark color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                <Landmark color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={17} />
+                <AppText color="foreground" style={{ fontSize: 13.5 }} variant="body">
                   {t('profile.linkedBank')}
                 </AppText>
               </View>
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 4 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
                 <AppText
                   style={{
                     color: '#0D9488',
-                    fontSize: 10.5,
+                    fontSize: 13,
                     fontWeight: '600',
                   }}
                 >
                   {t('profile.linked')}
                 </AppText>
-                <ChevronRight color="#9CA3AF" size={13} />
+                <ChevronRight color={modernBankingColors.textMuted} size={16} />
               </View>
             </Pressable>
             <View
@@ -821,7 +995,7 @@ export function ProfileScreen() {
               }}
             />
 
-            {/* Hàng 3: Ngôn ngữ (Toggle VI / EN trực tiếp) */}
+            {/* Hàng 3: Ngôn ngữ */}
             <Pressable
               accessibilityRole="switch"
               accessibilityState={{ checked: locale === 'en' }}
@@ -830,38 +1004,18 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 42,
                 opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
+                paddingVertical: 8,
               })}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <Globe color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  {t('profile.language')}: {locale === 'vi' ? 'Tiếng Việt (VI)' : 'English (EN)'}
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                <Languages color={theme.foreground} size={18} strokeWidth={1.8} />
+                <AppText color="foreground" style={{ fontSize: 13.5 }} variant="body">
+                  {locale === 'vi' ? 'Ngôn ngữ: Tiếng Việt (VI)' : 'Language: English (EN)'}
                 </AppText>
               </View>
-              <View
-                pointerEvents="none"
-                style={{
-                  alignItems: 'flex-end',
-                  height: 20,
-                  justifyContent: 'center',
-                  width: 36,
-                }}
-              >
-                <Switch
-                  ios_backgroundColor={isDark ? '#374151' : '#E5E7EB'}
-                  style={{
-                    marginRight: -4,
-                    marginVertical: -8,
-                    transform: [{ scaleX: 0.7 }, { scaleY: 0.7 }],
-                  }}
-                  thumbColor="#FFFFFF"
-                  trackColor={{ false: isDark ? '#374151' : '#D1D5DB', true: theme.primary }}
-                  value={locale === 'en'}
-                />
-              </View>
+              <LanguageSwitchPill locale={locale} />
             </Pressable>
             <View
               style={{
@@ -871,7 +1025,7 @@ export function ProfileScreen() {
               }}
             />
 
-            {/* Hàng 4: Giao diện Sáng / Tối (Toggle theme trực tiếp) */}
+            {/* Hàng 4: Giao diện Sáng / Tối */}
             <Pressable
               accessibilityRole="switch"
               accessibilityState={{ checked: isDark }}
@@ -880,42 +1034,22 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 42,
                 opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
+                paddingVertical: 8,
               })}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
                 {isDark ? (
-                  <Moon color="#F59E0B" size={14} />
+                  <Moon color={theme.foreground} size={18} strokeWidth={1.8} />
                 ) : (
-                  <Sun color="#F59E0B" size={14} />
+                  <Sun color={theme.foreground} size={18} strokeWidth={1.8} />
                 )}
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                  {t('profile.theme')}: {isDark ? t('settings.theme.dark') : t('settings.theme.light')}
+                <AppText color="foreground" style={{ fontSize: 13.5 }} variant="body">
+                  {locale === 'vi' ? (isDark ? 'Giao diện Tối' : 'Giao diện Sáng') : (isDark ? 'Dark Mode' : 'Light Mode')}
                 </AppText>
               </View>
-              <View
-                pointerEvents="none"
-                style={{
-                  alignItems: 'flex-end',
-                  height: 20,
-                  justifyContent: 'center',
-                  width: 36,
-                }}
-              >
-                <Switch
-                  ios_backgroundColor={isDark ? '#374151' : '#E5E7EB'}
-                  style={{
-                    marginRight: -4,
-                    marginVertical: -8,
-                    transform: [{ scaleX: 0.7 }, { scaleY: 0.7 }],
-                  }}
-                  thumbColor="#FFFFFF"
-                  trackColor={{ false: isDark ? '#374151' : '#D1D5DB', true: theme.primary }}
-                  value={isDark}
-                />
-              </View>
+              <ThemeSwitchPill isDark={isDark} />
             </Pressable>
             <View
               style={{
@@ -933,85 +1067,53 @@ export function ProfileScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 38,
                 opacity: pressed ? 0.75 : 1,
-                paddingVertical: 5.5,
+                paddingVertical: 7,
               })}
             >
-              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                <LockKeyhole color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+              <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
+                <LockKeyhole color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={17} />
+                <AppText color="foreground" style={{ fontSize: 13.5 }} variant="body">
                   {t('profile.securitySettings')}
                 </AppText>
               </View>
-              <ChevronRight color="#9CA3AF" size={13} />
+              <ChevronRight color={modernBankingColors.textMuted} size={16} />
             </Pressable>
-            <View
-              style={{
-                borderBottomColor: dashedBorderColor,
-                borderBottomWidth: 1,
-                borderStyle: 'dashed',
-              }}
-            />
 
-            {currentUser?.role === 'borrower' ? (
-              <>
-                {/* Hàng 6: Hồ sơ tài chính — chỉ dành cho BORROWER */}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push('/profile/financial-risk' as never)}
-                  style={({ pressed }) => ({
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    minHeight: 32,
-                    opacity: pressed ? 0.75 : 1,
-                    paddingVertical: 5.5,
-                  })}
-                >
-                  <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-                    <CircleDollarSign color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                    <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
-                      {t('profile.financialRisk')}
-                    </AppText>
-                  </View>
-                  <ChevronRight color="#9CA3AF" size={13} />
-                </Pressable>
-              </>
-            ) : null}
           </View>
 
-          {/* Nút Đăng xuất dạng flat pill pastel red giống hệt ảnh tham khảo */}
+          {/* Nút Đăng xuất */}
           <Pressable
             accessibilityRole="button"
             onPress={handleLogout}
             style={({ pressed }) => ({
               alignItems: 'center',
-              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2',
-              borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
-              borderRadius: 10,
-              borderWidth: 1,
+              backgroundColor: isDark ? 'rgba(239, 68, 68, 0.16)' : modernBankingColors.errorBackground,
+              borderColor: theme.border,
+              borderRadius: 8,
+              borderWidth: StyleSheet.hairlineWidth,
               flexDirection: 'row',
-              gap: 6,
+              gap: 8,
               justifyContent: 'center',
-              marginBottom: 12,
-              marginTop: 16,
+              marginBottom: 8,
+              marginTop: 0,
               opacity: pressed ? 0.8 : 1,
-              paddingVertical: 8.5,
+              paddingVertical: 12,
               width: '100%',
             })}
           >
             <AppText
               style={{
-                color: '#DC2626',
-                fontSize: 13,
+                color: modernBankingColors.error,
+                fontSize: 14,
                 fontWeight: '700',
               }}
               variant="bodyStrong"
             >
               {t('profile.logout')}
             </AppText>
-            <LogOut color="#DC2626" size={14} />
+            <LogOut color={modernBankingColors.error} size={16} />
           </Pressable>
         </View>
       </ScrollView>
@@ -1022,9 +1124,10 @@ export function ProfileScreen() {
         onConfirm={performLogout}
         loading={isLoggingOut}
         title={t('profile.logoutTitle')}
-        message={t('profile.logoutMessage')}
         confirmLabel={t('profile.logout')}
         cancelLabel={t('profile.cancel')}
+        userName={profile?.fullName || currentUser?.fullName}
+        phoneNumber={currentUser?.phoneNumber}
       />
     </View>
   );
@@ -1047,22 +1150,22 @@ export function SettingsScreen() {
 
   const securityRows = [
     ...(currentUser?.role === 'investor' ? [{
-      icon: <ArrowLeftRight color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <ArrowLeftRight color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: 'Đặt lệnh tự động',
       onPress: () => router.push('/settings/orders'),
     }] : []),
     {
-      icon: <LockKeyhole color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <LockKeyhole color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.securityAndAccount.items.securityAndPassword'),
       onPress: () => router.push('/settings/security'),
     },
     {
-      icon: <WalletCards color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <WalletCards color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.securityAndAccount.items.walletAndBank'),
       onPress: () => router.push('/wallet'),
     },
     {
-      icon: <ShieldCheck color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <ShieldCheck color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.securityAndAccount.items.ekyc'),
       onPress: () => router.push('/(app)/ekyc'),
     },
@@ -1070,17 +1173,17 @@ export function SettingsScreen() {
 
   const supportRows = [
     {
-      icon: <CircleAlert color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <CircleAlert color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.infoAndSupport.items.terms'),
       onPress: () => router.push('/settings/terms'),
     },
     {
-      icon: <Globe color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <Globe color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.infoAndSupport.items.privacy'),
       onPress: () => router.push('/settings/privacy'),
     },
     {
-      icon: <ShieldCheck color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <ShieldCheck color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
       label: t('settings.infoAndSupport.items.risk'),
       onPress: () => router.push('/settings/risk-disclosure'),
     },
@@ -1120,7 +1223,7 @@ export function SettingsScreen() {
                 <View
                   style={{
                     alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : modernBankingColors.warningBackground,
                     borderRadius: 8,
                     height: 32,
                     justifyContent: 'center',
@@ -1128,7 +1231,7 @@ export function SettingsScreen() {
                     width: 32,
                   }}
                 >
-                  <Sun color={isDark ? '#FBBF24' : '#D97706'} size={16} />
+                  <Sun color={isDark ? '#FBBF24' : modernBankingColors.warning} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
@@ -1185,6 +1288,8 @@ export function SettingsScreen() {
             </View>
           </View>
 
+          <FontPicker />
+
           {/* Section 2: Ngôn ngữ ứng dụng */}
           <View style={{ marginTop: 14, width: '100%' }}>
             <View
@@ -1199,7 +1304,7 @@ export function SettingsScreen() {
                 <View
                   style={{
                     alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                     borderRadius: 8,
                     height: 32,
                     justifyContent: 'center',
@@ -1207,7 +1312,7 @@ export function SettingsScreen() {
                     width: 32,
                   }}
                 >
-                  <Globe color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                  <Globe color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
@@ -1324,7 +1429,7 @@ export function SettingsScreen() {
                       {row.label}
                     </AppText>
                   </View>
-                  <ChevronRight color="#9CA3AF" size={13} />
+                  <ChevronRight color={modernBankingColors.textMuted} size={13} />
                 </Pressable>
                 {index < securityRows.length - 1 ? (
                   <View
@@ -1396,7 +1501,7 @@ export function SettingsScreen() {
                       {row.label}
                     </AppText>
                   </View>
-                  <ChevronRight color="#9CA3AF" size={13} />
+                  <ChevronRight color={modernBankingColors.textMuted} size={13} />
                 </Pressable>
                 {index < supportRows.length - 1 ? (
                   <View
@@ -1475,17 +1580,17 @@ export function SecurityScreen() {
 
   const securityPasswordRows = [
     {
-      icon: <LockKeyhole color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <LockKeyhole color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('settings.security.passwordAndPin.changePassword'),
       onPress: () => router.push('/settings/change-password'),
     },
     {
-      icon: <KeyRound color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <KeyRound color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: t('settings.security.passwordAndPin.transactionPin'),
       onPress: () => router.push('/settings/transaction-pin'),
     },
     {
-      icon: <ShieldCheck color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />,
+      icon: <ShieldCheck color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />,
       label: 'Smart OTP',
       onPress: () => router.push('/settings/smart-otp'),
     },
@@ -1496,15 +1601,15 @@ export function SecurityScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        rightIcon={X}
-        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
+        subtitle={t('settings.security.subtitle')}
         title={t('settings.security.title')}
       />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 14,
+          paddingHorizontal: 12,
+          paddingTop: 8,
           paddingBottom: 32,
           alignItems: 'center',
         }}
@@ -1512,7 +1617,7 @@ export function SecurityScreen() {
       >
         <View style={{ width: '100%', maxWidth: 520 }}>
           {/* Section 1: Mật khẩu & Mã PIN */}
-          <View style={{ width: '100%' }}>
+          <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -1525,21 +1630,21 @@ export function SecurityScreen() {
                 <View
                   style={{
                     alignItems: 'center',
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
+                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
                     borderRadius: 8,
-                    height: 32,
+                    height: 36,
                     justifyContent: 'center',
                     marginRight: 9,
-                    width: 32,
+                    width: 36,
                   }}
                 >
-                  <LockKeyhole color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                  <LockKeyhole color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                     Mật khẩu & Mã PIN
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
                     Quản lý thông tin bảo vệ tài khoản
                   </AppText>
                 </View>
@@ -1557,18 +1662,18 @@ export function SecurityScreen() {
                     alignItems: 'center',
                     flexDirection: 'row',
                     justifyContent: 'space-between',
-                    minHeight: 32,
+                    minHeight: 42,
                     paddingVertical: 5.5,
                     opacity: pressed ? 0.75 : 1,
                   })}
                 >
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                     {row.icon}
-                    <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+                    <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
-                  <ChevronRight color="#9CA3AF" size={13} />
+                  <ChevronRight color={modernBankingColors.textMuted} size={16} />
                 </Pressable>
                 {index < securityPasswordRows.length - 1 ? (
                   <View
@@ -1584,7 +1689,7 @@ export function SecurityScreen() {
           </View>
 
           {/* Section 2: Sinh trắc học & Xác thực */}
-          <View style={{ marginTop: 14, width: '100%' }}>
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -1599,19 +1704,19 @@ export function SecurityScreen() {
                     alignItems: 'center',
                     backgroundColor: isDark ? 'rgba(13, 148, 136, 0.15)' : '#CCFBF1',
                     borderRadius: 8,
-                    height: 32,
+                    height: 36,
                     justifyContent: 'center',
                     marginRight: 9,
-                    width: 32,
+                    width: 36,
                   }}
                 >
                   <Fingerprint color={isDark ? '#2DD4BF' : '#0D9488'} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                     {t('settings.security.biometrics.title')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
                     {t('settings.security.biometrics.subtitle')}
                   </AppText>
                 </View>
@@ -1625,19 +1730,19 @@ export function SecurityScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 42,
                 paddingVertical: 4,
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, flex: 1 }}>
-                <Fingerprint color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+                <Fingerprint color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />
+                <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
                   {t('settings.security.biometrics.login')}
                 </AppText>
               </View>
               <Switch
                 trackColor={{ false: theme.border, true: theme.primary }}
-                thumbColor="#FFFFFF"
+                thumbColor={modernBankingColors.white}
                 onValueChange={toggleBiometricLogin}
                 value={isBiometricLoginEnabled}
               />
@@ -1656,19 +1761,19 @@ export function SecurityScreen() {
                 alignItems: 'center',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                minHeight: 32,
+                minHeight: 42,
                 paddingVertical: 4,
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, flex: 1 }}>
-                <ShieldCheck color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
-                <AppText color="foreground" style={{ fontSize: 11 }} variant="body">
+                <ShieldCheck color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />
+                <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
                   {t('settings.security.biometrics.transaction')}
                 </AppText>
               </View>
               <Switch
                 trackColor={{ false: theme.border, true: theme.primary }}
-                thumbColor="#FFFFFF"
+                thumbColor={modernBankingColors.white}
                 onValueChange={setBiometricTx}
                 value={biometricTx}
               />
@@ -1676,7 +1781,7 @@ export function SecurityScreen() {
           </View>
 
           {/* Section 3: Thiết bị & Đăng nhập */}
-          <View style={{ marginTop: 14, width: '100%' }}>
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -1691,19 +1796,19 @@ export function SecurityScreen() {
                     alignItems: 'center',
                     backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#EEF2FF',
                     borderRadius: 8,
-                    height: 32,
+                    height: 36,
                     justifyContent: 'center',
                     marginRight: 9,
-                    width: 32,
+                    width: 36,
                   }}
                 >
                   <Smartphone color={isDark ? '#818CF8' : '#4F46E5'} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                     {t('settings.security.devices.title')}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
                     {t('settings.security.devices.subtitle')}
                   </AppText>
                 </View>
@@ -1722,12 +1827,12 @@ export function SecurityScreen() {
               }}
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
-                <Smartphone color={isDark ? '#9CA3AF' : '#6B7280'} size={14} />
+                <Smartphone color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 11, fontWeight: '600' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 13.5, fontWeight: '600' }} variant="bodyStrong">
                     {currentDevice.displayName}
                   </AppText>
-                  <AppText color="mutedForeground" style={{ fontSize: 9.5 }} variant="caption">
+                  <AppText color="mutedForeground" style={{ fontSize: 12 }} variant="caption">
                     {[currentDevice.osName, currentDevice.osVersion].filter(Boolean).join(' ')} • {t('settings.security.devices.thisDevice')}
                   </AppText>
                 </View>
@@ -1742,7 +1847,7 @@ export function SecurityScreen() {
                   paddingVertical: 2.5,
                 }}
               >
-                <AppText style={{ color: theme.success, fontSize: 10.5, fontWeight: '600' }} variant="caption">
+                <AppText style={{ color: theme.success, fontSize: 12, fontWeight: '600' }} variant="caption">
                   {t('settings.security.devices.active')}
                 </AppText>
               </View>
@@ -1780,7 +1885,7 @@ export function ChangePasswordScreen() {
   const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
     const Icon = visible ? EyeOff : Eye;
     return (
-      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(visible ? 'settings.security.changePassword.hidePassword' : 'settings.security.changePassword.showPassword')} onPress={() => setVisible(!visible)} hitSlop={8} style={{ padding: 8 }}>
         <Icon color={theme.mutedForeground} size={20} />
       </TouchableOpacity>
     );
@@ -1806,21 +1911,23 @@ export function ChangePasswordScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        rightIcon={X}
-        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
         title={t('settings.security.changePassword.title')}
       />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 14,
+          paddingHorizontal: 12,
+          paddingTop: 8,
           paddingBottom: 32,
           alignItems: 'center',
         }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520 }}>
+        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
           <View
             style={{
               alignItems: 'center',
@@ -1833,21 +1940,21 @@ export function ChangePasswordScreen() {
               <View
                 style={{
                   alignItems: 'center',
-                  backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#EFF6FF',
-                  borderRadius: 8,
-                  height: 32,
+                  backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : modernBankingColors.primaryLight,
+                  borderRadius: 10,
+                  height: 36,
                   justifyContent: 'center',
                   marginRight: 9,
-                  width: 32,
+                  width: 36,
                 }}
               >
-                <LockKeyhole color={isDark ? '#60A5FA' : '#2563EB'} size={16} />
+                <LockKeyhole color={isDark ? '#60A5FA' : modernBankingColors.primary} size={18} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                   {t('settings.security.changePassword.cardTitle')}
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
                   {t('settings.security.changePassword.cardSubtitle')}
                 </AppText>
               </View>
@@ -1858,6 +1965,9 @@ export function ChangePasswordScreen() {
 
           <View style={{ gap: 12 }}>
             <AppInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!saving}
               label={t('settings.security.changePassword.currentPassword')}
               onChangeText={setCurrentPassword}
               placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
@@ -1867,6 +1977,9 @@ export function ChangePasswordScreen() {
               value={currentPassword}
             />
             <AppInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!saving}
               label={t('settings.security.changePassword.newPassword')}
               onChangeText={setNewPassword}
               placeholder={t('settings.security.changePassword.newPasswordPlaceholder')}
@@ -1876,6 +1989,9 @@ export function ChangePasswordScreen() {
               value={newPassword}
             />
             <AppInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!saving}
               label={t('settings.security.changePassword.confirmPassword')}
               onChangeText={setConfirmPassword}
               placeholder={t('settings.security.changePassword.confirmPasswordPlaceholder')}
@@ -1885,10 +2001,16 @@ export function ChangePasswordScreen() {
               value={confirmPassword}
             />
 
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: theme.primaryLight, borderRadius: 8, padding: 12 }}>
+              <ShieldCheck color={theme.primary} size={17} />
+              <AppText color="mutedForeground" style={{ flex: 1, fontSize: 13, lineHeight: 19 }}>
+                {t('settings.security.changePassword.safetyHint')}
+              </AppText>
+            </View>
             <ErrorMessage message={error} />
 
             <AppButton
-              disabled={!currentPassword || !newPassword || !confirmPassword}
+              disabled={saving || !currentPassword || !newPassword || !confirmPassword}
               loading={saving}
               onPress={() => void submit()}
               style={{ marginTop: 8 }}
@@ -1921,7 +2043,7 @@ export function TransactionPinScreen() {
   const renderToggle = (visible: boolean, setVisible: (v: boolean) => void) => {
     const Icon = visible ? EyeOff : Eye;
     return (
-      <TouchableOpacity onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 4 }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={visible ? 'Ẩn nội dung' : 'Hiện nội dung'} onPress={() => setVisible(!visible)} hitSlop={8} style={{ padding: 8 }}>
         <Icon color={theme.mutedForeground} size={20} />
       </TouchableOpacity>
     );
@@ -1948,21 +2070,23 @@ export function TransactionPinScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        rightIcon={X}
-        onRightPress={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/settings/security'))}
         title={t('settings.security.transactionPin.title')}
       />
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 14,
+          paddingHorizontal: 12,
+          paddingTop: 8,
           paddingBottom: 32,
           alignItems: 'center',
         }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520 }}>
+        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
           <View
             style={{
               alignItems: 'center',
@@ -1976,20 +2100,20 @@ export function TransactionPinScreen() {
                 style={{
                   alignItems: 'center',
                   backgroundColor: isDark ? 'rgba(13, 148, 136, 0.15)' : '#CCFBF1',
-                  borderRadius: 8,
-                  height: 32,
+                  borderRadius: 10,
+                  height: 36,
                   justifyContent: 'center',
                   marginRight: 9,
-                  width: 32,
+                  width: 36,
                 }}
               >
-                <KeyRound color={isDark ? '#2DD4BF' : '#0D9488'} size={16} />
+                <KeyRound color={isDark ? '#2DD4BF' : '#0D9488'} size={18} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 13, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
                   {t('settings.security.transactionPin.cardTitle')}
                 </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 10, marginTop: 1 }} variant="caption">
+                <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
                   {t('settings.security.transactionPin.cardSubtitle')}
                 </AppText>
               </View>
@@ -2001,6 +2125,9 @@ export function TransactionPinScreen() {
           <View style={{ gap: 12 }}>
             <AppInput
               label={t('settings.security.changePassword.currentPassword')}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!saving}
               onChangeText={setCurrentPassword}
               placeholder={t('settings.security.changePassword.currentPasswordPlaceholder')}
               secureTextEntry={!showPassword}
@@ -2012,7 +2139,8 @@ export function TransactionPinScreen() {
               keyboardType="number-pad"
               label={t('settings.security.transactionPin.newPin')}
               maxLength={6}
-              onChangeText={setPin}
+              editable={!saving}
+              onChangeText={(value) => setPin(value.replace(/\D/g, ''))}
               placeholder={t('settings.security.transactionPin.newPinPlaceholder')}
               secureTextEntry={!showPin}
               rightAccessory={renderToggle(showPin, setShowPin)}
@@ -2023,7 +2151,8 @@ export function TransactionPinScreen() {
               keyboardType="number-pad"
               label={t('settings.security.transactionPin.confirmPin')}
               maxLength={6}
-              onChangeText={setConfirmPin}
+              editable={!saving}
+              onChangeText={(value) => setConfirmPin(value.replace(/\D/g, ''))}
               placeholder={t('settings.security.transactionPin.confirmPinPlaceholder')}
               secureTextEntry={!showConfirmPin}
               rightAccessory={renderToggle(showConfirmPin, setShowConfirmPin)}
@@ -2031,10 +2160,16 @@ export function TransactionPinScreen() {
               value={confirmPin}
             />
 
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: theme.primaryLight, borderRadius: 8, padding: 12 }}>
+              <ShieldCheck color={theme.primary} size={17} />
+              <AppText color="mutedForeground" style={{ flex: 1, fontSize: 13, lineHeight: 19 }}>
+                {t('settings.security.transactionPin.safetyHint')}
+              </AppText>
+            </View>
             <ErrorMessage message={error} />
 
             <AppButton
-              disabled={!currentPassword || pin.length !== 6 || confirmPin.length !== 6}
+              disabled={saving || !currentPassword || pin.length !== 6 || confirmPin.length !== 6}
               loading={saving}
               onPress={() => void submit()}
               style={{ marginTop: 8 }}

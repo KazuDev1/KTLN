@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -69,7 +70,7 @@ export function AutoInvestCompletedScreen() {
         <View style={styles.successContent}>
           <View style={[styles.successIconOuter, { backgroundColor: `${theme.primary}18` }]}>
             <View style={[styles.successIcon, { backgroundColor: theme.primary }]}>
-              <Check color="#FFFFFF" size={34} strokeWidth={3} />
+              <Check color={modernBankingColors.white} size={34} strokeWidth={3} />
             </View>
           </View>
 
@@ -164,14 +165,14 @@ export function AutoInvestCompletedScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleRow}>
-                <FileCheck color="#059669" size={19} />
+                <FileCheck color={modernBankingColors.success} size={19} />
                 <AppText style={styles.modalTitle}>Hợp đồng ủy quyền đã ký</AppText>
               </View>
               <TouchableOpacity
                 onPress={() => setDocModalVisible(false)}
                 style={styles.modalClose}
               >
-                <X color="#64748B" size={20} />
+                <X color={modernBankingColors.textSecondary} size={20} />
               </TouchableOpacity>
             </View>
 
@@ -186,22 +187,22 @@ export function AutoInvestCompletedScreen() {
                 <AppText style={styles.digitalStampLine}>• Bên ủy quyền: Nhà đầu tư (Xác thực qua Smart OTP)</AppText>
                 <AppText style={styles.digitalStampLine}>• Thời gian xác thực: {formattedSignedAt}</AppText>
                 <AppText style={styles.digitalStampLine}>
-                  • Nền tảng tiếp nhận ủy quyền: LendMate (Hệ thống kết nối P2P)
+                  • Nền tảng tiếp nhận ủy quyền: PERA (Hệ thống kết nối P2P)
                 </AppText>
               </View>
 
-              <AppText style={{ fontSize: 13, fontWeight: '700', color: '#1E293B', marginBottom: 8 }}>
+              <AppText style={{ fontSize: 14, fontWeight: '700', color: modernBankingColors.textPrimary, marginBottom: 8 }}>
                 Tóm tắt nội dung thỏa thuận ủy quyền:
               </AppText>
-              <AppText style={{ fontSize: 11.5, color: '#475569', lineHeight: 18, marginBottom: 8 }}>
-                1. Bên A (Bên cho vay) ủy quyền kỹ thuật cho Hệ thống LendMate tự động gửi lệnh khớp và ký kết hợp đồng
+              <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
+                1. Bên A (Bên cho vay) ủy quyền kỹ thuật cho Hệ thống PERA tự động gửi lệnh khớp và ký kết hợp đồng
                 vay trực tiếp với Bên vay theo Bộ luật Dân sự khi khoản vay đáp ứng 100% bộ lọc tiêu chí đã cài đặt.
               </AppText>
-              <AppText style={{ fontSize: 11.5, color: '#475569', lineHeight: 18, marginBottom: 8 }}>
-                2. Dòng tiền được xử lý qua Ngân hàng/Trung gian thanh toán liên kết, tách bạch hoàn toàn với LendMate.
+              <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
+                2. Dòng tiền được xử lý qua Ngân hàng/Trung gian thanh toán liên kết, tách bạch hoàn toàn với PERA.
                 Nền tảng xuất chứng nhận đầu tư và hợp đồng vay trực tiếp ngay khi khớp lệnh thành công.
               </AppText>
-              <AppText style={{ fontSize: 11.5, color: '#475569', lineHeight: 18, marginBottom: 8 }}>
+              <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
                 3. Thỏa thuận ủy quyền có hiệu lực kể từ thời điểm xác thực Smart OTP thành công cho đến khi Bên A chủ
                 động bấm tắt chức năng Đầu tư tự động trên ứng dụng.
               </AppText>

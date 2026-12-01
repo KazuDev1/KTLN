@@ -1,3 +1,4 @@
+import { modernBankingColors } from '@/theme/tokens';
 type AiScoringSource = {
   aiRiskScore?: number | null;
   aiProbabilityOfDefault?: number | null;
@@ -59,11 +60,11 @@ export function getAiScoringDetails(
 
   switch (riskLevel) {
     case 'LOW':
-      return { score, defaultProbability, riskLevel, label: 'Rủi ro thấp', tone: '#10B981', status, borrowerDescription, assessedAt };
+      return { score, defaultProbability, riskLevel, label: 'Rủi ro thấp', tone: modernBankingColors.success, status, borrowerDescription, assessedAt };
     case 'MEDIUM':
-      return { score, defaultProbability, riskLevel, label: 'Rủi ro vừa', tone: '#F59E0B', status, borrowerDescription, assessedAt };
+      return { score, defaultProbability, riskLevel, label: 'Rủi ro vừa', tone: modernBankingColors.warning, status, borrowerDescription, assessedAt };
     case 'HIGH':
-      return { score, defaultProbability, riskLevel, label: 'Rủi ro cao', tone: '#EF4444', status, borrowerDescription, assessedAt };
+      return { score, defaultProbability, riskLevel, label: 'Rủi ro cao', tone: modernBankingColors.error, status, borrowerDescription, assessedAt };
     default:
       return {
         score,
@@ -74,7 +75,7 @@ export function getAiScoringDetails(
           : status === 'RETRY_REQUIRED' || status === 'FAILED'
             ? 'Không thể đánh giá tự động'
             : 'Chưa có dữ liệu AI',
-        tone: '#64748B',
+        tone: modernBankingColors.textSecondary,
         status,
         borrowerDescription,
         assessedAt,

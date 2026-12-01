@@ -1,3 +1,11 @@
+import { formatMoney } from "@/lib/business-format";
+
+export function money(value: unknown) {
+  const formatted = formatMoney(value);
+  if (formatted === "—") return "Chưa có dữ liệu";
+  return formatted.replace(/ ₫$/, " đ");
+}
+
 export function vietnamToday(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
