@@ -712,6 +712,7 @@ export type ApiLoanDetail = Omit<
   ApiLoan,
   'aiRiskScore' | 'aiRiskLevel' | 'aiProbabilityOfDefault' | 'aiRecommendation'
 > & {
+  fundingContributors?: { displayName: string | null; amount: number }[];
   completion?: {
     type: 'SCHEDULE_COMPLETED' | 'EARLY_SETTLEMENT' | 'MATURITY_FULL_PAYMENT' | 'UNKNOWN';
     completedAt: string | null; paidInstallments: number; totalInstallments: number;

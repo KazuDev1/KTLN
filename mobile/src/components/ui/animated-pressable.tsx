@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated,{ Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 type AnimatedPressableProps = Omit<PressableProps, 'children' | 'style'> & {
   children: ReactNode;

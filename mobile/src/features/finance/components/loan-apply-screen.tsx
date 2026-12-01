@@ -1,18 +1,18 @@
 import { modernBankingColors, typography } from '@/theme/tokens';
-import { Briefcase, CheckCircle2, ChevronRight, CircleAlert, CircleDollarSign, Coins, FileText, GraduationCap, HeartPulse, Home, Info, Minus, Plus, ShieldCheck, Sparkles, TrendingUp, X, XCircle } from 'lucide-react-native';
+import { Briefcase, ChevronRight, CircleAlert, CircleDollarSign, Coins, FileText, GraduationCap, HeartPulse, Home, Minus, Plus, Sparkles, TrendingUp, X, XCircle } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  type ImageSourcePropType,
-  View,
+Animated,
+Image,
+Pressable,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+type ImageSourcePropType,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,22 +20,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import {
-  EmptyState,
-  ErrorState,
+EmptyState,
+ErrorState,
 } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoanProduct,
-  type LocalLoanSupportingDocument,
-  useFinanceResource,
+apiErrorMessage,
+financeApi,
+type ApiLoanProduct,
+type LocalLoanSupportingDocument,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { getLoanAmountSuggestions } from '@/features/finance/utils/loan-amount-suggestions';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import {
-  LOAN_AMOUNT_STEP,
-  LOAN_AMOUNT_STEP_ERROR,
+LOAN_AMOUNT_STEP,
+LOAN_AMOUNT_STEP_ERROR,
 } from '@/features/finance/loan-amount.constants';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';

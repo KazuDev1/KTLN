@@ -1,43 +1,41 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  Calendar,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Layers,
-  ReceiptText,
-  RefreshCw,
-  ShieldCheck,
-  X,
-  Zap,
+AlertCircle,
+Calendar,
+CheckCircle2,
+Clock,
+CreditCard,
+Info,
+Layers,
+ReceiptText,
+RefreshCw,
+X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiOfficialRepaymentInstallment,
-  type ApiOfficialRepaymentSchedule,
+apiErrorMessage,
+financeApi,
+type ApiOfficialRepaymentInstallment,
+type ApiOfficialRepaymentSchedule,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
@@ -323,19 +321,19 @@ export function RepaymentScheduleScreen() {
 
         <View style={styles.contentWrap}>
           {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
-            <View style={{ marginHorizontal: 16, marginTop: 14, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
+            <View style={{ paddingHorizontal: 12, paddingVertical: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <AlertCircle color={modernBankingColors.error} size={16} />
-                <AppText style={{ color: modernBankingColors.error, fontSize: 13, fontWeight: '700' }}>
+                <AppText style={{ color: modernBankingColors.error, fontSize: 14, fontWeight: '700' }}>
                   {isDefaulted ? 'Khoản vay đã chuyển nợ xấu theo chính sách hệ thống' : overdueLabel ?? 'Khoản vay quá hạn'}
                 </AppText>
               </View>
-              {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
-              {(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Lãi kỳ đến hạn chưa trả: {formatVnd(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0, locale)}</AppText> : null}
-              {overdueObligationDisplayRows(schedule.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
-              {(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đã ghi nhận: {formatVnd(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
-              {unpostedOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 11, marginTop: 4 }}>Khoản quá hạn đang được xác nhận: {formatVnd(unpostedOverdueCharges, locale)}</AppText> : null}
-              <AppText style={{ color: theme.mutedForeground, fontSize: 10.5, lineHeight: 16, marginTop: 6 }}>
+              {overdueDays > 0 ? <AppText style={{ color: theme.foreground, fontSize: 13, marginTop: 7 }}>Quá hạn {overdueDays} ngày.</AppText> : null}
+              {(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 13, marginTop: 4 }}>Lãi kỳ đến hạn chưa trả: {formatVnd(schedule.overdueBreakdown?.overdueInstallmentInterestOutstanding ?? 0, locale)}</AppText> : null}
+              {overdueObligationDisplayRows(schedule.obligation).map(row => <AppText key={row.label} style={{ color: theme.foreground, fontSize: 13, marginTop: 4 }}>{row.label}: {formatVnd(row.amount, locale)}</AppText>)}
+              {(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0) > 0 ? <AppText style={{ color: theme.foreground, fontSize: 13, marginTop: 4 }}>Khoản quá hạn đã ghi nhận: {formatVnd(schedule.overdueBreakdown?.providerPenaltyOutstanding ?? 0, locale)}</AppText> : null}
+              {unpostedOverdueCharges > 0 ? <AppText style={{ color: theme.foreground, fontSize: 13, marginTop: 4 }}>Khoản quá hạn đang được xác nhận: {formatVnd(unpostedOverdueCharges, locale)}</AppText> : null}
+              <AppText style={{ color: theme.mutedForeground, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
                 {isDefaulted
                   ? schedule.overduePolicy
                     ? `Nợ xấu theo chính sách hệ thống không làm mất nghĩa vụ trả nợ. Lãi trong hạn ${schedule.overduePolicy.stopNormalInterestAtDefault ? 'đã dừng' : 'vẫn phát sinh'}; lãi và nghĩa vụ quá hạn ${schedule.overduePolicy.stopPenaltyAtDefault ? 'đã dừng' : 'vẫn phát sinh'}.`
@@ -356,7 +354,7 @@ export function RepaymentScheduleScreen() {
             </View>
           ) : null}
           {/* ==================== PHẦN 1: TỔNG QUAN NGHĨA VỤ TRẢ NỢ ==================== */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
                 <View
@@ -382,35 +380,36 @@ export function RepaymentScheduleScreen() {
                   </AppText>
                 </View>
               </View>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground,
-                    borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border,
-                  },
-                ]}
-              >
-                <ShieldCheck color={modernBankingColors.success} size={10} />
-                <AppText style={[styles.statusBadgeText, { color: modernBankingColors.success }]}>
-                  Lịch đã cập nhật
-                </AppText>
-              </View>
             </View>
 
-            {/* Amount display */}
-            <View style={styles.amountDisplaySection}>
-              <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                TỔNG DƯ NỢ CÒN LẠI PHẢI TRẢ
-              </AppText>
-              <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                {formatVnd(schedule.remainingTotal, locale)}
-              </AppText>
-              <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
-                Tổng nghĩa vụ toàn bộ kỳ: {formatVnd(schedule.totalRepayment, locale)}
-              </AppText>
-            </View>
+            {/* Amount display with inline info modal */}
+            <FinancialExplanationSheet
+              locale={locale}
+              title="Các khoản còn lại"
+              formulaLines={[
+                'Tổng nghĩa vụ còn lại = Gốc + Lãi + Phí + Khoản quá hạn',
+                `Tổng nghĩa vụ còn lại = ${formatVnd(currentBalanceTotal, locale)}`,
+              ]}
+              lines={currentBalanceLines}
+              renderTrigger={(onPress) => (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  activeOpacity={0.75}
+                  onPress={onPress}
+                  style={styles.amountDisplaySection}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                      TỔNG DƯ NỢ CÒN LẠI PHẢI TRẢ
+                    </AppText>
+                    <Info color={theme.primary} size={14} />
+                  </View>
+                  <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                    {formatVnd(schedule.remainingTotal, locale)}
+                  </AppText>
+                </TouchableOpacity>
+              )}
+            />
 
             {/* Progress Bar */}
             <View
@@ -427,12 +426,9 @@ export function RepaymentScheduleScreen() {
               ]}
             >
               <View style={styles.progressHeaderRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Zap color={theme.primary} fill={theme.primary} size={11} />
-                  <AppText style={[styles.progressLabel, { color: theme.foreground }]}>
-                    Tiến độ hoàn thành nghĩa vụ ({paidCount}/{schedule.numberOfRepayments} kỳ)
-                  </AppText>
-                </View>
+                <AppText style={[styles.progressLabel, { color: theme.foreground }]}>
+                  Tiến độ hoàn thành nghĩa vụ ({paidCount}/{schedule.numberOfRepayments} kỳ)
+                </AppText>
                 <AppText style={[styles.progressPercentText, { color: theme.primary }]}>
                   {progressPercent}%
                 </AppText>
@@ -458,7 +454,7 @@ export function RepaymentScheduleScreen() {
               <View style={styles.progressSubRow}>
                 <AppText style={[styles.progressSubText, { color: theme.mutedForeground }]}>
                   Đã trả:{' '}
-                  <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>
+                  <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 13 }}>
                     {formatVnd(paidAmount, locale)}
                   </AppText>
                 </AppText>
@@ -480,13 +476,10 @@ export function RepaymentScheduleScreen() {
             >
               <View style={styles.metricCol}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  GỐC THỰC TẾ CÒN LẠI
+                  GỐC CÒN LẠI
                 </AppText>
                 <AppText style={[styles.metricVal, { color: theme.foreground }]}>
                   {formatVnd(outstandingPrincipal, locale)}
-                </AppText>
-                <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  Theo lịch: {formatVnd(schedule.remainingPrincipal, locale)}
                 </AppText>
               </View>
 
@@ -494,13 +487,10 @@ export function RepaymentScheduleScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'center' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  LÃI CÒN LẠI THEO LỊCH
+                  LÃI CÒN LẠI
                 </AppText>
                 <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
                   {formatVnd(schedule.remainingInterest, locale)}
-                </AppText>
-                <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  Tổng lãi dự kiến: {formatVnd(schedule.totalInterest, locale)}
                 </AppText>
               </View>
 
@@ -508,91 +498,27 @@ export function RepaymentScheduleScreen() {
 
               <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                  PHÍ CÒN LẠI
+                  PHÍ / QUÁ HẠN
                 </AppText>
                 <AppText
                   style={[
                     styles.metricVal,
                     {
                       color:
-                        schedule.remainingFees > 0
+                        (schedule.fineractOutstanding?.fees ?? schedule.remainingFees) + outstandingPenalties > 0
                           ? modernBankingColors.error
                           : theme.mutedForeground,
                     },
                   ]}
                 >
-                  {formatVnd(schedule.fineractOutstanding?.fees ?? schedule.remainingFees, locale)}
-                </AppText>
-                <AppText style={[styles.metricSub, { color: theme.mutedForeground }]}>
-                  {outstandingPenalties > 0
-                    ? `Khoản quá hạn còn lại: ${formatVnd(outstandingPenalties, locale)}`
-                    : 'Không có lãi và nghĩa vụ quá hạn'}
+                  {formatVnd((schedule.fineractOutstanding?.fees ?? schedule.remainingFees) + outstandingPenalties, locale)}
                 </AppText>
               </View>
             </View>
-            <FinancialExplanationSheet
-              locale={locale}
-              title="Các khoản còn lại"
-              formulaLines={[
-                'Tổng nghĩa vụ còn lại = Gốc + Lãi + Phí + Khoản quá hạn',
-                `Tổng nghĩa vụ còn lại = ${formatVnd(currentBalanceTotal, locale)}`,
-              ]}
-              lines={currentBalanceLines}
-              buttonLabel="Cách hiểu các khoản còn lại"
-            />
           </View>
 
           {/* ==================== PHẦN 2: CARD NỔI BẬT - KỲ THANH TOÁN TIẾP THEO ==================== */}
           {next ? (
-            <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionHeaderLeft}>
-                  <View
-                    style={[
-                      styles.iconSquare,
-                      {
-                        backgroundColor:
-                          next.status === 'OVERDUE'
-                            ? 'rgba(239, 68, 68, 0.12)'
-                            : isDark
-                            ? 'rgba(245, 158, 11, 0.12)'
-                            : `${theme.primary}15`,
-                      },
-                    ]}
-                  >
-                    <CalendarClock
-                      color={next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary}
-                      size={15}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                      Kỳ thanh toán tiếp theo
-                    </AppText>
-                    <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                      Kỳ {next.installmentNumber} trên tổng số {schedule.numberOfRepayments} kỳ
-                    </AppText>
-                  </View>
-                </View>
-
-                {(() => {
-                  const cfg = getStatusConfig(next.status, isDark);
-                  return (
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        { backgroundColor: cfg.bg, borderColor: cfg.border },
-                      ]}
-                    >
-                      <AppText style={[styles.statusBadgeText, { color: cfg.color }]}>
-                        {cfg.label}
-                      </AppText>
-                    </View>
-                  );
-                })()}
-              </View>
-
-              {/* Next installment container */}
               <View
                 style={[
                   styles.highlightBox,
@@ -616,26 +542,42 @@ export function RepaymentScheduleScreen() {
                   },
                 ]}
               >
-                {/* Due Date row */}
+                {/* Header & Due Date row inside highlightBox */}
                 <View style={styles.highlightHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                     <Clock
-                      color={next.status === 'OVERDUE' ? modernBankingColors.error : theme.mutedForeground}
-                      size={13}
+                      color={next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary}
+                      size={14}
                     />
-                    <AppText style={[styles.highlightSubText, { color: theme.mutedForeground }]}>
-                      Hạn thanh toán:{' '}
+                    <AppText style={[styles.highlightSubText, { color: theme.foreground, fontWeight: '700' }]}>
+                      Kỳ {next.installmentNumber}/{schedule.numberOfRepayments} · Hạn{' '}
                       <AppText
                         style={{
                           fontWeight: '700',
-                          color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.foreground,
-                          fontSize: 11,
+                          color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
+                          fontSize: 13,
                         }}
                       >
                         {next.dueDate ? formatLocaleDate(next.dueDate, locale) : '—'}
                       </AppText>
                     </AppText>
                   </View>
+
+                  {(() => {
+                    const cfg = getStatusConfig(next.status, isDark);
+                    return (
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          { backgroundColor: cfg.bg, borderColor: cfg.border },
+                        ]}
+                      >
+                        <AppText style={[styles.statusBadgeText, { color: cfg.color }]}>
+                          {cfg.label}
+                        </AppText>
+                      </View>
+                    );
+                  })()}
                 </View>
 
                 {/* Amount */}
@@ -768,9 +710,7 @@ export function RepaymentScheduleScreen() {
                   </TouchableOpacity>
                 ) : null}
               </View>
-            </View>
           ) : isAllPaid ? (
-            <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
               <View
                 style={[
                   styles.allPaidBox,
@@ -790,11 +730,10 @@ export function RepaymentScheduleScreen() {
                   </AppText>
                 </View>
               </View>
-            </View>
           ) : null}
 
           {/* ==================== PHẦN 3: DANH SÁCH CHI TIẾT TẤT CẢ KỲ ==================== */}
-          <View style={[styles.sectionBlock, { borderBottomColor: 'transparent', paddingBottom: 24 }]}>
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
                 <View
@@ -1168,17 +1107,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
   contentWrap: {
     width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    gap: 8,
   },
   sectionBlock: {
-    width: '100%',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingTop: 11,
+    paddingBottom: 11,
+    width: '100%',
   },
   centerContainer: {
     flex: 1,
@@ -1197,7 +1144,7 @@ const styles = StyleSheet.create({
   },
   retryBtnText: {
     color: modernBankingColors.white,
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -1214,32 +1161,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconSquare: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
   sectionSubtitle: {
-    fontSize: 10,
-    marginTop: 0.5,
+    fontSize: 13,
+    marginTop: 1,
   },
 
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3.5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
   },
   statusBadgeText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
   },
 
@@ -1248,44 +1195,40 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   microLabel: {
-    fontSize: 8.5,
+    fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.25,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   bigAmountText: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.4,
-    marginVertical: 1,
-  },
-  originalAmountText: {
-    fontSize: 9.5,
-    marginTop: 1,
+    marginVertical: 2,
   },
 
   progressCard: {
-    padding: 8,
-    borderRadius: 8,
+    padding: 10,
+    borderRadius: 10,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 10,
   },
   progressHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   progressLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
   },
   progressPercentText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 3.5,
+    height: 4,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -1297,10 +1240,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 3,
+    marginTop: 6,
   },
   progressSubText: {
-    fontSize: 9.5,
+    fontSize: 13,
   },
 
   metricsStrip: {
@@ -1308,52 +1251,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 10,
   },
   metricCol: {
     flex: 1,
   },
   metricDivider: {
     width: 1,
-    height: 20,
+    height: 22,
     marginHorizontal: 4,
     opacity: 0.6,
   },
   metricVal: {
-    fontSize: 11.5,
+    fontSize: 13.5,
     fontWeight: '700',
-    marginTop: 1,
-  },
-  metricSub: {
-    fontSize: 8.5,
-    marginTop: 1,
+    marginTop: 2,
   },
 
   highlightBox: {
-    padding: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 4,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   highlightHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   highlightSubText: {
-    fontSize: 10,
+    fontSize: 13,
   },
   highlightAmountSection: {
-    marginTop: 6,
-    marginBottom: 4,
+    marginTop: 8,
+    marginBottom: 6,
   },
   highlightBigAmount: {
-    fontSize: 18,
+    fontSize: 24,
     fontWeight: '800',
-    marginTop: 1,
+    marginTop: 2,
   },
   detailList: {
     marginTop: 4,
@@ -1362,18 +1302,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 26,
-    paddingVertical: 3,
+    minHeight: 30,
+    paddingVertical: 5,
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
   },
   detailKey: {
-    fontSize: 10.5,
+    fontSize: 13.5,
   },
   detailVal: {
-    fontSize: 10.5,
+    fontSize: 13.5,
     fontWeight: '600',
     textAlign: 'right',
   },
@@ -1382,13 +1322,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 38,
-    borderRadius: 8,
-    marginTop: 10,
+    height: 44,
+    borderRadius: 10,
+    marginTop: 12,
   },
   cardPayBtnText: {
     color: modernBankingColors.white,
-    fontSize: 12,
+    fontSize: 14.5,
     fontWeight: '700',
   },
 
@@ -1396,24 +1336,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     borderRadius: 8,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   allPaidTitle: {
-    fontSize: 12.5,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   allPaidDesc: {
-    fontSize: 10,
+    fontSize: 13,
     marginTop: 2,
-    lineHeight: 14,
+    lineHeight: 18,
   },
 
   tabStrip: {
     flexDirection: 'row',
     padding: 3,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     marginBottom: 10,
   },
@@ -1421,8 +1362,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5.5,
-    borderRadius: 6,
+    paddingVertical: 7,
+    borderRadius: 7,
   },
   tabItemActive: {
     shadowColor: '#000',
@@ -1432,7 +1373,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tabItemText: {
-    fontSize: 11,
+    fontSize: 13,
   },
 
   emptyCard: {
@@ -1444,12 +1385,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   emptyCardText: {
-    fontSize: 11,
+    fontSize: 13.5,
   },
 
   installmentRowCard: {
-    padding: 10,
-    borderRadius: 8,
+    padding: 12,
+    borderRadius: 10,
     borderWidth: 1,
     marginBottom: 8,
   },
@@ -1457,7 +1398,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   installmentHeaderLeft: {
     flexDirection: 'row',
@@ -1466,29 +1407,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   installmentNumPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 5,
   },
   installmentNumText: {
-    fontSize: 10,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   dueDateInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   dueDateInlineText: {
-    fontSize: 9.5,
+    fontSize: 12.5,
   },
   currentTag: {
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
   currentTagText: {
-    fontSize: 7.5,
+    fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
@@ -1497,19 +1438,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
     borderWidth: 1,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   miniCol: {
     flex: 1,
   },
   miniVal: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 2,
   },
 
   installmentFooterRow: {
@@ -1518,7 +1459,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   installmentFooterText: {
-    fontSize: 9.5,
+    fontSize: 12.5,
   },
 
   bottomActionBar: {
@@ -1537,10 +1478,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bottomInfoSub: {
-    fontSize: 9.5,
+    fontSize: 12.5,
   },
   bottomInfoAmount: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     marginTop: 1,
   },
@@ -1551,11 +1492,11 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 44,
     borderRadius: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     letterSpacing: 0,
   },

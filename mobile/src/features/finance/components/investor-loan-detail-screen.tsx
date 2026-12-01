@@ -1,9 +1,9 @@
 import { modernBankingColors } from '@/theme/tokens';
 import {
-  Landmark,
-  ShieldCheck,
-  UserRound,
-  Zap,
+Landmark,
+ShieldCheck,
+UserRound,
+Zap,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -48,7 +48,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
   return (
     <View style={styles.contentWrap}>
       {/* Section 1: Tổng quan cơ hội */}
-      <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+      <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.heroTopRow}>
           <View style={styles.heroHeaderLeft}>
             <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` }]}>
@@ -59,9 +59,9 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
                 {loan.purpose || 'Khoản vay P2P'}
               </AppText>
               <View style={styles.borrowerRow}>
-                <UserRound color={theme.mutedForeground} size={10} />
+                <UserRound color={theme.mutedForeground} size={13} />
                 <AppText numberOfLines={1} style={[styles.borrowerNameText, { color: theme.mutedForeground }]}>
-                  Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 10 }}>{borrowerName}</AppText>
+                  Người vay: <AppText style={{ fontWeight: '600', color: theme.foreground, fontSize: 13 }}>{borrowerName}</AppText>
                 </AppText>
               </View>
             </View>
@@ -76,7 +76,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
               },
             ]}
           >
-            <ShieldCheck color={modernBankingColors.success} size={10} strokeWidth={2.4} />
+            <ShieldCheck color={modernBankingColors.success} size={12} strokeWidth={2.4} />
             <AppText style={styles.verifiedText}>Mã {loanCode}</AppText>
           </View>
         </View>
@@ -138,7 +138,7 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
 
           <View style={styles.fundingSubRow}>
             <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-              Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 9.5 }}>{formatVnd(funded, locale)}</AppText>
+              Đã huy động: <AppText style={{ fontWeight: '700', color: theme.foreground, fontSize: 12.5 }}>{formatVnd(funded, locale)}</AppText>
             </AppText>
             <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
               Mục tiêu: {formatVnd(amount, locale)}
@@ -155,9 +155,9 @@ function LoanSummary({ loan, onInvest }: { loan: ApiLoan; onInvest?: () => void 
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={onInvest}
-            style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 14 }]}
+            style={[styles.primaryActionBtn, { backgroundColor: theme.primary, marginTop: 12 }]}
           >
-            <Zap color={modernBankingColors.white} fill={modernBankingColors.white} size={13} />
+            <Zap color={modernBankingColors.white} fill={modernBankingColors.white} size={15} />
             <AppText style={styles.primaryActionBtnText}>Đầu tư vào khoản vay</AppText>
           </TouchableOpacity>
         ) : null}
@@ -235,24 +235,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
   contentWrap: {
+    alignSelf: 'center',
+    maxWidth: 520,
     width: '100%',
   },
   sectionBlock: {
-    width: '100%',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
+    paddingBottom: 11,
     paddingHorizontal: 12,
-    paddingTop: 14,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    paddingTop: 11,
+    width: '100%',
   },
 
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroHeaderLeft: {
     flexDirection: 'row',
@@ -262,55 +270,55 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   iconSquare: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroTitle: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '700',
   },
   borrowerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     marginTop: 2,
   },
   borrowerNameText: {
-    fontSize: 10,
+    fontSize: 13,
   },
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
   },
   verifiedText: {
     color: modernBankingColors.success,
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
   },
 
   amountDisplaySection: {
-    paddingVertical: 2,
+    paddingVertical: 4,
     marginTop: 2,
   },
   microLabel: {
-    fontSize: 8.5,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.25,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   bigAmountText: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.4,
-    marginVertical: 1,
+    marginVertical: 2,
   },
 
   metricsStrip: {
@@ -318,7 +326,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
     marginTop: 8,
@@ -328,53 +336,53 @@ const styles = StyleSheet.create({
   },
   metricDivider: {
     width: 1,
-    height: 18,
+    height: 20,
     marginHorizontal: 4,
     opacity: 0.6,
   },
   metricVal: {
-    fontSize: 11.5,
+    fontSize: 14.5,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 2,
   },
 
   fundingSection: {
-    padding: 8,
+    padding: 10,
     borderRadius: 8,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 10,
   },
   fundingHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   fundingLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
   },
   fundingPercentText: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   progressBarTrack: {
-    height: 3.5,
-    borderRadius: 2,
+    height: 5,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 3,
   },
   fundingSubRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 3,
+    marginTop: 5,
   },
   fundingSubText: {
-    fontSize: 9.5,
+    fontSize: 12.5,
   },
 
   primaryActionBtn: {
@@ -382,19 +390,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 44,
-    borderRadius: 10,
+    height: 46,
+    borderRadius: 8,
     paddingHorizontal: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0.2,
   },
 });

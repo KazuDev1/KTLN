@@ -10,15 +10,15 @@ import { modernBankingColors } from '@/theme/tokens';
  * 4. Error state với nút "Thử lại" khi không load được.
  * 5. Không bao giờ truy cập URL MinIO trực tiếp.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Image,
-  ImageStyle,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
+Animated,
+Image,
+ImageStyle,
+Pressable,
+StyleSheet,
+Text,
+View,
 } from 'react-native';
 import { getDocumentStreamPath } from '@/features/ekyc/api/ekyc.api';
 import { authenticatedRequest } from '@/services/api/authenticated-request';

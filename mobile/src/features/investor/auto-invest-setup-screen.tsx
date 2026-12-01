@@ -1,13 +1,13 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useState } from 'react';
+import React,{ useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Switch,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Pressable,
+ScrollView,
+Switch,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,10 +19,10 @@ import { GradientHeader } from '@/components/navigation/app-header';
 import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import {
-  AUTO_INVEST_RISK_OPTIONS,
-  AUTO_INVEST_TERM_OPTIONS,
-  type AutoInvestRiskLevel,
-  type AutoInvestTermCriterion,
+AUTO_INVEST_RISK_OPTIONS,
+AUTO_INVEST_TERM_OPTIONS,
+type AutoInvestRiskLevel,
+type AutoInvestTermCriterion,
 } from '@/features/investor/const/auto-invest.const';
 import { styles as contentStyles } from '@/styles/auto-invest-setup-content.styles';
 import { styles as screenStyles } from '@/styles/auto-invest-setup-screen.styles';

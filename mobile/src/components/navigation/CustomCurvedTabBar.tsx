@@ -1,15 +1,15 @@
 import { modernBankingColors } from '@/theme/tokens';
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  Animated,
-  Dimensions,
-  Platform,
+View,
+Text,
+StyleSheet,
+Pressable,
+Animated,
+Dimensions,
+Platform,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg,{ Path } from 'react-native-svg';
 import { Compass, BriefcaseBusiness, LayoutDashboard, Banknote, ListChecks, UserRound } from 'lucide-react-native';
 
 export interface TabTheme {

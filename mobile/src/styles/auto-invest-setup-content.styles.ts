@@ -3,8 +3,12 @@ import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   content: {
+    alignSelf: 'center',
     backgroundColor: modernBankingColors.surface,
-    paddingHorizontal: 16,
+    maxWidth: 520,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    width: '100%',
   },
   sectionTitleRow: {
     alignItems: 'center',

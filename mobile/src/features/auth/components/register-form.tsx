@@ -2,29 +2,29 @@ import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Building2,
-  Check,
-  Eye,
-  EyeOff,
-  HandCoins,
-  Landmark,
-  LockKeyhole,
-  Phone,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-  UserRound,
-  X,
+Building2,
+Check,
+Eye,
+EyeOff,
+HandCoins,
+Landmark,
+LockKeyhole,
+Phone,
+RefreshCw,
+ShieldCheck,
+TrendingUp,
+UserRound,
+X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+ActivityIndicator,
+Pressable,
+StyleSheet,
+Text,
+TextInput,
+View,
 } from 'react-native';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -32,9 +32,9 @@ import { AppText } from '@/components/ui/app-text';
 import { RegistrationRoleModal } from '@/features/auth/components/registration-role-modal';
 import { authService } from '@/features/auth/api/auth.api';
 import {
-  createRegisterSchema,
-  RegisterFormValues,
-  RegisterSubmitValues,
+createRegisterSchema,
+RegisterFormValues,
+RegisterSubmitValues,
 } from '@/features/auth/schemas/register.schema';
 import { useRegistrationStore } from '@/features/auth/stores/registration.store';
 import { formatPhoneInputDisplay, sanitizePhoneInput } from '@/features/auth/utils/normalize-phone-number';

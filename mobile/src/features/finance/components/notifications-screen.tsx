@@ -1,12 +1,12 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+FlatList,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -14,9 +14,9 @@ import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCheck, Gauge, HandCoins
 
 import { AppText } from '@/components/ui/app-text';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -520,6 +520,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       ) : (
         <FlatList
           {...SMOOTH_SCROLL_PROPS}
+          scrollEnabled={filteredNotifications.length > 0}
           contentContainerStyle={[
             styles.listContainer,
             filteredNotifications.length === 0 && { flex: 1 },
@@ -697,7 +698,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 80,
     paddingHorizontal: 30,
   },
   emptyIconCircle: {

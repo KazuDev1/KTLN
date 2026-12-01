@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
 import { Bell, User } from 'lucide-react-native';

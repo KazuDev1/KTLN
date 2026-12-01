@@ -1,4 +1,3 @@
-import React from 'react';
 import { InvestPreviewScreen } from '@/features/investor/invest-preview';
 import { FinancialAccessGate } from '@/features/ekyc/components/verification-access';
 

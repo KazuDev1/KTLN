@@ -1,20 +1,20 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import {
-  Modal,
-  Image,
-  ImageSourcePropType,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+Modal,
+Image,
+ImageSourcePropType,
+Pressable,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import {
-  ChevronRight,
-  LucideIcon,
-  X,
+ChevronRight,
+LucideIcon,
+X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

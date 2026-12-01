@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
-  AuthCard,
-  AuthHeader,
-  AuthPrimaryButton,
-  AuthScaffold,
+AuthCard,
+AuthHeader,
+AuthPrimaryButton,
+AuthScaffold,
 } from '@/features/auth/components/auth-ui';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';

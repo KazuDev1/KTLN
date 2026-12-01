@@ -669,6 +669,10 @@ function decodeSignaturePng(input: Buffer | null | undefined): DecodedPng | null
     }
 
     const rgb = Buffer.alloc(width * height * 3);
+    let left = width;
+    let top = height;
+    let right = -1;
+    let bottom = -1;
     for (let index = 0; index < width * height; index += 1) {
       const source = index * bytesPerPixel;
       const target = index * 3;
@@ -676,8 +680,24 @@ function decodeSignaturePng(input: Buffer | null | undefined): DecodedPng | null
       rgb[target] = Math.round(rows[source] * alpha + 255 * (1 - alpha));
       rgb[target + 1] = Math.round(rows[source + 1] * alpha + 255 * (1 - alpha));
       rgb[target + 2] = Math.round(rows[source + 2] * alpha + 255 * (1 - alpha));
+      if (Math.min(rgb[target], rgb[target + 1], rgb[target + 2]) < 245) {
+        const x = index % width;
+        const y = Math.floor(index / width);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
     }
-    return { height, rgb, width };
+    if (right < left) return null;
+    const croppedWidth = right - left + 1;
+    const croppedHeight = bottom - top + 1;
+    const cropped = Buffer.alloc(croppedWidth * croppedHeight * 3);
+    for (let y = top; y <= bottom; y += 1) {
+      const start = (y * width + left) * 3;
+      rgb.copy(cropped, (y - top) * croppedWidth * 3, start, start + croppedWidth * 3);
+    }
+    return { height: croppedHeight, rgb: cropped, width: croppedWidth };
   } catch {
     return null;
   }
@@ -1155,6 +1175,8 @@ class PdfLayout {
   finalAcceptanceSection(data: LoanApplicationDocumentData) {
     if (!data.finalAgreement) return;
 
+    const lenderBlockHeight = 170;
+    if (data.finalAgreement.lenders.length > 0) this.ensure(lenderBlockHeight + 34);
     this.section('C\u00c1C B\u00caN CHO VAY');
     const lenders = data.finalAgreement.lenders;
     if (lenders.length === 0) {
@@ -1163,7 +1185,7 @@ class PdfLayout {
       return;
     }
     lenders.forEach((lender, index) => {
-      this.ensure(118);
+      this.ensure(lenderBlockHeight);
       this.text(
         `Participation ${index + 1} - ${lender.displayName || lender.investorId}`,
         LEFT,
@@ -1278,10 +1300,6 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
       );
     }
   }
-  const firstDueRow = data.repaymentSchedule.find((row) => row.dueDate);
-  const firstDueDay = firstDueRow?.dueDate
-    ? String(new Date(firstDueRow.dueDate).getUTCDate()).padStart(2, '0')
-    : '\u2026\u2026';
   const interestMethodLabels: Record<string, string> = {
     'Equal installments':
       'Tr\u1ea3 g\u00f3p \u0111\u1ec1u h\u00e0ng th\u00e1ng',
@@ -1333,39 +1351,21 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.gap(14);
   layout.text(
-    `${signingDateLine}, t\u1ea1i ${dottedField(null, 28)} Ch\u00fang t\u00f4i g\u1ed3m:`,
+    `${signingDateLine}. Thông tin các bên:`,
     LEFT,
     10,
   );
   layout.gap(10);
 
-  layout.section('B\u00caN CHO VAY (B\u00caN A)', 'I');
-  layout.partyFormLine([
-    { label: '\u00d4ng/b\u00e0 ', value: null },
-    { label: ', sinh n\u0103m ', value: null },
-    {
-      label:
-        ', Ch\u1ee9ng minh nh\u00e2n d\u00e2n/c\u0103n c\u01b0\u1edbc c\u00f4ng d\u00e2n/h\u1ed9 chi\u1ebfu: ',
-      value: null,
-    },
-  ]);
-  layout.partyFormLine([
-    { label: 'do ', value: null },
-    { label: ' c\u1ea5p ng\u00e0y ', value: null },
-    {
-      label: '; H\u1ed9 kh\u1ea9u th\u01b0\u1eddng tr\u00fa t\u1ea1i ',
-      value: null,
-    },
-  ]);
-  layout.partyFormLine([{ label: '\u0110i\u1ec7n tho\u1ea1i: ', value: null }]);
+  layout.section('BÊN CHO VAY (BÊN A)', 'I');
   layout.text(
-    'B\u00ean A g\u1ed3m c\u00e1c nh\u00e0 \u0111\u1ea7u t\u01b0 tham gia g\u1ecdi v\u1ed1n kho\u1ea3n vay tr\u00ean n\u1ec1n t\u1ea3ng cho vay ngang h\u00e0ng P2P Lending; th\u00f4ng tin \u0111\u1ea1i di\u1ec7n \u0111\u01b0\u1ee3c ghi nh\u1eadn khi ho\u00e0n t\u1ea5t k\u00fd k\u1ebft.',
+    data.finalAgreement
+      ? 'Bên A gồm các nhà đầu tư được ghi nhận tại mục xác nhận tham gia cho vay.'
+      : 'Thông tin bên cho vay được xác định sau khi khoản vay hoàn tất gọi vốn và được ghi nhận trong hợp đồng khoản vay.',
     LEFT,
-    8,
-    { color: MUTED },
+    10,
   );
   layout.gap(8);
-
   layout.section('B\u00caN VAY (B\u00caN B)', 'II');
   const birthYear = data.borrower.dateOfBirth
     ? String(new Date(data.borrower.dateOfBirth).getUTCFullYear())
@@ -1392,7 +1392,9 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   ]);
   layout.gap(8);
   layout.text(
-    'C\u00e1c b\u00ean t\u1ef1 nguy\u1ec7n c\u00f9ng nhau l\u1eadp v\u00e0 k\u00fd H\u1ee3p \u0111\u1ed3ng vay t\u00e0i s\u1ea3n n\u00e0y v\u1edbi c\u00e1c n\u1ed9i dung th\u1ecfa thu\u1eadn c\u1ee5 th\u1ec3 nh\u01b0 sau:',
+    data.finalAgreement
+      ? 'Các bên xác nhận các điều khoản khoản vay dưới đây.'
+      : 'Bên B đề nghị vay và xác nhận đã đọc các điều khoản áp dụng nếu khoản vay được xác lập.',
     LEFT,
     10,
     { bold: true },
@@ -1405,7 +1407,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   layout.subClause(
     '1.1',
-    `B\u00ean A \u0111\u1ed3ng \u00fd cho b\u00ean B vay v\u00e0 b\u00ean B \u0111\u1ed3ng \u00fd vay s\u1ed1 ti\u1ec1n l\u00e0 ${money(data.loan.amount, currency)} (B\u1eb1ng ch\u1eef: ${amountInWords(data.loan.amount)} \u0111\u1ed3ng ch\u1eb5n).`,
+    `${data.finalAgreement ? "Số tiền vay" : "Số tiền đề nghị vay"}: ${money(data.loan.amount, currency)} (bằng chữ: ${amountInWords(data.loan.amount)} đồng chẵn).`,
   );
   layout.subClause(
     '1.2',
@@ -1419,15 +1421,15 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   layout.clause(2, 'TH\u1edcI H\u1ea0N V\u00c0 PH\u01af\u01a0NG TH\u1ee8C VAY');
   layout.subClause(
     '2.1',
-    `Th\u1eddi h\u1ea1n vay l\u00e0 ${data.loan.termMonths} th\u00e1ng k\u1ec3 t\u1eeb ng\u00e0y ${disbursement} \u0111\u1ebfn ng\u00e0y ${maturity}.`,
+    `Thời hạn vay: ${data.loan.termMonths} tháng. Ngày giải ngân dự kiến: ${disbursement}. Ngày đáo hạn theo lịch trả nợ: ${maturity}.`,
   );
   layout.subClause(
     '2.2',
-    `Ph\u01b0\u01a1ng th\u1ee9c vay: B\u00ean A giao to\u00e0n b\u1ed9 s\u1ed1 ti\u1ec1n cho b\u00ean B vay n\u00eau tr\u00ean b\u1eb1ng h\u00ecnh th\u1ee9c (1) chuy\u1ec3n kho\u1ea3n v\u00e0o t\u00e0i kho\u1ea3n c\u1ee7a b\u00ean B v\u00e0o ng\u00e0y ${disbursement}.`,
+    'Khoản vay được giải ngân bằng chuyển khoản vào tài khoản của Bên B sau khi đáp ứng điều kiện giải ngân. Phí khấu trừ và số tiền thực nhận được ghi tại mục 3.5.',
   );
   layout.subClause(
     '2.3',
-    `Ph\u01b0\u01a1ng th\u1ee9c v\u00e0 th\u1eddi h\u1ea1n tr\u1ea3 n\u1ee3: B\u00ean B ph\u1ea3i tr\u1ea3 l\u00e3i cho b\u00ean A \u0111\u1ecbnh k\u1ef3 v\u00e0o ng\u00e0y ${firstDueDay} h\u00e0ng th\u00e1ng. B\u00ean B ph\u1ea3i tr\u1ea3 n\u1ee3 g\u1ed1c v\u00e0 l\u00e3i cho b\u00ean A ch\u1eadm nh\u1ea5t l\u00e0 ng\u00e0y ${maturity} b\u1eb1ng h\u00ecnh th\u1ee9c (1) chuy\u1ec3n kho\u1ea3n, theo l\u1ecbch tr\u1ea3 n\u1ee3 chi ti\u1ebft t\u1ea1i Ph\u1ee5 l\u1ee5c A c\u1ee7a h\u1ee3p \u0111\u1ed3ng n\u00e0y.`,
+    `Bên B thanh toán gốc và lãi theo từng kỳ bằng chuyển khoản. Số tiền và ngày đến hạn của từng kỳ được ghi tại Phụ lục A.`,
   );
 
   layout.clause(3, 'L\u00c3I SU\u1ea4T');

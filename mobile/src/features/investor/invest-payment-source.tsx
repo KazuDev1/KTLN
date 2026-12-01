@@ -1,17 +1,17 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+Alert,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  CheckCircle2,
-  Wallet,
+CheckCircle2,
+Wallet,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -20,8 +20,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  financeApi,
-  useFinanceResource,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatVnd } from '@/features/finance/utils/formatters';
@@ -199,17 +199,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
+    paddingBottom: 24,
     paddingHorizontal: 12,
     paddingTop: 8,
-    gap: 8,
-    paddingBottom: 24,
+    width: '100%',
   },
 
   paymentCard: {
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
     gap: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
   },
   timelineLine: {
     position: 'absolute',
@@ -235,8 +239,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   microLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
@@ -303,10 +307,10 @@ const styles = StyleSheet.create({
   },
 
   continueButton: {
-    height: 50,
-    minHeight: 50,
+    height: 48,
+    minHeight: 48,
     width: '100%',
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },

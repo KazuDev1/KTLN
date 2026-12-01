@@ -1,61 +1,55 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo, useState } from 'react';
+import React,{ useCallback, useMemo, useState } from 'react';
 import {
-  Animated,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+Animated,
+Pressable,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import {
-  AlertCircle,
-  Award,
-  BadgeCheck,
-  BarChart3,
-  Bell,
-  CalendarDays,
-  ChevronRight,
-  ClipboardCheck,
-  Clock,
-  Eye,
-  EyeOff,
-  FileCheck2,
-  FilePlus,
-  Folder,
-  FolderKanban,
-  Gauge,
-  List,
-  LockKeyhole,
-  ReceiptText,
-  ShieldAlert,
-  ShieldCheck,
-  ShoppingBag,
-  Tag,
-  UserCheck,
-  Wallet,
+AlertCircle,
+Award,
+BadgeCheck,
+BarChart3,
+Bell,
+CalendarDays,
+ChevronRight,
+ClipboardCheck,
+Clock,
+Eye,
+EyeOff,
+FileCheck2,
+FilePlus,FolderKanban,
+Gauge,LockKeyhole,
+ReceiptText,
+ShieldAlert,
+ShieldCheck,Tag,
+UserCheck,
+Wallet
 } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg,{ Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppHeader } from '@/components/navigation/app-header';
 import { HomeHeaderActions } from '@/components/navigation/home-header-actions';
 import {
-  QuickFeaturesCategory,
-  QuickFeaturesGrid,
-  QuickFeatureItem,
+QuickFeaturesCategory,
+QuickFeaturesGrid,
+QuickFeatureItem,
 } from '@/features/home/components/quick-features-grid';
 import {
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
-  financeApi,
-  useFinanceResource,
+financeApi,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { creditScoreApi } from '@/features/credit-score/api/credit-score.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';

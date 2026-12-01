@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
-  Animated,
-  Easing,
-  StyleSheet,
-  View,
+Animated,
+Easing,
+StyleSheet,
+View,
 } from 'react-native';
 import { Loader } from 'lucide-react-native';
 

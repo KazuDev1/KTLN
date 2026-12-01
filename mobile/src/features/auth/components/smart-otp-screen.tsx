@@ -1,12 +1,12 @@
 import { modernBankingColors, typography } from '@/theme/tokens';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  AppState,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
+Animated,
+AppState,
+Pressable,
+ScrollView,
+StyleSheet,
+View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -19,8 +19,8 @@ import { ErrorMessage } from '@/components/ui/error-message';
 import { useToast } from '@/components/ui/toast';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import {
-  smartOtpStorage,
-  type SmartOtpCredentialLocalData,
+smartOtpStorage,
+type SmartOtpCredentialLocalData,
 } from '@/features/auth/services/smart-otp-storage';
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';

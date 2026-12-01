@@ -1,12 +1,12 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowDownToLine, ArrowUpFromLine, CircleDollarSign, Landmark, PiggyBank, ReceiptText } from 'lucide-react-native';
@@ -17,15 +17,15 @@ import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/format
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import {
-  apiErrorMessage,
-  financeApi,
-  useFinanceResource,
-  type ApiPayment,
+apiErrorMessage,
+financeApi,
+useFinanceResource,
+type ApiPayment,
 } from '@/features/finance/api/finance.api';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 
 type FilterType = 'all' | 'repayment' | 'disbursement' | 'investment' | 'wallet';

@@ -1,20 +1,20 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useState } from 'react';
 import {
-  Animated,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
+Animated,
+Modal,
+Platform,
+Pressable,
+StyleSheet,
+View,
 } from 'react-native';
 import {
-  Building2,
-  HandCoins,
-  Landmark,
-  Sparkles,
-  TrendingUp,
-  X,
+Building2,
+HandCoins,
+Landmark,
+Sparkles,
+TrendingUp,
+X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

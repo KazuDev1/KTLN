@@ -1,46 +1,44 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Keyboard,
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Alert,
+Keyboard,
+Modal,
+Platform,
+Pressable,
+RefreshControl,
+ScrollView,
+StyleSheet,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AlertCircle,
-  CheckCircle2,
-  Info,
-  LockKeyhole,
-  ReceiptText,
-  RefreshCw,
-  ShieldCheck,
-  Wallet,
-  X,
+AlertCircle,
+CheckCircle2,
+Info,
+LockKeyhole,
+RefreshCw,
+ShieldCheck,
+X,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import {
-  IosSpokesSpinner,
-  SmoothRefreshHeader,
-  SMOOTH_SCROLL_PROPS,
+IosSpokesSpinner,
+SmoothRefreshHeader,
+SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoanDetail,
-  type ApiPayoffQuote,
+apiErrorMessage,
+financeApi,
+type ApiLoanDetail,
+type ApiPayoffQuote,
 } from '@/features/finance/api/finance.api';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { earlySettlementDisplayRows, isPayoffQuoteExpired } from '@/features/finance/utils/early-settlement-display';
@@ -386,36 +384,8 @@ export function PayoffScreen() {
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
-          {/* Policy Notice Card (Thông báo quy định phí tất toán trước hạn) */}
-          <View
-            style={[
-              styles.policyNoticeCard,
-              {
-                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : modernBankingColors.primaryLight,
-                borderColor: isDark ? 'rgba(59, 130, 246, 0.22)' : '#BFDBFE',
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.policyIconBox,
-                { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#DBEAFE' },
-              ]}
-            >
-              <Info color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} strokeWidth={2.4} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={[styles.policyNoticeTitle, { color: isDark ? '#93C5FD' : modernBankingColors.primary }]}>
-                Quy định phí tất toán trước hạn
-              </AppText>
-              <AppText style={[styles.policyNoticeText, { color: isDark ? modernBankingColors.textMuted : modernBankingColors.textPrimary }]}>
-                Phí trả nợ trước hạn được áp dụng nhằm bù đắp một phần lợi ích của nhà đầu tư khi khoản vay kết thúc trước ngày đáo hạn.
-              </AppText>
-            </View>
-          </View>
-
-          {/* Section 1: Tổng quan số tiền tất toán (Hero) */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+          {/* Tổng quan số tiền tất toán (Hero) */}
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroHeaderLeft}>
                 <View
@@ -487,69 +457,14 @@ export function PayoffScreen() {
               </AppText>
             </View>
 
-            {/* Metrics Strip chuẩn màn hình chi tiết */}
-            <View
-              style={[
-                styles.metricsStrip,
-                {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                  borderColor: dividerColor,
-                },
-              ]}
-            >
-              <View style={styles.metricCol}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>DƯ NỢ GỐC</AppText>
-                <AppText style={[styles.metricVal, { color: theme.foreground }]}>
-                  {formatVnd(quote.outstandingPrincipal, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
-
-              <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI CHƯA ĐẾN HẠN</AppText>
-                <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
-                  {formatVnd(quote.accruedNotDueInterest ?? quote.accruedInterest, locale)}
-                </AppText>
-              </View>
-
-              <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
-
-              <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KHOẢN QUÁ HẠN</AppText>
-                <AppText
-                  style={[
-                    styles.metricVal,
-                    { color: quote.lateFees > 0 ? modernBankingColors.error : theme.foreground },
-                  ]}
-                >
-                  {formatVnd(quote.lateFees, locale)}
-                </AppText>
-              </View>
-            </View>
           </View>
 
-          {/* Section 2: Bảng kê chi tiết tất toán */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+          {/* Chi tiết tất toán */}
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderLeft}>
-                <View
-                  style={[
-                    styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` },
-                  ]}
-                >
-                  <ReceiptText color={theme.primary} size={15} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                    Bảng kê chi tiết tất toán
-                  </AppText>
-                  <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                    Cấu thành toàn bộ nghĩa vụ tài chính cần thanh toán
-                  </AppText>
-                </View>
-              </View>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                Chi tiết tất toán
+              </AppText>
             </View>
 
             <View style={styles.detailList}>
@@ -560,49 +475,43 @@ export function PayoffScreen() {
                 </View>
                 <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
               </React.Fragment>)}
-              {/* Hàng tổng cộng nổi bật */}
-              <View style={[styles.detailRow, { minHeight: 36, paddingTop: 6 }]}>
-                <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
-                  Tổng tiền tất toán:
-                </AppText>
-                <AppText style={[styles.detailValTotal, { color: theme.primary }]}>
-                  {formatVnd(quote.totalPayoffAmount, locale)}
-                </AppText>
-              </View>
+              {/* Hàng tổng cộng nổi bật + trigger giải thích cách tính */}
+              <FinancialExplanationSheet
+                locale={locale}
+                title="Cách tính số tiền tất toán"
+                formulaLines={payoffFormulaLines}
+                lines={[
+                  ...payoffComponents,
+                  { label: 'Tổng tất toán', amount: quote.totalPayoffAmount },
+                ]}
+                renderTrigger={(onPress) => (
+                  <Pressable
+                    onPress={onPress}
+                    style={[styles.detailRow, { minHeight: 40, paddingTop: 8 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Xem cách tính số tiền tất toán"
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
+                        Tổng tiền tất toán:
+                      </AppText>
+                      <Info color={theme.primary} size={15} />
+                    </View>
+                    <AppText style={[styles.detailValTotal, { color: theme.primary }]}>
+                      {formatVnd(quote.totalPayoffAmount, locale)}
+                    </AppText>
+                  </Pressable>
+                )}
+              />
             </View>
-            <FinancialExplanationSheet
-              locale={locale}
-              title="Cách tính số tiền tất toán"
-              formulaLines={payoffFormulaLines}
-              lines={[
-                ...payoffComponents,
-                { label: 'Tổng tất toán', amount: quote.totalPayoffAmount },
-              ]}
-              buttonLabel="Xem cách tính số tiền tất toán"
-            />
           </View>
 
-          {/* Section 3: Phương thức & Nguồn thanh toán */}
-          <View style={[styles.sectionBlock, { borderBottomColor: dividerColor }]}>
+          {/* Phương thức thanh toán */}
+          <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderLeft}>
-                <View
-                  style={[
-                    styles.iconSquare,
-                    { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15` },
-                  ]}
-                >
-                  <Wallet color={theme.primary} size={15} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                    Phương thức thanh toán
-                  </AppText>
-                  <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                    Khấu trừ số dư khả dụng ví điện tử
-                  </AppText>
-                </View>
-              </View>
+              <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                Phương thức thanh toán
+              </AppText>
             </View>
 
             <View style={styles.detailList}>
@@ -620,38 +529,9 @@ export function PayoffScreen() {
             </View>
           </View>
 
-          {/* Section 4: Lưu ý quan trọng */}
-          <View style={[styles.sectionBlock, { borderBottomWidth: 0, paddingBottom: 6 }]}>
-            <View
-              style={[
-                styles.aiNoteBox,
-                {
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : modernBankingColors.warningBackground,
-                  borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : modernBankingColors.border,
-                },
-              ]}
-            >
-              <AlertCircle color={isDark ? '#FBBF24' : modernBankingColors.warning} size={15} style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <AppText
-                  style={[
-                    styles.aiNoteTitle,
-                    { color: isDark ? '#FDE68A' : '#92400E' },
-                  ]}
-                >
-                  Lưu ý khi tất toán khoản vay
-                </AppText>
-                <AppText
-                  style={[
-                    styles.aiNoteText,
-                    { color: isDark ? '#E2E8F0' : modernBankingColors.warning },
-                  ]}
-                >
-                  Sau khi tất toán thành công, hợp đồng vay sẽ được hoàn tất và đóng vĩnh viễn. Bạn không cần tiếp tục thanh toán các kỳ tiếp theo.
-                </AppText>
-              </View>
-            </View>
-          </View>
+          <AppText style={[styles.closingNoteText, { color: theme.mutedForeground }]}>
+            Hợp đồng vay sẽ đóng vĩnh viễn sau khi tất toán.
+          </AppText>
         </View>
       </ScrollView>
 
@@ -848,17 +728,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 36,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
   contentWrap: {
     width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    gap: 8,
   },
   sectionBlock: {
-    width: '100%',
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingTop: 11,
+    paddingBottom: 11,
+    width: '100%',
   },
   center: {
     flex: 1,
@@ -887,8 +775,8 @@ const styles = StyleSheet.create({
   errorText: {
     marginTop: 6,
     textAlign: 'center',
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   retryButton: {
     flexDirection: 'row',
@@ -897,49 +785,19 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 10,
     paddingHorizontal: 16,
-    height: 42,
+    height: 44,
   },
   retryText: {
     color: modernBankingColors.white,
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '700',
-  },
-
-  policyNoticeCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  policyIconBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  policyNoticeTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  policyNoticeText: {
-    fontSize: 10.5,
-    lineHeight: 15,
   },
 
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroHeaderLeft: {
     flexDirection: 'row',
@@ -948,102 +806,67 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconSquare: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroTitle: {
-    fontSize: 13.5,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
   heroSubTitle: {
-    fontSize: 10.5,
-    marginTop: 1,
+    fontSize: 12.5,
+    marginTop: 2,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     flexShrink: 0,
   },
   statusBadgeText: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 
   amountDisplaySection: {
-    paddingVertical: 2,
+    paddingVertical: 4,
     marginTop: 2,
   },
   microLabel: {
-    fontSize: 8.5,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.25,
-    marginBottom: 1,
+    marginBottom: 4,
   },
   bigAmountText: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.4,
     marginVertical: 2,
   },
   originalAmountText: {
-    fontSize: 10,
-    marginTop: 1,
-    lineHeight: 14,
-  },
-
-  metricsStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 8,
-  },
-  metricCol: {
-    flex: 1,
-  },
-  metricDivider: {
-    width: 1,
-    height: 18,
-    marginHorizontal: 4,
-    opacity: 0.6,
-  },
-  metricVal: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginTop: 1,
+    fontSize: 12.5,
+    marginTop: 2,
+    lineHeight: 18,
   },
 
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  sectionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
+    marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-  },
-  sectionSubtitle: {
-    fontSize: 10,
-    marginTop: 0.5,
   },
 
   detailList: {
@@ -1053,46 +876,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 28,
-    paddingVertical: 4.5,
+    minHeight: 34,
+    paddingVertical: 6,
   },
   dashedDivider: {
     borderBottomWidth: 1,
     borderStyle: 'dashed',
   },
   detailKey: {
-    fontSize: 11,
+    fontSize: 13.5,
   },
   detailVal: {
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   detailKeyTotal: {
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   detailValTotal: {
-    fontSize: 15,
+    fontSize: 16.5,
     fontWeight: '800',
   },
-
-  aiNoteBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  aiNoteTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  aiNoteText: {
-    fontSize: 10.5,
-    lineHeight: 15,
+  closingNoteText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    paddingHorizontal: 4,
   },
 
   bottomActionBar: {
@@ -1105,7 +914,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   primaryActionBtn: {
-    height: 44,
+    height: 48,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1114,7 +923,7 @@ const styles = StyleSheet.create({
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '600',
   },
 

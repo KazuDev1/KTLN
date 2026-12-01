@@ -1,30 +1,30 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useEffect, useState } from 'react';
+import React,{ useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Modal,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
-  View,
+ActivityIndicator,
+Modal,
+ScrollView,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { styles } from '@/styles/auto-invest-active-view.styles';
 import {
-  AlertTriangle,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  CreditCard,
-  FileText,
-  Pause,
-  Pencil,
-  Percent,
-  Play,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Users,
-  Wallet,
+AlertTriangle,
+Calendar,
+CheckCircle2,
+ChevronRight,
+CreditCard,
+FileText,
+Pause,
+Pencil,
+Percent,
+Play,
+Plus,
+RefreshCw,
+ShieldCheck,
+Users,
+Wallet,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';

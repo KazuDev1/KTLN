@@ -1,7 +1,7 @@
 import * as OTPAuth from 'otpauth';
 import {
-  smartOtpStorage,
-  type SmartOtpCredentialLocalData,
+smartOtpStorage,
+type SmartOtpCredentialLocalData,
 } from './smart-otp-storage';
 
 /** Generates the current Smart OTP from the device-only credential. */

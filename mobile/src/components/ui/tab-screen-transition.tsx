@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, ViewProps } from 'react-native';
 import { useIsFocused } from 'expo-router';
 

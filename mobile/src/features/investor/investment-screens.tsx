@@ -1,4 +1,3 @@
-import React from 'react';
 import { AppScreen, EmptyState } from '@/components/finance/finance-ui';
 import { useI18n } from '@/i18n/i18n-provider';
 

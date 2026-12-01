@@ -1,7 +1,7 @@
 import { modernBankingColors } from '@/theme/tokens';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, Check, CheckCircle2, CircleAlert, ExternalLink, FileText, Landmark, Paperclip, PenTool, RotateCcw, ShieldCheck, UserRound, X } from 'lucide-react-native';
+import { Check, CheckCircle2, CircleAlert, ExternalLink, FileText, Paperclip, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -11,14 +11,14 @@ import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { ConsentCheckbox } from '@/features/ekyc/components/ekyc-ui';
 import {
-  apiErrorMessage,
-  financeApi,
-  type ApiLoanApplicationContract,
-  type ApiSmartCaConnection,
-  type ApiSmartCaCredential,
-  type ApiSmartCaSigningTransaction,
-  type LoanApplicationSignatureMethod,
-  useFinanceResource,
+apiErrorMessage,
+financeApi,
+type ApiLoanApplicationContract,
+type ApiSmartCaConnection,
+type ApiSmartCaCredential,
+type ApiSmartCaSigningTransaction,
+type LoanApplicationSignatureMethod,
+useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';

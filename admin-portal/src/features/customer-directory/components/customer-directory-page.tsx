@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  Eye,
   Filter,
   PiggyBank,
   ShieldCheck,
@@ -280,10 +281,10 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               <span className="whitespace-nowrap text-[13px] text-muted-foreground">{t("filters.to")}</span>
               <AdminDatePicker className="h-9 w-[130px] rounded-[4px] border-[0.5px] !border-[#94a3b8] text-[13px]" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
             </div>
-            <Button className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" size="sm" variant="outline" type="submit">{t("actions.apply")}</Button>
-            <Button className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" size="sm" variant="outline" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
-            <RefreshToolbarButton className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" loading={loading} onClick={() => void load()} />
-            <ExportExcelButton className="h-9 rounded-[4px] border-[0.5px] !border-[#94a3b8]" disabled={loading || !data?.items.length} onClick={() => handleExportDirectory(kind, data?.items ?? [])} />
+            <Button className="h-9 shrink-0 whitespace-nowrap rounded-[4px] px-3 text-[13px]" size="sm" type="submit">{t("actions.apply")}</Button>
+            <Button className="h-9 shrink-0 whitespace-nowrap rounded-[4px] px-3 text-[13px]" size="sm" type="button" onClick={() => { setDraftSearch(""); setQuery({ page: 1, limit: PAGE_SIZE, sortBy: "createdAt", sortOrder: "desc" }); }}>{t("actions.reset")}</Button>
+            <RefreshToolbarButton variant="default" className="h-9 shrink-0 whitespace-nowrap rounded-[4px] px-3 text-[13px]" loading={loading} onClick={() => void load()} />
+            <ExportExcelButton variant="default" className="h-9 shrink-0 whitespace-nowrap rounded-[4px] px-3 text-[13px]" disabled={loading || !data?.items.length} onClick={() => handleExportDirectory(kind, data?.items ?? [])} />
           </>
         }
       >
@@ -432,13 +433,14 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                         asChild
                         size="sm"
                         variant="outline"
-                        className="h-8 rounded-[4px] border-[0.5px] !border-[#94a3b8] px-3 text-sm font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                        className="h-8 rounded-md border-[0.5px] !border-[#94a3b8] px-3 text-sm font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
                       >
                         <Link
                           href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
                           className="inline-flex items-center gap-1.5"
                         >
-                          {t("actions.viewDetails")}
+                          <Eye aria-hidden="true" className="size-4" />
+                          {t("actions.view")}
                         </Link>
                       </Button>
                     </td>

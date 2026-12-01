@@ -1,11 +1,10 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React from 'react';
 import {
-  StyleProp,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-  ViewStyle,
+StyleProp,
+StyleSheet,
+TouchableOpacity,
+View,
+ViewStyle,
 } from 'react-native';
 import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 

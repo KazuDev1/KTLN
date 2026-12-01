@@ -1,28 +1,28 @@
 import { modernBankingColors } from '@/theme/tokens';
-import React, { useEffect, useRef, useState } from 'react';
+import React,{ useEffect, useRef, useState } from 'react';
 import {
-  Alert,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
-  View,
+Alert,
+Keyboard,
+KeyboardAvoidingView,
+Modal,
+Platform,
+Pressable,
+ScrollView,
+TextInput,
+TouchableOpacity,
+View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Check,
-  FileText,
-  Info,
-  LockKeyhole,
-  Pencil,
-  ShieldCheck,
-  X,
-  Zap,
+Check,
+FileText,
+Info,
+LockKeyhole,
+Pencil,
+ShieldCheck,
+X,
+Zap,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,8 +31,8 @@ import { GradientHeader } from '@/components/navigation/app-header';
 import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import {
-  AUTO_INVEST_RISK_OPTIONS,
-  type AutoInvestRiskLevel,
+AUTO_INVEST_RISK_OPTIONS,
+type AutoInvestRiskLevel,
 } from '@/features/investor/const/auto-invest.const';
 import { AutoInvestMandateModal } from '@/features/investor/components/AutoInvestMandateModal';
 import { useI18n } from '@/i18n';

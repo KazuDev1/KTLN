@@ -1,9 +1,9 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Award, BarChart2, CheckCircle2, ChevronLeft, Info, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { BarChart2, CheckCircle2, Info, ShieldCheck } from 'lucide-react-native';
 import { AppText } from '@/components/ui/app-text';
 import { useAppTheme } from '@/theme/theme-provider';
-import { modernBankingColors, radii, spacing, typography } from '@/theme/tokens';
+import { modernBankingColors, radii } from '@/theme/tokens';
 import { useI18n } from '@/i18n';
 import { useCreditScore } from '../api/credit-score.api';
 import { GradientHeader } from '@/components/navigation/app-header';

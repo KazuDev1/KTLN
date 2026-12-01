@@ -1,18 +1,18 @@
 import { modernBankingColors } from '@/theme/tokens';
 import {
-  Calendar,
-  Banknote,
-  TrendingUp,
-  Percent,
-  Coins,
-  Receipt,
-  Info,
-  CircleAlert,
-  FileText,
-  Paperclip,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+Calendar,
+Banknote,
+TrendingUp,
+Percent,
+Coins,
+Receipt,
+Info,
+CircleAlert,
+FileText,
+Paperclip,
+CheckCircle2,
+ChevronDown,
+ChevronUp,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -24,13 +24,13 @@ import { AppText } from '@/components/ui/app-text';
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { GradientHeader } from '@/features/finance/components/account-screens';
 import {
-  apiErrorMessage,
-  FinanceApiError,
-  financeApi,
-  useFinanceResource,
-  type ApiRepaymentPreview,
-  type CreateLoanDraftRequest,
-  type LocalLoanSupportingDocument,
+apiErrorMessage,
+FinanceApiError,
+financeApi,
+useFinanceResource,
+type ApiRepaymentPreview,
+type CreateLoanDraftRequest,
+type LocalLoanSupportingDocument,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';

@@ -3,29 +3,29 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  Phone,
-  ShieldAlert,
-  ShieldCheck,
-  X,
+Check,
+CheckCircle2,
+Eye,
+EyeOff,
+LockKeyhole,
+Phone,
+ShieldAlert,
+ShieldCheck,
+X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-  ActivityIndicator,
-  Animated,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+ActivityIndicator,
+Animated,
+KeyboardAvoidingView,
+Platform,
+Pressable,
+ScrollView,
+StyleSheet,
+Text,
+TextInput,
+View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,19 +34,19 @@ import { AppText } from '@/components/ui/app-text';
 import { useToast } from '@/components/ui/toast';
 import { authService } from '@/features/auth/api/auth.api';
 import {
-  passwordResetStep1Schema,
-  passwordResetStep2Schema,
-  PasswordResetStep1SubmitValues,
-  PasswordResetStep1Values,
-  PasswordResetStep2SubmitValues,
-  PasswordResetStep2Values,
+passwordResetStep1Schema,
+passwordResetStep2Schema,
+PasswordResetStep1SubmitValues,
+PasswordResetStep1Values,
+PasswordResetStep2SubmitValues,
+PasswordResetStep2Values,
 } from '@/features/auth/schemas/password-reset.schema';
 import { usePasswordResetStore } from '@/features/auth/stores/password-reset.store';
 import { AuthError } from '@/features/auth/types/auth.types';
 import {
-  formatPhoneInputDisplay,
-  maskPhoneNumber,
-  sanitizePhoneInput,
+formatPhoneInputDisplay,
+maskPhoneNumber,
+sanitizePhoneInput,
 } from '@/features/auth/utils/normalize-phone-number';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
