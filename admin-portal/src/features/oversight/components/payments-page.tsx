@@ -1,6 +1,7 @@
 "use client";
 import { formatMoney, formatDate } from "@/lib/business-format";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -203,6 +204,17 @@ export function PaymentsPage() {
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+      <nav aria-label={t("quickFilters")} className="flex flex-wrap gap-2">
+        <Button asChild size="sm" variant={!status && !type ? "default" : "outline"}>
+          <Link href="/payments">{t("allTransactions")}</Link>
+        </Button>
+        <Button asChild size="sm" variant={status === "FAILED" && !type ? "default" : "outline"}>
+          <Link href="/payments?status=FAILED">{t("failedTransactions")}</Link>
+        </Button>
+        <Button asChild size="sm" variant={status === "FAILED" && type === "INVESTOR_RETURN" ? "default" : "outline"}>
+          <Link href="/payments?status=FAILED&type=INVESTOR_RETURN">{t("failedInvestorReturns")}</Link>
+        </Button>
+      </nav>
       <section
         aria-label={t("title")}
         className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"

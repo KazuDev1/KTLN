@@ -521,6 +521,15 @@ export function LoanReviewDetail() {
 
   return (
     <PageContainer className="space-y-4 pb-12">
+      {hasPermission("FINANCIAL_DATA_READ") && (
+        <div className="flex justify-end">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/contracts?loanId=${encodeURIComponent(id)}`}>
+              {t("detail.viewContracts")}
+            </Link>
+          </Button>
+        </div>
+      )}
       {/* Action buttons */}
       {(canDecide || detail.status === "APPROVED" || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
         <div className="flex justify-end">

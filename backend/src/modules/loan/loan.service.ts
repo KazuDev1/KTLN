@@ -6515,11 +6515,17 @@ export class LoanService {
     const analyticsConditions: Record<string, unknown>[] = [];
     if (query.lifecycle === 'APPLICATION') {
       analyticsConditions.push({
-        status: { $in: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'APPROVED', 'REJECTED', 'CANCELLED'] },
+        $or: [
+          { status: { $in: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'APPROVED', 'REJECTED'] } },
+          { status: 'CANCELLED', fundingStartedAt: null },
+        ],
       });
     } else if (query.lifecycle === 'PORTFOLIO') {
       analyticsConditions.push({
-        status: { $in: ['FUNDING', 'FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED', 'CLOSED', 'CANCELLED'] },
+        $or: [
+          { status: { $in: ['FUNDING', 'FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED', 'CLOSED'] } },
+          { status: 'CANCELLED', fundingStartedAt: { $ne: null } },
+        ],
       });
     }
     if (query.reviewReadyOnly === 'true')

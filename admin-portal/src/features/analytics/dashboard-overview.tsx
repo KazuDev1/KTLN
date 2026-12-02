@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   ArrowLeftRight,
   Banknote,
@@ -181,6 +182,19 @@ export function DashboardOverview() {
           </div>
         </div>
       </div>
+
+      <nav aria-label="Việc cần xử lý" className="flex flex-wrap gap-2">
+        {auth.hasPermission("USER_READ") && (
+          <Button asChild variant="outline" size="sm"><Link href="/ekyc-reviews?status=PENDING">eKYC chờ duyệt</Link></Button>
+        )}
+        {allowed && (
+          <>
+            <Button asChild variant="outline" size="sm"><Link href="/loan-applications?reviewScope=NEEDS_REVIEW&reviewReadyOnly=true">Hồ sơ chờ duyệt</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link href="/loans?status=FUNDED">Khoản vay chờ giải ngân</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link href="/payments?status=FAILED">Giao dịch lỗi</Link></Button>
+          </>
+        )}
+      </nav>
 
       {/* Main Content States */}
       {summaryState === "loading" ? (

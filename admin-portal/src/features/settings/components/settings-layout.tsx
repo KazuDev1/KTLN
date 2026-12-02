@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export function SettingsLayout() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
   const tSidebar = useTranslations("sidebar");
@@ -132,6 +132,9 @@ export function SettingsLayout() {
             <Button asChild variant="ghost" className="justify-start"><Link href="/storage">{tSidebar("items.storage")}</Link></Button>
             {hasPermission("FINANCIAL_DATA_READ") && (
               <Button asChild variant="ghost" className="justify-start"><Link href="/fineract/savings-accounts">{tSidebar("items.savingsAccounts")}</Link></Button>
+            )}
+            {user?.roles.includes("ADMIN") && hasPermission("USER_READ") && (
+              <Button asChild variant="ghost" className="justify-start"><Link href="/users">{tSidebar("items.staffAccounts")}</Link></Button>
             )}
           </nav>
         </aside>

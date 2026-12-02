@@ -207,7 +207,6 @@ export interface RoleCatalogResponse {
 }
 
 export interface OversightQuery {
-  loanId?: string;
   page?: number;
   limit?: number;
   status?: string;

@@ -251,7 +251,22 @@ export class ContractService {
                     $and: [
                       { $eq: ['$scope', 'APPLICATION'] },
                       { $ne: [{ $ifNull: ['$signedAt', null] }, null] },
-                      { $in: ['$signatureMethod', ['HANDWRITTEN', 'SMART_CA']] },
+                      {
+                        $or: [
+                          {
+                            $and: [
+                              { $eq: ['$signatureMethod', 'HANDWRITTEN'] },
+                              { $ne: [{ $ifNull: ['$signatureObjectKey', ''] }, ''] },
+                            ],
+                          },
+                          {
+                            $and: [
+                              { $eq: ['$signatureMethod', 'SMART_CA'] },
+                              { $ne: [{ $ifNull: ['$smartCaTransactionId', ''] }, ''] },
+                            ],
+                          },
+                        ],
+                      },
                     ],
                   },
                   {

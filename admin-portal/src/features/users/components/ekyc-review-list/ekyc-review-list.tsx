@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/business-format";
 import { displayError } from "@/lib/display-error";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
@@ -35,6 +36,7 @@ type Review = {
   status: string;
   submittedAt: string | null;
   reviewerId: string | null;
+  version: number;
 };
 
 function statusLabel(status: string, t: ReturnType<typeof useTranslations>) {
@@ -44,12 +46,12 @@ function statusLabel(status: string, t: ReturnType<typeof useTranslations>) {
 
 const PAGE_SIZE = 10;
 
-function CitizenIdCell({ id, maskedCitizenId }: Pick<Review, "id" | "maskedCitizenId">) {
+function CitizenIdCell({ id, maskedCitizenId, expanded }: Pick<Review, "id" | "maskedCitizenId"> & { expanded: boolean }) {
   const { accessToken } = useAuth();
   const [result, setResult] = useState<{ citizenId?: string; error?: string }>();
 
   useEffect(() => {
-    if (!accessToken || !maskedCitizenId) return;
+    if (!accessToken || !maskedCitizenId || !expanded) return;
     let active = true;
     void apiRequest<{ citizenId: string }>(
         `/api/v1/admin/ekyc/reviews/${encodeURIComponent(id)}/citizen-id`,
@@ -66,12 +68,12 @@ function CitizenIdCell({ id, maskedCitizenId }: Pick<Review, "id" | "maskedCitiz
         });
       });
     return () => { active = false; };
-  }, [accessToken, id, maskedCitizenId]);
+  }, [accessToken, expanded, id, maskedCitizenId]);
 
   return (
     <td className="px-4 py-3">
-      <span className="font-mono text-xs">{result?.citizenId ?? (maskedCitizenId && !result ? "Đang đọc…" : maskedCitizenId ?? "—")}</span>
-      {result?.error ? <p className="text-xs text-destructive">{result.error}</p> : null}
+      <span className="font-mono text-xs">{(expanded ? result?.citizenId : undefined) ?? maskedCitizenId ?? "—"}</span>
+      {expanded && result?.error ? <p className="text-xs text-destructive">{result.error}</p> : null}
     </td>
   );
 }
@@ -86,10 +88,16 @@ type ReviewDetail = Pick<Review, "status" | "reviewerId"> & {
 const imageLabels: Record<string, string> = { FRONT: "Mặt trước", BACK: "Mặt sau", SELFIE: "Khuôn mặt" };
 const claimable = (status: string) => ["SUBMITTED", "PENDING", "MANUAL_REVIEW"].includes(status);
 
-function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<void> }) {
+function ReviewCells({ row, expanded, onExpand, onDecided }: {
+  row: Review;
+  expanded: boolean;
+  onExpand: () => void;
+  onDecided: () => Promise<void>;
+}) {
   const { accessToken, user } = useAuth();
   const t = useTranslations("users.ekyc");
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
+  const [claimedVersion, setClaimedVersion] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -97,33 +105,37 @@ function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<v
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<ReviewDetail["images"][number] | null>(null);
   const lock = useRef(false);
-  const path = `/api/v1/admin/ekyc/reviews/${encodeURIComponent(id)}`;
+  const path = `/api/v1/admin/ekyc/reviews/${encodeURIComponent(row.id)}`;
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || !expanded) return;
     let active = true;
     void apiRequest<ReviewDetail>(path, { accessToken })
       .then((result) => { if (active) setDetail(result); })
       .catch(() => { if (active) setError("Không tải được ảnh hồ sơ."); });
     return () => { active = false; };
-  }, [accessToken, path, attempt]);
+  }, [accessToken, expanded, path, attempt]);
 
-  const canDecide = Boolean(detail && user && (
-    claimable(detail.status) || (detail.status === "UNDER_REVIEW" && detail.reviewerId === user.id)
+  const latest = detail && detail.version >= row.version ? detail : row;
+  const current = claimedVersion !== null && claimedVersion > latest.version
+    ? { version: claimedVersion, status: "UNDER_REVIEW", reviewerId: user?.id }
+    : latest;
+  const canDecide = Boolean(user && (
+    claimable(current.status) || (current.status === "UNDER_REVIEW" && current.reviewerId === user.id)
   ));
 
   async function decide(action: "APPROVE" | "REJECT") {
-    if (!accessToken || !detail || !canDecide || lock.current) return;
+    if (!accessToken || !canDecide || lock.current) return;
     if (action === "REJECT" && reason.trim().length < 5) return;
     lock.current = true;
     setBusy(true);
     setError("");
     try {
-      let version = detail.version;
-      if (claimable(detail.status)) {
+      let version = current.version;
+      if (claimable(current.status)) {
         const claim = await apiRequest<{ version: number }>(`${path}/claim`, { accessToken, method: "POST" });
         version = claim.version;
-        setDetail({ ...detail, version, status: "UNDER_REVIEW", reviewerId: user?.id ?? null });
+        setClaimedVersion(version);
       }
       await apiRequest(`${path}/decision`, {
         accessToken,
@@ -131,6 +143,8 @@ function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<v
         body: JSON.stringify({ action, expectedVersion: version, reason: action === "APPROVE" ? t("dialogs.approveComment") : reason.trim() }),
       });
       setRejectOpen(false);
+      setDetail(null);
+      setClaimedVersion(null);
       await onDecided();
     } catch (caught) {
       setError(caught instanceof Error ? displayError(caught.message) : "Không thể xử lý hồ sơ.");
@@ -144,7 +158,9 @@ function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<v
   return (
     <>
       <td className="px-4 py-3">
-        {detail ? (
+        {!expanded ? (
+          <Button size="sm" variant="outline" onClick={onExpand}>Xem ảnh</Button>
+        ) : detail ? (
           <div className="flex gap-2">
             {detail.images.length === 0 ? "—" : detail.images.map((image) => (
               <button type="button" key={image.side} onClick={() => setPreview(image)} className="rounded border p-1 text-center text-xs hover:bg-muted">
@@ -186,28 +202,39 @@ function ReviewCells({ id, onDecided }: { id: string; onDecided: () => Promise<v
   );
 }
 
-export function EkycReviewList() {
+export function EkycReviewList({ initialStatus = "all", reviewId }: { initialStatus?: "all" | "PENDING"; reviewId?: string }) {
   const { accessToken } = useAuth();
   const t = useTranslations("users.ekycList");
   const [rows, setRows] = useState<Review[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
   const [requestedPage, setPage] = useState(1);
+  const [expandedId, setExpandedId] = useState<string | undefined>(reviewId);
+  const historyStatus = !reviewId && ["APPROVED", "REJECTED"].includes(statusFilter) ? statusFilter : null;
 
   const load = useCallback(async () => {
     if (!accessToken) return;
     setLoading(true);
     setError(null);
     try {
-      setRows(await apiRequest<Review[]>("/api/v1/admin/ekyc/reviews", { accessToken }));
+      if (reviewId) {
+        const review = await apiRequest<Omit<Review, "maskedCitizenId"> & { citizenIdMasked?: string | null }>(
+          `/api/v1/admin/ekyc/reviews/${encodeURIComponent(reviewId)}`,
+          { accessToken },
+        );
+        setRows([{ ...review, maskedCitizenId: review.citizenIdMasked ?? null }]);
+      } else {
+        const suffix = historyStatus ? `?status=${historyStatus}` : "";
+        setRows(await apiRequest<Review[]>(`/api/v1/admin/ekyc/reviews${suffix}`, { accessToken }));
+      }
     } catch {
       setError(t("page.description"));
     } finally {
       setLoading(false);
     }
-  }, [accessToken, t]);
+  }, [accessToken, historyStatus, reviewId, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -220,7 +247,7 @@ export function EkycReviewList() {
       (row.maskedCitizenId?.toLowerCase().includes(search.toLowerCase()));
     const matchesStatus = statusFilter === "all" ||
       (statusFilter === "PENDING" ? claimable(row.status) : row.status === statusFilter);
-    return matchesSearch && matchesStatus;
+    return (!reviewId || row.id === reviewId) && matchesSearch && matchesStatus;
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
@@ -247,6 +274,11 @@ export function EkycReviewList() {
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <FilterCard>
+        {reviewId && (
+          <Button asChild size="sm" variant="outline">
+            <Link href="/ekyc-reviews">Tất cả hồ sơ eKYC</Link>
+          </Button>
+        )}
         <FilterSearch
           label={t("columns.applicantName")}
           onChange={(value) => {
@@ -324,7 +356,7 @@ export function EkycReviewList() {
                       {(page - 1) * PAGE_SIZE + index + 1}
                     </td>
                     <td className="px-4 py-3 font-medium">{row.fullName ?? t("columns.applicantName")}</td>
-                    <CitizenIdCell id={row.id} maskedCitizenId={row.maskedCitizenId} />
+                    <CitizenIdCell id={row.id} maskedCitizenId={row.maskedCitizenId} expanded={expandedId === row.id} />
                     <td className="px-4 py-3">
                       <Badge
                         className={
@@ -342,7 +374,7 @@ export function EkycReviewList() {
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       {row.submittedAt ? formatDate(row.submittedAt) : "—"}
                     </td>
-                    <ReviewCells id={row.id} onDecided={load} />
+                    <ReviewCells row={row} expanded={expandedId === row.id} onExpand={() => setExpandedId(row.id)} onDecided={load} />
                   </tr>
                 ))}
               </tbody>

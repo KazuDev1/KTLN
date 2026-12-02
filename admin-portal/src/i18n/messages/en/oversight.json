@@ -47,7 +47,7 @@
   "contracts": {
     "viewPdf": "View PDF",
     "pdfLoading": "Opening PDF…",
-    "pdfUnavailable": "No signed document",
+    "pdfUnavailable": "No PDF available",
     "pdfError": "Could not open the contract PDF. Check access or try again.",
     "pdfPopupBlocked": "Allow this site to open a new tab to view the PDF.",
     "loanFilter": "Contracts for loan {loanId}",
@@ -95,6 +95,10 @@
     }
   },
   "payments": {
+    "quickFilters": "Transaction quick filters",
+    "allTransactions": "All transactions",
+    "failedTransactions": "Failed transactions",
+    "failedInvestorReturns": "Failed investor returns",
     "title": "Payments",
     "description": "Repayments, funding transfers and settlements across the platform.",
     "error": "Could not load payments. Please try again.",

@@ -95,6 +95,7 @@
   "error": "Unable to load loan applications.",
   "notAllowed": "Your account needs the staff loan-review role to access this page.",
   "detail": {
+    "viewContracts": "View loan contracts",
     "blockchainEvidence": {
       "title": "Blockchain evidence",
       "statusLabel": "Evidence status",

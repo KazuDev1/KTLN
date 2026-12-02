@@ -220,6 +220,7 @@ function FineractAdditionalDetails({ t, data }: { t: Translate; data: FineractDe
 
 export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
   const t = useTranslations("customer-directory");
+  const tSidebar = useTranslations("sidebar");
   const params = useParams<{ id: string }>();
   const { accessToken, user } = useAuth();
   const isStaff = user?.actorType === "STAFF" && user.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE");
@@ -258,6 +259,13 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
 
   return (
     <PageContainer className="gap-4 space-y-0 py-3">
+      {data.ekyc?.id && user?.permissions.includes("USER_READ") && (
+        <div className="flex justify-end">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/ekyc-reviews/${encodeURIComponent(data.ekyc.id)}`}>{tSidebar("items.ekycReviews")}</Link>
+          </Button>
+        </div>
+      )}
       {borrower ? (
         <BorrowerDetailView
           borrower={borrower}

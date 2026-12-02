@@ -21,6 +21,7 @@ function statusHref(status: string) {
   // The list normally groups unsigned SUBMITTED applications with this state.
   // A chart drilldown needs to retain the exact status represented by its slice.
   if (status === "PENDING_SIGNATURE") params.set("exactStatusOnly", "true");
+  params.set("allStages", "true");
   return `/loan-applications?${params.toString()}`;
 }
 

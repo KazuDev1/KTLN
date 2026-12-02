@@ -96,6 +96,7 @@
   "error": "Không thể tải danh sách hồ sơ vay.",
   "notAllowed": "Tài khoản cần có vai trò duyệt hồ sơ vay của nhân viên.",
   "detail": {
+    "viewContracts": "Xem hợp đồng của khoản vay",
     "blockchainEvidence": {
       "title": "Bằng chứng Blockchain",
       "statusLabel": "Trạng thái bằng chứng",

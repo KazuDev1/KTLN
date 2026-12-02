@@ -99,7 +99,7 @@ export function LoanWatchCard({
         <>
           <div className="grid gap-2.5 sm:grid-cols-3">
             <CountCard
-              href={servicingAvailable ? "/loan-applications?upcomingDueOnly=true&reviewScope=ALL" : undefined}
+              href={servicingAvailable ? "/loans?upcomingDueOnly=true" : undefined}
               icon={CalendarClock}
               label="Sắp đến hạn"
               value={servicingAvailable ? data.dueSoonCount : null}
@@ -107,7 +107,7 @@ export function LoanWatchCard({
               tone="primary"
             />
             <CountCard
-              href={servicingAvailable ? "/loan-applications?servicingOverdueOnly=true&reviewScope=ALL" : undefined}
+              href={servicingAvailable ? "/loans?servicingOverdueOnly=true" : undefined}
               icon={Clock3}
               label="Quá hạn"
               value={servicingAvailable ? data.overdueCount : null}

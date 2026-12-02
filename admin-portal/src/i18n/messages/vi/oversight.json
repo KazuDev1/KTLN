@@ -47,7 +47,7 @@
   "contracts": {
     "viewPdf": "Xem PDF",
     "pdfLoading": "Đang mở PDF…",
-    "pdfUnavailable": "Chưa có bản đã ký",
+    "pdfUnavailable": "Chưa có PDF",
     "pdfError": "Không mở được PDF hợp đồng. Kiểm tra quyền hoặc thử lại.",
     "pdfPopupBlocked": "Cho phép trang mở tab mới để xem PDF.",
     "loanFilter": "Hợp đồng của khoản vay {loanId}",
@@ -87,7 +87,7 @@
     },
     "scope": {
       "APPLICATION": "Đề nghị vay",
-      "FUNDED": "Đã giải ngân"
+      "FUNDED": "Hợp đồng khoản vay"
     },
     "signature": {
       "HANDWRITTEN": "Ký tay",
@@ -95,6 +95,10 @@
     }
   },
   "payments": {
+    "quickFilters": "Lọc nhanh giao dịch",
+    "allTransactions": "Tất cả giao dịch",
+    "failedTransactions": "Giao dịch lỗi",
+    "failedInvestorReturns": "Hoàn trả nhà đầu tư bị lỗi",
     "retryError": "Không thể thử lại chi trả nhà đầu tư.",
     "retry": "Thử lại",
     "reconcile": "Đối soát",
