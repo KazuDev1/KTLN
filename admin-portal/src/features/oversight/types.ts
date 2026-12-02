@@ -96,6 +96,7 @@ export interface InvestorSettlementDetail extends InvestorSettlementRequestItem 
 }
 
 export interface ContractItem {
+  canViewSignedPdf?: boolean;
   id: string;
   referenceCode?: string | null;
   userId: string;
@@ -206,6 +207,7 @@ export interface RoleCatalogResponse {
 }
 
 export interface OversightQuery {
+  loanId?: string;
   page?: number;
   limit?: number;
   status?: string;

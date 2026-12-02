@@ -1445,7 +1445,14 @@ export function BorrowerLoanDetailScreen() {
               style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
             >
               <FileCheck color={modernBankingColors.white} size={15} />
-              <AppText style={styles.primaryActionBtnText}>Kiểm tra & ký hồ sơ</AppText>
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                numberOfLines={1}
+                style={styles.primaryActionBtnText}
+              >
+                Kiểm tra & ký hồ sơ
+              </AppText>
             </TouchableOpacity>
           ) : isActiveRepaymentStatus ? (
             <View style={styles.twoButtonsRow}>
@@ -1455,16 +1462,30 @@ export function BorrowerLoanDetailScreen() {
                 style={[styles.secondaryActionBtn, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.1)' : `${theme.primary}12`, borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : `${theme.primary}40` }]}
               >
                 <Calendar color={theme.primary} size={14} />
-                <AppText style={[styles.secondaryActionBtnText, { color: theme.primary }]}>Lịch Trả Nợ</AppText>
+                <AppText
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  numberOfLines={1}
+                  style={[styles.secondaryActionBtnText, { color: theme.primary }]}
+                >
+                  Lịch Trả Nợ
+                </AppText>
               </TouchableOpacity>
 
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)}
-                style={[styles.primaryActionBtn, { flex: 1.2, backgroundColor: theme.primary }]}
+                style={[styles.primaryActionBtn, styles.paymentActionBtn, { backgroundColor: theme.primary }]}
               >
                 <CreditCard color={modernBankingColors.white} size={14} />
-                <AppText style={styles.primaryActionBtnText}>Thanh toán kỳ này</AppText>
+                <AppText
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  numberOfLines={1}
+                  style={[styles.primaryActionBtnText, styles.paymentActionText]}
+                >
+                  Thanh toán kỳ này
+                </AppText>
               </TouchableOpacity>
             </View>
           ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
@@ -1910,9 +1931,20 @@ const styles = StyleSheet.create({
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 15.5,
-    fontWeight: '600',
-    letterSpacing: 0,
+    fontSize: 14,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+  paymentActionBtn: {
+    flex: 1.35,
+    height: 'auto',
+    minHeight: 44,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  paymentActionText: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   twoButtonsRow: {
     flexDirection: 'row',
@@ -1933,6 +1965,7 @@ const styles = StyleSheet.create({
   secondaryActionBtnText: {
     fontSize: 14,
     fontWeight: '700',
+    includeFontPadding: false,
   },
   closedBadge: {
     flexDirection: 'row',

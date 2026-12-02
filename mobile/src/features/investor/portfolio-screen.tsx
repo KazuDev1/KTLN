@@ -7,10 +7,8 @@ import { Href, useRouter } from 'expo-router';
 import {
 ArrowUpRight,
 BriefcaseBusiness,
-Calendar,
 CheckCircle2,
 ChevronRight,
-CircleDollarSign,
 Clock,
 Eye,
 EyeOff,
@@ -21,7 +19,6 @@ RefreshCw,
 Search,
 ShieldCheck,
 TrendingUp,
-UserRound,
 Wallet,
 X,
 Zap,
@@ -40,7 +37,7 @@ apiErrorMessage,
 financeApi,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { formatLocaleDate, formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
+import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -240,17 +237,6 @@ export function PortfolioScreen() {
         title={t('ui.investor.portfolio')}
       />
 
-      <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.push('/(app)/investor-exits' as Href)}
-          style={{ alignItems: 'center', backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35`, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'center', padding: 11 }}
-        >
-          <ArrowUpRight color={theme.primary} size={16} />
-          <AppText style={{ color: theme.primary, fontSize: 14, fontWeight: '800' }}>Chợ chuyển nhượng đầu tư</AppText>
-        </TouchableOpacity>
-      </View>
-
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={styles.scrollContent}
@@ -270,7 +256,8 @@ export function PortfolioScreen() {
           style={[
             styles.overviewCard,
             {
-              borderBottomColor: isDark ? '#374151' : modernBankingColors.border,
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
             },
           ]}
         >
@@ -354,20 +341,20 @@ export function PortfolioScreen() {
               onPress={() => router.push('/marketplace' as Href)}
               style={[styles.quickBtn, { backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}30` }]}
             >
-              <Zap color={theme.primary} size={13} />
-              <AppText style={[styles.quickBtnText, { color: theme.primary }]}>
+              <Zap color={theme.primary} size={14} />
+              <AppText numberOfLines={1} style={[styles.quickBtnText, { color: theme.primary }]}>
                 {t('ui.investor.investMore')}
               </AppText>
             </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => router.push('/wallet' as Href)}
+              onPress={() => router.push('/(app)/investor-exits' as Href)}
               style={[styles.quickBtn, { backgroundColor: theme.input, borderColor: theme.border }]}
             >
-              <CircleDollarSign color={theme.mutedForeground} size={13} />
-              <AppText style={[styles.quickBtnText, { color: theme.foreground }]}>
-                {t('ui.investor.walletAccount')}
+              <ArrowUpRight color={theme.primary} size={14} />
+              <AppText numberOfLines={1} style={[styles.quickBtnText, { color: theme.foreground }]}>
+                Chợ chuyển nhượng
               </AppText>
             </TouchableOpacity>
           </View>
@@ -513,43 +500,39 @@ export function PortfolioScreen() {
               const statusCfg = getStatusDisplay(item.status, t);
               const StatusIcon = statusCfg.icon;
 
-              const contractNo = item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`;
-              const loanNo = item.loan?.referenceCode || (item.loanId ? `#${item.loanId.slice(-4).toUpperCase()}` : '—');
-              const borrowerName = item.loan?.borrowerName || '—';
-              const purpose = item.loan?.purpose || '—';
+              const contractNo = (item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`).replace(/^#/, '');
+              const borrowerName = item.loan?.borrowerName?.trim() || t('ui.investor.borrowerCustomer');
+              const rawPurpose = item.loan?.purpose?.trim() || '';
+              const cleanPurpose = rawPurpose && rawPurpose !== '—' ? rawPurpose : '';
               const investedAmt = Number(item.investedPrincipal ?? item.amount) || 0;
               const rate = Number(item.loan?.annualInterestRate) || 0;
               const term = item.loan?.termMonths || 0;
               const interestReceived = Number(item.interestReceived) || 0;
-              const totalReceived = Number(item.totalCashReceived ?? item.totalReceived) || 0;
               const outstandingPrincipal = Number(item.outstandingPrincipal) || 0;
-              const dateStr = item.acceptedAt || item.signedAt || item.createdAt
-                ? formatLocaleDate(item.acceptedAt || item.signedAt || item.createdAt, locale)
-                : t('ui.investor.newlyCreated');
+              const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
 
               return (
-                <View
+                <TouchableOpacity
                   key={item.id}
+                  activeOpacity={0.85}
+                  onPress={() => router.push(`/investments/${item.id}` as Href)}
                   style={[
                     styles.contractCard,
                     {
-                      borderBottomColor: isDark ? '#374151' : modernBankingColors.border,
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
                     },
                   ]}
                 >
+                  {/* Header: Tên người vay + Mã HĐ / Mục đích + Badge trạng thái */}
                   <View style={styles.contractHeader}>
-                    <View style={styles.contractCodeRow}>
-                      <View style={[styles.docIconWrap, { backgroundColor: `${theme.primary}15` }]}>
-                        <FileText color={theme.primary} size={14} />
-                      </View>
-                      <View>
-                        <AppText style={[styles.contractCodeText, { color: theme.foreground }]}>
-                          {t('ui.investor.contractTitle', { code: contractNo })}
-                        </AppText>
-                        <AppText color="mutedForeground" style={styles.loanCodeText}>
-                          {t('ui.investor.loanLabel')} {loanNo}
-                        </AppText>
-                      </View>
+                    <View style={{ flex: 1, marginRight: 8, minWidth: 0 }}>
+                      <AppText numberOfLines={1} style={[styles.borrowerTitle, { color: theme.foreground }]}>
+                        {borrowerName}
+                      </AppText>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.contractSub}>
+                        #{contractNo}{cleanPurpose ? ` · ${cleanPurpose}` : ''}
+                      </AppText>
                     </View>
 
                     <View
@@ -568,89 +551,65 @@ export function PortfolioScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.loanInfoBox}>
-                    <AppText numberOfLines={2} style={[styles.purposeText, { color: theme.foreground }]}>
-                      {purpose}
-                    </AppText>
-
-                    <View style={styles.borrowerBadgeRow}>
-                      <View style={styles.borrowerTag}>
-                        <UserRound color={theme.mutedForeground} size={12} />
-                        <AppText color="mutedForeground" numberOfLines={1} style={styles.borrowerName}>
-                          {t('ui.investor.borrowerLabel')} <AppText style={[styles.borrowerNameBold, { color: theme.foreground }]}>{borrowerName}</AppText>
-                        </AppText>
-                      </View>
-
-                      <View style={styles.verifiedTag}>
-                        <ShieldCheck color={modernBankingColors.success} size={12} />
-                        <AppText style={styles.verifiedTagText}>{t('ui.investor.ekycValidShort')}</AppText>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={[styles.financialGrid, { backgroundColor: theme.input, borderColor: theme.border }]}>
-                    <View style={styles.gridCol}>
-                      <AppText color="mutedForeground" style={styles.gridLabel}>
+                  {/* Khung 3 thông số chính chuẩn Chi tiết khoản vay */}
+                  <View
+                    style={[
+                      styles.financialGrid,
+                      {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+                        borderColor: dividerColor,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.gridCol, { flex: 1.2, alignItems: 'flex-start' }]}>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.gridLabel}>
                         {t('ui.investor.investedCapital')}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: theme.primary }]}>
+                      <AppText numberOfLines={1} style={[styles.gridValue, { color: theme.primary }]}>
                         {formatVnd(investedAmt, locale)}
                       </AppText>
                     </View>
 
-                    <View style={styles.gridCol}>
-                      <AppText color="mutedForeground" style={styles.gridLabel}>
+                    <View style={[styles.gridDivider, { backgroundColor: dividerColor }]} />
+
+                    <View style={[styles.gridCol, { flex: 1, alignItems: 'center' }]}>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.gridLabel}>
                         {t('ui.investor.interestRateUpper')}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: modernBankingColors.warning }]}>
+                      <AppText numberOfLines={1} style={[styles.gridValue, { color: modernBankingColors.warning }]}>
                         {rate.toFixed(1)}%/năm
                       </AppText>
                     </View>
 
-                    <View style={styles.gridCol}>
-                      <AppText color="mutedForeground" style={styles.gridLabel}>
+                    <View style={[styles.gridDivider, { backgroundColor: dividerColor }]} />
+
+                    <View style={[styles.gridCol, { flex: 0.9, alignItems: 'flex-end' }]}>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.gridLabel}>
                         {t('ui.investor.termUpper')}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: theme.foreground }]}>
+                      <AppText numberOfLines={1} style={[styles.gridValue, { color: theme.foreground }]}>
                         {term} tháng
                       </AppText>
                     </View>
+                  </View>
 
-                    <View style={[styles.gridCol, { alignItems: 'flex-end' }]}> 
-                      <AppText color="mutedForeground" style={styles.gridLabel}>
-                        {t('ui.investor.interestReceivedUpper')}
+                  {/* 1 dòng tóm tắt dòng tiền sạch gọn */}
+                  <View style={styles.cashRow}>
+                    <AppText color="mutedForeground" style={styles.cashText}>
+                      Gốc còn lại:{' '}
+                      <AppText style={[styles.cashBold, { color: theme.foreground }]}>
+                        {formatVnd(outstandingPrincipal, locale)}
                       </AppText>
-                      <AppText style={[styles.gridValue, { color: modernBankingColors.success }]}>
+                    </AppText>
+                    <AppText color="mutedForeground" style={styles.cashText}>
+                      Lãi đã nhận:{' '}
+                      <AppText style={[styles.cashBold, { color: modernBankingColors.success }]}>
                         +{formatVnd(interestReceived, locale)}
                       </AppText>
-                    </View>
-                  </View>
-
-                  <View style={styles.signatureRow}>
-                    <AppText color="mutedForeground" style={styles.signDateText}>
-                      {t('ui.investor.principalOutstanding', { amount: formatVnd(outstandingPrincipal, locale) })}
-                    </AppText>
-                    <AppText color="mutedForeground" style={styles.signDateText}>
-                      {t('ui.investor.receivedTotal', { amount: formatVnd(totalReceived, locale) })}
                     </AppText>
                   </View>
 
-                  <View style={styles.signatureRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Calendar color={theme.mutedForeground} size={11} />
-                      <AppText color="mutedForeground" style={styles.signDateText}>
-                        {t('ui.investor.acceptedDate', { date: dateStr })}
-                      </AppText>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <ShieldCheck color={modernBankingColors.success} size={11} />
-                      <AppText style={styles.legalNoticeText}>
-                        {t('ui.investor.acceptanceEvidence')}
-                      </AppText>
-                    </View>
-                  </View>
-
+                  {/* Hàng 2 nút 50/50 không cụt chữ */}
                   <View style={styles.contractActionsRow}>
                     <TouchableOpacity
                       activeOpacity={0.75}
@@ -663,9 +622,9 @@ export function PortfolioScreen() {
                         },
                       ]}
                     >
-                      <FileText color={theme.primary} size={13} />
-                      <AppText style={[styles.contractBtnSecText, { color: theme.primary }]}>
-                        {t('ui.investor.viewContract')}
+                      <FileText color={theme.primary} size={14} />
+                      <AppText numberOfLines={1} style={[styles.contractBtnSecText, { color: theme.primary }]}>
+                        Hợp đồng
                       </AppText>
                     </TouchableOpacity>
 
@@ -679,13 +638,13 @@ export function PortfolioScreen() {
                         },
                       ]}
                     >
-                      <AppText style={styles.contractBtnPriText}>
-                        {t('ui.investor.detail')}
+                      <AppText numberOfLines={1} style={styles.contractBtnPriText}>
+                        Chi tiết
                       </AppText>
-                      <ChevronRight color={modernBankingColors.white} size={13} />
+                      <ChevronRight color={modernBankingColors.white} size={14} />
                     </TouchableOpacity>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })
           ) : (
@@ -889,6 +848,8 @@ const styles = StyleSheet.create({
   },
 
   overviewCard: {
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
@@ -963,12 +924,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 38,
+    height: 40,
     borderRadius: 8,
     borderWidth: 1,
+    paddingHorizontal: 8,
   },
   quickBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
   },
 
@@ -1022,24 +984,20 @@ const styles = StyleSheet.create({
   },
 
   contractCard: {
+    backgroundColor: modernBankingColors.surface,
+    borderColor: modernBankingColors.border,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    gap: 8,
+    gap: 10,
     width: '100%',
   },
   contractHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-  },
-  contractCodeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
   },
   docIconWrap: {
     width: 30,
@@ -1048,19 +1006,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  contractCodeText: {
-    fontSize: 14,
+  borrowerTitle: {
+    fontSize: 16,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
-  loanCodeText: {
-    fontSize: 13,
-    marginTop: 1,
+  contractSub: {
+    fontSize: 12.5,
+    marginTop: 2,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
@@ -1070,93 +1030,53 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  loanInfoBox: {
-    gap: 5,
-  },
-  purposeText: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    lineHeight: 20,
-  },
-  borrowerBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  borrowerTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flex: 1,
-    marginRight: 4,
-  },
-  borrowerName: {
-    fontSize: 13,
-    flex: 1,
-  },
-  borrowerNameBold: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  verifiedTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3.5,
-    backgroundColor: modernBankingColors.successBackground,
-    paddingHorizontal: 6,
-    paddingVertical: 2.5,
-    borderRadius: 5,
-    flexShrink: 0,
-  },
-  verifiedTagText: {
-    color: modernBankingColors.success,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
   financialGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 8,
     borderWidth: 1,
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 10,
   },
   gridCol: {
+    flex: 1,
     gap: 2,
+  },
+  gridDivider: {
+    width: 1,
+    height: 22,
+    marginHorizontal: 6,
+    opacity: 0.6,
   },
   gridLabel: {
     fontSize: 11,
     fontWeight: '600',
-    letterSpacing: 0.2,
+    letterSpacing: 0.25,
   },
   gridValue: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
 
-  signatureRow: {
+  cashRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    gap: 8,
   },
-  signDateText: {
+  cashText: {
     fontSize: 13,
   },
-  legalNoticeText: {
-    color: modernBankingColors.success,
+  cashBold: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '700',
   },
 
   contractActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 2,
   },
   contractBtnSecondary: {
     flex: 1,
@@ -1164,26 +1084,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    height: 36,
+    height: 40,
     borderRadius: 8,
     borderWidth: 1,
   },
   contractBtnSecText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   contractBtnPrimary: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    height: 36,
-    paddingHorizontal: 14,
+    gap: 4,
+    height: 40,
     borderRadius: 8,
   },
   contractBtnPriText: {
     color: modernBankingColors.white,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
 
@@ -1225,8 +1145,8 @@ const styles = StyleSheet.create({
   exploreBtnText: {
     color: modernBankingColors.white,
     fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 0,
+    fontWeight: '700',
+    includeFontPadding: false,
   },
 
   loadingBox: {

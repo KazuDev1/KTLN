@@ -45,6 +45,13 @@
     }
   },
   "contracts": {
+    "viewPdf": "View PDF",
+    "pdfLoading": "Opening PDF…",
+    "pdfUnavailable": "No signed document",
+    "pdfError": "Could not open the contract PDF. Check access or try again.",
+    "pdfPopupBlocked": "Allow this site to open a new tab to view the PDF.",
+    "loanFilter": "Contracts for loan {loanId}",
+    "clearLoanFilter": "Show all contracts",
     "title": "Contracts",
     "description": "Contract dossiers with SmartCA signing status across the platform.",
     "error": "Could not load contracts. Please try again.",
@@ -62,7 +69,8 @@
       "version": "Version",
       "status": "Status",
       "signature": "Signature",
-      "smartCa": "SmartCA Tx"
+      "smartCa": "SmartCA Tx",
+      "document": "Document"
     },
     "filters": {
       "search": "Search borrower, loan, tx…",

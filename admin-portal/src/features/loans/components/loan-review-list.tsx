@@ -69,6 +69,9 @@ import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 
 const canonicalRoute = "/loan-applications";
+const portfolioStatuses = new Set<string>([
+  "FUNDING", "FUNDED", "ACTIVE", "RESCHEDULED", "OVERDUE", "REPAID", "SETTLED", "CLOSED",
+]);
 const LOAN_STATUS_OPTIONS = [
   "PENDING_SIGNATURE",
   "SUBMITTED",
@@ -224,7 +227,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
   });
 }
 
-export function LoanReviewList() {
+export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
   const mutationLock = useRef(false);
   const [policyLoaded, setPolicyLoaded] = useState(false);
   const [policyAttempt, setPolicyAttempt] = useState(0);
@@ -241,19 +244,24 @@ export function LoanReviewList() {
 
   // This page is the complete lifecycle view; the review queue is a separate scope.
   const urlSearch = useSearchParams();
+  const listRoute = portfolio ? "/loans" : canonicalRoute;
+  const allStages = !portfolio && urlSearch.get("allStages") === "true";
   const query = useMemo<LoanReviewQuery>(() => {
     const result: LoanReviewQuery = { page: Math.max(1, Number(urlSearch.get("page")) || 1), limit: 10, reviewScope: "ALL" };
+    if (!allStages) result.lifecycle = portfolio ? "PORTFOLIO" : "APPLICATION";
     for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "servicingOverdueOnly", "upcomingDueOnly", "exactStatusOnly", "fundingDeadlineDays"] as const) {
       const value = urlSearch.get(key); if (value) Object.assign(result, { [key]: value });
     }
     const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
     return result;
-  }, [urlSearch]);
+  }, [allStages, portfolio, urlSearch]);
   const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery)) => {
     const next = typeof update === "function" ? update(query) : update;
     const params = new URLSearchParams(); for (const [key,value] of Object.entries(next)) if (value !== undefined && value !== "") params.set(key,String(value));
-    router.replace(`${canonicalRoute}?${params}`);
-  }, [query,router]);
+    params.delete("lifecycle");
+    if (allStages) params.set("allStages", "true");
+    router.replace(`${listRoute}?${params}`);
+  }, [allStages, listRoute, query, router]);
   const [draftSearch, setDraftSearch] = useState("");
   const [data, setData] = useState<LoanReviewListResponse | null>(null);
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
@@ -624,7 +632,7 @@ export function LoanReviewList() {
         className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={t("summary.title")}
       >
-        {summaryCards.map(({ key, icon: Icon, cardClass, iconClass, iconBgClass, numClass, onClick }) => (
+        {summaryCards.filter(({ key }) => allStages || (portfolio ? key !== "needsHumanReview" : key === "needsHumanReview")).map(({ key, icon: Icon, cardClass, iconClass, iconBgClass, numClass, onClick }) => (
           <SummaryCard key={key} label={t(`summary.${key}`)} className={cardClass} onClick={onClick}>
             <div className="flex items-center justify-between">
               <strong className={cn("text-2xl md:text-3xl font-bold tracking-tight tabular-nums", numClass)}>
@@ -672,7 +680,7 @@ export function LoanReviewList() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
-                    {LOAN_STATUS_OPTIONS.map((status) => (
+                    {LOAN_STATUS_OPTIONS.filter((status) => allStages || status === "CANCELLED" || portfolioStatuses.has(status) === portfolio).map((status) => (
                       <SelectItem key={status} value={status}>
                         {t(`status.${status}`)}
                       </SelectItem>
@@ -864,7 +872,7 @@ export function LoanReviewList() {
                   {data.items.map((item, index) => (
                     <tr
                       key={item.id}
-                      onClick={() => router.push(`${canonicalRoute}/${encodeURIComponent(item.id)}`)}
+                      onClick={() => router.push(`${listRoute}/${encodeURIComponent(item.id)}`)}
                       className="group cursor-pointer transition-colors duration-150 hover:bg-primary-soft/25"
                     >
                       <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground font-medium">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</td>
@@ -897,7 +905,7 @@ export function LoanReviewList() {
                             className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
                           >
                             <Link
-                              href={`${canonicalRoute}/${encodeURIComponent(item.id)}`}
+                              href={`${listRoute}/${encodeURIComponent(item.id)}`}
                               className="inline-flex items-center gap-1.5"
                             >
                               {t("actions.view")}

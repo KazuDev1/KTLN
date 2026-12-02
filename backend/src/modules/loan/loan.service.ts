@@ -6513,6 +6513,15 @@ export class LoanService {
     if (query.aiRiskLevel) filter.aiRiskLevel = query.aiRiskLevel;
     if (query.repaymentStatus) filter.repaymentStatus = query.repaymentStatus;
     const analyticsConditions: Record<string, unknown>[] = [];
+    if (query.lifecycle === 'APPLICATION') {
+      analyticsConditions.push({
+        status: { $in: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'CREDIT_ASSESSMENT', 'APPROVED', 'REJECTED', 'CANCELLED'] },
+      });
+    } else if (query.lifecycle === 'PORTFOLIO') {
+      analyticsConditions.push({
+        status: { $in: ['FUNDING', 'FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED', 'CLOSED', 'CANCELLED'] },
+      });
+    }
     if (query.reviewReadyOnly === 'true')
       analyticsConditions.push({
         status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },

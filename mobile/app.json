@@ -77,6 +77,7 @@
       "policy": "appVersion"
     },
     "updates": {
+      "checkAutomatically": "NEVER",
       "url": "https://u.expo.dev/239409a7-3f56-42c6-9b1c-9b3f0ae373fc"
     }
   }

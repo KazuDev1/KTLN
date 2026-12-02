@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/features/auth/auth-context";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -27,6 +28,7 @@ export function SettingsLayout() {
   const { hasPermission } = useAuth();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
+  const tSidebar = useTranslations("sidebar");
 
   const [activeSection, setActiveSection] = useState<SectionId>("earlySettlement");
   const [dirtySections, setDirtySections] = useState<Set<SectionId>>(new Set());
@@ -125,6 +127,13 @@ export function SettingsLayout() {
             onSectionChange={handleSectionClick}
             dirtySections={dirtySections}
           />
+          <nav className="mt-3 flex flex-col gap-1 rounded-md border bg-card p-2" aria-label={tSidebar("groups.configuration")}>
+            <Button asChild variant="ghost" className="justify-start"><Link href="/policy-history">{tSidebar("items.policyHistory")}</Link></Button>
+            <Button asChild variant="ghost" className="justify-start"><Link href="/storage">{tSidebar("items.storage")}</Link></Button>
+            {hasPermission("FINANCIAL_DATA_READ") && (
+              <Button asChild variant="ghost" className="justify-start"><Link href="/fineract/savings-accounts">{tSidebar("items.savingsAccounts")}</Link></Button>
+            )}
+          </nav>
         </aside>
 
         <main className="min-w-0 space-y-5">

@@ -2,6 +2,7 @@
 import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, FileCheck2, FileSignature, FileText } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -31,7 +32,8 @@ import { exportToExcel } from "@/lib/export-excel";
 import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
 import { createLatestRequest } from "@/lib/latest-request";
 import { cn } from "@/lib/utils";
-import { getStaffContracts } from "../services/oversight-api";
+import { getStaffContractPdf, getStaffContracts } from "../services/oversight-api";
+import { appToast } from "@/lib/toast";
 import type { ContractListResponse } from "../types";
 import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/components/ui/business-id";
 
@@ -44,7 +46,7 @@ function statusClass(status: string) {
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
-export function ContractsPage() {
+export function ContractsPage({ loanId }: { loanId?: string }) {
   const t = useTranslations("oversight.contracts");
   const tSection = useTranslations("oversight");
   const { accessToken } = useAuth();
@@ -55,6 +57,7 @@ export function ContractsPage() {
   const [data, setData] = useState<ContractListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const requests = useRef(createLatestRequest());
 
   const load = useCallback(async () => {
@@ -69,6 +72,7 @@ export function ContractsPage() {
         search: search || undefined,
         status: status || undefined,
         scope: scope || undefined,
+        loanId,
       });
       if (isCurrent()) setData(result);
     } catch {
@@ -76,7 +80,36 @@ export function ContractsPage() {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [accessToken, page, search, status, scope, t]);
+  }, [accessToken, loanId, page, search, status, scope, t]);
+
+  async function openPdf(id: string) {
+    if (!accessToken || openingId) return;
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      appToast.error({ title: t("pdfPopupBlocked") });
+      return;
+    }
+    tab.opener = null;
+    tab.document.title = t("pdfLoading");
+    tab.document.body.textContent = t("pdfLoading");
+    setOpeningId(id);
+    try {
+      const pdf = await getStaffContractPdf(accessToken, id);
+      if (tab.closed) return;
+      const url = URL.createObjectURL(pdf);
+      tab.location.replace(url);
+      const release = window.setInterval(() => {
+        if (!tab.closed) return;
+        window.clearInterval(release);
+        URL.revokeObjectURL(url);
+      }, 1000);
+    } catch {
+      tab.close();
+      appToast.error({ title: t("pdfError") });
+    } finally {
+      setOpeningId(null);
+    }
+  }
 
   useEffect(() => {
     const gate = requests.current;
@@ -94,6 +127,7 @@ export function ContractsPage() {
     t("columns.status"),
     t("columns.signature"),
     t("columns.smartCa"),
+    t("columns.document"),
   ];
 
   const handleExport = () => {
@@ -163,6 +197,12 @@ export function ContractsPage() {
         ))}
       </section>
 
+      {loanId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-4 py-2 text-sm">
+          <span>{t("loanFilter", { loanId })}</span>
+          <Button asChild size="sm" variant="outline"><Link href="/contracts">{t("clearLoanFilter")}</Link></Button>
+        </div>
+      )}
       <FilterCard>
         <FilterSearch
           label={t("filters.search")}
@@ -237,7 +277,7 @@ export function ContractsPage() {
         ) : (
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
             <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1150px] border-collapse text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
                   <tr>
                     <th className="w-12 whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-muted-foreground">STT</th>
@@ -290,6 +330,15 @@ export function ContractsPage() {
                           prefixLength={8}
                           suffixLength={5}
                         />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {item.canViewSignedPdf ? (
+                          <Button type="button" size="sm" variant="outline" disabled={Boolean(openingId)} onClick={() => void openPdf(item.id)}>
+                            {openingId === item.id ? t("pdfLoading") : t("viewPdf")}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">{t("pdfUnavailable")}</span>
+                        )}
                       </td>
                     </tr>
                   ))}

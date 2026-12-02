@@ -50,12 +50,14 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       item("/borrowers", UsersIcon, "borrowers", "USER_READ"),
       item("/investors", BanknotesIcon, "investors", "USER_READ"),
+      item("/ekyc-reviews", FingerPrintIcon, "ekycReviews", "USER_READ"),
     ],
   },
   {
     titleKey: "groups.lending",
     items: [
       item("/loan-applications", DocumentTextIcon, "loanApplications"),
+      item("/loans", WalletIcon, "loans"),
       item("/contracts", DocumentCheckIcon, "contracts"),
     ],
   },
@@ -64,26 +66,20 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       item("/investments", BanknotesIcon, "investments"),
       item("/investor-settlements", BuildingLibraryIcon, "investorSettlements"),
+      item("/payments", ClockIcon, "repayments"),
     ],
   },
   {
     titleKey: "groups.financial",
     items: [
-      item("/payments", ClockIcon, "repayments"),
       item("/fineract/savings-accounts", WalletIcon, "savingsAccounts"),
+      item("/policy-history", ClockIcon, "policyHistory", "SYSTEM_CONFIG_MANAGE"),
+      item("/storage", BuildingLibraryIcon, "storage", "SYSTEM_CONFIG_MANAGE"),
     ],
-  },
-  {
-    titleKey: "groups.verification",
-    items: [item("/ekyc-reviews", FingerPrintIcon, "ekycReviews", "USER_READ")],
   },
   {
     titleKey: "groups.configuration",
-    items: [
-      item("/policy-history", ClockIcon, "policyHistory", "SYSTEM_CONFIG_MANAGE"),
-      item("/settings", Cog6ToothIcon, "settings", "SYSTEM_CONFIG_MANAGE"),
-      item("/storage", BuildingLibraryIcon, "storage", "SYSTEM_CONFIG_MANAGE"),
-    ],
+    items: [item("/settings", Cog6ToothIcon, "settings", "SYSTEM_CONFIG_MANAGE")],
   },
   {
     titleKey: "groups.staff",

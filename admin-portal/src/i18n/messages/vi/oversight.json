@@ -45,6 +45,13 @@
     }
   },
   "contracts": {
+    "viewPdf": "Xem PDF",
+    "pdfLoading": "Đang mở PDF…",
+    "pdfUnavailable": "Chưa có bản đã ký",
+    "pdfError": "Không mở được PDF hợp đồng. Kiểm tra quyền hoặc thử lại.",
+    "pdfPopupBlocked": "Cho phép trang mở tab mới để xem PDF.",
+    "loanFilter": "Hợp đồng của khoản vay {loanId}",
+    "clearLoanFilter": "Xem tất cả hợp đồng",
     "title": "Hợp đồng",
     "description": "Hồ sơ hợp đồng với trạng thái ký số SmartCA trên toàn hệ thống.",
     "error": "Không tải được danh sách hợp đồng. Vui lòng thử lại.",
@@ -62,7 +69,8 @@
       "version": "Phiên bản",
       "status": "Trạng thái",
       "signature": "Chữ ký",
-      "smartCa": "Giao dịch SmartCA"
+      "smartCa": "Giao dịch SmartCA",
+      "document": "Tài liệu"
     },
     "filters": {
       "search": "Tìm người vay, khoản vay, tx…",

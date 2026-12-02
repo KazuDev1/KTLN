@@ -18,7 +18,9 @@ import { visibleNavigation } from "@/features/auth/config/navigation-access";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
-const sidebarGroups = navigationGroups.filter((group) => group.titleKey !== "groups.staff");
+const sidebarGroups = navigationGroups.filter(
+  (group) => group.titleKey !== "groups.staff" && group.titleKey !== "groups.financial",
+);
 
 export function Sidebar({
   collapsed,

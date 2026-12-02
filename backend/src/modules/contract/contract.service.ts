@@ -242,6 +242,30 @@ export class ContractService {
           smartCaCertificateStatus: 1,
           documentHash: 1,
           documentSizeBytes: 1,
+          canViewSignedPdf: {
+            $and: [
+              { $eq: ['$status', 'ACTIVE'] },
+              {
+                $or: [
+                  {
+                    $and: [
+                      { $eq: ['$scope', 'APPLICATION'] },
+                      { $ne: [{ $ifNull: ['$signedAt', null] }, null] },
+                      { $in: ['$signatureMethod', ['HANDWRITTEN', 'SMART_CA']] },
+                    ],
+                  },
+                  {
+                    $and: [
+                      { $eq: ['$scope', 'FUNDED'] },
+                      { $ne: [{ $ifNull: ['$finalizedAt', '$signedAt', null] }, null] },
+                      { $ne: [{ $ifNull: ['$documentObjectKey', ''] }, ''] },
+                      { $eq: ['$documentMimeType', 'application/pdf'] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
           generatedAt: 1,
           createdAt: 1,
         },
@@ -261,7 +285,18 @@ export class ContractService {
             { $group: { _id: '$status', count: { $sum: 1 } } },
           ])
           .exec(),
-        this.contracts.countDocuments({ ...match, signedAt: { $ne: null } }).exec(),
+        this.contracts.countDocuments({
+          $and: [
+            match,
+            { status: 'ACTIVE' },
+            {
+              $or: [
+                { signedAt: { $ne: null } },
+                { scope: 'FUNDED', finalizedAt: { $ne: null } },
+              ],
+            },
+          ],
+        }).exec(),
       ]);
 
     const total = totalDocuments ?? 0;
@@ -364,6 +399,46 @@ export class ContractService {
       .exec();
     if (!contract) throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
     return contract;
+  }
+
+  async readSignedContractForStaff(id: string) {
+    const contract = await this.contracts.findOne({ id }).exec();
+    if (!contract) throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    if (contract.status !== 'ACTIVE') {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    if (contract.scope === 'FUNDED' && (contract.finalizedAt || contract.signedAt)) {
+      return (await this.streamFinalContract(contract)).body;
+    }
+    if (contract.scope !== 'APPLICATION' || !contract.signedAt) {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    if (contract.signatureMethod === 'SMART_CA' && contract.smartCaTransactionId) {
+      const transaction = await this.smartCaTransactions.findOne({
+        id: contract.smartCaTransactionId,
+        contractId: contract.id,
+        contractVersion: contract.version,
+        contractHash: contract.documentHash,
+        status: 'SIGNED',
+      }).exec();
+      if (!transaction) throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+      this.assertSmartCaEvidencePolicy(transaction);
+      if (transaction.provider !== 'VNPT_SMART_CA_MOCK') {
+        const signedKey = transaction.signedDocumentObjectKey;
+        if (!signedKey) throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+        const stored = await this.storage.readLoanContractObject(signedKey);
+        const body = Buffer.from(stored.body);
+        if (stored.contentType !== 'application/pdf' ||
+            body.length !== transaction.signedDocumentSizeBytes ||
+            sha256ContractPdf(body) !== transaction.signedDocumentHash) {
+          throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+        }
+        return body;
+      }
+    } else if (!contract.signatureObjectKey || contract.signatureMethod !== 'HANDWRITTEN') {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
+    return renderLoanApplicationContractPdf(await this.buildApplicationSignedDocumentData(contract));
   }
 
   private async streamFinalContract(contract: Contract) {
