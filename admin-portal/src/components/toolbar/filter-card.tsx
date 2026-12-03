@@ -24,9 +24,9 @@ export function FilterCard({
 }) {
   const body = (
     <>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      <div className="flex flex-wrap items-center gap-2.5">{children}</div>
       {secondary ? (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-border pt-2.5">{secondary}</div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">{secondary}</div>
       ) : null}
     </>
   );
@@ -54,7 +54,7 @@ export function FilterSearch({
 }) {
   return (
     <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
-      <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         aria-label={label}
         className={cn("w-full pl-9", className)}

@@ -24,7 +24,6 @@ describe('EkycService verified DOB projection', () => {
       profiles as never,
       {} as never,
       {} as never,
-      {} as never,
       auditLogs as never,
       {} as never,
       {} as never,

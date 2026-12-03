@@ -47,7 +47,7 @@ export class StaffDashboardService {
       this.loanModel.countDocuments({
         status: 'ACTIVE',
       }),
-      this.ekycModel.countDocuments({ status: 'PENDING' }),
+      this.ekycModel.countDocuments({ status: 'SUBMITTED' }),
       this.loanModel.countDocuments({
         aiRiskLevel: {
           $in: ['High', 'Very High', 'HIGH', 'VERY_HIGH', 'CRITICAL'],

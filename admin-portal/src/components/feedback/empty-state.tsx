@@ -16,12 +16,14 @@ export function EmptyState({
   const t = useTranslations("common");
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-border p-8 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] bg-primary-soft text-primary"><Inbox className="h-5 w-5" /></span>
-      <h2 className="mt-3 text-sm font-semibold">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-10 text-center">
+      <span className="flex size-11 items-center justify-center rounded-lg border border-border/60 bg-muted/60 text-primary">
+        <Inbox className="size-5" />
+      </span>
+      <h2 className="mt-3 text-sm font-semibold text-foreground">
         {title ?? t("feedback.emptyTitle")}
       </h2>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{message}</p>
+      <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">{message}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

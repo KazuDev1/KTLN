@@ -1,36 +1,37 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   ProtectedRoute,
   RoutePermissionGate,
 } from "@/features/auth/protected-route";
-import { Sidebar } from "./sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import { AppSidebar } from "./sidebar";
 import { TopHeader } from "./top-header";
 import { BreadcrumbProvider } from "./breadcrumb-context";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
 
   return (
     <ProtectedRoute>
       <BreadcrumbProvider>
-        <div className="h-screen w-screen overflow-hidden bg-background text-foreground">
-          <div className="flex h-full w-full overflow-hidden">
-            <Sidebar
-              collapsed={collapsed}
-              onToggle={() => setCollapsed((value) => !value)}
-            />
-            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-              <TopHeader />
-              <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col ${pathname === "/dashboard" ? "" : "admin-standard-screen"}`}>
-                <RoutePermissionGate>{children}</RoutePermissionGate>
-              </div>
+        <SidebarProvider className="h-svh w-full overflow-hidden bg-background text-foreground">
+          <AppSidebar />
+          <SidebarInset className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <TopHeader />
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin",
+                pathname === "/dashboard" ? "" : "admin-standard-screen",
+              )}
+            >
+              <RoutePermissionGate>{children}</RoutePermissionGate>
             </div>
-          </div>
-        </div>
+          </SidebarInset>
+        </SidebarProvider>
       </BreadcrumbProvider>
     </ProtectedRoute>
   );

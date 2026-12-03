@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { RescheduleAddendum } from './reschedule-addendum.schema';
 import { SchemaTypes, Types } from 'mongoose';
 import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
@@ -182,6 +183,9 @@ export class RescheduleRequest extends PublicDocument {
   @Prop({ default: null, type: String })
   addendumId!: string | null;
 
+  @Prop({ type: SchemaTypes.Mixed, default: undefined, select: false })
+  addendum?: RescheduleAddendum;
+
   @Prop({ default: null, immutable: true, type: String })
   borrowerVerificationReference!: string | null;
 
@@ -208,3 +212,6 @@ RescheduleRequestSchema.index(
     unique: true,
   },
 );
+
+RescheduleRequestSchema.index({ 'addendum.id': 1 }, { unique: true, sparse: true });
+RescheduleRequestSchema.index({ 'addendum.documentHash': 1 }, { unique: true, sparse: true });

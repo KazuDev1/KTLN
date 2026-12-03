@@ -177,6 +177,35 @@ test('keeps read routes available and returns only route data from the evaluator
   });
 });
 
+test('queries workflow events by loan, actor and subject through the authenticated read API', async () => {
+  const evaluated = [];
+  await withServer({
+    mspId: 'PlatformOrgMSP',
+    evaluateFn: async (transaction, args) => {
+      evaluated.push({ transaction, args });
+      return [{ eventType: 'LOAN_APPLICATION_SUBMITTED' }];
+    },
+  }, async (baseUrl) => {
+    const paths = [
+      '/api/v1/workflow-events/LOAN/loan-1',
+      `/api/v1/workflow-events/actor/${'b'.repeat(64)}`,
+      `/api/v1/workflow-events/subject/${'c'.repeat(64)}`,
+    ];
+    for (const path of paths) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        headers: { authorization: `Bearer ${PLATFORM_TOKEN}` },
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), [{ eventType: 'LOAN_APPLICATION_SUBMITTED' }]);
+    }
+  });
+  assert.deepEqual(evaluated, [
+    { transaction: 'GetWorkflowEvents', args: ['LOAN', 'loan-1'] },
+    { transaction: 'GetWorkflowEventsByActor', args: ['b'.repeat(64)] },
+    { transaction: 'GetWorkflowEventsBySubject', args: ['c'.repeat(64)] },
+  ]);
+});
+
 test('does not return or log upstream error details', async () => {
   const oldError = console.error;
   const logs = [];
@@ -294,4 +323,42 @@ test('does not log supplied credentials when authentication fails', async () => 
     console.error = oldError;
   }
   assert.deepEqual(logs, []);
+});
+
+test('forwards paginated workflow queries and rejects invalid pagination parameters', async () => {
+  const evaluated = [];
+  await withServer({
+    mspId: 'PlatformOrgMSP',
+    evaluateFn: async (transaction, txArgs) => {
+      evaluated.push({ transaction, args: txArgs });
+      return { items: [], nextBookmark: 'next-bm', pageSize: 25, hasMore: true, fetchedCount: 0 };
+    },
+  }, async (baseUrl) => {
+    const okRes = await fetch(
+      `${baseUrl}/api/v1/workflow-events/subject/${'c'.repeat(64)}?pageSize=25&bookmark=bm-1`,
+      { headers: { authorization: `Bearer ${PLATFORM_TOKEN}` } },
+    );
+    assert.equal(okRes.status, 200);
+    assert.equal((await okRes.json()).nextBookmark, 'next-bm');
+
+    const loanRes = await fetch(
+      `${baseUrl}/api/v1/workflow-events/LOAN/loan-9?pageSize=50`,
+      { headers: { authorization: `Bearer ${PLATFORM_TOKEN}` } },
+    );
+    assert.equal(loanRes.status, 200);
+
+    for (const badQuery of ['pageSize=0', 'pageSize=101', 'pageSize=abc', `bookmark=${'x'.repeat(513)}`]) {
+      const badRes = await fetch(
+        `${baseUrl}/api/v1/workflow-events/actor/${'b'.repeat(64)}?${badQuery}`,
+        { headers: { authorization: `Bearer ${PLATFORM_TOKEN}` } },
+      );
+      assert.equal(badRes.status, 400);
+      assert.deepEqual(await badRes.json(), { error: 'INVALID_PAGINATION' });
+    }
+  });
+
+  assert.deepEqual(evaluated, [
+    { transaction: 'GetWorkflowEventsBySubjectPaginated', args: ['c'.repeat(64), '25', 'bm-1'] },
+    { transaction: 'GetWorkflowEventsPaginated', args: ['LOAN', 'loan-9', '50', ''] },
+  ]);
 });

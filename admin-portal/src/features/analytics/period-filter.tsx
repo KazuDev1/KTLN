@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronDown, Layers3 } from "lucide-react";
+import { CalendarDays, Layers3 } from "lucide-react";
 import { useState } from "react";
 import type { Period } from "./analytics-api";
 import { datePreset, vietnamToday } from "./analytics-format";
@@ -79,7 +79,7 @@ export function PeriodFilter({
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex max-w-full flex-wrap items-center gap-3">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         <Select
           value={activePreset ? String(activePreset) : ""}
           onValueChange={(nextDays) => {
@@ -91,12 +91,12 @@ export function PeriodFilter({
         >
           <SelectTrigger
             aria-label="Khoảng thời gian"
-            className="h-10 w-[170px] shrink-0 rounded-md border-border/80 bg-card px-4 text-[15px] font-semibold shadow-[var(--shadow-md)] hover:bg-card"
+            className="h-9 w-[140px] shrink-0 rounded-lg border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <CalendarDays
                 aria-hidden="true"
-                className="h-5 w-5 shrink-0 text-muted-foreground"
+                className="size-4 shrink-0 text-muted-foreground"
               />
               <SelectValue placeholder="Tùy chỉnh" />
             </div>
@@ -110,37 +110,30 @@ export function PeriodFilter({
           </SelectContent>
         </Select>
 
-        {/* Custom Date Range and Granularity */}
-        <div className="flex max-w-full flex-wrap items-center gap-3">
-          {/* Custom Date Range */}
-          <div className="flex items-center text-sm text-muted-foreground">
-            <div className="flex h-10 w-[326px] items-center gap-1.5 rounded-md border border-primary/15 bg-card px-3 shadow-[var(--shadow-md)]">
-              <AdminDatePicker
-                aria-label="Từ ngày"
-                className="h-8 w-[132px] rounded-sm border-0 bg-transparent px-0 text-sm font-medium text-foreground shadow-none hover:bg-primary-soft/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-                value={value.from}
-                maxDate={value.to || vietnamToday()}
-                showClear={false}
-                onChange={(nextFrom) => change({ ...value, from: nextFrom })}
-              />
-              <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border/80" />
-              <AdminDatePicker
-                aria-label="Đến ngày"
-                className="h-8 w-[132px] rounded-sm border-0 bg-transparent px-0 text-sm font-medium text-foreground shadow-none hover:bg-primary-soft/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-                value={value.to}
-                minDate={value.from || undefined}
-                maxDate={vietnamToday()}
-                showClear={false}
-                onChange={(nextTo) => change({ ...value, to: nextTo })}
-              />
-              <ChevronDown
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-muted-foreground/80"
-              />
-            </div>
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <div className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-2 shadow-xs">
+            <AdminDatePicker
+              aria-label="Từ ngày"
+              className="h-7 w-[124px] rounded-md border-0 bg-transparent px-1.5 text-sm font-medium text-foreground shadow-none hover:bg-accent/60 focus-visible:ring-0 focus-visible:ring-offset-0"
+              value={value.from}
+              maxDate={value.to || vietnamToday()}
+              showClear={false}
+              onChange={(nextFrom) => change({ ...value, from: nextFrom })}
+            />
+            <span aria-hidden="true" className="text-xs text-muted-foreground">
+              —
+            </span>
+            <AdminDatePicker
+              aria-label="Đến ngày"
+              className="h-7 w-[124px] rounded-md border-0 bg-transparent px-1.5 text-sm font-medium text-foreground shadow-none hover:bg-accent/60 focus-visible:ring-0 focus-visible:ring-offset-0"
+              value={value.to}
+              minDate={value.from || undefined}
+              maxDate={vietnamToday()}
+              showClear={false}
+              onChange={(nextTo) => change({ ...value, to: nextTo })}
+            />
           </div>
 
-          {/* Granularity selector */}
           <Select
             value={value.bucket}
             onValueChange={(bucket) =>
@@ -149,12 +142,12 @@ export function PeriodFilter({
           >
             <SelectTrigger
               aria-label="Nhóm thời gian"
-              className="h-10 w-[136px] shrink-0 rounded-md border-border/80 bg-card px-4 text-[15px] font-semibold shadow-[var(--shadow-md)] hover:bg-card"
+              className="h-9 w-[120px] shrink-0 rounded-lg border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
             >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <Layers3
                   aria-hidden="true"
-                  className="h-5 w-5 shrink-0 text-muted-foreground"
+                  className="size-4 shrink-0 text-muted-foreground"
                 />
                 <SelectValue />
               </div>
@@ -171,7 +164,7 @@ export function PeriodFilter({
       </div>
 
       {error ? (
-        <p className="text-xs font-medium text-destructive px-1" role="alert">
+        <p className="px-1 text-xs font-medium text-destructive" role="alert">
           {error}
         </p>
       ) : null}

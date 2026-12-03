@@ -9,13 +9,14 @@ describe('EkycService.liveness', () => {
       updateOne: jest.fn().mockResolvedValue({}),
     };
     const sessions = {
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
           exec: jest
             .fn()
             .mockResolvedValue([
               { id: 'session-1' },
-              { id: 'previous-session' },
+              { id: 'previous-session', documents: { FRONT: { side: 'FRONT', storageReference: 'front-object', updatedAt: new Date() } } },
             ]),
         }),
       }),
@@ -28,25 +29,6 @@ describe('EkycService.liveness', () => {
           }),
         }),
       }),
-    };
-    const documents = {
-      find: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue([
-            {
-              sessionId: 'previous-session',
-              side: 'FRONT',
-              storageReference: 'front-object',
-            },
-            {
-              sessionId: 'session-1',
-              side: 'SELFIE',
-              storageReference: 'selfie-object',
-            },
-          ]),
-        }),
-      }),
-      updateOne: jest.fn().mockResolvedValue({}),
     };
     const provider = {
       submitLiveness: jest
@@ -67,7 +49,6 @@ describe('EkycService.liveness', () => {
       {} as never,
       profiles as never,
       sessions as never,
-      documents as never,
       {} as never,
       {} as never,
       provider as never,
@@ -85,8 +66,6 @@ describe('EkycService.liveness', () => {
       { id: 'profile-1' },
       { $set: { livenessResult: false } },
     );
-    expect(documents.find).toHaveBeenCalledWith({
-      sessionId: { $in: ['session-1', 'previous-session'] },
-    });
+    expect(sessions.find).toHaveBeenCalledWith({ profileId: 'profile-1' });
   });
 });

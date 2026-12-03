@@ -106,15 +106,9 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const EKYC_STATUSES = [
   'NOT_STARTED',
-  'IN_PROGRESS',
   'SUBMITTED',
-  'UNDER_REVIEW',
-  'NEEDS_UPDATE',
-  'PENDING',
   'APPROVED',
   'REJECTED',
-  'EXPIRED',
-  'MANUAL_REVIEW',
 ] as const;
 export type EkycStatus = (typeof EKYC_STATUSES)[number];
 

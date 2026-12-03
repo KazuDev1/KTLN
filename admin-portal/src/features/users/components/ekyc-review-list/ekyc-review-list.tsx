@@ -5,13 +5,32 @@ import { displayError } from "@/lib/display-error";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, Eye, ZoomIn } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -26,8 +45,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { apiRequest, type ApiError } from "@/services/api-client";
 import { exportToExcel } from "@/lib/export-excel";
-import { getPaginationPages } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
+import { semanticBadgeClass } from "@/lib/status-badge";
 
 type Review = {
   id: string;
@@ -39,9 +57,11 @@ type Review = {
   version: number;
 };
 
-function statusLabel(status: string, t: ReturnType<typeof useTranslations>) {
-  const key = status === "APPROVED" ? "approved" : status === "REJECTED" ? "rejected" : status === "UNDER_REVIEW" ? "manualReview" : "pending";
-  return t(`status.${key}`);
+function statusLabel(status: string) {
+  if (status === "APPROVED") return "Đã xác thực";
+  if (status === "REJECTED") return "Từ chối";
+  if (status === "SUBMITTED") return "Đã gửi";
+  return "Chưa xác thực";
 }
 
 const PAGE_SIZE = 10;
@@ -71,10 +91,10 @@ function CitizenIdCell({ id, maskedCitizenId, expanded }: Pick<Review, "id" | "m
   }, [accessToken, expanded, id, maskedCitizenId]);
 
   return (
-    <td className="px-4 py-3">
-      <span className="font-mono text-xs">{(expanded ? result?.citizenId : undefined) ?? maskedCitizenId ?? "—"}</span>
-      {expanded && result?.error ? <p className="text-xs text-destructive">{result.error}</p> : null}
-    </td>
+    <TableCell>
+      <span className="font-mono text-xs tabular-nums">{(expanded ? result?.citizenId : undefined) ?? maskedCitizenId ?? "—"}</span>
+      {expanded && result?.error ? <p className="mt-0.5 text-xs text-destructive">{result.error}</p> : null}
+    </TableCell>
   );
 }
 
@@ -86,7 +106,7 @@ type ReviewDetail = Pick<Review, "status" | "reviewerId"> & {
 };
 
 const imageLabels: Record<string, string> = { FRONT: "Mặt trước", BACK: "Mặt sau", SELFIE: "Khuôn mặt" };
-const claimable = (status: string) => ["SUBMITTED", "PENDING", "MANUAL_REVIEW"].includes(status);
+const claimable = (status: string) => status === "SUBMITTED";
 
 function ReviewCells({ row, expanded, onExpand, onDecided }: {
   row: Review;
@@ -118,10 +138,10 @@ function ReviewCells({ row, expanded, onExpand, onDecided }: {
 
   const latest = detail && detail.version >= row.version ? detail : row;
   const current = claimedVersion !== null && claimedVersion > latest.version
-    ? { version: claimedVersion, status: "UNDER_REVIEW", reviewerId: user?.id }
+    ? { version: claimedVersion, status: "SUBMITTED", reviewerId: user?.id }
     : latest;
   const canDecide = Boolean(user && (
-    claimable(current.status) || (current.status === "UNDER_REVIEW" && current.reviewerId === user.id)
+    claimable(current.status) && (!current.reviewerId || current.reviewerId === user.id)
   ));
 
   async function decide(action: "APPROVE" | "REJECT") {
@@ -157,52 +177,91 @@ function ReviewCells({ row, expanded, onExpand, onDecided }: {
 
   return (
     <>
-      <td className="px-4 py-3">
+      <TableCell>
         {!expanded ? (
-          <Button size="sm" variant="outline" onClick={onExpand}>Xem ảnh</Button>
+          <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={onExpand}>
+            <Eye className="size-3.5" />
+            Xem ảnh
+          </Button>
         ) : detail ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {detail.images.length === 0 ? "—" : detail.images.map((image) => (
-              <button type="button" key={image.side} onClick={() => setPreview(image)} className="rounded border p-1 text-center text-xs hover:bg-muted">
-                <img src={image.url} alt={imageLabels[image.side] ?? image.side} className="h-16 w-20 object-contain" />
+              <button
+                type="button"
+                key={image.side}
+                onClick={() => setPreview(image)}
+                className="group relative flex flex-col items-center gap-1 rounded-lg border border-border bg-muted/20 p-1.5 text-center text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 hover:text-foreground"
+              >
+                <div className="relative overflow-hidden rounded bg-background">
+                  <img src={image.url} alt={imageLabels[image.side] ?? image.side} className="h-14 w-20 object-contain" />
+                  <span className="pointer-events-none absolute right-1 top-1 flex size-4 items-center justify-center rounded bg-background/80 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                    <ZoomIn className="size-2.5" />
+                  </span>
+                </div>
                 <span>{imageLabels[image.side] ?? image.side}</span>
               </button>
             ))}
           </div>
         ) : error ? (
-          <Button size="sm" variant="outline" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Tải lại ảnh</Button>
-        ) : <span className="text-muted-foreground">Đang tải ảnh…</span>}
-      </td>
-      <td className="px-4 py-3 text-right">
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Tải lại ảnh</Button>
+        ) : <span className="text-xs text-muted-foreground">Đang tải ảnh…</span>}
+      </TableCell>
+      <TableCell className="text-right">
         {canDecide ? (
           <div className="flex justify-end gap-2">
-            <Button size="sm" disabled={busy} onClick={() => void decide("APPROVE")}>{t("actions.approve")}</Button>
-            <Button size="sm" variant="destructive" disabled={busy} onClick={() => { setReason(""); setError(""); setRejectOpen(true); }}>{t("actions.reject")}</Button>
+            <Button size="sm" className="h-8 bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500" disabled={busy} onClick={() => void decide("APPROVE")}>{t("actions.approve")}</Button>
+            <Button size="sm" className="h-8" variant="destructive" disabled={busy} onClick={() => { setReason(""); setError(""); setRejectOpen(true); }}>{t("actions.reject")}</Button>
           </div>
-        ) : <span className="text-muted-foreground">{detail?.rejectionReason ?? detail?.updateRequestReason ?? "—"}</span>}
+        ) : <span className="text-xs text-muted-foreground">{detail?.rejectionReason ?? detail?.updateRequestReason ?? "—"}</span>}
         {error && !rejectOpen ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
         <Dialog open={rejectOpen} onOpenChange={(open) => { if (!open && !busy) setRejectOpen(false); }}>
-          <DialogContent>
-            <DialogTitle>{t("actions.reject")}</DialogTitle>
-            <Textarea aria-label={t("dialogs.rejectReason")} placeholder={t("dialogs.rejectReason")} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} />
-            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-            <Button disabled={busy || !canDecide || reason.trim().length < 5} variant="destructive" onClick={() => void decide("REJECT")}>
-              {t("actions.reject")}
-            </Button>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t("actions.reject")}</DialogTitle>
+              <DialogDescription>
+                Nhập lý do từ chối hồ sơ eKYC (tối thiểu 5 ký tự) để người dùng có thể cập nhật lại.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              aria-label={t("dialogs.rejectReason")}
+              placeholder={t("dialogs.rejectReason")}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={busy}
+            />
+            {error ? <p role="alert" className="text-xs font-medium text-destructive">{error}</p> : null}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline" disabled={busy}>Hủy</Button>
+              </DialogClose>
+              <Button disabled={busy || !canDecide || reason.trim().length < 5} variant="destructive" onClick={() => void decide("REJECT")}>
+                {t("actions.reject")}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
         <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
           <DialogContent className="sm:max-w-3xl">
-            <DialogTitle>{preview ? imageLabels[preview.side] ?? preview.side : t("document.title")}</DialogTitle>
-            {preview ? <img src={preview.url} alt={imageLabels[preview.side] ?? preview.side} className="max-h-[75vh] w-full object-contain" /> : null}
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Eye className="size-4 text-primary" />
+                {preview ? imageLabels[preview.side] ?? preview.side : t("document.title")}
+              </DialogTitle>
+              <DialogDescription>Ảnh định danh do khách hàng tải lên.</DialogDescription>
+            </DialogHeader>
+            {preview ? (
+              <div className="flex max-h-[75vh] min-h-[280px] items-center justify-center overflow-hidden rounded-xl bg-slate-950/90 p-4">
+                <img src={preview.url} alt={imageLabels[preview.side] ?? preview.side} className="max-h-[70vh] w-auto max-w-full rounded-md object-contain shadow-2xl" />
+              </div>
+            ) : null}
           </DialogContent>
         </Dialog>
-      </td>
+      </TableCell>
     </>
   );
 }
 
-export function EkycReviewList({ initialStatus = "all", reviewId }: { initialStatus?: "all" | "PENDING"; reviewId?: string }) {
+export function EkycReviewList({ initialStatus = "all", reviewId }: { initialStatus?: "all" | "SUBMITTED"; reviewId?: string }) {
   const { accessToken } = useAuth();
   const t = useTranslations("users.ekycList");
   const [rows, setRows] = useState<Review[]>([]);
@@ -212,7 +271,8 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
   const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
   const [requestedPage, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | undefined>(reviewId);
-  const historyStatus = !reviewId && ["APPROVED", "REJECTED"].includes(statusFilter) ? statusFilter : null;
+  const queryStatus =
+    !reviewId && statusFilter !== "all" ? statusFilter : null;
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -226,7 +286,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
         );
         setRows([{ ...review, maskedCitizenId: review.citizenIdMasked ?? null }]);
       } else {
-        const suffix = historyStatus ? `?status=${historyStatus}` : "";
+        const suffix = queryStatus ? `?status=${encodeURIComponent(queryStatus)}` : "";
         setRows(await apiRequest<Review[]>(`/api/v1/admin/ekyc/reviews${suffix}`, { accessToken }));
       }
     } catch {
@@ -234,7 +294,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
     } finally {
       setLoading(false);
     }
-  }, [accessToken, historyStatus, reviewId, t]);
+  }, [accessToken, queryStatus, reviewId, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -246,7 +306,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
       (row.fullName?.toLowerCase().includes(search.toLowerCase())) ||
       (row.maskedCitizenId?.toLowerCase().includes(search.toLowerCase()));
     const matchesStatus = statusFilter === "all" ||
-      (statusFilter === "PENDING" ? claimable(row.status) : row.status === statusFilter);
+      (statusFilter === "SUBMITTED" ? claimable(row.status) : row.status === statusFilter);
     return (!reviewId || row.id === reviewId) && matchesSearch && matchesStatus;
   });
 
@@ -266,13 +326,18 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
       rows.map((row) => [
         row.fullName ?? "",
         row.maskedCitizenId ?? "",
-        statusLabel(row.status, t),
+        statusLabel(row.status),
         row.submittedAt ?? "",
       ]),
     );
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader
+        title={t("table.title")}
+        description={t("table.description")}
+      />
+
       <FilterCard>
         {reviewId && (
           <Button asChild size="sm" variant="outline">
@@ -294,11 +359,10 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
               <SelectValue placeholder={t("columns.verificationStatus")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t("columns.verificationStatus")}</SelectItem>
-              <SelectItem value="PENDING">Đang chờ xử lý</SelectItem>
-              <SelectItem value="UNDER_REVIEW">Đang xem xét</SelectItem>
-              <SelectItem value="APPROVED">Đã phê duyệt</SelectItem>
-              <SelectItem value="REJECTED">Đã từ chối</SelectItem>
+              <SelectItem value="all">Tất cả trạng thái</SelectItem>
+              <SelectItem value="SUBMITTED">Chưa duyệt (Đã gửi)</SelectItem>
+              <SelectItem value="APPROVED">Đã xác thực</SelectItem>
+              <SelectItem value="REJECTED">Từ chối</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -331,57 +395,56 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
       {loading ? (
         <TableSkeleton rows={6} />
       ) : filteredRows.length === 0 ? (
-        <Card className="p-3">
-          <EmptyState message={t("table.description")} title={t("table.title")} />
-        </Card>
+        <EmptyState message={t("table.description")} title={t("table.title")} />
       ) : (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-            <table className="w-full min-w-[760px] text-left text-sm border-collapse">
-              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 text-center w-12">STT</th>
-                  <th className="px-4 py-3">{t("columns.applicantName")}</th>
-                  <th className="px-4 py-3">{t("columns.citizenId")}</th>
-                  <th className="px-4 py-3">{t("columns.verificationStatus")}</th>
-                  <th className="px-4 py-3">{t("columns.submittedAt")}</th>
-                  <th className="px-4 py-3">Ảnh định danh</th>
-                  <th className="px-4 py-3 text-right">{t("columns.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table className="min-w-[760px]">
+              <TableHeader className="sticky top-0 z-10 bg-card">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12 text-center">STT</TableHead>
+                  <TableHead>{t("columns.applicantName")}</TableHead>
+                  <TableHead>{t("columns.citizenId")}</TableHead>
+                  <TableHead>{t("columns.verificationStatus")}</TableHead>
+                  <TableHead>{t("columns.submittedAt")}</TableHead>
+                  <TableHead>Ảnh định danh</TableHead>
+                  <TableHead className="text-right">{t("columns.actions")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedRows.map((row, index) => (
-                  <tr className="transition-colors hover:bg-primary-soft/25" key={row.id}>
-                    <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">
+                  <TableRow key={row.id}>
+                    <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                       {(page - 1) * PAGE_SIZE + index + 1}
-                    </td>
-                    <td className="px-4 py-3 font-medium">{row.fullName ?? t("columns.applicantName")}</td>
+                    </TableCell>
+                    <TableCell className="font-medium">{row.fullName ?? t("columns.applicantName")}</TableCell>
                     <CitizenIdCell id={row.id} maskedCitizenId={row.maskedCitizenId} expanded={expandedId === row.id} />
-                    <td className="px-4 py-3">
+                    <TableCell>
                       <Badge
-                        className={
+                        className={semanticBadgeClass(
+                          row.status,
                           row.status === "APPROVED"
-                            ? "border-success/30 bg-success/10 text-success font-semibold"
+                            ? "success"
                             : row.status === "REJECTED"
-                              ? "border-destructive/30 bg-destructive/10 text-destructive font-semibold"
-                              : "border-warning/30 bg-warning/10 text-warning font-semibold"
-                        }
+                              ? "danger"
+                              : "warning",
+                        )}
                         variant="outline"
                       >
-                        {statusLabel(row.status, t)}
+                        {statusLabel(row.status)}
                       </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {row.submittedAt ? formatDate(row.submittedAt) : "—"}
-                    </td>
+                    </TableCell>
                     <ReviewCells row={row} expanded={expandedId === row.id} onExpand={() => setExpandedId(row.id)} onDecided={load} />
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
-          <div className="shrink-0 border-t border-border px-4 py-2.5 text-sm text-muted-foreground bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-2.5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
               Trang {page}/{totalPages} · {filteredRows.length} hồ sơ eKYC
             </span>
@@ -391,38 +454,25 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
                 variant="outline"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                className="h-8 px-2.5 text-xs font-medium"
+                className="h-8 gap-1 px-2.5 text-xs font-medium"
               >
+                <ChevronLeft className="size-3.5" />
                 Trước
               </Button>
-              {getPaginationPages(page, totalPages).map((pageItem, idx) =>
-                typeof pageItem === "number" ? (
-                  <Button
-                    key={pageItem}
-                    size="sm"
-                    variant={pageItem === page ? "default" : "outline"}
-                    onClick={() => setPage(pageItem)}
-                    className={cn(
-                      "h-8 min-w-8 px-2 text-xs font-medium",
-                      pageItem === page ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
-                    )}
-                  >
-                    {pageItem}
-                  </Button>
-                ) : (
-                  <span className="select-none px-1 text-xs text-muted-foreground" key={`ellipsis-${idx}`}>
-                    ...
-                  </span>
-                )
-              )}
+              <PaginationPageButtons
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
               <Button
                 size="sm"
                 variant="outline"
                 disabled={page >= totalPages}
                 onClick={() => setPage(page + 1)}
-                className="h-8 px-2.5 text-xs font-medium"
+                className="h-8 gap-1 px-2.5 text-xs font-medium"
               >
                 Tiếp
+                <ChevronRight className="size-3.5" />
               </Button>
             </div>
           </div>

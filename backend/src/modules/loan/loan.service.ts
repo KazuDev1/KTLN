@@ -80,7 +80,7 @@ import {
   BlockchainService,
   BlockchainEvidenceIntegrityError,
   sha256Canonical,
-  type LoanApplicationEvidenceInput,
+  buildLoanApplicationEvidenceInput,
 } from '@modules/blockchain/blockchain.service';
 import {
   BorrowerLoanListQueryDto,
@@ -736,6 +736,23 @@ export class LoanService {
           : null,
       });
 
+      await this.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: String(created.id),
+        eventType: 'LOAN_DRAFT_CREATED',
+        actorRole: 'BORROWER',
+        actorId: borrowerId,
+        subjectId: borrowerId,
+        idempotencyKey: 'draft-created',
+        occurredAt: created.createdAt,
+        details: {
+          amount: String(Math.round(Number(created.amount?.toString?.() ?? created.amount))),
+          currency: String(created.currency ?? 'VND'),
+          termMonths: String(created.termMonths),
+          annualInterestRate: String(created.annualInterestRate ?? '0'),
+        },
+      });
+
       return created;
     } catch (error: any) {
       // A concurrent retry can win the unique active-draft index between the
@@ -760,6 +777,23 @@ export class LoanService {
             draftRepaymentPreview: draftPreview
               ? { ...draftPreview, currency: product.currency?.code ?? 'VND' }
               : null,
+          });
+
+          await this.recordWorkflowEvent({
+            aggregateType: 'LOAN',
+            aggregateId: String(created.id),
+            eventType: 'LOAN_DRAFT_CREATED',
+            actorRole: 'BORROWER',
+            actorId: borrowerId,
+            subjectId: borrowerId,
+            idempotencyKey: 'draft-created',
+            occurredAt: created.createdAt,
+            details: {
+              amount: String(Math.round(Number(created.amount?.toString?.() ?? created.amount))),
+              currency: String(created.currency ?? 'VND'),
+              termMonths: String(created.termMonths),
+              annualInterestRate: String(created.annualInterestRate ?? '0'),
+            },
           });
 
           return created;
@@ -4046,6 +4080,34 @@ export class LoanService {
       },
     ]);
 
+    const disbursedAt = activeLoan.actualDisbursementDate ?? activeLoan.activatedAt ?? new Date();
+    const actorRole = staffUserId ? 'ADMIN' : 'SYSTEM';
+    const actorId = staffUserId || 'SYSTEM';
+    await this.recordWorkflowEvent({
+      aggregateType: 'LOAN', aggregateId: String(activeLoan.id),
+      eventType: 'LOAN_STATUS_CHANGED', actorRole, actorId,
+      subjectId: String(activeLoan.borrowerId),
+      idempotencyKey: `status:ACTIVE:${disbursedAt.toISOString()}`,
+      occurredAt: disbursedAt,
+      details: { fromStatus: 'FUNDED', toStatus: 'ACTIVE' },
+    });
+    await this.recordWorkflowEvent({
+      aggregateType: 'LOAN', aggregateId: String(activeLoan.id),
+      eventType: 'LOAN_DISBURSED', actorRole, actorId,
+      subjectId: String(activeLoan.borrowerId),
+      idempotencyKey: `loan-disbursed:${activeLoan.id}`,
+      occurredAt: disbursedAt,
+      details: {
+        amount: String(Math.round(Number(activeLoan.amount.toString()))),
+        currency: String(activeLoan.currency ?? 'VND'),
+        disbursementHash: sha256Canonical({
+          actualDisbursementDate: disbursedAt.toISOString(),
+          loanId: String(activeLoan.id),
+          amount: String(activeLoan.amount.toString()),
+        }),
+      },
+    });
+
     await this.notifications.create(
       activeLoan.borrowerId,
       'Giải ngân thành công',
@@ -4243,105 +4305,6 @@ export class LoanService {
     };
   }
 
-  private buildLoanApplicationEvidenceInput(
-    loan: any,
-  ): LoanApplicationEvidenceInput | null {
-    if (
-      !loan?.id ||
-      !loan?.borrowerId ||
-      loan.amount == null ||
-      !loan.termMonths
-    ) {
-      return null;
-    }
-    const submittedAt = loan.submittedAt ?? loan.createdAt;
-    if (!submittedAt) return null;
-    const submittedDate = new Date(submittedAt);
-    if (Number.isNaN(submittedDate.getTime())) return null;
-    const principalAmount = Math.round(
-      Number(loan.amount?.toString?.() ?? loan.amount),
-    );
-    if (!Number.isSafeInteger(principalAmount) || principalAmount <= 0)
-      return null;
-    const currency = String(loan.currency ?? 'VND').toUpperCase();
-    const toNumberOrNull = (value: unknown) => {
-      const number = Number(value);
-      return Number.isFinite(number) ? number : null;
-    };
-    const toDateOrNull = (value: unknown) => {
-      if (!value) return null;
-      const date = new Date(value as string | number | Date);
-      return Number.isNaN(date.getTime()) ? null : date.toISOString();
-    };
-    const preview =
-      loan.acceptedRepaymentPreview &&
-      typeof loan.acceptedRepaymentPreview === 'object'
-        ? loan.acceptedRepaymentPreview
-        : {};
-
-    // This is the immutable, accepted submission snapshot. It deliberately
-    // excludes workflow/audit fields (updatedAt, AI state and blockchain
-    // mappings) so retries always derive exactly the same application hash.
-    // Its content is hashed only; no purpose text or schedule details are
-    // written to the Fabric evidence payload.
-    const canonical = {
-      acceptedInterestRatePerPeriod: String(
-        loan.acceptedInterestRatePerPeriod ?? '',
-      ),
-      annualInterestRate: String(loan.annualInterestRate ?? ''),
-      currency,
-      expectedDisbursementDate: toDateOrNull(loan.expectedDisbursementDate),
-      expectedNumberOfRepayments: toNumberOrNull(
-        loan.expectedNumberOfRepayments,
-      ),
-      loanId: String(loan.id),
-      loanProductId: toNumberOrNull(loan.loanProductId),
-      preview: {
-        fingerprint: String(preview.fingerprint ?? ''),
-        installments: Array.isArray(preview.installments)
-          ? preview.installments.map((installment: any) => ({
-              dueDate: toDateOrNull(installment?.dueDate),
-              installmentNumber: toNumberOrNull(installment?.installmentNumber),
-              interest: toNumberOrNull(installment?.interest),
-              principal: toNumberOrNull(installment?.principal),
-              total: toNumberOrNull(installment?.total),
-            }))
-          : [],
-        platformFee: toNumberOrNull(preview.platformFee),
-        totalCost: toNumberOrNull(preview.totalCost),
-        totalFees: toNumberOrNull(preview.totalFees),
-        totalInterest: toNumberOrNull(preview.totalInterest),
-        totalPrincipal: toNumberOrNull(preview.totalPrincipal),
-        totalRepayment: toNumberOrNull(preview.totalRepayment),
-      },
-      principalAmount,
-      productAmortizationType: String(loan.productAmortizationType ?? ''),
-      productInterestRateFrequencyType: String(
-        loan.productInterestRateFrequencyType ?? '',
-      ),
-      productInterestType: String(loan.productInterestType ?? ''),
-      productRepaymentEvery: toNumberOrNull(loan.productRepaymentEvery),
-      productRepaymentFrequencyType: String(
-        loan.productRepaymentFrequencyType ?? '',
-      ),
-      purpose: String(loan.purpose ?? ''),
-      submittedAt: submittedDate.toISOString(),
-      termMonths: Number(loan.termMonths),
-    };
-    return {
-      loanId: String(loan.id),
-      borrowerRef: crypto
-        .createHash('sha256')
-        .update(`borrower:${String(loan.borrowerId)}`)
-        .digest('hex'),
-      principalAmount: String(principalAmount),
-      currency,
-      termMonths: Number(loan.termMonths),
-      applicationHash: sha256Canonical(canonical),
-      submittedAt: canonical.submittedAt,
-    };
-  }
-
   private blockchainFailureCode(error: unknown): string {
     if (error instanceof BlockchainEvidenceIntegrityError) {
       return 'BLOCKCHAIN_EVIDENCE_INTEGRITY_CONFLICT';
@@ -4495,7 +4458,7 @@ export class LoanService {
 
   private async recordLoanApplicationEvidence(loan: any) {
     if (!this.blockchain || loan?.blockchainStatus === 'CONFIRMED') return loan;
-    const input = this.buildLoanApplicationEvidenceInput(loan);
+    const input = buildLoanApplicationEvidenceInput(loan);
     if (!input) return loan;
     const eventId = `LOAN_SUBMITTED:${input.loanId}`;
     const executeUpdate = async (update: Record<string, unknown>) => {
@@ -4531,6 +4494,48 @@ export class LoanService {
       if (result.blockNumber) update.blockchainBlockNumber = result.blockNumber;
       if (result.recordedAt)
         update.blockchainRecordedAt = new Date(result.recordedAt);
+      await this.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: input.loanId,
+        eventType: 'LOAN_APPLICATION_SUBMITTED',
+        actorRole: 'BORROWER',
+        actorId: String(loan.borrowerId),
+        subjectId: String(loan.borrowerId),
+        idempotencyKey: 'application-submitted',
+        occurredAt: input.submittedAt,
+        details: {
+          amount: input.principalAmount,
+          currency: input.currency,
+          termMonths: String(input.termMonths),
+          annualInterestRate: String(loan.annualInterestRate ?? '0'),
+          applicationHash: input.applicationHash,
+        },
+      });
+      if (loan.applicationSignatureStatus === 'SIGNED' && loan.currentApplicationContractId) {
+        const contract = await this.contracts
+          .findOne({ id: loan.currentApplicationContractId, loanId: input.loanId })
+          .select('id documentHash signedContractHash signatureHash signatureMethod version signedAt')
+          .lean()
+          .exec();
+        const contractHash = contract?.signedContractHash ?? contract?.documentHash;
+        if (contractHash && contract?.signedAt) {
+          const details: Record<string, string | number> = {
+            contractHash,
+            signatureMethod: contract.signatureMethod === 'SMART_CA' ? 'SMART_CA' : 'HANDWRITTEN',
+            version: String(contract.version),
+          };
+          if (contract.signatureHash) details.signatureHash = contract.signatureHash;
+          await this.recordWorkflowEvent({
+            aggregateType: 'LOAN', aggregateId: input.loanId,
+            eventType: 'CONTRACT_SIGNED', actorRole: 'BORROWER',
+            actorId: String(loan.borrowerId),
+            subjectId: String(loan.borrowerId),
+            idempotencyKey: `contract-signed:${contract.id}:${contract.version}`,
+            occurredAt: contract.signedAt,
+            details,
+          });
+        }
+      }
       return (await executeUpdate(update)) ?? loan;
     } catch (error: unknown) {
       // Never persist a gateway error body: it may include implementation
@@ -4543,6 +4548,27 @@ export class LoanService {
           blockchainEventId: eventId,
           blockchainLastError: failureCode,
         })) ?? loan
+      );
+    }
+  }
+
+  private async recordWorkflowEvent(input: {
+    aggregateType: 'LOAN' | 'INVESTMENT';
+    aggregateId: string;
+    eventType: string;
+    actorRole: 'BORROWER' | 'INVESTOR' | 'ADMIN' | 'SYSTEM';
+    actorId: string;
+    subjectId?: string;
+    idempotencyKey: string;
+    details: Record<string, string | number>;
+    occurredAt?: Date | string;
+  }) {
+    if (!this.blockchain) return;
+    try {
+      await this.blockchain.recordWorkflowEvent(input);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Blockchain workflow event failed: ${this.blockchainFailureCode(error)}`,
       );
     }
   }
@@ -7243,6 +7269,14 @@ export class LoanService {
     } catch {
       this.logger.warn('Unable to write approval audit for loan [redacted]');
     }
+    await this.recordWorkflowEvent({
+      aggregateType: 'LOAN', aggregateId: String(loan.id),
+      eventType: 'LOAN_STATUS_CHANGED', actorRole: 'ADMIN', actorId: reviewerId,
+      subjectId: String(loan.borrowerId),
+      idempotencyKey: `status:${loan.status}:${loan.decisionDecidedAt?.toISOString?.() ?? decidedAt.toISOString()}`,
+      occurredAt: loan.decisionDecidedAt ?? decidedAt,
+      details: { fromStatus: String(current.status), toStatus: String(loan.status) },
+    });
     await this.notifyReviewDecision(loan.borrowerId, 'APPROVED', 'STAFF');
 
     return loan;
@@ -7309,6 +7343,15 @@ export class LoanService {
     } catch {
       this.logger.warn('Unable to write rejection audit for loan [redacted]');
     }
+    const rejectedAt = loan.rejectedAt ?? new Date();
+    await this.recordWorkflowEvent({
+      aggregateType: 'LOAN', aggregateId: String(loan.id),
+      eventType: 'LOAN_STATUS_CHANGED', actorRole: 'ADMIN', actorId: reviewerId,
+      subjectId: String(loan.borrowerId),
+      idempotencyKey: `status:REJECTED:${rejectedAt.toISOString()}`,
+      occurredAt: rejectedAt,
+      details: { toStatus: 'REJECTED' },
+    });
     await this.notifyReviewDecision(loan.borrowerId, 'REJECTED', 'STAFF');
 
     return loan;
@@ -7345,6 +7388,15 @@ export class LoanService {
       result: 'SUCCESS',
       targetId: loanId,
       targetType: 'LOAN',
+    });
+
+    await this.recordWorkflowEvent({
+      aggregateType: 'LOAN', aggregateId: String(loan.id),
+      eventType: 'LOAN_STATUS_CHANGED', actorRole: 'ADMIN', actorId: staffId,
+      subjectId: String(loan.borrowerId),
+      idempotencyKey: `status:FUNDING:${startedAt.toISOString()}`,
+      occurredAt: startedAt,
+      details: { fromStatus: 'APPROVED', toStatus: 'FUNDING' },
     });
 
     return loan;

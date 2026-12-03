@@ -20,12 +20,21 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { DetailCardsSkeleton } from "@/components/feedback/skeleton-presets";
 import { PageContainer } from "@/components/layout/page-container";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useSetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import { apiRequest } from "@/services/api-client";
-import { getBorrowerDetail, getInvestorDetail } from "../services/customer-directory-api";
-import type { BorrowerDetail, CustomerKind, EkycDetail, FineractDetail, InvestorDetail } from "../types";
+import { getBorrowerBlockchainEvents, getBorrowerDetail, getInvestorBlockchainEvents, getInvestorDetail } from "../services/customer-directory-api";
+import type { BlockchainDeliverySummary, BlockchainEvent, BorrowerDetail, CustomerKind, EkycDetail, FineractDetail, InvestorDetail } from "../types";
 
 
 type Translate = ReturnType<typeof useTranslations>;
@@ -40,12 +49,13 @@ function valueOrDash(value: unknown) {
 }
 
 function statusClass(value: string | null | undefined, kind: "status" | "ekyc" = "status") {
-  if (kind === "ekyc" && value === "APPROVED") return "border-success/30 bg-success/10 text-success";
-  if (kind === "ekyc" && (value === "REJECTED" || value === "EXPIRED")) return "border-destructive/30 bg-destructive/10 text-destructive";
-  if (kind === "ekyc" && value && value !== "NOT_STARTED") return "border-warning/30 bg-warning/10 text-warning";
-  if (value === "ACTIVE" || value === "COMPLETED" || value === "APPROVED") return "border-success/30 bg-success/10 text-success";
-  if (value === "REJECTED" || value === "CANCELLED" || value === "FAILED" || value === "DISABLED") return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-border bg-muted text-muted-foreground";
+  if (kind === "ekyc") {
+    if (value === "APPROVED") return semanticBadgeClass(value, "success");
+    if (value === "REJECTED" || value === "EXPIRED") return semanticBadgeClass(value, "danger");
+    if (value && value !== "NOT_STARTED") return semanticBadgeClass(value, "warning");
+    return semanticBadgeClass(value, "neutral");
+  }
+  return semanticBadgeClass(value);
 }
 
 function enumLabel(t: Translate, namespace: string, value: string | null | undefined) {
@@ -69,7 +79,7 @@ function CompactEmpty({ message }: { message: string }) {
 }
 
 function FineractDetails({ t, data }: { t: Translate; data: FineractDetail }) {
-  return <div className="space-y-4">{data.client ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><Metric label={t("detail.clientId")} value={data.client.clientId} /><Metric label={t("detail.accountNo")} value={valueOrDash(data.client.accountNo)} /><Metric label={t("detail.clientStatus")} value={enumLabel(t, "fineractStatus", data.client.status)} /><Metric label={t("detail.syncStatus")} value={enumLabel(t, "syncStatus", data.client.syncStatus)} /></div> : <CompactEmpty message={t("detail.noData")} />}{data.savingsAccounts.length ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[720px] text-sm"><thead className="border-b border-border bg-primary-soft/45 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-2">{t("detail.accountNo")}</th><th className="px-3 py-2">{t("detail.bankName")}</th><th className="px-3 py-2">{t("detail.currency")}</th><th className="px-3 py-2">{t("detail.clientStatus")}</th><th className="px-3 py-2">{t("detail.default")}</th></tr></thead><tbody className="divide-y divide-border">{data.savingsAccounts.map((account) => <tr className="transition-colors hover:bg-primary-soft/25" key={account.id}><td className="px-3 py-2">{valueOrDash(account.accountNo)}</td><td className="px-3 py-2">{valueOrDash(account.bankName)}</td><td className="px-3 py-2">{valueOrDash(account.currency)}</td><td className="px-3 py-2"><Badge className={statusClass(account.status)} variant="outline">{enumLabel(t, "fineractStatus", account.status)}</Badge></td><td className="px-3 py-2">{account.isDefault ? <CheckCircle2 className="h-4 w-4 text-success" /> : "—"}</td></tr>)}</tbody></table></div> : <CompactEmpty message={t("detail.noData")} />}</div>;
+  return <div className="space-y-4">{data.client ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><Metric label={t("detail.clientId")} value={data.client.clientId} /><Metric label={t("detail.accountNo")} value={valueOrDash(data.client.accountNo)} /><Metric label={t("detail.clientStatus")} value={enumLabel(t, "fineractStatus", data.client.status)} /><Metric label={t("detail.syncStatus")} value={enumLabel(t, "syncStatus", data.client.syncStatus)} /></div> : <CompactEmpty message={t("detail.noData")} />}{data.savingsAccounts.length ? <div className="overflow-hidden rounded-lg border border-border"><Table className="min-w-[720px]"><TableHeader><TableRow className="hover:bg-transparent"><TableHead>{t("detail.accountNo")}</TableHead><TableHead>{t("detail.bankName")}</TableHead><TableHead>{t("detail.currency")}</TableHead><TableHead>{t("detail.clientStatus")}</TableHead><TableHead>{t("detail.default")}</TableHead></TableRow></TableHeader><TableBody>{data.savingsAccounts.map((account) => <TableRow key={account.id}><TableCell>{valueOrDash(account.accountNo)}</TableCell><TableCell>{valueOrDash(account.bankName)}</TableCell><TableCell>{valueOrDash(account.currency)}</TableCell><TableCell><Badge className={statusClass(account.status)} variant="outline">{enumLabel(t, "fineractStatus", account.status)}</Badge></TableCell><TableCell>{account.isDefault ? <CheckCircle2 className="h-4 w-4 text-success" /> : "—"}</TableCell></TableRow>)}</TableBody></Table></div> : <CompactEmpty message={t("detail.noData")} />}</div>;
 }
 
 function DetailDialog({ active, onClose, title, description, children, maxWidth = "max-w-5xl" }: { active: boolean; onClose: () => void; title: string; description: string; children: ReactNode; maxWidth?: string }) {
@@ -205,12 +215,12 @@ function EkycAdditionalDetails({ t, ekyc }: { t: Translate; ekyc: EkycDetail | n
 
 function LoansDetails({ t, data }: { t: Translate; data: BorrowerDetail }) {
   if (!data.recentLoans.length) return <CompactEmpty message={t("detail.noLoans")} />;
-  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-muted text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.loanStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th><th className="px-4 py-3 text-right"></th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentLoans.map((loan) => <tr className="transition-colors hover:bg-muted/30" key={loan.id}><td className="px-4 py-3"><CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(loan.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(loan.status)} variant="outline">{enumLabel(t, "loanStatus", loan.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(loan.createdAt)}</td><td className="px-4 py-3 text-right"><Button asChild className="group/btn h-7.5 gap-1.5 px-3 text-xs font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150 shadow-2xs" size="sm" variant="outline"><Link href={`/loan-applications/${encodeURIComponent(loan.id)}`}>{t("detail.viewDetails")}<ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" /></Link></Button></td></tr>)}</tbody></table></div>;
+  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><Table className="min-w-[820px]"><TableHeader className="sticky top-0 z-10 bg-card"><TableRow className="hover:bg-transparent"><TableHead>{t("detail.loanId")}</TableHead><TableHead className="text-right">{t("detail.amount")}</TableHead><TableHead>{t("detail.loanStatus")}</TableHead><TableHead>{t("detail.joined")}</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader><TableBody>{data.recentLoans.map((loan) => <TableRow key={loan.id}><TableCell><CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></TableCell><TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoney(loan.amount)}</TableCell><TableCell><Badge className={statusClass(loan.status)} variant="outline">{enumLabel(t, "loanStatus", loan.status)}</Badge></TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(loan.createdAt)}</TableCell><TableCell className="text-right"><Button asChild className="group/btn h-8 gap-1.5 px-3 text-xs font-medium" size="sm" variant="outline"><Link href={`/loan-applications/${encodeURIComponent(loan.id)}`}>{t("detail.viewDetails")}<ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" /></Link></Button></TableCell></TableRow>)}</TableBody></Table></div>;
 }
 
 function InvestmentsDetails({ t, data }: { t: Translate; data: InvestorDetail }) {
   if (!data.recentInvestments.length) return <CompactEmpty message={t("detail.noInvestments")} />;
-  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><table className="w-full min-w-[820px] text-sm"><thead className="sticky top-0 z-10 border-b border-border bg-muted text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><tr><th className="px-4 py-3">{t("detail.investmentId")}</th><th className="px-4 py-3">{t("detail.loanId")}</th><th className="px-4 py-3">{t("detail.amount")}</th><th className="px-4 py-3">{t("detail.investmentStatus")}</th><th className="px-4 py-3">{t("detail.joined")}</th></tr></thead><tbody className="divide-y divide-border bg-card">{data.recentInvestments.map((investment) => <tr className="transition-colors hover:bg-muted/30" key={investment.id}><td className="px-4 py-3"><CopyableId id={investment.id} label="mã đầu tư" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3"><CopyableId id={investment.loanId} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></td><td className="px-4 py-3 font-semibold whitespace-nowrap">{formatMoney(investment.amount)}</td><td className="px-4 py-3"><Badge className={statusClass(investment.status)} variant="outline">{enumLabel(t, "investmentStatus", investment.status)}</Badge></td><td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(investment.createdAt)}</td></tr>)}</tbody></table></div>;
+  return <div className="max-h-[520px] overflow-y-auto rounded-lg border border-border scrollbar-thin"><Table className="min-w-[820px]"><TableHeader className="sticky top-0 z-10 bg-card"><TableRow className="hover:bg-transparent"><TableHead>{t("detail.investmentId")}</TableHead><TableHead>{t("detail.loanId")}</TableHead><TableHead className="text-right">{t("detail.amount")}</TableHead><TableHead>{t("detail.investmentStatus")}</TableHead><TableHead>{t("detail.joined")}</TableHead></TableRow></TableHeader><TableBody>{data.recentInvestments.map((investment) => <TableRow key={investment.id}><TableCell><CopyableId id={investment.id} label="mã đầu tư" prefixLength={10} suffixLength={6} maxLength={18} /></TableCell><TableCell><CopyableId id={investment.loanId} label="mã khoản vay" prefixLength={10} suffixLength={6} maxLength={18} /></TableCell><TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoney(investment.amount)}</TableCell><TableCell><Badge className={statusClass(investment.status)} variant="outline">{enumLabel(t, "investmentStatus", investment.status)}</Badge></TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(investment.createdAt)}</TableCell></TableRow>)}</TableBody></Table></div>;
 }
 
 function FineractAdditionalDetails({ t, data }: { t: Translate; data: FineractDetail }) {
@@ -228,23 +238,102 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
   const [data, setData] = useState<BorrowerDetail | InvestorDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [blockchainEvents, setBlockchainEvents] = useState<BlockchainEvent[]>([]);
+  const [blockchainEventsLoading, setBlockchainEventsLoading] = useState(false);
+  const [blockchainError, setBlockchainError] = useState("");
+  const [blockchainAvailable, setBlockchainAvailable] = useState(true);
+  const [blockchainDeliverySummary, setBlockchainDeliverySummary] = useState<BlockchainDeliverySummary | undefined>(undefined);
+  const [blockchainBookmarkStack, setBlockchainBookmarkStack] = useState<string[]>([""]);
+  const [blockchainNextBookmark, setBlockchainNextBookmark] = useState("");
+  const [blockchainHasMore, setBlockchainHasMore] = useState(false);
+  const [blockchainEventType, setBlockchainEventType] = useState("ALL");
   const [activeModal, setActiveModal] = useState<DetailModal>(null);
   useSetBreadcrumbLabel(
     data?.user.id === id ? data.user.fullName : null,
   );
 
+  const loadBlockchainPage = useCallback(async (bookmark: string, eventType: string) => {
+    if (!accessToken || !isStaff) return;
+    setBlockchainEventsLoading(true);
+    setBlockchainError("");
+    try {
+      const response = kind === "borrower"
+        ? await getBorrowerBlockchainEvents(accessToken, id, { pageSize: 25, bookmark, eventType })
+        : await getInvestorBlockchainEvents(accessToken, id, { pageSize: 25, bookmark, eventType });
+      if (Array.isArray(response)) {
+        setBlockchainEvents(response);
+        setBlockchainNextBookmark("");
+        setBlockchainHasMore(false);
+        setBlockchainAvailable(true);
+        setBlockchainDeliverySummary(undefined);
+      } else {
+        setBlockchainEvents(response.items);
+        setBlockchainNextBookmark(response.nextBookmark);
+        setBlockchainHasMore(response.hasMore);
+        setBlockchainAvailable(response.blockchainAvailable);
+        setBlockchainDeliverySummary(response.deliverySummary);
+      }
+    } catch {
+      setBlockchainEvents([]);
+      setBlockchainError("Không thể kết nối máy chủ để tải nhật ký Blockchain.");
+      setBlockchainAvailable(false);
+    } finally {
+      setBlockchainEventsLoading(false);
+    }
+  }, [accessToken, id, isStaff, kind]);
+
   const load = useCallback(async () => {
     if (!accessToken || !isStaff) return;
     setLoading(true);
     setError("");
+    setBlockchainEvents([]);
+    setBlockchainBookmarkStack([""]);
     try {
-      setData(kind === "borrower" ? await getBorrowerDetail(accessToken, id) : await getInvestorDetail(accessToken, id));
+      const customer = kind === "borrower"
+        ? await getBorrowerDetail(accessToken, id)
+        : await getInvestorDetail(accessToken, id);
+      setData(customer);
+      void loadBlockchainPage("", blockchainEventType);
     } catch {
       setError(t("error"));
     } finally {
       setLoading(false);
     }
-  }, [accessToken, id, isStaff, kind, t]);
+  }, [accessToken, blockchainEventType, id, isStaff, kind, loadBlockchainPage, t]);
+
+  const handleBlockchainEventTypeChange = useCallback((value: string) => {
+    setBlockchainEventType(value);
+    setBlockchainBookmarkStack([""]);
+    void loadBlockchainPage("", value);
+  }, [loadBlockchainPage]);
+
+  const handleBlockchainNextPage = useCallback(() => {
+    if (!blockchainHasMore || !blockchainNextBookmark) return;
+    setBlockchainBookmarkStack((prev) => [...prev, blockchainNextBookmark]);
+    void loadBlockchainPage(blockchainNextBookmark, blockchainEventType);
+  }, [blockchainEventType, blockchainHasMore, blockchainNextBookmark, loadBlockchainPage]);
+
+  const handleBlockchainPrevPage = useCallback(() => {
+    if (blockchainBookmarkStack.length <= 1) return;
+    const nextStack = blockchainBookmarkStack.slice(0, -1);
+    setBlockchainBookmarkStack(nextStack);
+    void loadBlockchainPage(nextStack[nextStack.length - 1] ?? "", blockchainEventType);
+  }, [blockchainBookmarkStack, blockchainEventType, loadBlockchainPage]);
+
+  const currentBlockchainBookmark = blockchainBookmarkStack[blockchainBookmarkStack.length - 1] ?? "";
+  const blockchainTimelineProps = {
+    error: blockchainError,
+    blockchainAvailable,
+    deliverySummary: blockchainDeliverySummary,
+    eventTypeFilter: blockchainEventType,
+    onEventTypeChange: handleBlockchainEventTypeChange,
+    hasMore: blockchainHasMore,
+    hasPrevPage: blockchainBookmarkStack.length > 1,
+    pageNumber: blockchainBookmarkStack.length,
+    onNextPage: handleBlockchainNextPage,
+    onPrevPage: handleBlockchainPrevPage,
+    onRefresh: () => void loadBlockchainPage(currentBlockchainBookmark, blockchainEventType),
+  };
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
@@ -256,19 +345,29 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
 
   const borrower = kind === "borrower" ? data as BorrowerDetail : null;
   const investor = kind === "investor" ? data as InvestorDetail : null;
+  const isEkycApproved = (data.ekyc?.status ?? data.user.ekycStatus)?.toUpperCase() === "APPROVED";
 
   return (
     <PageContainer className="gap-4 space-y-0 py-3">
       {data.ekyc?.id && user?.permissions.includes("USER_READ") && (
         <div className="flex justify-end">
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/ekyc-reviews/${encodeURIComponent(data.ekyc.id)}`}>{tSidebar("items.ekycReviews")}</Link>
+          <Button
+            asChild
+            size="sm"
+            className={isEkycApproved ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
+          >
+            <Link href={`/ekyc-reviews/${encodeURIComponent(data.ekyc.id)}`}>
+              {isEkycApproved ? "Xem hồ sơ eKYC" : tSidebar("items.ekycReviews")}
+            </Link>
           </Button>
         </div>
       )}
       {borrower ? (
         <BorrowerDetailView
           borrower={borrower}
+          blockchainEvents={blockchainEvents}
+          blockchainEventsLoading={blockchainEventsLoading}
+          blockchainTimeline={blockchainTimelineProps}
           onOpenModal={setActiveModal}
         />
       ) : null}
@@ -276,6 +375,9 @@ export function CustomerDetailPage({ kind }: { kind: CustomerKind }) {
       {investor ? (
         <InvestorDetailView
           investor={investor}
+          blockchainEvents={blockchainEvents}
+          blockchainEventsLoading={blockchainEventsLoading}
+          blockchainTimeline={blockchainTimelineProps}
           onRefresh={() => void load()}
           isRefreshing={loading}
           onOpenModal={setActiveModal}

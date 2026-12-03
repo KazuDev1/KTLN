@@ -72,6 +72,10 @@ Endpoints:
 | POST | `/api/v1/loan` | `CreateLoanV2` |
 | POST | `/api/v1/loan/application-submitted` | `RecordLoanApplicationSubmitted` |
 | GET | `/api/v1/loan/{loanId}/application-submitted` | `GetLoanApplicationSubmitted` |
+| POST | `/api/v1/workflow-events` | `RecordWorkflowEvent` |
+| GET | `/api/v1/workflow-events/{aggregateType}/{aggregateId}` | `GetWorkflowEvents` |
+| GET | `/api/v1/workflow-events/actor/{actorRef}` | `GetWorkflowEventsByActor` |
+| GET | `/api/v1/workflow-events/subject/{subjectRef}` | `GetWorkflowEventsBySubject` |
 | POST | `/api/v1/loan/approve` | `ApproveLoan` |
 | POST | `/api/v1/loan/reject` | `RejectLoan` |
 | POST | `/api/v1/loan/repay` | `RepayLoan` |
@@ -86,6 +90,9 @@ All write endpoints require only the fields of their corresponding chaincode
 method. Monetary values are base-unit positive integer strings, boolean values
 are passed as `true`/`false`, and references must be pseudonymous identifiers
 or hashes: never send PII to this ledger.
+Workflow events are restricted to an allowlist of event types and fields.
+Backend calls hash actor and subject IDs before writing; query routes accept only
+those hashes and are protected by the Gateway bearer token.
 
 For Backend integration, set `BLOCKCHAIN_GATEWAY_URL` to the Platform Gateway
 and configure `BLOCKCHAIN_GATEWAY_AUTH_TOKEN` with the same Platform token as

@@ -1,0 +1,2 @@
+blockchain/**/*.sh text eol=lf
+blockchain/network/external-builder/bin/* text eol=lf

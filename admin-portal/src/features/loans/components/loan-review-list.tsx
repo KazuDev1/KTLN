@@ -24,8 +24,17 @@ import {
 } from "lucide-react";
 import { appToast } from "@/lib/toast";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { ViDecimalInput, VndInput } from "@/components/ui/localized-number-input";
 import { Textarea } from "@/components/ui/textarea";
@@ -450,73 +459,73 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     switch (column) {
       case "loan":
         return (
-          <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground" key={column}>
+          <TableCell className="font-mono text-xs text-muted-foreground" key={column}>
             <span className="inline-block max-w-[140px] truncate align-middle font-medium text-foreground/80" title={item.id}>
               {item.referenceCode ?? item.id}
             </span>
-          </td>
+          </TableCell>
         );
       case "product":
         return (
-          <td className="max-w-[200px] px-4 py-3.5" key={column}>
+          <TableCell className="max-w-[200px]" key={column}>
             <p className="truncate text-sm font-medium text-foreground" title={formatProductName(item.product.name, item.loanProductId, t)}>
               {formatProductName(item.product.name, item.loanProductId, t)}
             </p>
             <p className="text-xs text-muted-foreground">#{item.loanProductId}</p>
-          </td>
+          </TableCell>
         );
       case "borrower":
         return (
-          <td className="min-w-[140px] px-4 py-3.5" key={column}>
+          <TableCell className="min-w-[140px]" key={column}>
             <div className="text-sm font-medium text-foreground">{item.borrower.fullName}</div>
             <div className="text-xs text-muted-foreground">eKYC {item.borrower.ekycStatus ? enumLabel(item.borrower.ekycStatus, t) : "—"}</div>
-          </td>
+          </TableCell>
         );
       case "amount":
-        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{formatMoney(item.amount, item.currency ?? "VND")}</td>;
+        return <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground" key={column}>{formatMoney(item.amount, item.currency ?? "VND")}</TableCell>;
       case "term":
-        return <td className="whitespace-nowrap px-4 py-3.5 text-sm text-foreground" key={column}>{t("termMonths", { count: item.termMonths })}</td>;
+        return <TableCell className="whitespace-nowrap text-foreground tabular-nums" key={column}>{t("termMonths", { count: item.termMonths })}</TableCell>;
       case "risk":
         return (
-          <td className="whitespace-nowrap px-4 py-3.5" key={column}>
-            <Badge className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">
+          <TableCell className="whitespace-nowrap" key={column}>
+            <Badge className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap")} variant="outline">
               {enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}
             </Badge>
-          </td>
+          </TableCell>
         );
       case "defaultProbability":
-        return <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground" key={column}>{formatProbability(item.aiProbabilityOfDefault)}</td>;
+        return <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground" key={column}>{formatProbability(item.aiProbabilityOfDefault)}</TableCell>;
       case "credit":
         return (
-          <td className="whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+          <TableCell className="whitespace-nowrap tabular-nums" key={column}>
             <span className="font-semibold text-foreground">{item.borrower.creditScore ?? "—"}</span>
             <span className="font-medium text-muted-foreground"> · {enumLabel(item.borrower.creditRating, t)}</span>
-          </td>
+          </TableCell>
         );
       case "decisionMode":
         return (
-          <td className="whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+          <TableCell className="whitespace-nowrap" key={column}>
             <Badge className="border-border bg-muted text-muted-foreground" variant="outline">{enumLabel(item.decisionMode, t)}</Badge>
-          </td>
+          </TableCell>
         );
       case "disbursement":
         return (
-          <td className="min-w-[170px] whitespace-nowrap px-4 py-3.5 text-sm" key={column}>
+          <TableCell className="min-w-[170px] whitespace-nowrap" key={column}>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge className={cn(statusClass(item.disbursement?.operationalStatus ?? ""), "text-xs")} variant="outline">
                 {enumLabel(item.disbursement?.operationalStatus ?? item.status, t)}
               </Badge>
             </div>
-          </td>
+          </TableCell>
         );
       case "status":
         return (
-          <td className="whitespace-nowrap px-4 py-3.5" key={column}>
-            <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">{loanStatusLabel(item.status, item.cancellationReason)}</Badge>
-          </td>
+          <TableCell className="whitespace-nowrap" key={column}>
+            <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{loanStatusLabel(item.status, item.cancellationReason)}</Badge>
+          </TableCell>
         );
       case "submitted":
-        return <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-muted-foreground" key={column}>{dateValue(item.submittedAt)}</td>;
+        return <TableCell className="whitespace-nowrap text-xs text-muted-foreground" key={column}>{dateValue(item.submittedAt)}</TableCell>;
     }
   };
 
@@ -578,43 +587,44 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     {
       key: "needsHumanReview" as const,
       icon: ClipboardCheck,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
       numClass: "text-foreground",
       onClick: () => applySummaryFilter(undefined, "NEEDS_REVIEW"),
     },
     {
       key: "FUNDING" as const,
       icon: TrendingUp,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
       numClass: "text-foreground",
       onClick: () => applySummaryFilter("FUNDING"),
     },
     {
       key: "FUNDED" as const,
       icon: CheckCircle2,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
       numClass: "text-foreground",
       onClick: () => applySummaryFilter("FUNDED"),
     },
     {
       key: "ACTIVE" as const,
       icon: Activity,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
       numClass: "text-foreground",
       onClick: () => applySummaryFilter("ACTIVE"),
     },
   ];
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title={portfolio ? "Khoản vay" : t("title")} description={t("description")} />
       {policyError && <p role="alert">{policyError} <Button variant="outline" onClick={() => setPolicyAttempt((attempt) => attempt + 1)}>Thử lại</Button></p>}
       {query.upcomingDueOnly === "true" && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/[0.03] px-3 py-2 text-sm">
@@ -651,7 +661,7 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
           <form onSubmit={(e) => { e.preventDefault(); updateFilter("search", draftSearch); }}>
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="pl-9 w-full"
                   value={draftSearch}
@@ -847,39 +857,39 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
             <div className="flex flex-1 items-center justify-center p-8"><EmptyState message={t("empty")} /></div>
           </Card>
         ) : (
-          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-              <table className={cn(
-                "w-full min-w-[1280px] border-collapse text-left text-sm"
-              )}>
-                <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
-                  <tr>
-                    <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground text-center w-12">STT</th>
+              <Table className="min-w-[1280px]">
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center">STT</TableHead>
                     {LOAN_TABLE_COLUMNS.filter((column) => visibleColumns.includes(column)).map((column) => (
-                      <th
-                        className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground"
+                      <TableHead
+                        className={cn(
+                          (column === "amount" || column === "defaultProbability") && "text-right",
+                        )}
                         key={column}
                       >
                         {t(`columns.${column}`)}
-                      </th>
+                      </TableHead>
                     ))}
-                    <th className="sticky right-0 z-20 whitespace-nowrap bg-primary-soft/95 px-4 py-3 text-sm font-semibold text-muted-foreground text-right">
+                    <TableHead className="sticky right-0 z-20 bg-card text-right">
                       {t("columns.actions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.items.map((item, index) => (
-                    <tr
+                    <TableRow
                       key={item.id}
                       onClick={() => router.push(`${listRoute}/${encodeURIComponent(item.id)}`)}
-                      className="group cursor-pointer transition-colors duration-150 hover:bg-primary-soft/25"
+                      className="group cursor-pointer"
                     >
-                      <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground font-medium">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</td>
+                      <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">{((query.page ?? 1) - 1) * (query.limit ?? 10) + index + 1}</TableCell>
                       {LOAN_TABLE_COLUMNS
                         .filter((column) => visibleColumns.includes(column))
                         .map((column) => renderColumnCell(column, item))}
-                      <td className="sticky right-0 whitespace-nowrap bg-card px-4 py-3.5 group-hover:bg-primary-soft/25 text-right" onClick={(event) => event.stopPropagation()}>
+                      <TableCell className="sticky right-0 whitespace-nowrap bg-card text-right group-hover:bg-muted/40" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
                           {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
                             <Tooltip>
@@ -888,11 +898,11 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
                                   aria-label={t("actions.retryDisbursement")}
                                   size="icon"
                                   variant="outline"
-                                  className="h-8 w-8"
+                                  className="size-8"
                                   disabled={Boolean(disbursementActionId)}
                                   onClick={() => requestDisbursementAction(item, "retry")}
                                 >
-                                  <RefreshCw className="h-4 w-4" />
+                                  <RefreshCw className="size-4" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>{t("actions.retryDisbursement")}</TooltipContent>
@@ -902,22 +912,22 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
                             asChild
                             size="sm"
                             variant="outline"
-                            className="h-8 px-3 text-xs font-medium gap-1.5 hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150"
+                            className="h-8 gap-1.5 px-3 text-xs font-medium"
                           >
                             <Link
                               href={`${listRoute}/${encodeURIComponent(item.id)}`}
                               className="inline-flex items-center gap-1.5"
                             >
                               {t("actions.view")}
-                              <Eye className="h-3.5 w-3.5" />
+                              <Eye className="size-3.5" />
                             </Link>
                           </Button>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             <div className="shrink-0 border-t border-border px-4 py-3 text-sm text-muted-foreground bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

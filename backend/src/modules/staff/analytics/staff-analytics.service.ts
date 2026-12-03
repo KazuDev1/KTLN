@@ -1021,7 +1021,7 @@ export class StaffAnalyticsService {
         },
         '/loan-applications?aiRiskLevel=HIGH',
       ],
-      ['ekyc', 'ekyc_profiles', { status: 'PENDING' }, '/ekyc-reviews'],
+      ['ekyc', 'ekyc_profiles', { status: 'SUBMITTED' }, '/ekyc-reviews'],
       [
         'funding',
         'loans',

@@ -11,10 +11,21 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -48,10 +59,7 @@ const PAGE_SIZE = 20;
 
 
 function statusClass(status: string) {
-  if (status === "COMPLETED" || status === "ACTIVE") return "border-success/30 bg-success/10 text-success font-semibold";
-  if (status === "CONFIRMED" || status === "PENDING") return "border-warning/30 bg-warning/10 text-warning font-semibold";
-  if (status === "CANCELLED" || status === "FAILED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  return "border-border bg-muted text-muted-foreground font-semibold";
+  return semanticBadgeClass(status);
 }
 
 export function InvestmentsPage() {
@@ -140,35 +148,37 @@ export function InvestmentsPage() {
       label: t("kpis.committedAmount"),
       value: formatMoney(data?.summary.committedAmount),
       icon: HandCoins,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
     },
     {
       key: "activeLoanCount" as const,
       label: t("kpis.activeLoanCount"),
       value: data ? String(data.summary.activeLoanCount) : "—",
       icon: TrendingUp,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
     {
       key: "total" as const,
       label: t("kpis.total"),
       value: data ? String(data.total) : "—",
       icon: Coins,
-      cardClass: "border-l-4 border-l-primary bg-primary/5",
+      cardClass: "",
       iconClass: "text-primary",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-primary/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
   ];
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title={t("title")} />
+
       <section
         aria-label={t("title")}
-        className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {summaryCards.map(({ key, label, value, icon: Icon, cardClass, iconClass, iconBgClass }) => (
           <SummaryCard className={cardClass} key={key} label={label}>
@@ -185,22 +195,21 @@ export function InvestmentsPage() {
       </section>
 
       {action && (
-        <Card className="space-y-3 p-4 border shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
             <div>
               <p className="text-sm font-semibold text-foreground">
                 {action.kind === "refund" ? "Hoàn tiền khoản đầu tư" : "Thử lại góp vốn vào khoản vay"}
               </p>
               <p className="text-xs text-muted-foreground">
-                Nhà đầu tư: <span className="font-medium text-foreground">{action.item.investorName ?? action.item.investorId}</span> · Số tiền: <strong className="text-foreground">{formatMoney(action.item.amount)}</strong>
+                Nhà đầu tư: <span className="font-medium text-foreground">{action.item.investorName ?? action.item.investorId}</span> · Số tiền: <strong className="text-foreground tabular-nums">{formatMoney(action.item.amount)}</strong>
               </p>
             </div>
             <span className="font-mono text-xs text-muted-foreground" title={action.item.id}>
               Mã: {action.item.id.slice(0, 10)}…{action.item.id.slice(-5)}
             </span>
           </div>
-          <textarea
-            className="w-full rounded border p-2 text-xs bg-background"
+          <Textarea
             aria-label="Lý do thao tác"
             value={reason}
             maxLength={1000}
@@ -273,29 +282,27 @@ export function InvestmentsPage() {
             </div>
           </Card>
         ) : (
-          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
-                  <tr>
-                    <th className="w-12 whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-muted-foreground">STT</th>
+              <Table className="min-w-[960px]">
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center">STT</TableHead>
                     {columns.map((column) => (
-                      <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground" key={column}>
-                        {column}
-                      </th>
+                      <TableHead key={column}>{column}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.items.map((item, index) => (
-                    <tr className="group transition-colors duration-150 hover:bg-primary-soft/25" key={item.id}>
-                      <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+                    <TableRow className="group" key={item.id}>
+                      <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                         {((data?.page ?? 1) - 1) * (data?.limit ?? PAGE_SIZE) + index + 1}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <UserIdentifier
                           id={item.investorId}
                           name={item.investorName}
@@ -303,20 +310,22 @@ export function InvestmentsPage() {
                           href={`/investors/${encodeURIComponent(item.investorId)}`}
                           kind="investor"
                         />
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <LoanIdentifier
                           loanId={item.loanId}
                           referenceCode={item.referenceCode}
                           status={item.loanStatus}
                           href={`/loans/${encodeURIComponent(item.loanId)}`}
                         />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground">
+                        {formatMoney(item.amount)}
+                      </TableCell>
+                      <TableCell>
                         {item.fundingPercentage != null ? (
                           <div className="min-w-28">
-                            <p className="text-xs font-medium">
+                            <p className="text-xs font-medium tabular-nums">
                               {Number(item.fundingPercentage).toFixed(0)}%
                             </p>
                             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -327,28 +336,28 @@ export function InvestmentsPage() {
                             </div>
                           </div>
                         ) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">
                           {t(`status.${item.status}`)}
                         </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <TransactionIdentifier
                           hash={item.blockchainTxId}
                           label="mã băm blockchain"
                           prefixLength={8}
                           suffixLength={6}
                         />
-                      </td>
-                      <td className="px-4 py-3">
-                        {item.canRefund && hasPermission("INVESTMENT_REFUND") && <Button disabled={busy} size="sm" onClick={() => { setAction({ item, kind: "refund" }); setReason(""); }}>Hoàn tiền</Button>}
-                        {item.canRetryFunding && hasPermission("FUNDING_RETRY") && <Button disabled={busy} size="sm" onClick={() => { setAction({ item, kind: "retry-funding" }); setReason(""); }}>Thử lại góp vốn</Button>}
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.canRefund && hasPermission("INVESTMENT_REFUND") && <Button disabled={busy} size="sm" className="h-8 text-xs" onClick={() => { setAction({ item, kind: "refund" }); setReason(""); }}>Hoàn tiền</Button>}
+                        {item.canRetryFunding && hasPermission("FUNDING_RETRY") && <Button disabled={busy} size="sm" className="h-8 text-xs" onClick={() => { setAction({ item, kind: "retry-funding" }); setReason(""); }}>Thử lại góp vốn</Button>}
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">

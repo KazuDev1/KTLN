@@ -1,3 +1,5 @@
+import { semanticBadgeClass } from "@/lib/status-badge";
+
 export type DetailModal = "account" | "ekyc" | "loans" | "investments" | null;
 
 export const documentTypeLabels: Record<string, string> = {
@@ -49,32 +51,25 @@ export function customerStatusBadgeClass(
   kind: "status" | "ekyc" | "investment" = "status",
 ): string {
   if (kind === "ekyc") {
-    if (value === "APPROVED") return "border-success/30 bg-success/10 text-success";
-    if (value === "REJECTED" || value === "EXPIRED") return "border-destructive/30 bg-destructive/10 text-destructive";
-    if (value && value !== "NOT_STARTED") return "border-warning/30 bg-warning/10 text-warning";
-    return "border-border bg-muted text-muted-foreground";
+    if (value === "APPROVED") return semanticBadgeClass(value, "success");
+    if (value === "REJECTED" || value === "EXPIRED") return semanticBadgeClass(value, "danger");
+    if (value && value !== "NOT_STARTED") return semanticBadgeClass(value, "warning");
+    return semanticBadgeClass(value, "neutral");
   }
   if (kind === "investment") {
-    if (value === "ACTIVE" || value === "CONFIRMED" || value === "COMPLETED" || value === "REPAID" || value === "SETTLED")
-      return "border-success/30 bg-success/10 text-success";
-    if (value === "PENDING" || value === "PROCESSING") return "border-warning/30 bg-warning/10 text-warning";
-    if (value === "CANCELLED" || value === "FAILED") return "border-destructive/30 bg-destructive/10 text-destructive";
-    if (value === "TRANSFERRED" || value === "REFUNDED" || value === "REFUND_PENDING")
-      return "border-info/30 bg-info/10 text-info";
-    return "border-border bg-muted text-muted-foreground";
+    if (["ACTIVE", "CONFIRMED", "COMPLETED", "REPAID", "SETTLED"].includes(value ?? "")) {
+      return semanticBadgeClass(value, "success");
+    }
+    if (value === "PENDING" || value === "PROCESSING") {
+      return semanticBadgeClass(value, "warning");
+    }
+    if (value === "CANCELLED" || value === "FAILED") {
+      return semanticBadgeClass(value, "danger");
+    }
+    if (["TRANSFERRED", "REFUNDED", "REFUND_PENDING"].includes(value ?? "")) {
+      return semanticBadgeClass(value, "info");
+    }
+    return semanticBadgeClass(value, "neutral");
   }
-  if (value === "ACTIVE" || value === "COMPLETED" || value === "APPROVED")
-    return "border-success/30 bg-success/10 text-success";
-  if (
-    value === "REJECTED" ||
-    value === "CANCELLED" ||
-    value === "FAILED" ||
-    value === "DISABLED" ||
-    value === "SUSPENDED" ||
-    value === "LOCKED"
-  )
-    return "border-destructive/30 bg-destructive/10 text-destructive";
-  if (value === "PENDING" || value === "SUBMITTED" || value === "IN_PROGRESS" || value === "PENDING_REGISTRATION")
-    return "border-warning/30 bg-warning/10 text-warning";
-  return "border-border bg-muted text-muted-foreground";
+  return semanticBadgeClass(value);
 }

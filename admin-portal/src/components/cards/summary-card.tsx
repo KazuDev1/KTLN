@@ -18,8 +18,8 @@ export function SummaryCard({
   return (
     <Card
       className={cn(
-        "p-4 transition-[box-shadow,transform,border-color] duration-200",
-        onClick && "cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "p-4 transition-[box-shadow,border-color,background-color] duration-150",
+        onClick && "cursor-pointer hover:border-primary/35 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
       onClick={onClick}
@@ -32,10 +32,10 @@ export function SummaryCard({
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
-      <p className={cn("text-[13px] font-semibold uppercase tracking-wider text-muted-foreground", labelClassName)}>
+      <p className={cn("text-xs font-medium text-muted-foreground", labelClassName)}>
         {label}
       </p>
-      <div className="mt-2.5 text-sm">{children}</div>
+      <div className="mt-2 text-sm tabular-nums">{children}</div>
     </Card>
   );
 }

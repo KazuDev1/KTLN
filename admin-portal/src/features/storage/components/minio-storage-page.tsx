@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
+  ArrowLeft,
   Database,
   ExternalLink,
   Eye,
@@ -33,6 +35,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyableId } from "@/components/ui/copyable-id";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageContainer } from "@/components/layout/page-container";
@@ -405,19 +415,19 @@ function ObjectTableList({
   hideLongIds?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border shadow-2xs scrollbar-thin">
-      <table className="w-full min-w-[760px] border-collapse text-sm">
-        <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className="w-12 px-4 py-3 text-center">STT</th>
-            <th className="px-4 py-3">Tên tệp & Đường dẫn</th>
-            <th className="whitespace-nowrap px-4 py-3">Loại</th>
-            <th className="whitespace-nowrap px-4 py-3">Dung lượng</th>
-            <th className="whitespace-nowrap px-4 py-3">Ngày lưu</th>
-            <th className="min-w-[120px] whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
+    <div className="overflow-hidden rounded-lg border border-border">
+      <Table className="min-w-[760px]">
+        <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-12 text-center">STT</TableHead>
+            <TableHead>Tên tệp & Đường dẫn</TableHead>
+            <TableHead>Loại</TableHead>
+            <TableHead>Dung lượng</TableHead>
+            <TableHead>Ngày lưu</TableHead>
+            <TableHead className="min-w-[120px] text-right">Thao tác</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {objects.map((obj, index) => {
             const isImage = getFileType(obj) === "image";
             const isPdf = getFileType(obj) === "pdf";
@@ -425,14 +435,11 @@ function ObjectTableList({
             const displayInfo = getStorageDisplayInfo(obj.key);
 
             return (
-              <tr
-                className="transition-colors duration-150 hover:bg-primary-soft/25"
-                key={obj.key}
-              >
-                <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+              <TableRow key={obj.key}>
+                <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                   {index + 1}
-                </td>
-                <td className="max-w-[340px] px-4 py-3">
+                </TableCell>
+                <TableCell className="max-w-[340px]">
                   <div className="flex items-center gap-2">
                     {isImage ? (
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
@@ -489,8 +496,8 @@ function ObjectTableList({
                       )}
                     </div>
                   </div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3">
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
                   {isImage ? (
                     <Badge className="border-primary/30 bg-primary/10 text-[11px] text-primary" variant="outline">
                       Ảnh ({getFileExtensionLabel(obj.key)})
@@ -504,18 +511,18 @@ function ObjectTableList({
                       {getFileExtensionLabel(obj.key)}
                     </Badge>
                   )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-foreground">
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-foreground">
                   {formatBytes(obj.sizeBytes)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                   {formatDate(obj.lastModified)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     {isImage && obj.viewUrl ? (
                       <Button
-                        className="h-7.5 gap-1 px-2.5 text-xs font-medium hover:bg-primary/10 hover:text-primary"
+                        className="h-8 gap-1 px-2.5 text-xs font-medium"
                         onClick={() => onPreview(obj)}
                         size="sm"
                         variant="outline"
@@ -527,7 +534,7 @@ function ObjectTableList({
                     {obj.viewUrl ? (
                       <Button
                         asChild
-                        className="group/btn h-7.5 gap-1 px-2.5 text-xs font-medium shadow-2xs hover:bg-primary/10 hover:text-primary"
+                        className="group/btn h-8 gap-1 px-2.5 text-xs font-medium"
                         size="sm"
                         variant="outline"
                       >
@@ -545,12 +552,12 @@ function ObjectTableList({
                       <span className="text-xs text-muted-foreground/60">—</span>
                     )}
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -750,16 +757,24 @@ export function MinioStoragePage() {
     <PageContainer className="space-y-4 pb-12">
       <PageHeader
         actions={
-          <Button
-            className="h-9 gap-1.5 px-3 text-xs font-medium"
-            disabled={loading}
-            onClick={() => void load()}
-            size="sm"
-            variant="outline"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            {t("refresh")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild className="h-9 gap-1.5 px-3 text-xs font-medium" size="sm" variant="outline">
+              <Link href="/settings">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Quay lại Cài đặt
+              </Link>
+            </Button>
+            <Button
+              className="h-9 gap-1.5 px-3 text-xs font-medium"
+              disabled={loading}
+              onClick={() => void load()}
+              size="sm"
+              variant="outline"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              {t("refresh")}
+            </Button>
+          </div>
         }
         description={t("description")}
         eyebrow={t("eyebrow")}

@@ -18,15 +18,15 @@ export function ErrorState({
   const t = useTranslations("common");
 
   return (
-    <div className="rounded-[var(--radius-md)] border border-destructive/30 bg-destructive/5 p-4">
+    <div className="rounded-xl border border-destructive/30 bg-destructive/[0.04] p-4">
       <div className="flex gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
+        <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
         <div className="space-y-2">
           <div>
             <h2 className="text-sm font-semibold text-destructive">
               {title ?? t("feedback.errorTitle")}
             </h2>
-            <p className="text-sm text-muted-foreground">{message}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{message}</p>
           </div>
           {onAction ? (
             <Button onClick={onAction} size="sm" variant="outline">

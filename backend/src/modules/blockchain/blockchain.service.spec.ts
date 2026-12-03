@@ -3,6 +3,7 @@ import {
   BlockchainEvidenceIntegrityError,
   BlockchainService,
   canonicalSerialize,
+  resolveWorkflowSubjectId,
   sha256Canonical,
   type LoanApplicationEvidence,
 } from './blockchain.service';
@@ -315,4 +316,241 @@ describe('BlockchainService', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     },
   );
+
+  describe('workflow actor/subject mapping, pagination, and durable outbox', () => {
+    function createOutboxMock() {
+      const store = new Map<string, any>();
+      return {
+        store,
+        updateOne: jest.fn((filter: any, update: any) => ({
+          exec: async () => {
+            const existing = store.get(filter.eventId) ?? {};
+            const next = { ...existing, ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) };
+            store.set(filter.eventId, next);
+            return { acknowledged: true };
+          },
+        })),
+        findOneAndUpdate: jest.fn((filter: any, update: any) => ({
+          lean: () => ({
+            exec: async () => {
+              for (const row of store.values()) {
+                if (filter.status.$in.includes(row.status) && (!row.nextAttemptAt || row.nextAttemptAt <= new Date())) {
+                  const updated = { ...row, ...(update.$set ?? {}) };
+                  store.set(row.eventId, updated);
+                  return updated;
+                }
+              }
+              return null;
+            },
+          }),
+        })),
+        aggregate: jest.fn((pipeline: any[]) => ({
+          exec: async () => {
+            const match = pipeline[0]?.$match ?? {};
+            const counts = new Map<string, number>();
+            for (const row of store.values()) {
+              const matches = Object.entries(match).every(([k, v]) => row[k] === v);
+              if (matches) counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
+            }
+            return [...counts.entries()].map(([_id, count]) => ({ _id, count }));
+          },
+        })),
+      };
+    }
+
+    it('enforces explicit subjectId for ADMIN/SYSTEM and cross-party actions while allowing self-subject fallback only for borrower/investor', () => {
+      expect(
+        resolveWorkflowSubjectId({
+          eventType: 'LOAN_DRAFT_CREATED',
+          actorRole: 'BORROWER',
+          actorId: 'usr-brw-1',
+        }),
+      ).toBe('usr-brw-1');
+
+      expect(
+        resolveWorkflowSubjectId({
+          eventType: 'CONTRACT_SIGNED',
+          actorRole: 'INVESTOR',
+          actorId: 'usr-inv-1',
+        }),
+      ).toBe('usr-inv-1');
+
+      expect(
+        resolveWorkflowSubjectId({
+          eventType: 'LOAN_STATUS_CHANGED',
+          actorRole: 'ADMIN',
+          actorId: 'usr-admin-1',
+          subjectId: 'usr-brw-1',
+        }),
+      ).toBe('usr-brw-1');
+
+      expect(() =>
+        resolveWorkflowSubjectId({
+          eventType: 'LOAN_STATUS_CHANGED',
+          actorRole: 'ADMIN',
+          actorId: 'usr-admin-1',
+        }),
+      ).toThrow('WORKFLOW_SUBJECT_REQUIRED');
+
+      expect(() =>
+        resolveWorkflowSubjectId({
+          eventType: 'LOAN_DISBURSED',
+          actorRole: 'SYSTEM',
+          actorId: 'SYSTEM',
+          subjectId: 'SYSTEM',
+        }),
+      ).toThrow('WORKFLOW_SUBJECT_REQUIRED');
+
+      expect(() =>
+        resolveWorkflowSubjectId({
+          eventType: 'INVESTMENT_COMMITTED',
+          actorRole: 'INVESTOR',
+          actorId: 'usr-inv-1',
+        }),
+      ).toThrow('WORKFLOW_SUBJECT_REQUIRED');
+    });
+
+    it('persists durable outbox entries, schedules exponential retry on outage, prevents duplicate events, and recovers after restart', async () => {
+      const outbox = createOutboxMock();
+      const service = new BlockchainService(outbox as any);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(gatewayResponse({ error: 'UNAVAILABLE' }, 503))
+        .mockResolvedValueOnce(gatewayResponse([]));
+
+      const failedAttempt = await service.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: 'loan-outbox-1',
+        eventType: 'LOAN_STATUS_CHANGED',
+        actorRole: 'ADMIN',
+        actorId: 'staff-1',
+        subjectId: 'brw-1',
+        idempotencyKey: 'status:APPROVED',
+        details: { fromStatus: 'SUBMITTED', toStatus: 'APPROVED' },
+        occurredAt: '2026-09-10T00:00:00.000Z',
+      });
+
+      expect(failedAttempt.status).toBe('RETRYING');
+      const saved = outbox.store.get(failedAttempt.eventId);
+      expect(saved.status).toBe('RETRYING');
+      expect(saved.attempts).toBe(1);
+      expect(saved.subjectId).toBe('brw-1');
+      // Force due for immediate worker replay
+      saved.nextAttemptAt = new Date(Date.now() - 1000);
+
+      jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        gatewayResponse({
+          transactionId: 'a'.repeat(64),
+          blockNumber: '12',
+          result: { recordedAt: '2026-09-10T00:01:00.000Z' },
+        }, 201),
+      );
+
+      const processed = await service.processPendingOutboxBatch(10);
+      expect(processed).toBe(1);
+      expect(outbox.store.get(failedAttempt.eventId).status).toBe('CONFIRMED');
+      expect(outbox.store.get(failedAttempt.eventId).transactionId).toBe('a'.repeat(64));
+
+      const summary = await service.getOutboxSummaryForCustomer('brw-1', 'BORROWER');
+      expect(summary).toEqual({ pending: 0, retrying: 0, failed: 0, confirmed: 1 });
+    });
+
+    it('marks non-retryable 400 validation errors as FAILED immediately and recovers timed-out commits via ledger reconciliation', async () => {
+      const outbox = createOutboxMock();
+      const service = new BlockchainService(outbox as any);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(gatewayResponse({ error: 'INVALID_FIELD' }, 400));
+
+      const invalidRes = await service.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: 'loan-bad-1',
+        eventType: 'LOAN_DRAFT_CREATED',
+        actorRole: 'BORROWER',
+        actorId: 'brw-1',
+        subjectId: 'brw-1',
+        idempotencyKey: 'bad',
+        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+      });
+      expect(invalidRes.status).toBe('FAILED');
+      expect(outbox.store.get(invalidRes.eventId).nextAttemptAt).toBeNull();
+
+      const expectedEventId = sha256Canonical({
+        aggregateId: 'loan-timeout-1',
+        aggregateType: 'LOAN',
+        eventType: 'LOAN_DRAFT_CREATED',
+        idempotencyKey: 'timeout',
+      });
+      jest
+        .spyOn(global, 'fetch')
+        .mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        .mockResolvedValueOnce(
+          gatewayResponse([
+            {
+              eventId: expectedEventId,
+              txId: 'c'.repeat(64),
+              recordedAt: '2026-09-10T00:02:00.000Z',
+            },
+          ]),
+        );
+
+      const recovered = await service.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: 'loan-timeout-1',
+        eventType: 'LOAN_DRAFT_CREATED',
+        actorRole: 'BORROWER',
+        actorId: 'brw-1',
+        idempotencyKey: 'timeout',
+        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+      });
+      expect(recovered.status).toBe('CONFIRMED');
+      expect(recovered.transactionId).toBe('c'.repeat(64));
+    });
+
+    it('rejects unconfirmed gateway responses missing transactionId or blockNumber and forwards pagination queries', async () => {
+      const outbox = createOutboxMock();
+      const service = new BlockchainService(outbox as any);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(gatewayResponse({ result: { ok: true } }, 201))
+        .mockResolvedValueOnce(gatewayResponse([]));
+
+      const unconfirmed = await service.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: 'loan-no-tx',
+        eventType: 'LOAN_DRAFT_CREATED',
+        actorRole: 'BORROWER',
+        actorId: 'brw-1',
+        idempotencyKey: 'no-tx',
+        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+      });
+      expect(unconfirmed.status).toBe('RETRYING');
+      expect(unconfirmed.errorCode).toBe('BLOCKCHAIN_UNCONFIRMED_COMMIT');
+
+      const fetchSpy = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(
+          gatewayResponse({
+            items: [{ eventId: 'e'.repeat(64), subjectRef: 'f'.repeat(64) }],
+            nextBookmark: 'bm-next',
+            pageSize: 25,
+            hasMore: true,
+            fetchedCount: 1,
+          }),
+        );
+      const page = await service.getWorkflowEventsBySubjectPaginated('brw-1', 25, 'bm-1');
+      expect(page.hasMore).toBe(true);
+      expect(page.nextBookmark).toBe('bm-next');
+      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain('pageSize=25&bookmark=bm-1');
+
+      // Falls back to legacy non-paginated chaincode read on upstream 502 (pre-upgrade 1.2)
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(gatewayResponse({ error: 'GATEWAY_UPSTREAM_ERROR' }, 502))
+        .mockResolvedValueOnce(gatewayResponse([{ eventId: 'd'.repeat(64) }]));
+      const fallback = await service.getWorkflowEventsBySubjectPaginated('brw-1', 25, '');
+      expect(fallback.items).toHaveLength(1);
+      expect(fallback.hasMore).toBe(false);
+    });
+  });
 });

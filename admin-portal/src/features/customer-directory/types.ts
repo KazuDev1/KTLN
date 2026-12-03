@@ -193,6 +193,37 @@ export interface BorrowerDetail {
   fineract: FineractDetail;
 }
 
+export interface BlockchainEvent {
+  aggregateId: string;
+  aggregateType: 'LOAN' | 'INVESTMENT';
+  actorRef?: string;
+  actorRole: 'BORROWER' | 'INVESTOR' | 'ADMIN' | 'SYSTEM';
+  subjectRef?: string | null;
+  details: Record<string, string>;
+  detailsHash: string;
+  eventId: string;
+  eventType: string;
+  occurredAt: string;
+  recordedAt: string;
+  txId: string;
+}
+
+export interface BlockchainDeliverySummary {
+  pending: number;
+  retrying: number;
+  failed: number;
+  confirmed: number;
+}
+
+export interface BlockchainEventPageResponse {
+  items: BlockchainEvent[];
+  nextBookmark: string;
+  pageSize: number;
+  hasMore: boolean;
+  blockchainAvailable: boolean;
+  deliverySummary: BlockchainDeliverySummary;
+}
+
 export interface InvestorDetail {
   user: CustomerUser;
   profile: {

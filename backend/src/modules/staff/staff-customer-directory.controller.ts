@@ -27,6 +27,22 @@ export class StaffCustomerDirectoryController {
     return this.directory.getBorrower(userId);
   }
 
+  @Get('borrowers/:id/blockchain-events')
+  getBorrowerBlockchainEvents(
+    @Param('id') userId: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('bookmark') bookmark?: string,
+    @Query('eventType') eventType?: string,
+    @Query('paginated') paginated?: string,
+  ) {
+    return this.directory.getBorrowerBlockchainEvents(userId, {
+      pageSize,
+      bookmark,
+      eventType,
+      paginated,
+    });
+  }
+
   @Get('investors')
   listInvestors(@Query() query: StaffCustomerDirectoryQueryDto) {
     return this.directory.listInvestors(query);
@@ -35,5 +51,21 @@ export class StaffCustomerDirectoryController {
   @Get('investors/:id')
   getInvestor(@Param('id') userId: string) {
     return this.directory.getInvestor(userId);
+  }
+
+  @Get('investors/:id/blockchain-events')
+  getInvestorBlockchainEvents(
+    @Param('id') userId: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('bookmark') bookmark?: string,
+    @Query('eventType') eventType?: string,
+    @Query('paginated') paginated?: string,
+  ) {
+    return this.directory.getInvestorBlockchainEvents(userId, {
+      pageSize,
+      bookmark,
+      eventType,
+      paginated,
+    });
   }
 }

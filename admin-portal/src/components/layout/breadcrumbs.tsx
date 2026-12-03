@@ -1,10 +1,18 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { navigationGroups } from "@/config/navigation";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { useCurrentBreadcrumbLabel } from "./breadcrumb-context";
 
 const titleKeyByHref = new Map(
@@ -114,26 +122,30 @@ export function Breadcrumbs() {
   });
 
   return (
-    <div className="hidden items-center text-sm md:flex">
-      <nav aria-label="Đường dẫn điều hướng" className="flex items-center whitespace-nowrap text-sm">
-        {items.map((item, index) => (
-          <span className="flex items-center min-w-0" key={item.href}>
-            {index > 0 && <ChevronRight className="mx-1.5 h-3.5 w-3.5 text-muted-foreground shrink-0" />}
-            {item.isLink ? (
-              <Link className="text-muted-foreground hover:text-foreground whitespace-nowrap" href={item.href}>
-                {item.label}
-              </Link>
-            ) : (
-              <span
-                className="font-medium text-foreground whitespace-nowrap"
-                title={item.fullLabel ?? undefined}
-              >
-                {item.label}
-              </span>
-            )}
-          </span>
-        ))}
-      </nav>
+    <div className="hidden items-center md:flex">
+      <Breadcrumb aria-label="Đường dẫn điều hướng">
+        <BreadcrumbList className="flex-nowrap whitespace-nowrap">
+          {items.map((item, index) => (
+            <Fragment key={item.href}>
+              {index > 0 ? <BreadcrumbSeparator /> : null}
+              <BreadcrumbItem className="min-w-0">
+                {item.isLink ? (
+                  <BreadcrumbLink asChild className="whitespace-nowrap">
+                    <Link href={item.href}>{item.label}</Link>
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage
+                    className="truncate whitespace-nowrap font-medium"
+                    title={item.fullLabel ?? undefined}
+                  >
+                    {item.label}
+                  </BreadcrumbPage>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
+          ))}
+        </BreadcrumbList>
+      </Breadcrumb>
     </div>
   );
 }

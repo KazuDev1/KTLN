@@ -23,6 +23,7 @@ const PBKDF2_ITERATIONS = 120_000;
 const PBKDF2_KEY_LENGTH = 32;
 const PBKDF2_DIGEST = 'sha256';
 const DEFAULT_PIN = '123456';
+const SEED_SOURCE = 'pera-demo-customers-v1';
 
 function parseArgs(argv) {
   let dryRun = false;
@@ -132,7 +133,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 28_500_000,
     homeOwnership: 'RENT',
     employmentLengthYears: 5,
-    creditScore: 735,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -150,7 +151,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 21_000_000,
     homeOwnership: 'MORTGAGE',
     employmentLengthYears: 4,
-    creditScore: 710,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -168,7 +169,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 34_000_000,
     homeOwnership: 'OWN',
     employmentLengthYears: 7,
-    creditScore: 752,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -204,7 +205,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 26_000_000,
     homeOwnership: 'OWN',
     employmentLengthYears: 9,
-    creditScore: 740,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -231,7 +232,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1996-06-15',
     phone: '+84358914203',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '001',
     serial: 742019,
     address: '15 Lê Văn Lương, Phường Nhân Chính, Quận Thanh Xuân, Hà Nội',
@@ -240,7 +241,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 31_000_000,
     homeOwnership: 'RENT',
     employmentLengthYears: 4,
-    creditScore: 760,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -249,7 +250,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1994-09-27',
     phone: '+84382467519',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '074',
     serial: 482011,
     address: '305 Đại lộ Bình Dương, Phường Chánh Nghĩa, TP. Thủ Dầu Một, Bình Dương',
@@ -267,7 +268,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1984-03-08',
     phone: '+84703928147',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '075',
     serial: 109384,
     address: '74 Phạm Văn Thuận, Phường Tân Tiến, TP. Biên Hòa, Đồng Nai',
@@ -276,7 +277,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 38_000_000,
     homeOwnership: 'OWN',
     employmentLengthYears: 11,
-    creditScore: 718,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -285,7 +286,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '2000-01-22',
     phone: '+84795182634',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 851209,
     address: '512 Lê Văn Việt, Phường Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh',
@@ -303,7 +304,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1992-10-14',
     phone: '+84836491728',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '056',
     serial: 392817,
     address: '129 Trần Phú, Phường Lộc Thọ, TP. Nha Trang, Khánh Hòa',
@@ -321,7 +322,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1990-05-09',
     phone: '+84868129345',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '046',
     serial: 218390,
     address: '36 Hùng Vương, Phường Phú Hội, TP. Huế, Thừa Thiên Huế',
@@ -339,7 +340,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1997-08-04',
     phone: '+84889371625',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 662301,
     address: '178 Cộng Hòa, Phường 12, Quận Tân Bình, TP. Hồ Chí Minh',
@@ -348,7 +349,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 33_500_000,
     homeOwnership: 'RENT',
     employmentLengthYears: 3,
-    creditScore: 768,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -357,7 +358,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1999-03-16',
     phone: '+84904827163',
     role: 'BORROWER',
-    ekycStatus: 'UNDER_REVIEW',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '001',
     serial: 774128,
     address: '91 Nguyễn Khang, Phường Yên Hòa, Quận Cầu Giấy, Hà Nội',
@@ -375,7 +376,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1987-11-29',
     phone: '+84915938274',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '027',
     serial: 145829,
     address: '28 Lý Thái Tổ, Phường Suối Hoa, TP. Bắc Ninh, Bắc Ninh',
@@ -384,7 +385,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 24_000_000,
     homeOwnership: 'OWN',
     employmentLengthYears: 8,
-    creditScore: 725,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -393,7 +394,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1993-07-07',
     phone: '+84937162849',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 503918,
     address: '402 Nguyễn Thị Thập, Phường Tân Quy, Quận 7, TP. Hồ Chí Minh',
@@ -402,7 +403,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 29_000_000,
     homeOwnership: 'MORTGAGE',
     employmentLengthYears: 6,
-    creditScore: 745,
+    creditScore: 706,
     debtGroup: 1,
   },
   {
@@ -429,7 +430,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '2001-09-11',
     phone: '+84965391827',
     role: 'BORROWER',
-    ekycStatus: 'NOT_STARTED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '048',
     serial: 912304,
     address: '75 Ngô Quyền, Phường Thọ Quang, Quận Sơn Trà, Đà Nẵng',
@@ -447,7 +448,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1995-05-25',
     phone: '+84978462913',
     role: 'BORROWER',
-    ekycStatus: 'NEEDS_UPDATE',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 618293,
     address: '63 Nguyễn Oanh, Phường 10, Quận Gò Vấp, TP. Hồ Chí Minh',
@@ -465,7 +466,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1985-10-18',
     phone: '+84989172638',
     role: 'BORROWER',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 204819,
     address: '95 Kinh Dương Vương, Phường 12, Quận 6, TP. Hồ Chí Minh',
@@ -474,7 +475,7 @@ const CUSTOMER_TEMPLATES = [
     monthlyIncome: 42_000_000,
     homeOwnership: 'OWN',
     employmentLengthYears: 10,
-    creditScore: 755,
+    creditScore: 706,
     debtGroup: 1,
   },
 
@@ -545,7 +546,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1983-03-28',
     phone: '+84968273645',
     role: 'INVESTOR',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '001',
     serial: 174920,
     address: '58 Hoàng Đạo Thúy, Phường Trung Hòa, Quận Cầu Giấy, Hà Nội',
@@ -560,7 +561,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1994-01-17',
     phone: '+84973918264',
     role: 'INVESTOR',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 551029,
     address: '142 Hai Bà Trưng, Phường Đa Kao, Quận 1, TP. Hồ Chí Minh',
@@ -575,7 +576,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1996-11-06',
     phone: '+84985471928',
     role: 'INVESTOR',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '079',
     serial: 682910,
     address: '72 Nguyễn Văn Linh, Phường Tân Phong, Quận 7, TP. Hồ Chí Minh',
@@ -605,7 +606,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1980-05-03',
     phone: '+84708291736',
     role: 'INVESTOR',
-    ekycStatus: 'APPROVED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '001',
     serial: 102938,
     address: '88 Láng Hạ, Phường Láng Hạ, Quận Đống Đa, Hà Nội',
@@ -620,7 +621,7 @@ const CUSTOMER_TEMPLATES = [
     dob: '1993-08-15',
     phone: '+84839182746',
     role: 'INVESTOR',
-    ekycStatus: 'NOT_STARTED',
+    ekycStatus: 'SUBMITTED',
     provinceCode: '092',
     serial: 519204,
     address: '112 Hòa Bình, Phường An Cư, Quận Ninh Kiều, Cần Thơ',
@@ -631,7 +632,7 @@ const CUSTOMER_TEMPLATES = [
   },
 ];
 
-function buildCustomerPayloads(password) {
+function buildCustomerPayloads() {
   const usedUsernames = new Set();
   const baseTime = Date.now() - 45 * 24 * 60 * 60 * 1000;
 
@@ -654,7 +655,6 @@ function buildCustomerPayloads(password) {
     return {
       index: idx + 1,
       ...item,
-      ekycStatus: 'SUBMITTED',
       username,
       email,
       citizenId,
@@ -664,8 +664,6 @@ function buildCustomerPayloads(password) {
       issueDate,
       expiryDate,
       createdAt,
-      passwordHash: hashPbkdf2(password),
-      pinHash: hashPbkdf2(DEFAULT_PIN),
     };
   });
 }
@@ -760,8 +758,7 @@ async function main() {
     throw new Error('Refusing to seed demo customers when NODE_ENV=production (pass --force to override).');
   }
 
-  const customers = buildCustomerPayloads(password);
-  const imageBuffers = skipImages ? new Map() : generateDemoEkycImages(customers);
+  const customers = buildCustomerPayloads();
 
   if (dryRun) {
     console.info(`[DRY-RUN] Prepared ${customers.length} realistic Vietnamese customers:`);
@@ -774,14 +771,13 @@ async function main() {
         email: c.email,
         ekyc: c.ekycStatus,
         cccd: c.citizenIdMasked,
-        images: imageBuffers.has(c.email) ? '3 PNGs ready' : 'none',
+        images: !skipImages && c.ekycStatus !== 'NOT_STARTED' ? '3 PNGs planned' : 'none',
         detail:
           c.role === 'BORROWER'
             ? `${(c.monthlyIncome / 1_000_000).toFixed(1)}tr · CS ${c.creditScore}`
             : `${c.bankName} · ${c.investmentTier}`,
       })),
     );
-    console.info(`Default password: ${password} | Transaction PIN: ${DEFAULT_PIN}`);
     return;
   }
 
@@ -790,11 +786,6 @@ async function main() {
     throw new Error('MONGODB_URI is required (checked backend/.env)');
   }
   const dbName = process.env.MONGODB_DB_NAME || 'p2p_lending';
-
-  const minio = skipImages ? null : createMinioClient();
-  if (minio) {
-    await ensureBucket(minio.client, minio.bucket);
-  }
 
   const connection = await mongoose
     .createConnection(uri, {
@@ -809,19 +800,45 @@ async function main() {
     const credsCol = db.collection('development_credentials');
     const ekycCol = db.collection('ekyc_profiles');
     const ekycSessionsCol = db.collection('ekyc_sessions');
-    const ekycDocsCol = db.collection('ekyc_documents');
     const borrowerCol = db.collection('borrower_profiles');
     const investorCol = db.collection('investor_profiles');
 
+    const existingUsers = await usersCol.find({
+      $or: [
+        { email: { $in: customers.map((c) => c.email) } },
+        { phoneNumber: { $in: customers.map((c) => c.phone) } },
+        { username: { $in: customers.map((c) => c.username) } },
+      ],
+    }).project({ id: 1, email: 1, phoneNumber: 1, username: 1, seedSource: 1, seedComplete: 1 }).toArray();
+    const existingByEmail = new Map();
+    for (const c of customers) {
+      const matches = existingUsers.filter((user) =>
+        user.email === c.email || user.phoneNumber === c.phone || user.username === c.username,
+      );
+      if (!matches.length) continue;
+      const [existing] = matches;
+      if (matches.length !== 1 || existing.seedSource !== SEED_SOURCE ||
+          existing.email !== c.email || existing.phoneNumber !== c.phone || existing.username !== c.username) {
+        throw new Error(`Existing account conflicts with demo customer #${c.index}; no data was written.`);
+      }
+      existingByEmail.set(c.email, existing);
+    }
+    const pending = customers.filter((c) => !existingByEmail.get(c.email)?.seedComplete);
+    if (!pending.length) {
+      console.info(`All ${customers.length} demo customers already exist; no changes.`);
+      return;
+    }
+
+    const imageBuffers = skipImages ? new Map() : generateDemoEkycImages(pending);
+    const minio = imageBuffers.size ? createMinioClient() : null;
+    if (minio) await ensureBucket(minio.client, minio.bucket);
     let insertedCount = 0;
     let updatedCount = 0;
     let uploadedImagesCount = 0;
 
-    for (const c of customers) {
+    for (const c of pending) {
       const now = new Date();
-      const existing = await usersCol.findOne({
-        $or: [{ email: c.email }, { phoneNumber: c.phone }],
-      });
+      const existing = existingByEmail.get(c.email);
 
       const userId = existing ? existing.id : generateCanonicalId('usr');
       const userDoc = {
@@ -838,7 +855,6 @@ async function main() {
         emailVerified: true,
         enabled: true,
         ekycStatus: c.ekycStatus,
-        transactionPinHash: c.pinHash,
         transactionPinFailedAttempts: 0,
         transactionPinLockedUntil: null,
         deletedAt: null,
@@ -846,12 +862,14 @@ async function main() {
       };
 
       if (existing) {
-        await usersCol.updateOne({ _id: existing._id }, { $set: userDoc });
         updatedCount += 1;
       } else {
         await usersCol.insertOne({
           id: userId,
           ...userDoc,
+          seedSource: SEED_SOURCE,
+          seedComplete: false,
+          transactionPinHash: hashPbkdf2(DEFAULT_PIN),
           firebaseUid: null,
           keycloakUserId: null,
           lastLoginAt: null,
@@ -865,8 +883,7 @@ async function main() {
       await credsCol.updateOne(
         { userId },
         {
-          $set: { userId, passwordHash: c.passwordHash, updatedAt: now },
-          $setOnInsert: { createdAt: c.createdAt },
+          $setOnInsert: { userId, passwordHash: hashPbkdf2(password), updatedAt: now, createdAt: c.createdAt },
         },
         { upsert: true },
       );
@@ -880,7 +897,7 @@ async function main() {
           provider: 'VNPT_EKYC_SANDBOX',
           providerSessionId,
           providerReferenceId: existingEkyc?.providerReferenceId || `ref-${c.index.toString().padStart(3, '0')}`,
-          status: 'SUBMITTED',
+          status: c.ekycStatus,
           documentType: 'CCCD',
           citizenIdMasked: c.citizenIdMasked,
           citizenIdHash: c.citizenIdHash,
@@ -897,17 +914,15 @@ async function main() {
           faceMatchScore: mongoose.Types.Decimal128.fromString('97.80'),
           rejectionCode: null,
           rejectionReason: null,
-          updateRequestReason: null,
+          updateRequestReason: c.ekycStatus === 'NEEDS_UPDATE' ? 'Hồ sơ mẫu cần bổ sung giấy tờ.' : null,
           submittedAt: c.createdAt,
-          reviewedAt: null,
-          approvedAt: null,
+          reviewedAt: ['APPROVED', 'NEEDS_UPDATE'].includes(c.ekycStatus) ? c.createdAt : null,
+          approvedAt: c.ekycStatus === 'APPROVED' ? c.createdAt : null,
           consentAcceptedAt: c.createdAt,
           updatedAt: now,
         };
 
-        if (existingEkyc) {
-          await ekycCol.updateOne({ _id: existingEkyc._id }, { $set: ekycFields });
-        } else {
+        if (!existingEkyc) {
           await ekycCol.insertOne({
             id: ekycId,
             publicId: ekycId,
@@ -928,7 +943,7 @@ async function main() {
           const sessionFields = {
             profileId: ekycId,
             providerSessionId,
-            status: c.ekycStatus,
+            status: existingEkyc?.status ?? c.ekycStatus,
             expiresAt,
             submittedAt: c.createdAt,
             updatedAt: now,
@@ -948,6 +963,9 @@ async function main() {
             const buffer = userImages[side];
             const objectKey = `ekyc/${userId}/${sessionId}/${side.toLowerCase()}.png`;
             const checksum = crypto.createHash('sha256').update(buffer).digest('hex');
+            const documentPath = `documents.${side}`;
+            const existingDoc = (await ekycSessionsCol.findOne({ id: sessionId }))?.documents?.[side];
+            if (existingDoc?.checksum === checksum && existingDoc.storageReference === objectKey) continue;
 
             await minio.client.send(
               new PutObjectCommand({
@@ -965,7 +983,6 @@ async function main() {
               }),
             );
 
-            const existingDoc = await ekycDocsCol.findOne({ sessionId, side });
             const docFields = {
               sessionId,
               side,
@@ -976,17 +993,13 @@ async function main() {
               updatedAt: now,
             };
 
-            if (existingDoc) {
-              await ekycDocsCol.updateOne({ _id: existingDoc._id }, { $set: docFields });
-            } else {
-              await ekycDocsCol.insertOne({
-                id: generateCanonicalId('edoc'),
+            await ekycSessionsCol.updateOne({ id: sessionId }, { $set: {
+              [documentPath]: {
+                id: existingDoc?.id ?? generateCanonicalId('edoc'),
                 ...docFields,
-                createdAt: c.createdAt,
-              });
-            }
-
-            uploadedImagesCount += 1;
+                createdAt: existingDoc?.createdAt ?? c.createdAt,
+              },
+            } });
           }
         }
       }
@@ -1043,12 +1056,12 @@ async function main() {
           });
         }
       }
+      await usersCol.updateOne({ id: userId, seedSource: SEED_SOURCE }, { $set: { seedComplete: true } });
     }
 
     console.info(
-      `Seeded ${customers.length} customers into "${dbName}" (inserted: ${insertedCount}, updated: ${updatedCount}, ekycImages: ${uploadedImagesCount}).`,
+      `Seeded ${pending.length} customers into "${dbName}" (inserted: ${insertedCount}, resumed: ${updatedCount}, skipped: ${customers.length - pending.length}, ekycImages: ${uploadedImagesCount}).`,
     );
-    console.info(`Login password for all seeded customers: ${password} | Transaction PIN: ${DEFAULT_PIN}`);
     console.info(
       `Sample Borrower: ${customers[0].email} (${customers[0].phone}) | Sample Investor: ${customers[20].email} (${customers[20].phone})`,
     );

@@ -17,7 +17,8 @@ import { ErrorCode } from '@common/constants/error-code.constant';
 import { Payment } from './schemas/payment.schema';
 import { AutoInvestConfig } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 import { outstandingOwnershipCents, outstandingOwnershipVnd } from '@modules/investment/investment-ownership';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
+import { BlockchainService } from '@modules/blockchain/blockchain.service';
 
 type AllocationRow = {
   investment: Investment;
@@ -77,13 +78,16 @@ export class InvestorRepaymentAllocationService {
     @Optional()
     @InjectModel(AutoInvestConfig.name)
     private readonly autoInvestConfigs?: Model<AutoInvestConfig>,
+    @Optional() private readonly blockchain?: BlockchainService,
   ) {}
 
   async retryInvestorReturn(paymentId: string): Promise<Payment> {
     const payout = await this.payments
       .findOne({ id: paymentId, type: 'INVESTOR_RETURN' })
       .exec();
-    if (!payout) throw new AppException(ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND);
+    if (!payout || payout.externalReference?.startsWith('DEMO-SERVICING:')) {
+      throw new AppException(ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND);
+    }
     if (payout.status === 'COMPLETED') return payout;
     if (!payout.borrowerRepaymentId || !payout.investmentId) {
       return this.updatePaymentStatus(payout.id, 'FAILED');
@@ -104,7 +108,7 @@ export class InvestorRepaymentAllocationService {
     const repayment = await this.payments
       .findOne({ id: repaymentId, type: 'REPAYMENT' })
       .exec();
-    if (!repayment)
+    if (!repayment || repayment.externalReference?.startsWith('DEMO-SERVICING:'))
       throw new AppException(ErrorCode.FINANCIAL_MOVEMENT_NOT_FOUND);
     return this.allocateForRepayment(repayment);
   }
@@ -114,8 +118,11 @@ export class InvestorRepaymentAllocationService {
     onlyInvestmentId?: string,
     heldLoanLockKey?: string,
   ): Promise<Payment> {
-    if (repayment.type !== 'REPAYMENT' || repayment.status !== 'COMPLETED' ||
-      !repayment.loanId || repayment.allocationStatus === 'COMPLETED') return repayment;
+    if (repayment.externalReference?.startsWith('DEMO-SERVICING:') ||
+      repayment.type !== 'REPAYMENT' || repayment.status !== 'COMPLETED' ||
+      !repayment.loanId) return repayment;
+    await this.recordLoanRepaymentEvidence(repayment);
+    if (repayment.allocationStatus === 'COMPLETED') return repayment;
     if (heldLoanLockKey) {
       const loan = await this.loans.findOne({ id: repayment.loanId, repaymentOperationKey: heldLoanLockKey }).exec();
       if (!loan) throw new AppException(ErrorCode.REPAYMENT_IN_PROGRESS);
@@ -304,7 +311,7 @@ export class InvestorRepaymentAllocationService {
     for (const row of rows) {
       if (row.principal + row.interest + (row.compensation ?? 0n) === 0n) continue;
       try {
-        await this.settleInvestorReturn(
+        const payout = await this.settleInvestorReturn(
           repayment,
           loan,
           row.investment,
@@ -312,6 +319,9 @@ export class InvestorRepaymentAllocationService {
           row.interest,
           row.compensation ?? 0n,
         );
+        if (payout.status === 'COMPLETED' && payout.allocationStatus === 'COMPLETED') {
+          await this.recordInvestorAllocationEvidence(repayment, loan, row);
+        }
       } catch (error: unknown) {
         const movementStatus = await this.returnMovementStatus(
           repayment,
@@ -391,6 +401,62 @@ export class InvestorRepaymentAllocationService {
             ? 'COMPLETED'
             : 'RECONCILIATION_REQUIRED';
     return this.updateAllocationStatus(repayment.id, allocationStatus);
+  }
+
+  private async recordLoanRepaymentEvidence(repayment: Payment) {
+    if (!this.blockchain || !repayment.loanId || !repayment.userId) return;
+    try {
+      const loan = await this.loans.findOne({ id: repayment.loanId }).select('id currency').lean().exec();
+      const amount = Math.round(Number(repayment.amount.toString()));
+      if (!loan || !Number.isSafeInteger(amount) || amount <= 0) return;
+      const paymentHash = createHash('sha256')
+        .update(`${repayment.id}:${repayment.amount.toString()}:${repayment.fineractRepaymentTransactionId ?? ''}`)
+        .digest('hex');
+      await this.blockchain.recordWorkflowEvent({
+        aggregateType: 'LOAN', aggregateId: loan.id,
+        eventType: 'LOAN_REPAYMENT_RECORDED', actorRole: 'BORROWER', actorId: repayment.userId,
+        subjectId: repayment.userId,
+        idempotencyKey: `repayment:${repayment.id}`,
+        occurredAt: repayment.completedAt ?? repayment.updatedAt ?? new Date(),
+        details: {
+          repaymentId: repayment.id,
+          amount: String(amount),
+          currency: String(loan.currency ?? 'VND'),
+          repaymentMode: repayment.repaymentMode === 'FULL_PAYOFF' ? 'FULL_PAYOFF' : 'INSTALLMENT',
+          paymentHash,
+        },
+      });
+    } catch {
+      // A committed repayment remains successful even if ledger recording needs reconciliation.
+    }
+  }
+
+  private async recordInvestorAllocationEvidence(
+    repayment: Payment,
+    loan: Loan,
+    row: AllocationRow,
+  ) {
+    if (!this.blockchain || row.principal + row.interest + (row.compensation ?? 0n) <= 0n) return;
+    try {
+      await this.blockchain.recordWorkflowEvent({
+        aggregateType: 'LOAN', aggregateId: loan.id,
+        eventType: 'INVESTOR_REPAYMENT_ALLOCATED', actorRole: 'INVESTOR',
+        actorId: row.investment.investorId,
+        subjectId: loan.borrowerId,
+        idempotencyKey: `repayment-allocation:${repayment.id}:${row.investment.id}`,
+        occurredAt: repayment.completedAt ?? repayment.updatedAt ?? new Date(),
+        details: {
+          investmentId: row.investment.id,
+          repaymentId: repayment.id,
+          principalAmount: String(row.principal),
+          interestAmount: String(row.interest),
+          compensationAmount: String(row.compensation ?? 0n),
+          currency: String(loan.currency ?? 'VND'),
+        },
+      });
+    } catch {
+      // Keep payout success independent from optional audit evidence availability.
+    }
   }
 
   private readBreakdown(repayment: Payment): RepaymentBreakdown | null {

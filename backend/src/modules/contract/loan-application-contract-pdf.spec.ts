@@ -91,10 +91,52 @@ describe('loan application contract PDF', () => {
 
     const serialized = pdf.toString('ascii');
     expect(serialized.startsWith('%PDF-1.4')).toBe(true);
-    // Legal-contract template: parties + ĐIỀU 1-4 fill the first pages,
-    // then the 60-installment schedule paginates across the remaining pages.
-    expect(serialized).toContain('/Count 4');
+    // Formal legal layout puts Phụ lục A cleanly on its own page and paginates
+    // the 60-installment schedule cleanly with repeating headers.
+    expect(serialized).toMatch(/\/Count [4-7]/);
     expect(sha256ContractPdf(pdf)).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('formats floating-point interest rates cleanly without IEEE-754 noise', async () => {
+    const pdf = renderLoanApplicationContractPdf({
+      borrower: {
+        citizenIdMasked: '079094****82',
+        dateOfBirth: '1994-05-18T00:00:00.000Z',
+        fullName: 'Nguyễn Văn Kiểm Thử',
+        phoneNumber: '+84901234567',
+      },
+      contractId: 'float-contract',
+      generatedAt: new Date('2026-12-02T08:00:00.000Z'),
+      loanId: 'float-loan',
+      terms: {
+        amount: 50_000_000,
+        annualInterestRate: 14.399999999999999,
+        currency: 'VND',
+        expectedDisbursementDate: '2026-12-05T00:00:00.000Z',
+        platformFee: 750_000,
+        previewFingerprint: 'float-fp',
+        purpose: 'Education',
+        repaymentSchedule: [],
+        termMonths: 12,
+        totalInterest: 3_960_000,
+        totalRepayment: 53_960_000,
+      },
+      version: 1,
+    });
+    const { getDocument } = require('pdfjs-dist/legacy/build/pdf.js');
+    const doc = await getDocument({
+      data: new Uint8Array(pdf),
+      disableWorker: true,
+    }).promise;
+    const pages: string[] = [];
+    for (let page = 1; page <= doc.numPages; page++) {
+      const content = await (await doc.getPage(page)).getTextContent();
+      pages.push(content.items.map((item: any) => item.str ?? '').join(' '));
+    }
+    const text = pages.join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain('14,4%/năm');
+    expect(text).not.toContain('14.399999999999999');
+    await doc.destroy();
   });
 
   it.each([3, 12, 24])(
@@ -176,10 +218,12 @@ describe('loan application contract PDF', () => {
       const pdf = renderLoanApplicationContractPdf(data);
       const serialized = pdf.toString('ascii');
       expect(serialized).toContain('/Subtype /Type0');
-      // Windows hosts embed Arial, Linux CI embeds Liberation Sans.
-      expect(serialized).toMatch(/\/BaseFont \/(Arial|LiberationSans)/);
-      // Word-style legal body spans two pages, appendices add one more.
-      expect(serialized).toContain('/Count 3');
+      // Windows hosts embed Times New Roman (legal serif), Linux CI embeds Liberation/DejaVu.
+      expect(serialized).toMatch(
+        /\/BaseFont \/(TimesNewRoman|LiberationSerif|DejaVuSerif|Arial|LiberationSans)/,
+      );
+      // Legal body spans 2 pages and Phụ lục A/B starts cleanly on page 3.
+      expect(serialized).toMatch(/\/Count [34]/);
       expect(pdf.length).toBeGreaterThan(1_000);
     },
   );
@@ -251,8 +295,10 @@ describe('loan application contract PDF', () => {
     });
     const serialized = pdf.toString('ascii');
     expect(serialized).toContain('/Subtype /Type0');
-    // Windows hosts embed Arial, Linux CI embeds Liberation Sans.
-    expect(serialized).toMatch(/\/BaseFont \/(Arial|LiberationSans)/);
+    // Windows hosts embed Times New Roman (legal serif), Linux CI embeds Liberation/DejaVu.
+    expect(serialized).toMatch(
+      /\/BaseFont \/(TimesNewRoman|LiberationSerif|DejaVuSerif|Arial|LiberationSans)/,
+    );
   });
 
   it('embeds a Unicode ToUnicode map for Vietnamese borrower data', () => {

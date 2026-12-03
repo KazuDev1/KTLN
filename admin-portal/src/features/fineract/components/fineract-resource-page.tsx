@@ -2,8 +2,10 @@
 import { displayError } from "@/lib/display-error";
 import { displayText, statusLabel } from "@/lib/display-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Landmark, Wallet } from "lucide-react";
+import { SummaryCard } from "@/components/cards/summary-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +25,15 @@ import { useAuth } from "@/features/auth/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { getPaginationPages } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import { getSavingsAccounts } from "../services/fineract-api";
 import type { SavingsAccount } from "../types";
 
@@ -129,14 +140,77 @@ export function FineractSavingsAccountsPage() {
     );
 
   const totalPages = Math.max(1, pagination.totalPages);
+  const activeCountOnPage = useMemo(
+    () =>
+      items.filter((item) =>
+        String((item as { status?: unknown }).status ?? "")
+          .toUpperCase()
+          .includes("ACTIVE"),
+      ).length,
+    [items],
+  );
+  const pageBalanceTotal = useMemo(
+    () =>
+      items.reduce((sum, item) => {
+        const balance = Number(
+          (item as { availableBalance?: unknown }).availableBalance ?? 0,
+        );
+        return sum + (Number.isFinite(balance) ? balance : 0);
+      }, 0),
+    [items],
+  );
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <PageHeader
+        actions={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/settings">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Quay lại Cài đặt
+            </Link>
+          </Button>
+        }
         description={t(`resources.${resource}.description`)}
         eyebrow={t("eyebrow")}
         title={t(`resources.${resource}.title`)}
       />
+
+      <section
+        aria-label={t(`resources.${resource}.title`)}
+        className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-3"
+      >
+        <SummaryCard label="Tổng tài khoản">
+          <div className="flex items-center justify-between">
+            <strong className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {loading ? "—" : money.format(pagination.total)}
+            </strong>
+            <div className="rounded-lg border border-border/60 bg-primary/10 p-2">
+              <Landmark className="h-4 w-4 text-primary" aria-hidden="true" />
+            </div>
+          </div>
+        </SummaryCard>
+        <SummaryCard label="Hoạt động (trang hiện tại)">
+          <div className="flex items-center justify-between">
+            <strong className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {loading ? "—" : `${activeCountOnPage}/${items.length}`}
+            </strong>
+            <div className="rounded-lg border border-border/60 bg-emerald-500/10 p-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            </div>
+          </div>
+        </SummaryCard>
+        <SummaryCard label="Tổng số dư trang hiện tại (VND)">
+          <div className="flex items-center justify-between">
+            <strong className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {loading ? "—" : money.format(pageBalanceTotal)}
+            </strong>
+            <div className="rounded-lg border border-border/60 bg-sky-500/10 p-2">
+              <Wallet className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            </div>
+          </div>
+        </SummaryCard>
+      </section>
 
       <FilterCard>
         <FilterSearch
@@ -167,47 +241,57 @@ export function FineractSavingsAccountsPage() {
           </div>
         </Card>
       ) : (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
-                <tr>
-                  <th className="w-12 whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-muted-foreground">STT</th>
+            <Table className="min-w-[760px]">
+              <TableHeader className="sticky top-0 z-10 bg-card">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   {headerLabels.map((label) => (
-                    <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground" key={label}>
-                      {label}
-                    </th>
+                    <TableHead key={label}>{label}</TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredItems.map((item, index) => (
-                  <tr className="transition-colors duration-150 hover:bg-primary-soft/25" key={`${String((item as { id?: unknown }).id)}-${index}`}>
-                    <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+                  <TableRow key={`${String((item as { id?: unknown }).id)}-${index}`}>
+                    <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                       {(page - 1) * pagination.size + index + 1}
-                    </td>
+                    </TableCell>
                     {columns.map((column) => {
                       const value = cell(item, column);
                       if (column === "accountNo") {
                         return (
-                          <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-foreground" key={column}>
+                          <TableCell className="whitespace-nowrap font-mono font-medium text-foreground" key={column}>
                             {value}
-                          </td>
+                          </TableCell>
                         );
                       }
                       if (column === "status") {
                         return (
-                          <td className="whitespace-nowrap px-4 py-3" key={column}>
-                            <Badge variant="outline">{value}</Badge>
-                          </td>
+                          <TableCell className="whitespace-nowrap" key={column}>
+                            <Badge variant="outline" className={semanticBadgeClass(String((item as { status?: unknown }).status ?? ""))}>
+                              {value}
+                            </Badge>
+                          </TableCell>
                         );
                       }
-                      return <td className="whitespace-nowrap px-4 py-3" key={column}>{value}</td>;
+                      return (
+                        <TableCell
+                          className={cn(
+                            "whitespace-nowrap",
+                            column === "availableBalance" && "text-right font-medium tabular-nums",
+                          )}
+                          key={column}
+                        >
+                          {value}
+                        </TableCell>
+                      );
                     })}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">

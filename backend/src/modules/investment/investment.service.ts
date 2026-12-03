@@ -33,6 +33,7 @@ import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service
 import { centsToMoney, outstandingOwnershipCents } from './investment-ownership';
 import { isSecondaryTransferPosition, PRIMARY_COMMITTED_FILTER } from './investment-source';
 import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
+import { BlockchainService } from '@modules/blockchain/blockchain.service';
 
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -104,6 +105,7 @@ export class InvestmentService {
     private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
     @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
     @Optional() @InjectModel(FinancialMovement.name) private readonly movements?: Model<FinancialMovement>,
+    @Optional() private readonly blockchain?: BlockchainService,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -1211,12 +1213,14 @@ export class InvestmentService {
       }
     }
     try {
-      return await this.finalizeFunding(
+      const finalized = await this.finalizeFunding(
         investorId,
         idempotencyKey,
         amount,
         smartOtpVerificationReference,
       );
+      await this.recordInvestmentBlockchainEvidence(finalized.investment, investorId);
+      return finalized;
     } catch (error: unknown) {
       // The external transfer is already completed. Do not mark the
       // investment failed or release its reservation; reconciliation/retry
@@ -1231,6 +1235,57 @@ export class InvestmentService {
         ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
         { cause: error },
       );
+    }
+  }
+
+  private async recordInvestmentBlockchainEvidence(
+    investment: Investment,
+    investorId: string,
+  ) {
+    if (!this.blockchain || !['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(investment.status)) return;
+    try {
+      const loan = await this.loans
+        .findOne({ id: investment.loanId })
+        .select('id amount currency')
+        .lean()
+        .exec();
+      if (!loan) return;
+      const amount = Math.round(Number(investment.amount.toString()));
+      const principal = Math.round(Number(loan.amount.toString()));
+      if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(principal) || principal <= 0) return;
+      const ownershipBps = Math.max(1, Math.min(10000, Math.round((amount / principal) * 10000)));
+      const signatureHash = investment.investorAcceptanceId && this.investorAcceptances
+        ? (await this.investorAcceptances.findOne({ id: investment.investorAcceptanceId }).select('signatureHash').lean().exec())?.signatureHash
+        : null;
+      const details: Record<string, string> = {
+        investmentId: investment.id,
+        loanId: loan.id,
+        amount: String(amount),
+        currency: String(loan.currency ?? 'VND'),
+        ownershipBps: String(ownershipBps),
+        signatureMethod: investment.signatureMethod === 'SMART_CA' ? 'SMART_CA' : 'HANDWRITTEN',
+      };
+      if (investment.loanOfferHash) details.contractHash = investment.loanOfferHash;
+      if (signatureHash) details.signatureHash = signatureHash;
+      const event = await this.blockchain.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        aggregateId: loan.id,
+        eventType: 'INVESTMENT_COMMITTED',
+        actorRole: 'INVESTOR',
+        actorId: investorId,
+        subjectId: loan.borrowerId,
+        idempotencyKey: `investment-committed:${investment.id}`,
+        occurredAt: investment.acceptedAt ?? investment.createdAt,
+        details,
+      });
+      if (event.transactionId) {
+        await this.investments.updateOne(
+          { id: investment.id, blockchainTxId: { $in: [null, event.transactionId] } },
+          { $set: { blockchainTxId: event.transactionId } },
+        ).exec();
+      }
+    } catch {
+      this.logger.warn('Blockchain investment event recording failed');
     }
   }
 

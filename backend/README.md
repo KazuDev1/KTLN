@@ -70,6 +70,27 @@ npm run seed:demo
 npm run seed:demo:verify
 ```
 
+### Demo nhiều khách hàng và hợp đồng cuối
+
+Bộ dữ liệu này dùng MongoDB riêng có tên kết thúc bằng `_demo`. Chạy từ thư mục gốc dự án trong PowerShell với cấu hình MongoDB và MinIO của môi trường development:
+
+```powershell
+$env:NODE_ENV = "development"
+$env:MONGODB_DB_NAME = "p2p_lending_demo"
+node scripts/seed-30-customers.cjs
+npm --prefix backend run seed:demo-borrower-applications -- --apply
+npm --prefix backend run seed:demo-investor-funding -- --apply
+npm --prefix backend run seed:demo-final-agreements -- --dry-run
+npm --prefix backend run seed:demo-final-agreements -- --apply
+npm --prefix backend run seed:demo-repayment -- --apply
+npm --prefix backend run seed:demo-reconciliation -- --apply
+npm --prefix backend run seed:demo-payoff -- --apply
+```
+
+Khởi động backend với cùng tên database để mở dữ liệu trên Admin Portal. Bước hợp đồng cuối tạo PDF có danh sách nhà đầu tư và phần vốn của từng người. Ba lệnh tiếp theo tạo ca trả kỳ đầu đúng hạn, quá hạn, hoàn trả lỗi và tất toán mẫu. Chạy tuần tự trên database demo mới để ngày trên PDF và dữ liệu trả nợ khớp nhau. Có thể dừng sau lệnh trả nợ để xem khoản đang vay trước khi chạy tất toán. Các dòng thanh toán có nhãn Demo và không có bút toán Fineract hoặc biến động số dư ví.
+
+Để demo giải ngân và trả nợ có số dư và lịch trả khớp Fineract, dùng bộ `seed:demo` và `seed:demo:verify` trên môi trường sandbox riêng đã chuẩn bị đúng hai tài khoản cơ sở. Không chạy bộ đó trên database 30 khách hàng.
+
 The seed refuses production or non-local Mongo/Fineract endpoints, reuses the
 two baseline users and their existing savings accounts, and cleans only records
 marked with the `DEMO-*` `demoCase` metadata (the legacy `DEMO-*` loan numbers

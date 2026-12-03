@@ -47,10 +47,7 @@
   },
   "status": {
     "ACTIVE": "Active",
-    "PENDING_REGISTRATION": "Pending registration",
-    "SUSPENDED": "Suspended",
-    "LOCKED": "Locked",
-    "DISABLED": "Disabled"
+    "LOCKED": "Locked"
   },
   "ekyc": {
     "NOT_STARTED": "Unverified",

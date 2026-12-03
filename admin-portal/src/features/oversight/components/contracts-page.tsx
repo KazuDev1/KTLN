@@ -6,10 +6,20 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, FileCheck2, FileSignature, FileText } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
@@ -40,10 +50,7 @@ import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/compone
 const PAGE_SIZE = 20;
 
 function statusClass(status: string) {
-  if (status === "ACTIVE") return "border-success/30 bg-success/10 text-success font-semibold";
-  if (status === "PENDING") return "border-warning/30 bg-warning/10 text-warning font-semibold";
-  if (status === "CANCELLED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  return "border-border bg-muted text-muted-foreground font-semibold";
+  return semanticBadgeClass(status);
 }
 
 export function ContractsPage({ loanId }: { loanId?: string }) {
@@ -153,35 +160,37 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
       label: t("kpis.total"),
       value: data ? String(data.total) : "—",
       icon: FileText,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
     {
       key: "signed",
       label: t("kpis.signed"),
       value: data ? String(data.summary.signedCount) : "—",
       icon: FileCheck2,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
     },
     {
       key: "pending",
       label: t("kpis.pending"),
       value: data ? String(data.summary.statusBreakdown.PENDING ?? 0) : "—",
       icon: FileSignature,
-      cardClass: "border-l-4 border-l-warning bg-warning/5",
+      cardClass: "",
       iconClass: "text-warning",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-warning/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-amber-500/10 p-2",
     },
   ];
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title={t("title")} />
+
       <section
         aria-label={t("title")}
-        className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {summaryCards.map(({ key, label, value, icon: Icon, cardClass, iconClass, iconBgClass }) => (
           <SummaryCard className={cardClass} key={key} label={label}>
@@ -275,29 +284,27 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
             </div>
           </Card>
         ) : (
-          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[1150px] border-collapse text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
-                  <tr>
-                    <th className="w-12 whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-muted-foreground">STT</th>
+              <Table className="min-w-[1150px]">
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center">STT</TableHead>
                     {columns.map((column) => (
-                      <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground" key={column}>
-                        {column}
-                      </th>
+                      <TableHead key={column}>{column}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.items.map((item, index) => (
-                    <tr className="group transition-colors duration-150 hover:bg-primary-soft/25" key={item.id}>
-                      <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+                    <TableRow className="group" key={item.id}>
+                      <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                         {(data.page - 1) * (data.limit ?? PAGE_SIZE) + index + 1}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <UserIdentifier
                           id={item.userId}
                           name={item.borrowerName}
@@ -305,45 +312,45 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
                           href={`/borrowers/${encodeURIComponent(item.userId)}`}
                           kind="borrower"
                         />
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <LoanIdentifier
                           loanId={item.loanId}
                           status={item.loanStatus}
                           href={item.loanId ? `/loans/${encodeURIComponent(item.loanId)}` : undefined}
                         />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">{t(`scope.${item.scope}`)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">v{item.version}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">{t(`scope.${item.scope}`)}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">v{item.version}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">
                           {t(`status.${item.status}`)}
                         </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
                         {item.signatureMethod ? t(`signature.${item.signatureMethod}`) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <TransactionIdentifier
                           hash={item.smartCaTransactionId}
                           label="mã giao dịch SmartCA"
                           prefixLength={8}
                           suffixLength={5}
                         />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
                         {item.canViewSignedPdf ? (
-                          <Button type="button" size="sm" variant="outline" disabled={Boolean(openingId)} onClick={() => void openPdf(item.id)}>
+                          <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={Boolean(openingId)} onClick={() => void openPdf(item.id)}>
                             {openingId === item.id ? t("pdfLoading") : t("viewPdf")}
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">{t("pdfUnavailable")}</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">

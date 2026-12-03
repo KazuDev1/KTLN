@@ -4,10 +4,6 @@ import { DatabaseModule } from '@infra/database/database.module';
 import { EkycProfile, EkycProfileSchema } from './schemas/ekyc-profile.schema';
 import { EkycSession, EkycSessionSchema } from './schemas/ekyc-session.schema';
 import {
-  EkycDocument,
-  EkycDocumentSchema,
-} from './schemas/ekyc-document.schema';
-import {
   EkycWebhookEvent,
   EkycWebhookEventSchema,
 } from './schemas/ekyc-webhook-event.schema';
@@ -25,7 +21,6 @@ import { EkycService } from './ekyc.service';
     MongooseModule.forFeature([
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: EkycSession.name, schema: EkycSessionSchema },
-      { name: EkycDocument.name, schema: EkycDocumentSchema },
       { name: EkycWebhookEvent.name, schema: EkycWebhookEventSchema },
     ]),
   ],

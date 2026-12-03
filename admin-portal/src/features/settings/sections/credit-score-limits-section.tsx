@@ -1,16 +1,36 @@
 "use client";
-import { Button } from "@/components/ui/button";
 
-import { useRef, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useAuth } from "@/features/auth/auth-context";
-import { SectionCard } from "@/components/cards/section-card";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VndInput } from "@/components/ui/localized-number-input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useAuth } from "@/features/auth/auth-context";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
+import {
+  InputGroupSuffix,
+  PolicyNotice,
+  SettingsLoadingSkeleton,
+  SettingsSection,
+} from "../components/settings-primitives";
 import { SettingsSaveBar } from "../components/settings-save-bar";
-import { getSettingsSection, saveSettingsSection } from "../services/settings-api";
+import {
+  getSettingsSection,
+  saveSettingsSection,
+} from "../services/settings-api";
 
 type CreditScoreBand = {
   minimumScore: number;
@@ -38,7 +58,10 @@ export function CreditScoreLimitsSection({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty = useMemo(
-    () => value !== null && saved !== null && JSON.stringify(value) !== JSON.stringify(saved),
+    () =>
+      value !== null &&
+      saved !== null &&
+      JSON.stringify(value) !== JSON.stringify(saved),
     [value, saved],
   );
 
@@ -58,7 +81,9 @@ export function CreditScoreLimitsSection({
       .catch((caught: ApiError) => {
         if (!cancelled) setError(caught.message || t("creditLimits.loadError"));
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [accessToken, t, loadAttempt]);
 
   const updateBand = <K extends keyof CreditScoreBand>(
@@ -66,12 +91,16 @@ export function CreditScoreLimitsSection({
     field: K,
     next: CreditScoreBand[K],
   ) => {
-    setValue((current) => current ? {
-      ...current,
-      bands: current.bands.map((band, bandIndex) =>
-        bandIndex === index ? { ...band, [field]: next } : band,
-      ),
-    } : current);
+    setValue((current) =>
+      current
+        ? {
+            ...current,
+            bands: current.bands.map((band, bandIndex) =>
+              bandIndex === index ? { ...band, [field]: next } : band,
+            ),
+          }
+        : current,
+    );
     setError(null);
   };
 
@@ -91,7 +120,8 @@ export function CreditScoreLimitsSection({
       setSaved(updated);
       appToast.success({ title: t("creditLimits.saved") });
     } catch (caught) {
-      const message = (caught as ApiError).message || t("creditLimits.saveError");
+      const message =
+        (caught as ApiError).message || t("creditLimits.saveError");
       setError(message);
       appToast.error({ title: message });
     } finally {
@@ -101,37 +131,199 @@ export function CreditScoreLimitsSection({
   };
 
   if (!value) {
-    return <SectionCard title={t("creditLimits.title")}>
-      <p className="text-sm text-muted-foreground">{error ?? t("creditLimits.loading")}</p>
-    {error && <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</Button>}
-    </SectionCard>;
+    if (error) {
+      return (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t("creditLimits.title")}</AlertTitle>
+          <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Thử lại
+            </Button>
+          </AlertDescription>
+        </Alert>
+      );
+    }
+    return <SettingsLoadingSkeleton rows={5} />;
   }
 
-  return <div className="space-y-5">
-    <SectionCard title={t("creditLimits.title")} description={t("creditLimits.description")}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] text-left text-sm">
-          <thead><tr className="border-b border-border text-muted-foreground">
-            <th className="pb-2 pr-2">{t("creditLimits.band")}</th>
-            <th className="pb-2 pr-2">{t("creditLimits.minimumScore")}</th>
-            <th className="pb-2 pr-2">{t("creditLimits.maximumScore")}</th>
-            <th className="pb-2 pr-2">{t("creditLimits.perLoan")}</th>
-            <th className="pb-2 pr-2">{t("creditLimits.total")}</th>
-            <th className="pb-2">{t("creditLimits.concurrent")}</th>
-          </tr></thead>
-          <tbody>{value.bands.map((band, index) => <tr key={band.rating} className="border-b border-border last:border-0">
-            <td className="py-3 pr-2 font-medium">{band.ratingLabel} <span className="text-muted-foreground">({band.rating})</span></td>
-            <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.minimumScore")}`} type="number" min={0} max={1000} step={1} value={band.minimumScore} onChange={(event) => updateBand(index, "minimumScore", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><Input aria-label={`${band.rating} ${t("creditLimits.maximumScore")}`} type="number" min={0} max={1000} step={1} value={band.maximumScore} onChange={(event) => updateBand(index, "maximumScore", Number(event.target.value))} /></td>
-            <td className="py-3 pr-2"><VndInput aria-label={`${band.rating} ${t("creditLimits.perLoan")}`} value={band.maxLoanAmount} onValueChange={(amount) => updateBand(index, "maxLoanAmount", amount ?? 0)} /></td>
-            <td className="py-3 pr-2"><VndInput aria-label={`${band.rating} ${t("creditLimits.total")}`} value={band.totalBorrowingLimit} onValueChange={(amount) => updateBand(index, "totalBorrowingLimit", amount ?? 0)} /></td>
-            <td className="py-3"><Input aria-label={`${band.rating} ${t("creditLimits.concurrent")}`} type="number" min={0} step={1} value={band.maxConcurrentLoans} onChange={(event) => updateBand(index, "maxConcurrentLoans", Number(event.target.value))} /></td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      {error ? <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
-      <p className="mt-4 text-xs text-muted-foreground">{t("creditLimits.validationNote")}</p>
-    </SectionCard>
-    {isDirty ? <SettingsSaveBar onSave={save} onDiscard={() => { setValue(saved); setError(null); }} isSaving={isSaving} /> : null}
-  </div>;
+  return (
+    <div className="space-y-6">
+      {error ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t("creditLimits.saveError")}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <SettingsSection
+        title={t("creditLimits.title")}
+        description={t("creditLimits.description")}
+        badge={
+          <Badge variant="outline" className="text-[11px]">
+            {value.bands.length} hạng điểm
+          </Badge>
+        }
+      >
+        <div className="space-y-4">
+          <div className="overflow-hidden rounded-lg border border-border">
+            <Table className="min-w-[960px]">
+              <TableHeader>
+                <TableRow className="bg-muted/30 hover:bg-muted/30">
+                  <TableHead className="w-[180px]">
+                    {t("creditLimits.band")}
+                  </TableHead>
+                  <TableHead className="w-[125px]">
+                    {t("creditLimits.minimumScore")}
+                  </TableHead>
+                  <TableHead className="w-[125px]">
+                    {t("creditLimits.maximumScore")}
+                  </TableHead>
+                  <TableHead className="w-[210px]">
+                    {t("creditLimits.perLoan")}
+                  </TableHead>
+                  <TableHead className="w-[210px]">
+                    {t("creditLimits.total")}
+                  </TableHead>
+                  <TableHead className="w-[140px]">
+                    {t("creditLimits.concurrent")}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {value.bands.map((band, index) => (
+                  <TableRow key={band.rating}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={semanticBadgeClass(band.rating)}
+                        >
+                          {band.rating}
+                        </Badge>
+                        <span className="text-sm font-medium text-foreground">
+                          {band.ratingLabel}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        aria-label={`${band.rating} ${t("creditLimits.minimumScore")}`}
+                        type="number"
+                        min={0}
+                        max={1000}
+                        step={1}
+                        className="w-24 text-right tabular-nums"
+                        disabled={isSaving}
+                        value={band.minimumScore}
+                        onChange={(event) =>
+                          updateBand(
+                            index,
+                            "minimumScore",
+                            Number(event.target.value),
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        aria-label={`${band.rating} ${t("creditLimits.maximumScore")}`}
+                        type="number"
+                        min={0}
+                        max={1000}
+                        step={1}
+                        className="w-24 text-right tabular-nums"
+                        disabled={isSaving}
+                        value={band.maximumScore}
+                        onChange={(event) =>
+                          updateBand(
+                            index,
+                            "maximumScore",
+                            Number(event.target.value),
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <InputGroupSuffix suffix="VND" className="max-w-[190px]">
+                        <VndInput
+                          aria-label={`${band.rating} ${t("creditLimits.perLoan")}`}
+                          className="text-right tabular-nums"
+                          disabled={isSaving}
+                          value={band.maxLoanAmount}
+                          onValueChange={(amount) =>
+                            updateBand(index, "maxLoanAmount", amount ?? 0)
+                          }
+                        />
+                      </InputGroupSuffix>
+                    </TableCell>
+                    <TableCell>
+                      <InputGroupSuffix suffix="VND" className="max-w-[190px]">
+                        <VndInput
+                          aria-label={`${band.rating} ${t("creditLimits.total")}`}
+                          className="text-right tabular-nums"
+                          disabled={isSaving}
+                          value={band.totalBorrowingLimit}
+                          onValueChange={(amount) =>
+                            updateBand(
+                              index,
+                              "totalBorrowingLimit",
+                              amount ?? 0,
+                            )
+                          }
+                        />
+                      </InputGroupSuffix>
+                    </TableCell>
+                    <TableCell>
+                      <InputGroupSuffix suffix="khoản" className="max-w-[130px]">
+                        <Input
+                          aria-label={`${band.rating} ${t("creditLimits.concurrent")}`}
+                          type="number"
+                          min={0}
+                          step={1}
+                          className="text-right tabular-nums"
+                          disabled={isSaving}
+                          value={band.maxConcurrentLoans}
+                          onChange={(event) =>
+                            updateBand(
+                              index,
+                              "maxConcurrentLoans",
+                              Number(event.target.value),
+                            )
+                          }
+                        />
+                      </InputGroupSuffix>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          <PolicyNotice variant="info" title="Quy tắc kiểm tra hợp lệ">
+            {t("creditLimits.validationNote")}
+          </PolicyNotice>
+        </div>
+      </SettingsSection>
+
+      {isDirty ? (
+        <SettingsSaveBar
+          onSave={() => void save()}
+          onDiscard={() => {
+            setValue(saved);
+            setError(null);
+          }}
+          isSaving={isSaving}
+        />
+      ) : null}
+    </div>
+  );
 }

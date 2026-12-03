@@ -84,14 +84,14 @@ export function PriorityQueue({
           return (
             <div
               key={item.id}
-              className="group grid min-w-0 gap-3 py-3.5 transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center hover:bg-muted/[0.15] px-1 rounded-[6px]"
+              className="group grid min-w-0 gap-3 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/25 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             >
               {/* Task Details */}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      "rounded-[4px] px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase",
+                      "rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase",
                       isUrgent
                         ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
                         : isAttention
@@ -164,11 +164,11 @@ export function PriorityQueue({
                   asChild
                   size="sm"
                   variant="outline"
-                  className="h-8 rounded-[6px] px-3 text-xs border-border/80 hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all"
+                  className="h-8 gap-1.5 px-3 text-xs transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   <Link href={item.href}>
                     Xử lý
-                    <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowUpRight className="size-3.5" />
                   </Link>
                 </Button>
               </div>
@@ -198,7 +198,7 @@ export function PriorityQueue({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 rounded-[6px] px-2.5 text-xs"
+            className="h-7 px-2.5 text-xs"
             disabled={data.page <= 1}
             onClick={() => onPage(data.page - 1)}
           >
@@ -207,7 +207,7 @@ export function PriorityQueue({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 rounded-[6px] px-2.5 text-xs"
+            className="h-7 px-2.5 text-xs"
             disabled={data.page * data.limit >= data.total}
             onClick={() => onPage(data.page + 1)}
           >
@@ -217,12 +217,12 @@ export function PriorityQueue({
       </div>
 
       {/* Collapsible Audit JSON info */}
-      <details className="group mt-3 rounded-[8px] border border-border/40 bg-muted/20 p-2 text-xs">
+      <details className="group mt-3 rounded-lg border border-border/60 bg-muted/20 p-2 text-xs">
         <summary className="flex cursor-pointer select-none items-center gap-1.5 font-medium text-muted-foreground hover:text-foreground">
           <Code2 className="h-3.5 w-3.5" />
           <span>Chi tiết đối soát dữ liệu công việc</span>
         </summary>
-        <pre className="mt-2.5 max-h-72 overflow-auto rounded-[6px] border border-border/60 bg-muted/50 p-2.5 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground">
+        <pre className="mt-2.5 max-h-72 overflow-auto rounded-lg border border-border/60 bg-muted/50 p-2.5 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground">
           {JSON.stringify(
             { aging: data.aging, warnings: data.warnings, items: data.items },
             null,

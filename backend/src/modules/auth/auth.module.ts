@@ -25,14 +25,6 @@ import {
   P2pDevelopmentCredentialSchema,
 } from './schemas/p2p-development-credential.schema';
 import {
-  RoleDefinition,
-  RoleDefinitionSchema,
-} from './schemas/role-definition.schema';
-import {
-  PermissionDefinition,
-  PermissionDefinitionSchema,
-} from './schemas/permission-definition.schema';
-import {
   RefreshToken,
   RefreshTokenSchema,
 } from './schemas/refresh-token.schema';
@@ -88,8 +80,6 @@ import { StaffAuthorizationModule } from './staff-authorization.module';
         name: P2pDevelopmentCredential.name,
         schema: P2pDevelopmentCredentialSchema,
       },
-      { name: RoleDefinition.name, schema: RoleDefinitionSchema },
-      { name: PermissionDefinition.name, schema: PermissionDefinitionSchema },
       { name: RefreshToken.name, schema: RefreshTokenSchema },
       { name: PasswordResetOtp.name, schema: PasswordResetOtpSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },

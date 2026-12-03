@@ -2,13 +2,16 @@
 import { PermissionMatrix } from "@/features/workspace/permission-matrix";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { roleLabel, roleDescription, permissionLabel } from "../role-labels";
-import { CheckCircle2, ShieldCheck, UserCog, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ShieldCheck, UserCog, Users } from "lucide-react";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { SectionCard } from "@/components/cards/section-card";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeleton-presets";
 import {
@@ -122,27 +125,27 @@ export function RolesPage() {
       label: t("kpis.staffRoles"),
       value: String(data.roles.length),
       icon: UserCog,
-      cardClass: "border-l-4 border-l-primary bg-primary/5",
+      cardClass: "",
       iconClass: "text-primary",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-primary/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
     {
       key: "totalStaff",
       label: t("kpis.totalStaff"),
       value: String(totalStaff),
       icon: Users,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
     {
       key: "permissions",
       label: t("kpis.permissions"),
       value: String(data.permissions.length),
       icon: ShieldCheck,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
     },
   ];
 
@@ -161,9 +164,26 @@ export function RolesPage() {
 
   return (
     <PageContainer className="flex-none [&>*]:shrink-0">
+      <PageHeader
+        title={t("title")}
+        description={
+          locale === "vi"
+            ? "Quản lý danh mục vai trò nhân sự và ma trận phân quyền hệ thống."
+            : "Manage staff roles catalog and system permission matrix."
+        }
+        actions={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/settings">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Quay lại Cài đặt
+            </Link>
+          </Button>
+        }
+      />
+
       <section
         aria-label={t("title")}
-        className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {summaryCards.map(
           ({

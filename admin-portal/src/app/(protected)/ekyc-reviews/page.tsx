@@ -6,6 +6,7 @@ export default async function EkycReviewsPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   const { status } = await searchParams;
-  const initialStatus = status === "PENDING" ? "PENDING" : "all";
+  const initialStatus =
+    status === "SUBMITTED" || status === "PENDING" ? "SUBMITTED" : "all";
   return <EkycReviewList key={initialStatus} initialStatus={initialStatus} />;
 }

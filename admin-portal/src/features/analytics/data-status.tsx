@@ -1,31 +1,40 @@
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
 export function DashboardSkeleton() {
   return (
     <div
       role="status"
       aria-label="Đang tải tổng quan tài chính"
-      className="space-y-6 animate-pulse"
+      className="space-y-4"
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((card) => (
-          <div
-            key={card}
-            className="h-36 rounded-[9px] border border-border bg-card p-4"
-          >
-            <div className="flex items-center justify-between">
-              <div className="h-4 w-28 rounded bg-muted" />
-              <div className="h-8 w-8 rounded-md bg-muted" />
-            </div>
-            <div className="mt-4 h-7 w-3/5 rounded bg-muted" />
-            <div className="mt-4 h-3 w-4/5 rounded bg-muted" />
-          </div>
+          <Card key={card}>
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="size-8 rounded-lg" />
+              </div>
+              <Skeleton className="mt-2 h-8 w-3/5" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-3.5 w-4/5" />
+            </CardContent>
+          </Card>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         {[0, 1, 2, 3].map((card) => (
-          <div
-            key={card}
-            className="h-72 rounded-[10px] border border-border/70 bg-card p-4"
-          />
+          <Card key={card}>
+            <CardHeader className="pb-3">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-3.5 w-72" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-[240px] w-full rounded-lg" />
+            </CardContent>
+          </Card>
         ))}
       </div>
       <span className="sr-only">Đang tải số liệu</span>

@@ -17,6 +17,8 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -88,42 +90,51 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --font-sans:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+    var(--font-inter), Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
 }
 
 :root {
   /* Canonical light theme. Components consume semantic tokens via Tailwind. */
-  --background: #f1f3f6;
-  --foreground: #111827;
+  --radius: 0.625rem;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #111827;
+  --popover-foreground: #0f172a;
   --primary: #1e40af;
   --primary-rgb: 30, 64, 175;
   --primary-hover: #1e3a8a;
   --primary-soft: #eff6ff;
   --primary-foreground: #ffffff;
-  --secondary: #eff6ff;
+  --secondary: #f1f5f9;
   --secondary-foreground: #1e40af;
-  --muted: #f1f3f6;
+  --muted: #f1f5f9;
   --muted-foreground: #64748b;
   --muted-foreground-rgb: 100, 116, 139;
-  --neutral-50: #f1f3f6;
-  --neutral-100: #f1f3f6;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --neutral-50: #f8fafc;
+  --neutral-100: #f1f5f9;
   --neutral-200: #e2e8f0;
   --neutral-300: #cbd5e1;
   --neutral-400: #64748b;
   --neutral-500: #64748b;
   --neutral-600: #64748b;
-  --neutral-700: #111827;
-  --neutral-800: #111827;
-  --neutral-900: #111827;
+  --neutral-700: #0f172a;
+  --neutral-800: #0f172a;
+  --neutral-900: #0f172a;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --danger-soft: #fef2f2;
@@ -137,23 +148,25 @@
   --ring: #1e40af;
   --surface-raised: #ffffff;
   --overlay: rgba(15, 15, 15, 0.56);
-  --auth-background: #f1f3f6;
+  --auth-background: #f8fafc;
   --auth-surface: #ffffff;
   --sidebar: #ffffff;
-  --sidebar-foreground: #111827;
+  --sidebar-foreground: #334155;
   --sidebar-primary: #1e40af;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #eff6ff;
   --sidebar-accent-foreground: #1e40af;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #1e40af;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --space-page: 1.25rem;
   --font-size-label: 0.8125rem;
-  --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.025);
-  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.045);
-  --shadow-md: 0 8px 20px rgba(17, 24, 39, 0.07);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08);
   --disabled: #e5e7eb;
   --danger: #b91c1c;
   --chart-1: #1e40af;
@@ -166,21 +179,23 @@
 
 .dark {
   --background: #0b0f1a;
-  --foreground: #f9fafb;
+  --foreground: #f8fafc;
   --card: #111827;
-  --card-foreground: #f9fafb;
+  --card-foreground: #f8fafc;
   --popover: #111827;
-  --popover-foreground: #f9fafb;
+  --popover-foreground: #f8fafc;
   --primary: #60a5fa;
   --primary-rgb: 96, 165, 250;
   --primary-hover: #93c5fd;
   --primary-soft: #172554;
   --primary-foreground: #0f172a;
-  --secondary: #172554;
+  --secondary: #1e293b;
   --secondary-foreground: #dbeafe;
-  --muted: #111827;
-  --muted-foreground: #9ca3af;
-  --muted-foreground-rgb: 156, 163, 175;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --muted-foreground-rgb: 148, 163, 184;
+  --accent: #1e293b;
+  --accent-foreground: #f8fafc;
   --neutral-50: #f8fafc;
   --neutral-100: #f1f5f9;
   --neutral-200: #e2e8f0;
@@ -191,27 +206,29 @@
   --neutral-700: #e2e8f0;
   --neutral-800: #f1f5f9;
   --neutral-900: #0f172a;
-  --destructive: #ff4444;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --danger-soft: #450a0a;
   --danger-strong: #450a0a;
   --success: #10b981;
   --warning: #f59e0b;
   --info: #3b82f6;
-  --border: #2a3547;
-  --border-subtle: #202a3a;
-  --input: #2a3547;
+  --border: #1e293b;
+  --border-subtle: #1e293b;
+  --input: #1e293b;
   --ring: #60a5fa;
   --surface-raised: #111827;
   --overlay: rgba(2, 6, 23, 0.72);
   --auth-background: #0b0f1a;
   --auth-surface: #111827;
   --sidebar: #111827;
-  --sidebar-foreground: #f9fafb;
+  --sidebar-foreground: #e2e8f0;
   --sidebar-primary: #60a5fa;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #172554;
-  --sidebar-accent-foreground: #dbeafe;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #93c5fd;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #60a5fa;
   --disabled: #374151;
   --danger: #f87171;
   --chart-1: #60a5fa;
@@ -481,70 +498,35 @@ input[data-global-search-input]:focus-visible {
   display: none;
 }
 
-@layer utilities {
-  [class~="border"] { border-width: 2px; }
-  [class~="border-x"] { border-left-width: 2px; border-right-width: 2px; }
-  [class~="border-y"] { border-top-width: 2px; border-bottom-width: 2px; }
-  [class~="border-t"] { border-top-width: 2px; }
-  [class~="border-r"] { border-right-width: 2px; }
-  [class~="border-b"] { border-bottom-width: 2px; }
-  [class~="border-l"] { border-left-width: 2px; }
-}
-
-table thead th {
-  border-top: 1px solid #cbd5e1;
-}
-
-table th + th {
-  border-left: 1px solid #cbd5e1;
-}
-
-table td + td {
-  border-left: 1px solid #cbd5e1;
-}
-
-/* Apply the agreed directory-screen styling to protected screens, except Overview. */
+/* Unified shadcn-style data table & surface defaults for all operational screens */
 .admin-standard-screen [data-ui="app-card"] {
-  border-radius: 6px;
+  border-radius: var(--radius-xl, 12px);
   border-color: var(--border);
   background-color: var(--card);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
+}
+
+.admin-standard-screen table thead tr {
+  border-bottom: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
 .admin-standard-screen table thead th {
-  background-color: var(--primary-soft);
-  border-color: #cbd5e1;
-  color: var(--foreground);
-  font-size: 14px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.admin-standard-screen table tbody tr {
+  transition: background-color 150ms ease;
 }
 
 .admin-standard-screen table tbody td {
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.admin-standard-screen table tbody td :not(.rounded-full):not(svg) {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 0.875rem;
 }
 
 .admin-standard-screen table tbody tr:hover {
-  background-color: var(--primary-soft);
-}
-
-.admin-standard-screen [data-ui="button"][data-variant="outline"] {
-  border-width: 0.5px;
-  border-color: #94a3b8;
-  border-radius: 4px;
-}
-
-.admin-standard-screen [data-ui="input"],
-.admin-standard-screen button[role="combobox"] {
-  border-width: 0.5px;
-  border-color: #94a3b8;
-  border-radius: 4px;
-  background-color: var(--card);
-  font-size: 14px;
+  background-color: color-mix(in srgb, var(--muted) 45%, transparent);
 }
