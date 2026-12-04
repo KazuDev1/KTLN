@@ -94,12 +94,14 @@ export interface LoanReviewListResponse {
 }
 
 export type LoanReviewSummary = {
+  total?: number;
   needsHumanReview: number;
   PENDING_SIGNATURE: number;
   SUBMITTED: number;
   FUNDING: number;
   FUNDED: number;
   ACTIVE: number;
+  RESCHEDULED?: number;
   OVERDUE: number;
   REPAID: number;
   REJECTED: number;

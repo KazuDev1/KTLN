@@ -60,6 +60,7 @@ import {
 import { StaffGlobalSearchController } from './staff-global-search.controller';
 import { StaffGlobalSearchService } from './staff-global-search.service';
 import { StaffAuthorizationModule } from '@modules/auth/staff-authorization.module';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 
 @Module({
   controllers: [
@@ -77,6 +78,7 @@ import { StaffAuthorizationModule } from '@modules/auth/staff-authorization.modu
   exports: [StaffAuthService, StaffUserService, StaffRolesService],
   imports: [
     StaffAuthorizationModule,
+    BlockchainModule,
     CreditScoreModule,
     LoanModule,
     AuthModule,

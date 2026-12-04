@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, randomUUID } from 'crypto';
@@ -8,6 +8,7 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { ObjectStorageService } from '@integrations/object-storage.service';
+import { BlockchainService } from '@modules/blockchain/blockchain.service';
 
 import { Loan } from './schemas/loan.schema';
 import {
@@ -51,6 +52,7 @@ export class LoanSupportingDocumentService {
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly storage: ObjectStorageService,
     private readonly config: ConfigService,
+    @Optional() private readonly blockchain?: BlockchainService,
   ) {
     this.maxFiles =
       this.config.get<number>('storage.maxSupportingDocuments') ?? 5;
@@ -171,6 +173,15 @@ export class LoanSupportingDocumentService {
         sizeBytes: buffer.length,
       },
     );
+    await this.recordWorkflowEvent({
+      aggregateId: loanId,
+      eventType: 'LOAN_DOCUMENT_UPLOADED',
+      actorId: borrowerId,
+      subjectId: borrowerId,
+      idempotencyKey: `document-uploaded:${document.id}`,
+      details: { documentType: DOCUMENT_TYPE, documentHash: sha256 },
+      occurredAt: document.uploadedAt ?? new Date(),
+    });
     return this.toView(document);
   }
 
@@ -230,7 +241,37 @@ export class LoanSupportingDocumentService {
         documentId: document.id,
       },
     );
+    await this.recordWorkflowEvent({
+      aggregateId: loanId,
+      eventType: 'LOAN_DOCUMENT_REMOVED',
+      actorId: borrowerId,
+      subjectId: borrowerId,
+      idempotencyKey: `document-removed:${document.id}`,
+      details: { documentType: DOCUMENT_TYPE, documentHash: document.sha256 },
+      occurredAt: new Date(),
+    });
     return { id: document.id, status: 'DELETED' };
+  }
+
+  private async recordWorkflowEvent(input: {
+    aggregateId: string;
+    eventType: 'LOAN_DOCUMENT_UPLOADED' | 'LOAN_DOCUMENT_REMOVED';
+    actorId: string;
+    subjectId: string;
+    idempotencyKey: string;
+    details: Record<string, string>;
+    occurredAt: Date;
+  }) {
+    if (!this.blockchain) return;
+    try {
+      await this.blockchain.recordWorkflowEvent({
+        aggregateType: 'LOAN',
+        ...input,
+        actorRole: 'BORROWER',
+      });
+    } catch {
+      this.logger.warn('Blockchain document event recording failed');
+    }
   }
 
   async listForStaff(loanId: string): Promise<LoanSupportingDocumentView[]> {

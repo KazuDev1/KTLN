@@ -23,6 +23,7 @@ export function getApiBaseUrl() {
 export async function transportRequest<T>(
   path: string,
   options: ApiTransportOptions = {},
+  parseResponse?: (response: Response) => Promise<T>,
 ): Promise<T> {
   const { accessToken, ...requestOptions } = options;
   const headers = new Headers(requestOptions.headers);
@@ -69,6 +70,7 @@ export async function transportRequest<T>(
     } satisfies ApiError;
   }
 
+  if (parseResponse) return parseResponse(response);
   const body = (await response.json()) as ApiEnvelope<T>;
 
   return body.data;

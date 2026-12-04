@@ -9,6 +9,7 @@ import {
 import { AuthModule } from '@modules/auth/auth.module';
 import { LoanModule } from '@modules/loan/loan.module';
 import { ContractModule } from '@modules/contract/contract.module';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 import { Loan, LoanSchema } from '../loan/schemas/loan.schema';
 import { Contract, ContractSchema } from '@modules/contract/schemas/contract.schema';
 import { User, UserSchema } from '@modules/users/schemas/user.schema';
@@ -40,6 +41,7 @@ import {
   imports: [
     AuthModule,
     BankingModule,
+    BlockchainModule,
     DatabaseModule,
     ContractModule,
     FinancialMovementModule,

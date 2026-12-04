@@ -9,8 +9,8 @@ COMPOSE_ENV_FILE="${NETWORK_DIR}/compose/.env"
 FABRIC_VERSION="${FABRIC_VERSION:-2.5.14}"
 CHANNEL_NAME="${CHANNEL_NAME:-p2pchannel}"
 CC_NAME="${CC_NAME:-p2p-loan}"
-CC_VERSION="${CC_VERSION:-1.1}"
-CC_SEQUENCE="${CC_SEQUENCE:-2}"
+CC_VERSION="${CC_VERSION:-1.3}"
+CC_SEQUENCE="${CC_SEQUENCE:-3}"
 TOOLS_IMAGE="hyperledger/fabric-tools:${FABRIC_VERSION}"
 
 log() { printf '\n[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }

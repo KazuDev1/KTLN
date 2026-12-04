@@ -8,7 +8,6 @@ import {
 CreditCard,
 Eye,
 EyeOff,
-Landmark,
 ShieldCheck,
 } from 'lucide-react-native';
 
@@ -84,7 +83,6 @@ export function LinkedBankAccountScreen() {
   const isDataLoading = accounts.loading || banks.loading;
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -98,7 +96,7 @@ export function LinkedBankAccountScreen() {
 
       <ScrollView
         contentContainerStyle={[
-          styles.contentWrap,
+          styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom + 16, 32) },
         ]}
         keyboardShouldPersistTaps="handled"
@@ -112,323 +110,195 @@ export function LinkedBankAccountScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {hasError ? (
-          <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} />
-        ) : null}
+        <View style={styles.contentWrap}>
+          {hasError ? (
+            <ErrorState message={apiErrorMessage(accounts.error ?? banks.error ?? error)} onRetry={accounts.reload} />
+          ) : null}
 
-        {isDataLoading && !hasError ? <LoadingState /> : null}
+          {isDataLoading && !hasError ? <LoadingState /> : null}
 
-        {/* ==================== TRƯỜNG HỢP 1: ĐÃ CÓ TÀI KHOẢN LIÊN KẾT ==================== */}
-        {!isDataLoading &&
-          !hasError &&
-          linkedAccounts.map((account) => {
-            const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
-            const statusConfig = {
-              bg: isAccountActive
-                ? isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground
-                : isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
-              border: isAccountActive
-                ? isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border
-                : isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
-              color: isAccountActive ? modernBankingColors.success : modernBankingColors.warning,
-              label: isAccountActive ? t('banking.active') : account.status,
-            };
-            const accountDisplayNo = getMaskedAccountNo(account);
+          {/* ==================== TRƯỜNG HỢP 1: ĐÃ CÓ TÀI KHOẢN LIÊN KẾT ==================== */}
+          {!isDataLoading &&
+            !hasError &&
+            linkedAccounts.map((account) => {
+              const isAccountActive = account.status.toUpperCase() === 'ACTIVE';
+              const statusConfig = {
+                bg: isAccountActive
+                  ? isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground
+                  : isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
+                border: isAccountActive
+                  ? isDark ? 'rgba(16, 185, 129, 0.3)' : modernBankingColors.border
+                  : isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
+                color: isAccountActive ? modernBankingColors.success : modernBankingColors.warning,
+                label: isAccountActive ? t('banking.active') : account.status,
+              };
+              const accountDisplayNo = getMaskedAccountNo(account);
 
-            return (
-              <View key={account.id}>
-                {/* 1. HERO OVERVIEW BANNER (CARD VÀNG AMBER ĐẶC TRƯNG CỦA APP) */}
-                <View
-                  style={[
-                    styles.heroBanner,
-                    {
-                      backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : modernBankingColors.warningBackground,
-                      borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : modernBankingColors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.heroTopRow}>
-                    <View style={styles.heroHeaderLeft}>
-                      <View
-                        style={[
-                          styles.bankLogoWrap,
-                          {
-                            borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border,
-                          },
-                        ]}
-                      >
-                        <Image
-                          accessibilityLabel={`${account.bankName} logo`}
-                          resizeMode="contain"
-                          source={require('../../../../assets/logos/hdbank-logo.png')}
-                          style={styles.bankLogoImg}
-                        />
+              return (
+                <View key={account.id} style={styles.accountGroup}>
+                  {/* 1. TỔNG QUAN TÀI KHOẢN */}
+                  <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                    <View style={styles.heroTopRow}>
+                      <View style={styles.heroHeaderLeft}>
+                        <View
+                          style={[
+                            styles.bankLogoWrap,
+                            {
+                              borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : dividerColor,
+                            },
+                          ]}
+                        >
+                          <Image
+                            accessibilityLabel={`${account.bankName} logo`}
+                            resizeMode="contain"
+                            source={require('../../../../assets/logos/hdbank-logo.png')}
+                            style={styles.bankLogoImg}
+                          />
+                        </View>
+                        <View style={styles.heroTitleCol}>
+                          <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
+                            {account.bankName}
+                          </AppText>
+                          <AppText numberOfLines={1} style={[styles.heroMeta, { color: theme.mutedForeground }]}>
+                            {accountDisplayNo}
+                          </AppText>
+                        </View>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                          TÀI KHOẢN THANH TOÁN LIÊN KẾT
-                        </AppText>
-                        <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
-                          {account.bankName} (HDBank)
-                        </AppText>
-                      </View>
-                    </View>
 
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        {
-                          backgroundColor: statusConfig.bg,
-                          borderColor: statusConfig.border,
-                        },
-                      ]}
-                    >
-                      <AppText style={[styles.statusBadgeText, { color: statusConfig.color }]}>
-                        {statusConfig.label}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Big Amount (Số dư khả dụng kèm toggle ẩn/hiện) */}
-                  <View style={styles.amountDisplaySection}>
-                    <View style={styles.amountRow}>
-                      {accounts.loading ? (
-                        <Animated.View
-                          style={{
-                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
-                            borderRadius: 6,
-                            height: 32,
-                            opacity: pulseAnim,
-                            width: 170,
-                          }}
-                        />
-                      ) : (
-                        <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
-                          {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
-                        </AppText>
-                      )}
-
-                      <TouchableOpacity
-                        accessibilityLabel={showBalance ? t('banking.hideBalance') : t('banking.showBalance')}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        onPress={() => setShowBalance((v) => !v)}
-                        style={[
-                          styles.eyeButton,
-                          {
-                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                          },
-                        ]}
-                      >
-                        {showBalance ? (
-                          <Eye color={theme.foreground} size={16} />
-                        ) : (
-                          <EyeOff color={theme.mutedForeground} size={16} />
-                        )}
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.coreTagRow}>
-                      <ShieldCheck color={modernBankingColors.success} size={11} />
-                      <AppText style={styles.coreTagText}>
-                        Số dư khả dụng đồng bộ Fineract Core Banking
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Mini KPI metrics strip */}
-                  <View
-                    style={[
-                      styles.metricsStrip,
-                      {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.65)',
-                        borderColor: dividerColor,
-                      },
-                    ]}
-                  >
-                    <View style={styles.metricCol}>
-                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                        SỐ TÀI KHOẢN
-                      </AppText>
-                      <AppText numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
-                        {accountDisplayNo}
-                      </AppText>
-                    </View>
-
-                    <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
-
-                    <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                        TIỀN TỆ
-                      </AppText>
-                      <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
-                        {account.currency || 'VND'}
-                      </AppText>
-                    </View>
-
-                    <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
-
-                    <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                        MẶC ĐỊNH
-                      </AppText>
-                      <AppText style={[styles.metricVal, { color: account.isDefault ? theme.primary : theme.mutedForeground }]}>
-                        {account.isDefault ? 'Có' : 'Không'}
-                      </AppText>
-                    </View>
-                  </View>
-                </View>
-
-                {/* 2. CHI TIẾT ĐỊNH DANH TÀI KHOẢN */}
-                <View style={styles.sectionBlock}>
-                  <View style={styles.sectionHeader}>
-                    <View style={styles.sectionHeaderLeft}>
-                      <View
-                        style={[
-                          styles.iconSquare,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(59, 130, 246, 0.12)'
-                              : 'rgba(37, 99, 235, 0.10)',
-                          },
-                        ]}
-                      >
-                        <CreditCard color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                          Thông tin tài khoản ngân hàng
-                        </AppText>
-                        <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                          Chi tiết định danh và thiết lập giao dịch
-                        </AppText>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.cardBox,
-                      {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surface,
-                        borderColor: dividerColor,
-                      },
-                    ]}
-                  >
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Ngân hàng:
-                      </AppText>
-                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                        {account.bankName} (HDBank)
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Loại tài khoản:
-                      </AppText>
-                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                        Tài khoản thanh toán
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Số tài khoản:
-                      </AppText>
-                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                        {accountDisplayNo}
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Tiền tệ:
-                      </AppText>
-                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                        {account.currency || 'VND'} (Việt Nam Đồng)
-                      </AppText>
-                    </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Trạng thái liên kết:
-                      </AppText>
                       <View
                         style={[
                           styles.statusBadge,
                           {
                             backgroundColor: statusConfig.bg,
                             borderColor: statusConfig.border,
-                            paddingHorizontal: 6,
-                            paddingVertical: 1.5,
                           },
                         ]}
                       >
-                        <AppText style={[styles.statusBadgeText, { color: statusConfig.color, fontSize: 10.5 }]}>
+                        <AppText numberOfLines={1} style={[styles.statusBadgeText, { color: statusConfig.color }]}>
                           {statusConfig.label}
                         </AppText>
                       </View>
                     </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-                    <View style={styles.detailRow}>
-                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Tài khoản mặc định:
+                    {/* Số dư khả dụng kèm toggle ẩn/hiện */}
+                    <View style={[styles.amountDisplaySection, { borderTopColor: dividerColor }]}>
+                      <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
+                        Số dư khả dụng
                       </AppText>
-                      <AppText style={[styles.detailVal, { color: account.isDefault ? theme.primary : theme.mutedForeground }]}>
-                        {account.isDefault ? 'Có (Ưu tiên giải ngân & nạp rút)' : 'Không'}
+                      <View style={styles.amountRow}>
+                        {accounts.loading ? (
+                          <Animated.View
+                            style={{
+                              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+                              borderRadius: 6,
+                              height: 28,
+                              opacity: pulseAnim,
+                              width: 170,
+                            }}
+                          />
+                        ) : (
+                          <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                            {showBalance ? formatVnd(account.availableBalance, locale) : '•••••• ₫'}
+                          </AppText>
+                        )}
+
+                        <TouchableOpacity
+                          accessibilityLabel={showBalance ? t('banking.hideBalance') : t('banking.showBalance')}
+                          activeOpacity={0.7}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={() => setShowBalance((v) => !v)}
+                          style={[
+                            styles.eyeButton,
+                            {
+                              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
+                            },
+                          ]}
+                        >
+                          {showBalance ? (
+                            <Eye color={theme.foreground} size={16} />
+                          ) : (
+                            <EyeOff color={theme.mutedForeground} size={16} />
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* 2. THÔNG TIN TÀI KHOẢN */}
+                  <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                    <View style={styles.sectionHeader}>
+                      <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                        Thông tin tài khoản
                       </AppText>
                     </View>
-                    <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-                    <View style={styles.detailRow}>
+                    <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
                       <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                        Hệ thống kết nối:
+                        Loại tài khoản
                       </AppText>
                       <AppText style={[styles.detailVal, { color: theme.foreground }]}>
-                        Fineract Core Banking v1
+                        Tài khoản thanh toán
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Số tài khoản
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        {accountDisplayNo}
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Tiền tệ
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        {account.currency || 'VND'}
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Tài khoản mặc định
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: account.isDefault ? theme.primary : theme.mutedForeground }]}>
+                        {account.isDefault ? 'Có · Ưu tiên giải ngân & nạp rút' : 'Không'}
+                      </AppText>
+                    </View>
+
+                    <View style={[styles.detailRow, { paddingBottom: 0 }]}>
+                      <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
+                        Hệ thống kết nối
+                      </AppText>
+                      <AppText style={[styles.detailVal, { color: theme.foreground }]}>
+                        Fineract Core Banking
                       </AppText>
                     </View>
                   </View>
-                </View>
 
-                {/* 3. CARD BẢO MẬT & MÔ PHỎNG CORE BANKING (XANH DƯƠNG) */}
-                <View
-                  style={[
-                    styles.securityNote,
-                    {
-                      backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
-                      borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
-                    },
-                  ]}
-                >
+                  {/* 3. GHI CHÚ MÔ PHỎNG */}
                   <View
                     style={[
-                      styles.iconSquare,
+                      styles.securityNote,
                       {
-                        backgroundColor: isDark ? 'rgba(37, 99, 235, 0.20)' : 'rgba(37, 99, 235, 0.12)',
-                        height: 24,
-                        width: 24,
+                        backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
+                        borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
                       },
                     ]}
                   >
-                    <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText
-                      style={[
-                        styles.securityTitle,
-                        { color: isDark ? '#93C5FD' : modernBankingColors.primary },
-                      ]}
-                    >
-                      {t('banking.simulatedAccount')}
-                    </AppText>
+                    <View style={styles.securityHeaderRow}>
+                      <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />
+                      <AppText
+                        style={[
+                          styles.securityTitle,
+                          { color: isDark ? '#93C5FD' : modernBankingColors.primary },
+                        ]}
+                      >
+                        {t('banking.simulatedAccount')}
+                      </AppText>
+                    </View>
                     <AppText
                       style={[
                         styles.securityText,
@@ -439,184 +309,129 @@ export function LinkedBankAccountScreen() {
                     </AppText>
                   </View>
                 </View>
+              );
+            })}
 
-              </View>
-            );
-          })}
+          {/* ==================== TRƯỜNG HỢP 2: CHƯA LIÊN KẾT TÀI KHOẢN ==================== */}
+          {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
+            <View style={styles.accountGroup}>
+              {/* TỔNG QUAN LIÊN KẾT */}
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroHeaderLeft}>
+                    <View
+                      style={[
+                        styles.bankLogoWrap,
+                        {
+                          borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : dividerColor,
+                        },
+                      ]}
+                    >
+                      <Image
+                        accessibilityLabel="HD Bank"
+                        resizeMode="contain"
+                        source={require('../../../../assets/logos/hdbank-logo.png')}
+                        style={styles.bankLogoImg}
+                      />
+                    </View>
+                    <View style={styles.heroTitleCol}>
+                      <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
+                        HD Bank
+                      </AppText>
+                    </View>
+                  </View>
 
-        {/* ==================== TRƯỜNG HỢP 2: CHƯA LIÊN KẾT TÀI KHOẢN ==================== */}
-        {!isDataLoading && !hasError && linkedAccounts.length === 0 ? (
-          <View>
-            {/* HERO OVERVIEW BANNER */}
-            <View
-              style={[
-                styles.heroBanner,
-                {
-                  backgroundColor: isDark ? 'rgba(240, 167, 56, 0.10)' : modernBankingColors.warningBackground,
-                  borderColor: isDark ? 'rgba(240, 167, 56, 0.28)' : modernBankingColors.border,
-                },
-              ]}
-            >
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroHeaderLeft}>
                   <View
                     style={[
-                      styles.bankLogoWrap,
+                      styles.statusBadge,
                       {
-                        borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : modernBankingColors.border,
+                        backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
+                        borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
                       },
                     ]}
                   >
-                    <Image
-                      accessibilityLabel="HD Bank"
-                      resizeMode="contain"
-                      source={require('../../../../assets/logos/hdbank-logo.png')}
-                      style={styles.bankLogoImg}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                      LIÊN KẾT TÀI KHOẢN NGÂN HÀNG
-                    </AppText>
-                    <AppText numberOfLines={1} style={[styles.heroSub, { color: theme.foreground }]}>
-                      HD Bank (HDBank)
+                    <AppText numberOfLines={1} style={[styles.statusBadgeText, { color: modernBankingColors.warning }]}>
+                      Chưa liên kết
                     </AppText>
                   </View>
                 </View>
 
-                <View
-                  style={[
-                    styles.statusBadge,
-                    {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : modernBankingColors.warningBackground,
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.3)' : modernBankingColors.border,
-                    },
-                  ]}
-                >
-                  <AppText style={[styles.statusBadgeText, { color: modernBankingColors.warning }]}>
-                    Chưa liên kết
+                <View style={[styles.amountDisplaySection, { borderTopColor: dividerColor }]}>
+                  <AppText style={[styles.unlinkedTitle, { color: theme.foreground }]}>
+                    {t('banking.unlinkedTitle')}
+                  </AppText>
+                  <AppText style={[styles.unlinkedDesc, { color: theme.mutedForeground }]}>
+                    {t('banking.unlinkedDescription')}
                   </AppText>
                 </View>
               </View>
 
-              <View style={styles.amountDisplaySection}>
-                <AppText style={[styles.unlinkedTitle, { color: theme.foreground }]}>
-                  {t('banking.unlinkedTitle')}
-                </AppText>
-                <AppText style={[styles.unlinkedDesc, { color: theme.mutedForeground }]}>
-                  {t('banking.unlinkedDescription')}
-                </AppText>
-              </View>
-            </View>
-
-            {/* CHI TIẾT NGÂN HÀNG HỖ TRỢ */}
-            <View style={styles.sectionBlock}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionHeaderLeft}>
-                  <View
-                    style={[
-                      styles.iconSquare,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(59, 130, 246, 0.12)'
-                          : 'rgba(37, 99, 235, 0.10)',
-                      },
-                    ]}
-                  >
-                    <Landmark color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                      Ngân hàng liên kết đối tác
-                    </AppText>
-                    <AppText style={[styles.sectionSubtitle, { color: theme.mutedForeground }]}>
-                      Kênh thanh toán phục vụ giải ngân & nạp rút
-                    </AppText>
-                  </View>
+              {/* CHI TIẾT NGÂN HÀNG HỖ TRỢ */}
+              <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.sectionHeader}>
+                  <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
+                    Ngân hàng liên kết đối tác
+                  </AppText>
                 </View>
-              </View>
 
-              <View
-                style={[
-                  styles.cardBox,
-                  {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : modernBankingColors.surface,
-                    borderColor: dividerColor,
-                  },
-                ]}
-              >
-                <View style={styles.detailRow}>
+                <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                    Ngân hàng đối tác:
+                    Ngân hàng đối tác
                   </AppText>
                   <AppText style={[styles.detailVal, { color: theme.foreground }]}>
                     HD Bank (Phát triển TP.HCM)
                   </AppText>
                 </View>
-                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-                <View style={styles.detailRow}>
+                <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                    Loại tài khoản:
+                    Loại tài khoản
                   </AppText>
                   <AppText style={[styles.detailVal, { color: theme.foreground }]}>
                     Tài khoản thanh toán cá nhân
                   </AppText>
                 </View>
-                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-                <View style={styles.detailRow}>
+                <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                    Trạng thái kết nối:
+                    Trạng thái kết nối
                   </AppText>
                   <AppText style={[styles.detailVal, { color: modernBankingColors.success }]}>
                     Sẵn sàng kết nối
                   </AppText>
                 </View>
-                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
 
-                <View style={styles.detailRow}>
+                <View style={[styles.detailRow, { paddingBottom: 0 }]}>
                   <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>
-                    Chi phí liên kết:
+                    Chi phí liên kết
                   </AppText>
                   <AppText style={[styles.detailVal, { color: modernBankingColors.success }]}>
                     Miễn phí 100%
                   </AppText>
                 </View>
               </View>
-            </View>
 
-            {/* BẢO MẬT & MÔ PHỎNG CORE BANKING */}
-            <View
-              style={[
-                styles.securityNote,
-                {
-                  backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
-                  borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
-                },
-              ]}
-            >
+              {/* BẢO MẬT & MÔ PHỎNG CORE BANKING */}
               <View
                 style={[
-                  styles.iconSquare,
+                  styles.securityNote,
                   {
-                    backgroundColor: isDark ? 'rgba(37, 99, 235, 0.20)' : 'rgba(37, 99, 235, 0.12)',
-                    height: 24,
-                    width: 24,
+                    backgroundColor: isDark ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.05)',
+                    borderColor: isDark ? 'rgba(37, 99, 235, 0.25)' : 'rgba(37, 99, 235, 0.20)',
                   },
                 ]}
               >
-                <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={13} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText
-                  style={[
-                    styles.securityTitle,
-                    { color: isDark ? '#93C5FD' : modernBankingColors.primary },
-                  ]}
-                >
-                  {t('banking.simulatedAccount')}
-                </AppText>
+                <View style={styles.securityHeaderRow}>
+                  <ShieldCheck color={isDark ? '#60A5FA' : modernBankingColors.primary} size={14} />
+                  <AppText
+                    style={[
+                      styles.securityTitle,
+                      { color: isDark ? '#93C5FD' : modernBankingColors.primary },
+                    ]}
+                  >
+                    {t('banking.simulatedAccount')}
+                  </AppText>
+                </View>
                 <AppText
                   style={[
                     styles.securityText,
@@ -626,28 +441,33 @@ export function LinkedBankAccountScreen() {
                   {t('banking.simulationDisclaimer')}
                 </AppText>
               </View>
-            </View>
 
-            {/* NÚT LIÊN KẾT NGÂN HÀNG */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={linking || !bank}
-              onPress={confirmLink}
-              style={[
-                styles.confirmButton,
-                {
-                  backgroundColor: theme.primary,
-                  opacity: linking || !bank ? 0.6 : 1,
-                },
-              ]}
-            >
-              <CreditCard color={modernBankingColors.white} size={15} />
-              <AppText style={styles.confirmButtonText}>
-                {linking ? t('banking.linking') : t('banking.linkBank')}
-              </AppText>
-            </TouchableOpacity>
-          </View>
-        ) : null}
+              {/* NÚT LIÊN KẾT NGÂN HÀNG */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={linking || !bank}
+                onPress={confirmLink}
+                style={[
+                  styles.confirmButton,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: linking || !bank ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <CreditCard color={modernBankingColors.white} size={15} />
+                <AppText
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  numberOfLines={1}
+                  style={styles.confirmButtonText}
+                >
+                  {linking ? t('banking.linking') : t('banking.linkBank')}
+                </AppText>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
     </View>
   );
@@ -657,221 +477,184 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  contentWrap: {
+  scrollContent: {
     paddingHorizontal: 12,
     paddingTop: 8,
   },
-
-  // Hero Banner (Khối card vàng hổ phách chuẩn PERA)
-  heroBanner: {
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 10,
-    padding: 12,
+  contentWrap: {
+    alignSelf: 'center',
+    gap: 8,
+    maxWidth: 520,
+    width: '100%',
   },
+  accountGroup: {
+    gap: 8,
+    width: '100%',
+  },
+  sectionBlock: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    width: '100%',
+  },
+
   heroTopRow: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: 8,
     justifyContent: 'space-between',
+    marginBottom: 9,
   },
   heroHeaderLeft: {
     alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
     gap: 8,
+    minWidth: 0,
+  },
+  heroTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   bankLogoWrap: {
     alignItems: 'center',
     backgroundColor: modernBankingColors.surface,
-    borderRadius: 7,
-    borderWidth: 1,
-    height: 28,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    height: 38,
     justifyContent: 'center',
     paddingHorizontal: 4,
-    width: 38,
+    width: 56,
   },
   bankLogoImg: {
-    height: 18,
-    width: 32,
+    height: 28,
+    width: 48,
   },
   heroSub: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
+  },
+  heroMeta: {
+    fontSize: 12.5,
     marginTop: 1,
   },
-  iconSquare: {
-    alignItems: 'center',
-    borderRadius: 7,
-    height: 26,
-    justifyContent: 'center',
-    width: 26,
-  },
   microLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 2,
   },
   statusBadge: {
-    borderRadius: 6,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
   statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   amountDisplaySection: {
-    marginVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 9,
   },
   amountRow: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: 8,
     justifyContent: 'space-between',
   },
   bigAmountText: {
-    fontSize: 26,
+    flex: 1,
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
+    minWidth: 0,
   },
   eyeButton: {
     alignItems: 'center',
-    borderRadius: 8,
-    height: 32,
+    borderRadius: 7,
+    flexShrink: 0,
+    height: 30,
     justifyContent: 'center',
-    width: 32,
-  },
-  coreTagRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 5,
-    marginTop: 3,
-  },
-  coreTagText: {
-    color: modernBankingColors.success,
-    fontSize: 11.5,
-    fontWeight: '600',
+    width: 30,
   },
 
-  // KPI Metrics Strip
-  metricsStrip: {
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: 'row',
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  metricCol: {
-    flex: 1,
-  },
-  metricVal: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  metricDivider: {
-    marginHorizontal: 8,
-    width: 1,
-  },
-
-  // Sections
-  sectionBlock: {
-    marginBottom: 10,
-  },
   sectionHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  sectionHeaderLeft: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: 8,
+    marginBottom: 4,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '700',
   },
-  sectionSubtitle: {
-    fontSize: 11,
-    marginTop: 1,
-  },
 
-  // Card Box (Bảng dữ liệu chuẩn)
-  cardBox: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
   detailRow: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: 8,
     justifyContent: 'space-between',
-    minHeight: 28,
-    paddingVertical: 3.5,
-  },
-  dashedDivider: {
-    borderBottomWidth: 1,
-    borderStyle: 'dashed',
+    minHeight: 30,
+    paddingVertical: 5,
   },
   detailKey: {
-    fontSize: 11.5,
+    flexShrink: 0,
+    fontSize: 13,
   },
   detailVal: {
-    fontSize: 12,
+    flex: 1,
+    fontSize: 13,
     fontWeight: '600',
+    minWidth: 0,
     textAlign: 'right',
   },
 
-  // Security Note Card (Xanh dương Fineract)
   securityNote: {
-    borderRadius: 10,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-    padding: 10,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  securityTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  securityText: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
-
-  // Confirm / Action Button
-  confirmButton: {
+  securityHeaderRow: {
     alignItems: 'center',
-    borderRadius: 12,
     flexDirection: 'row',
     gap: 6,
-    height: 48,
+    marginBottom: 3,
+  },
+  securityTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  securityText: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+
+  confirmButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flexDirection: 'row',
+    gap: 6,
     justifyContent: 'center',
+    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     width: '100%',
   },
   confirmButtonText: {
     color: modernBankingColors.white,
     fontSize: 14,
     fontWeight: '700',
+    includeFontPadding: false,
   },
 
-  // Unlinked state text
   unlinkedTitle: {
     fontSize: 15,
     fontWeight: '700',
-    marginTop: 4,
   },
   unlinkedDesc: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 18,
     marginTop: 3,
   },
 });

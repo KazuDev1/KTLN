@@ -63,8 +63,8 @@ export class ProviderWebhookDto {
   providerSessionId!: string;
 
   @IsString()
-  @IsIn(['APPROVED', 'REJECTED', 'MANUAL_REVIEW', 'PENDING'])
-  outcome!: 'APPROVED' | 'REJECTED' | 'MANUAL_REVIEW' | 'PENDING';
+  @IsIn(['APPROVED', 'REJECTED', 'SUBMITTED'])
+  outcome!: 'APPROVED' | 'REJECTED' | 'SUBMITTED';
 
   @IsOptional()
   @IsString()
@@ -91,8 +91,8 @@ export class DocumentBase64Dto {
 }
 
 export class EkycDecisionDto {
-  @IsIn(['APPROVE', 'REJECT', 'REQUEST_UPDATE'])
-  action!: 'APPROVE' | 'REJECT' | 'REQUEST_UPDATE';
+  @IsIn(['APPROVE', 'REJECT'])
+  action!: 'APPROVE' | 'REJECT';
 
   @IsString()
   @MinLength(5)

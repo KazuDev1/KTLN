@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,8 +36,16 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { formatDate } from "@/lib/business-format";
 import { exportToExcel } from "@/lib/export-excel";
-import { getPaginationPages } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import {
   createStaffUser,
   getStaffUsers,
@@ -242,14 +251,22 @@ export function StaffManagement() {
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <PageHeader
         actions={
-          hasPermission("USER_CREATE") ? (
-            <Button asChild className="gap-1.5" size="sm">
-              <Link href="/users/new">
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t("create")}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/settings">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Quay lại Cài đặt
               </Link>
             </Button>
-          ) : undefined
+            {hasPermission("USER_CREATE") ? (
+              <Button asChild className="gap-1.5" size="sm">
+                <Link href="/users/new">
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{t("create")}</span>
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         }
         description={t("description")}
         eyebrow="Quản trị nhân viên"
@@ -272,14 +289,6 @@ export function StaffManagement() {
         <Button size="sm" type="submit" variant="outline">
           {t("searchAction")}
         </Button>
-        {hasPermission("USER_CREATE") && (
-          <Button asChild className="gap-1.5" size="sm">
-            <Link href="/users/new">
-              <Plus className="h-3.5 w-3.5" />
-              <span>{t("create")}</span>
-            </Link>
-          </Button>
-        )}
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
         <ExportExcelButton
           disabled={loading || !data?.items.length}
@@ -309,12 +318,12 @@ export function StaffManagement() {
         <EmptyState message={t("empty")} />
       ) : null}
       {!loading && data?.items.length ? (
-        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+        <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
-            <table className="w-full min-w-[900px] text-left text-sm border-collapse">
-              <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/45 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 text-center w-12">STT</th>
+            <Table className="min-w-[900px]">
+              <TableHeader className="sticky top-0 z-10 bg-card">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   {[
                     "name",
                     "email",
@@ -324,28 +333,40 @@ export function StaffManagement() {
                     "created",
                     "actions",
                   ].map((key) => (
-                    <th className="px-4 py-3 font-medium" key={key}>
+                    <TableHead key={key}>
                       {t(`columns.${key}`)}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.items.map((staff, index) => (
-                  <tr
-                    className="transition-colors hover:bg-primary-soft/25"
-                    key={staff.id}
-                  >
-                    <td className="px-4 py-3 text-center font-mono text-xs text-muted-foreground font-medium">
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.items.map((staff, index) => {
+                  const initials =
+                    staff.fullName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase() ?? "")
+                      .join("") || "NV";
+                  return (
+                  <TableRow key={staff.id}>
+                    <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                       {(page - 1) * PAGE_SIZE + index + 1}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground">
-                      {staff.fullName}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar className="h-8 w-8 shrink-0">
+                          <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="truncate">{staff.fullName}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {staff.email}
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell>
                       <Select
                         disabled={
                           saving ||
@@ -381,26 +402,22 @@ export function StaffManagement() {
                           </SelectItem>
                         </SelectContent>
                       </Select>
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell>
                       <Badge
-                        className={
-                          staff.status === "ACTIVE"
-                            ? "border-success/30 bg-success/10 text-success font-semibold"
-                            : "border-destructive/30 bg-destructive/10 text-destructive font-semibold"
-                        }
+                        className={semanticBadgeClass(staff.status)}
                         variant="outline"
                       >
                         {t(`status.${staff.status}`)}
                       </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {formatDate(staff.lastLoginAt)}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {formatDate(staff.createdAt)}
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell>
                       <Button
                         disabled={
                           saving ||
@@ -409,6 +426,7 @@ export function StaffManagement() {
                         }
                         onClick={() => requestStatusChange(staff)}
                         size="sm"
+                        className="h-8 text-xs"
                         title={
                           staff.id === user?.id && staff.status === "ACTIVE"
                             ? t("selfDisableNotAllowed")
@@ -418,14 +436,15 @@ export function StaffManagement() {
                       >
                         {staff.status === "ACTIVE" ? t("disable") : t("enable")}
                       </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </TableCell>
+                  </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
 
-          <div className="shrink-0 border-t border-border px-4 py-2.5 text-sm text-muted-foreground bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-2.5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>{t("total", { count: data.total })}</span>
             <div className="flex items-center gap-1.5">
               <Button
@@ -437,31 +456,11 @@ export function StaffManagement() {
               >
                 Trước
               </Button>
-              {getPaginationPages(page, totalPages).map((pageItem, idx) =>
-                typeof pageItem === "number" ? (
-                  <Button
-                    key={pageItem}
-                    size="sm"
-                    variant={pageItem === page ? "default" : "outline"}
-                    onClick={() => setPage(pageItem)}
-                    className={cn(
-                      "h-8 min-w-8 px-2 text-xs font-medium",
-                      pageItem === page
-                        ? "bg-primary text-primary-foreground font-semibold"
-                        : "hover:bg-muted",
-                    )}
-                  >
-                    {pageItem}
-                  </Button>
-                ) : (
-                  <span
-                    key={`ellipsis-${idx}`}
-                    className="select-none px-1 text-xs text-muted-foreground"
-                  >
-                    ...
-                  </span>
-                ),
-              )}
+              <PaginationPageButtons
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
               <Button
                 size="sm"
                 variant="outline"

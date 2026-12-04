@@ -5,7 +5,7 @@
     "users": "Khách hàng",
     "verification": "Xác minh",
     "configuration": "Cấu hình",
-    "investment": "Đầu tư",
+    "investment": "Đầu tư & giao dịch",
     "financial": "Giao dịch & tài chính",
     "reports": "Báo cáo",
     "staff": "Quản trị nhân viên"
@@ -22,6 +22,7 @@
     "investorSettlements": "Đề nghị tất toán sớm",
     "investors": "Nhà đầu tư",
     "loanApplications": "Hồ sơ vay",
+    "loans": "Khoản vay",
     "repayments": "Kỳ trả nợ",
     "roles": "Vai trò",
     "settings": "Cài đặt",

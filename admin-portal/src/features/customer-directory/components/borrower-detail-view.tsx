@@ -7,11 +7,7 @@ import {
   ChevronRight,
   Clock,
   Blocks,
-  Coins,
-  CreditCard,
   FileText,
-  Landmark,
-  Layers,
   Search,
   Shield,
   User,
@@ -23,10 +19,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyableId } from "@/components/ui/copyable-id";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatDate, formatMoney, loanStatusLabel } from "@/lib/business-format";
 import { statusLabel } from "@/lib/display-labels";
-import type { BorrowerDetail } from "../types";
+import type { BlockchainEvent, BorrowerDetail } from "../types";
 import { EkycImagesInline } from "./ekyc-images-inline";
+import { BlockchainEventTimeline, type BlockchainEventTimelineProps } from "./blockchain-event-timeline";
 import {
   type DetailModal,
   customerStatusBadgeClass as statusBadgeClass,
@@ -63,22 +68,6 @@ const debtGroupLabels: Record<number, string> = {
   5: "Nhóm 5 (Khả năng mất vốn)",
 };
 
-type LoanBlockchainStatus = BorrowerDetail["recentLoans"][number]["blockchainStatus"];
-const blockchainStatusLabels: Record<LoanBlockchainStatus, string> = {
-  NOT_RECORDED: "Chưa ghi nhận",
-  PENDING: "Đang chờ ghi nhận",
-  CONFIRMED: "Đã ghi nhận",
-  FAILED: "Ghi nhận thất bại",
-  SKIPPED: "Đã bỏ qua ghi nhận",
-};
-const blockchainStatusClasses: Record<LoanBlockchainStatus, string> = {
-  NOT_RECORDED: "border-border bg-muted text-muted-foreground",
-  PENDING: "border-warning/30 bg-warning/10 text-warning",
-  CONFIRMED: "border-success/30 bg-success/10 text-success",
-  FAILED: "border-destructive/30 bg-destructive/10 text-destructive",
-  SKIPPED: "border-border bg-muted text-muted-foreground",
-};
-
 const formatFaceMatch = (score: number | null | undefined) => {
   if (score == null) return "—";
   const percent = score <= 1 ? Math.round(score * 100) : Math.round(score);
@@ -86,7 +75,7 @@ const formatFaceMatch = (score: number | null | undefined) => {
 };
 
 function CompactEmpty({ message }: { message: string }) {
-  return <p className="rounded-[4px] border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">{message}</p>;
+  return <p className="rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">{message}</p>;
 }
 
 function DetailField({
@@ -110,9 +99,15 @@ function DetailField({
 
 export function BorrowerDetailView({
   borrower,
+  blockchainEvents,
+  blockchainEventsLoading,
+  blockchainTimeline,
   onOpenModal,
 }: {
   borrower: BorrowerDetail;
+  blockchainEvents: BlockchainEvent[];
+  blockchainEventsLoading: boolean;
+  blockchainTimeline?: Partial<BlockchainEventTimelineProps>;
   onOpenModal: (modal: DetailModal) => void;
 }) {
   const [loanSearch, setLoanSearch] = useState("");
@@ -264,64 +259,52 @@ export function BorrowerDetailView({
       {/* 2. Tổng quan tài chính (4 KPI Cards) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Card 1: Tổng tiền vay lịch sử */}
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Landmark className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
         </div>
 
         {/* Card 2: Dư nợ hiện tại */}
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Coins className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
-            {outstandingInfo.isVerified ? (
-              outstandingInfo.display
-            ) : (
-              <span className="text-amber-600 dark:text-amber-400 font-semibold text-lg">
-                {outstandingInfo.display}
-              </span>
-            )}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>{outstandingInfo.subtext}</div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          {outstandingInfo.isVerified ? (
+            outstandingInfo.display
+          ) : (
+            <span className="text-amber-600 dark:text-amber-400 font-semibold text-lg">
+              {outstandingInfo.display}
+            </span>
+          )}
           </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>{outstandingInfo.subtext}</div>
         </div>
 
         {/* Card 3: Khoản vay đang hoạt động */}
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Layers className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
         </div>
 
         {/* Card 4: Hạn mức tín dụng */}
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><CreditCard className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
-            {borrower.credit.creditLimit ? (
-              formatMoney(borrower.credit.creditLimit)
-            ) : (
-              <span className="text-muted-foreground text-sm font-normal">Chưa có hạn mức</span>
-            )}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.credit.rating
-              ? `Xếp hạng ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating} · Tối đa/khoản`
-              : "Chưa phân hạng tín dụng"}
-            </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          {borrower.credit.creditLimit ? (
+            formatMoney(borrower.credit.creditLimit)
+          ) : (
+            <span className="text-muted-foreground text-sm font-normal">Chưa có hạn mức</span>
+          )}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.credit.rating
+            ? `Xếp hạng ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating} · Tối đa/khoản`
+            : "Chưa phân hạng tín dụng"}
           </div>
         </div>
       </div>
 
-      <nav aria-label="Mục chi tiết người vay" role="tablist" className="flex gap-2 overflow-x-auto rounded-[6px] border border-border bg-card px-3">
+      <nav aria-label="Mục chi tiết người vay" role="tablist" className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card px-3">
         <button role="tab" aria-selected={activeTab === "personal"} type="button" onClick={() => setActiveTab("personal")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "personal" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           <User className="h-4 w-4" /> Thông tin cá nhân
           {activeTab === "personal" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
@@ -754,75 +737,70 @@ export function BorrowerDetailView({
               Không có khoản vay nào phù hợp với bộ lọc.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/80">
-              <table className="w-full text-left text-xs min-w-[700px]">
-                <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground text-[11px] uppercase tracking-wide">
-                  <tr>
-                    <th className="py-2.5 px-3">Khoản vay</th>
-                    <th className="py-2.5 px-3">Số tiền vay</th>
-                    <th className="py-2.5 px-3">Dư nợ gốc</th>
-                    <th className="py-2.5 px-3 text-center">Trạng thái</th>
-                    <th className="py-2.5 px-3">Ngày tạo / Mốc thời gian</th>
-                    <th className="py-2.5 px-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
+            <div className="overflow-hidden rounded-lg border border-border/80">
+              <Table className="min-w-[700px] text-xs">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Khoản vay</TableHead>
+                    <TableHead className="text-right">Số tiền vay</TableHead>
+                    <TableHead className="text-right">Dư nợ gốc</TableHead>
+                    <TableHead className="text-center">Trạng thái</TableHead>
+                    <TableHead>Ngày tạo / Mốc thời gian</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {filteredLoans.slice(0, 10).map((loan) => {
                     const isSettled = ["REPAID", "SETTLED", "CLOSED"].includes(loan.status);
                     const isFunding = ["FUNDING", "FUNDED", "DRAFT", "SUBMITTED", "APPROVED"].includes(loan.status);
                     const isCancelled = ["CANCELLED", "REJECTED"].includes(loan.status);
 
                     const outstandingDisplay = isSettled ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">0 đ (Đã tất toán)</span>
+                      <span className="font-medium text-emerald-600 dark:text-emerald-400">0 đ (Đã tất toán)</span>
                     ) : isFunding ? (
-                      <span className="text-muted-foreground italic">Chưa giải ngân</span>
+                      <span className="italic text-muted-foreground">Chưa giải ngân</span>
                     ) : isCancelled ? (
                       <span className="text-muted-foreground">—</span>
                     ) : loan.outstandingPrincipal > 0 ? (
-                      <span className="font-semibold text-foreground">{formatMoney(loan.outstandingPrincipal)}</span>
+                      <span className="font-semibold tabular-nums text-foreground">{formatMoney(loan.outstandingPrincipal)}</span>
                     ) : (
                       <span className="text-amber-600 dark:text-amber-400">Chưa xác minh</span>
                     );
 
                     return (
-                      <tr key={loan.id} className="transition-colors hover:bg-muted/30">
-                        {/* Col 1: Khoản vay */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                      <TableRow key={loan.id}>
+                        <TableCell className="whitespace-nowrap">
                           <CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={5} />
                           {loan.purpose && (
-                            <div className="text-[11px] text-muted-foreground truncate max-w-[190px]" title={loan.purpose}>
+                            <div className="max-w-[190px] truncate text-[11px] text-muted-foreground" title={loan.purpose}>
                               {loan.purpose}
                             </div>
                           )}
-                        </td>
+                        </TableCell>
 
-                        {/* Col 2: Số tiền vay */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="font-semibold text-foreground">
+                        <TableCell className="whitespace-nowrap text-right">
+                          <div className="font-semibold tabular-nums text-foreground">
                             {formatMoney(loan.amount)}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
                             Kỳ hạn: {loan.termMonths} tháng
                           </div>
-                        </td>
+                        </TableCell>
 
-                        {/* Col 3: Dư nợ gốc */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <TableCell className="whitespace-nowrap text-right">
                           {outstandingDisplay}
-                        </td>
+                        </TableCell>
 
-                        {/* Col 4: Trạng thái */}
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <TableCell className="whitespace-nowrap text-center">
                           <Badge
                             variant="outline"
                             className={statusBadgeClass(loan.status, "status")}
                           >
                             {loanStatusLabel(loan.status)}
                           </Badge>
-                        </td>
+                        </TableCell>
 
-                        {/* Col 5: Mốc thời gian */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <TableCell className="whitespace-nowrap">
                           {loan.actualDisbursementDate ? (
                             <div>
                               <div className="text-foreground">{formatDate(loan.actualDisbursementDate)}</div>
@@ -834,27 +812,26 @@ export function BorrowerDetailView({
                               <div className="text-[10px] text-muted-foreground">Ngày tạo hồ sơ</div>
                             </div>
                           )}
-                        </td>
+                        </TableCell>
 
-                        {/* Col 6: Thao tác */}
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <TableCell className="whitespace-nowrap text-right">
                           <Button
                             asChild
                             variant="outline"
                             size="sm"
-                            className="group/btn h-7.5 gap-1.5 px-3 text-xs font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150 shadow-2xs"
+                            className="group/btn h-8 gap-1.5 px-3 text-xs font-medium"
                           >
                             <Link href={`/loan-applications/${encodeURIComponent(loan.id)}`}>
                               Chi tiết
                               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" />
                             </Link>
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
 
@@ -886,54 +863,14 @@ export function BorrowerDetailView({
           </CardHeader>
           <CardContent className="p-4 space-y-3">
             <p className="text-xs text-muted-foreground">
-              Bằng chứng ghi nhận theo tối đa 20 khoản vay gần nhất. Trạng thái được lưu tại PERA, chưa phải kết quả đối chiếu trực tiếp với ledger.
+              Nhật ký đối soát bất biến của khách hàng. Thông tin cá nhân được bảo mật tại PERA; hệ thống chỉ lưu dấu vết nghiệp vụ để kiểm chứng khi cần.
             </p>
-            {recentLoans.length === 0 ? (
-              <CompactEmpty message="Chưa có khoản vay để hiển thị lịch sử Blockchain." />
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-border/80">
-                <table className="w-full min-w-[900px] text-left text-xs">
-                  <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2.5">Khoản vay</th>
-                      <th className="px-3 py-2.5">Trạng thái ghi nhận</th>
-                      <th className="px-3 py-2.5">Mã sự kiện</th>
-                      <th className="px-3 py-2.5">Mã giao dịch</th>
-                      <th className="px-3 py-2.5">Block</th>
-                      <th className="px-3 py-2.5">Thời điểm ghi nhận</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {recentLoans.map((loan) => (
-                      <tr className="transition-colors hover:bg-muted/30" key={loan.id}>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <CopyableId id={loan.id} label="mã khoản vay" prefixLength={10} suffixLength={5} />
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <Badge variant="outline" className={blockchainStatusClasses[loan.blockchainStatus]}>
-                            {blockchainStatusLabels[loan.blockchainStatus]}
-                          </Badge>
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          {loan.blockchainEventId ? (
-                            <CopyableId id={loan.blockchainEventId} label="mã sự kiện Blockchain" prefixLength={10} suffixLength={6} maxLength={20} />
-                          ) : "—"}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          {loan.blockchainTxId ? (
-                            <CopyableId id={loan.blockchainTxId} label="mã giao dịch Blockchain" prefixLength={10} suffixLength={6} maxLength={20} />
-                          ) : "—"}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">{loan.blockchainBlockNumber ?? "—"}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          {loan.blockchainRecordedAt ? formatDate(loan.blockchainRecordedAt) : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <BlockchainEventTimeline
+              {...blockchainTimeline}
+              customerRole="BORROWER"
+              events={blockchainEvents}
+              loading={blockchainEventsLoading}
+            />
           </CardContent>
         </Card>
       ) : null}

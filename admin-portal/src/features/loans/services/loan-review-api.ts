@@ -14,6 +14,7 @@ export interface LoanRiskSettings {
 }
 
 export interface LoanReviewQuery {
+  lifecycle?: "APPLICATION" | "PORTFOLIO";
   page?: number;
   limit?: number;
   status?: string;

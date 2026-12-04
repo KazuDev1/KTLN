@@ -239,8 +239,8 @@ export function CreateStaffPage() {
         title={t("createPage.title")}
       />
 
-      <div className="flex flex-1 justify-center py-2">
-        <Card className="w-full max-w-2xl border shadow-xs">
+      <div className="w-full max-w-3xl py-1">
+        <Card className="w-full border shadow-xs">
           <CardHeader className="border-b border-border/60 pb-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">

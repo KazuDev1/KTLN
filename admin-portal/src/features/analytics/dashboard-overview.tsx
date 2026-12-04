@@ -2,19 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
+  AlertCircle,
   ArrowLeftRight,
   Banknote,
   FileCheck2,
+  FileText,
   Landmark,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   TriangleAlert,
   UsersRound,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { overview, type Overview, type Period } from "./analytics-api";
 import { datePreset } from "./analytics-format";
 import { PeriodFilter } from "./period-filter";
@@ -28,7 +35,6 @@ import {
   dashboardSummaryState,
   lifecycleBreakdown,
   metricFor,
-  metricState,
 } from "./dashboard-model";
 
 const DAY_MS = 86_400_000;
@@ -109,7 +115,7 @@ export function DashboardOverview() {
 
   if (auth.isLoading) {
     return (
-      <PageContainer>
+      <PageContainer className="py-5">
         <DashboardSkeleton />
       </PageContainer>
     );
@@ -117,65 +123,114 @@ export function DashboardOverview() {
 
   if (!allowed) {
     return (
-      <PageContainer>
-        <div
-          role="alert"
-          className="flex flex-col items-center justify-center rounded-[10px] border border-border/80 bg-card p-12 text-center"
-        >
-          <ShieldAlert className="h-10 w-10 text-muted-foreground/60 mb-3" />
-          <h2 className="text-base font-semibold">Quyền truy cập bị hạn chế</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tài khoản chưa được cấp quyền xem dữ liệu tài chính.
-          </p>
-        </div>
+      <PageContainer className="py-5">
+        <Card role="alert">
+          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+            <ShieldAlert className="mb-3 size-10 text-muted-foreground/60" />
+            <h2 className="text-base font-semibold">Quyền truy cập bị hạn chế</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tài khoản chưa được cấp quyền xem dữ liệu tài chính.
+            </p>
+          </CardContent>
+        </Card>
       </PageContainer>
     );
   }
 
   const summaryState = dashboardSummaryState(loading, error, data);
 
-  const hasUnverified =
-    data &&
-    (data.metrics.some((item) => metricState(item) !== "available") ||
-      Object.values(data.sections).some((status) => status !== "AVAILABLE"));
-
   return (
-    <PageContainer className="gap-3 py-3">
-      {/* Minimal Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            Tổng quan
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Theo dõi dòng tiền, khoản vay và tình hình vận hành trong khoảng thời gian đã chọn.
-          </p>
-        </div>
+    <PageContainer className="gap-5 py-5">
+      {/* Page Header */}
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Tổng quan
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Theo dõi dòng tiền, khoản vay và tình hình vận hành trong khoảng thời gian đã chọn.
+        </p>
+      </div>
 
-        <div className="flex max-w-full flex-wrap items-center justify-end gap-3">
-          <PeriodFilter value={selectedPeriod} onChange={change} />
-          <div className="flex shrink-0 items-center gap-3">
-            {hasUnverified && (
+      {/* Operational Quick Links & Period Toolbar on the same row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Việc cần xử lý" className="flex flex-wrap items-center gap-2">
+          {auth.hasPermission("USER_READ") ? (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-full bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary"
+            >
+              <Link href="/ekyc-reviews?status=SUBMITTED">
+                <ShieldCheck aria-hidden="true" className="size-3.5" />
+                eKYC chờ duyệt
+              </Link>
+            </Button>
+          ) : null}
+          {allowed ? (
+            <>
               <Button
-                onClick={() => setAudit("all")}
-                className="h-10 w-[166px] rounded-md px-4 text-[15px] font-semibold shadow-[var(--shadow-md)]"
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-full bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary"
               >
-                <ArrowLeftRight
-                  aria-hidden="true"
-                  className="h-5 w-5 shrink-0"
-                />
+                <Link href="/loan-applications?reviewScope=NEEDS_REVIEW&reviewReadyOnly=true">
+                  <FileText aria-hidden="true" className="size-3.5" />
+                  Hồ sơ chờ duyệt
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-full bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary"
+              >
+                <Link href="/loans?status=FUNDED">
+                  <Wallet aria-hidden="true" className="size-3.5" />
+                  Khoản vay chờ giải ngân
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-full bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary"
+              >
+                <Link href="/payments?status=FAILED">
+                  <AlertCircle aria-hidden="true" className="size-3.5" />
+                  Giao dịch lỗi
+                </Link>
+              </Button>
+            </>
+          ) : null}
+        </nav>
+
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:justify-end">
+          <PeriodFilter value={selectedPeriod} onChange={change} />
+          <div className="flex shrink-0 items-center gap-2">
+            {data ? (
+              <Button
+                size="sm"
+                onClick={() => setAudit("all")}
+                className="h-9 rounded-lg px-3 text-sm font-medium"
+              >
+                <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
                 <span>Đối soát nguồn</span>
               </Button>
-            )}
+            ) : null}
 
             <Button
               variant="outline"
-              size="default"
+              size="sm"
               disabled={loading}
               onClick={() => void load()}
-              className="h-10 w-[126px] rounded-md border-border/80 bg-card px-4 text-[15px] font-semibold shadow-[var(--shadow-md)] hover:bg-card"
+              className="h-9 rounded-lg bg-card px-3 text-sm font-medium shadow-xs"
             >
-              <RefreshCw aria-hidden="true" className="h-5 w-5 shrink-0" />
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-4 shrink-0", loading && "animate-spin")}
+              />
               <span>Làm mới</span>
             </Button>
           </div>
@@ -186,26 +241,21 @@ export function DashboardOverview() {
       {summaryState === "loading" ? (
         <DashboardSkeleton />
       ) : summaryState === "error" ? (
-        <div
-          role="alert"
-          className="flex flex-col items-center justify-center rounded-[10px] border border-destructive/30 bg-destructive/[0.03] p-10 text-center"
-        >
-          <TriangleAlert className="h-10 w-10 text-amber-500 mb-3" />
-          <h2 className="text-base font-semibold text-foreground">
-            Không thể tải dữ liệu tổng quan
-          </h2>
-          <Button
-            size="sm"
-            onClick={() => void load()}
-            className="mt-4 rounded-[6px] text-xs font-medium"
-          >
-            Thử lại
-          </Button>
-        </div>
+        <Card role="alert" className="border-destructive/30 bg-destructive/[0.03]">
+          <CardContent className="flex flex-col items-center justify-center p-10 text-center">
+            <TriangleAlert className="mb-3 size-10 text-amber-500" />
+            <h2 className="text-base font-semibold text-foreground">
+              Không thể tải dữ liệu tổng quan
+            </h2>
+            <Button size="sm" onClick={() => void load()} className="mt-4">
+              Thử lại
+            </Button>
+          </CardContent>
+        </Card>
       ) : summaryState === "available" && data ? (
         <>
           {/* System-wide lending KPIs; the date filter applies to charts below. */}
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               label="Tổng người dùng"
               metric={metricFor(data, "customerCount", "CURRENT_SNAPSHOT")}

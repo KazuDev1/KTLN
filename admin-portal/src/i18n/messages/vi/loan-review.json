@@ -8,7 +8,8 @@
     "needsHumanReview": "Cần xử lý",
     "FUNDING": "Đang gọi vốn",
     "FUNDED": "Đã đủ vốn / Chờ giải ngân",
-    "ACTIVE": "Đang vay"
+    "ACTIVE": "Đang vay",
+    "OVERDUE": "Quá hạn"
   },
   "filters": {
     "search": "Tìm theo mã khoản vay hoặc người vay",
@@ -96,6 +97,7 @@
   "error": "Không thể tải danh sách hồ sơ vay.",
   "notAllowed": "Tài khoản cần có vai trò duyệt hồ sơ vay của nhân viên.",
   "detail": {
+    "viewContracts": "Xem hợp đồng của khoản vay",
     "blockchainEvidence": {
       "title": "Bằng chứng Blockchain",
       "statusLabel": "Trạng thái bằng chứng",

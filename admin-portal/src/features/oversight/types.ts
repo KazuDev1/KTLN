@@ -41,6 +41,10 @@ export interface InvestorSettlementRequestItem {
   loanId: string;
   borrowerId: string;
   initiatorInvestorId: string;
+  initiatorName?: string | null;
+  borrowerName?: string | null;
+  loanReferenceCode?: string | null;
+  loanPurpose?: string | null;
   initiatingInvestmentId: string;
   settlementInitiator: "INVESTOR_REQUEST";
   status: string;
@@ -75,6 +79,8 @@ export interface InvestorSettlementMovementItem {
 }
 
 export interface InvestorSettlementDetail extends InvestorSettlementRequestItem {
+  participantNames?: Record<string, string>;
+  investmentReferenceCodes?: Record<string, string | null>;
   movements: InvestorSettlementMovementItem[];
   platformFeeLedger: {
     status: string;
@@ -85,6 +91,7 @@ export interface InvestorSettlementDetail extends InvestorSettlementRequestItem 
   } | null;
   payment: {
     id: string;
+    referenceCode?: string | null;
     status: string;
     amount: number;
     earlySettlementFeeAmount: number;
@@ -96,6 +103,7 @@ export interface InvestorSettlementDetail extends InvestorSettlementRequestItem 
 }
 
 export interface ContractItem {
+  canViewSignedPdf?: boolean;
   id: string;
   referenceCode?: string | null;
   userId: string;

@@ -149,7 +149,7 @@ export function GlobalSearch() {
       list.push({
         id: "footer-search",
         kind: "footer",
-        href: `/loan-applications?search=${encodeURIComponent(cleanedQuery)}`,
+        href: `/loan-applications?allStages=true&search=${encodeURIComponent(cleanedQuery)}`,
       });
     }
     return list;
@@ -209,7 +209,7 @@ export function GlobalSearch() {
       } else if (cleanedQuery.length >= 2) {
         event.preventDefault();
         handleSelect(
-          `/loan-applications?search=${encodeURIComponent(cleanedQuery)}`,
+          `/loan-applications?allStages=true&search=${encodeURIComponent(cleanedQuery)}`,
         );
       }
     }
@@ -421,7 +421,7 @@ export function GlobalSearch() {
                         className="flex items-center gap-0.5 text-[11px] font-medium text-primary transition-colors hover:underline"
                         onClick={() =>
                           handleSelect(
-                            `/loan-applications?search=${encodeURIComponent(cleanedQuery)}`,
+                            `/loan-applications?allStages=true&search=${encodeURIComponent(cleanedQuery)}`,
                           )
                         }
                         type="button"
@@ -583,7 +583,7 @@ export function GlobalSearch() {
                       id={`global-search-option-${currentIndex}`}
                       onClick={() =>
                         handleSelect(
-                          `/loan-applications?search=${encodeURIComponent(cleanedQuery)}`,
+                          `/loan-applications?allStages=true&search=${encodeURIComponent(cleanedQuery)}`,
                         )
                       }
                       onMouseEnter={() => setActiveIndex(currentIndex)}

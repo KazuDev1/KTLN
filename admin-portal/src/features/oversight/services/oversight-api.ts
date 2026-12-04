@@ -52,6 +52,19 @@ export function getStaffContracts(token: string, query: OversightQuery = {}) {
   );
 }
 
+export function getStaffContractPdf(token: string, id: string) {
+  return apiRequest(
+    `/api/v1/staff/contracts/${encodeURIComponent(id)}/content`,
+    { accessToken: token, cache: "no-store" },
+    async (response) => {
+      if (response.headers.get("Content-Type")?.split(";")[0] !== "application/pdf") {
+        throw new Error("Expected a contract PDF");
+      }
+      return response.blob();
+    },
+  );
+}
+
 export function getStaffPayments(token: string, query: OversightQuery = {}) {
   return apiRequest<PaymentListResponse>(
     `/api/v1/staff/payments${buildSuffix(query)}`,

@@ -1155,16 +1155,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 10,
     flexDirection: 'row',
+    flexShrink: 0,
     gap: 6,
-    height: 44,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0,
+    fontSize: 14,
+    fontWeight: '700',
+    includeFontPadding: false,
   },
 
   // PIN Sheet Modal

@@ -4,6 +4,8 @@ import { useAuth } from "@/features/auth/auth-context";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
 import { AppearanceSection } from "../sections/appearance-section";
 import { RolesSection } from "../sections/roles-section";
@@ -24,13 +26,17 @@ import {
 import { Button } from "@/components/ui/button";
 
 export function SettingsLayout() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
 
-  const [activeSection, setActiveSection] = useState<SectionId>("earlySettlement");
-  const [dirtySections, setDirtySections] = useState<Set<SectionId>>(new Set());
-  const [pendingSectionChange, setPendingSectionChange] = useState<SectionId | null>(null);
+  const [activeSection, setActiveSection] =
+    useState<SectionId>("earlySettlement");
+  const [dirtySections, setDirtySections] = useState<Set<SectionId>>(
+    new Set(),
+  );
+  const [pendingSectionChange, setPendingSectionChange] =
+    useState<SectionId | null>(null);
 
   // Warn before browser reload or close if there are unsaved changes
   useEffect(() => {
@@ -44,31 +50,52 @@ export function SettingsLayout() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [dirtySections]);
 
-  const handleDirtyChange = useCallback((section: SectionId, isDirty: boolean) => {
-    setDirtySections((prev) => {
-      const isCurrentlyDirty = prev.has(section);
-      if (isCurrentlyDirty === isDirty) {
-        return prev;
-      }
-      const next = new Set(prev);
-      if (isDirty) {
-        next.add(section);
-      } else {
-        next.delete(section);
-      }
-      return next;
-    });
-  }, []);
+  const handleDirtyChange = useCallback(
+    (section: SectionId, isDirty: boolean) => {
+      setDirtySections((prev) => {
+        const isCurrentlyDirty = prev.has(section);
+        if (isCurrentlyDirty === isDirty) {
+          return prev;
+        }
+        const next = new Set(prev);
+        if (isDirty) {
+          next.add(section);
+        } else {
+          next.delete(section);
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
-  const handleAppearanceDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("appearance", isDirty), [handleDirtyChange]);
-  const handleOverdueDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("overdue", isDirty), [handleDirtyChange]);
-  const handleCreditScoreLimitsDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty), [handleDirtyChange]);
-  const handlePlatformFeeDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("platformFee", isDirty), [handleDirtyChange]);
-  const handleEarlySettlementDirtyChange = useCallback((dirty: boolean) => handleDirtyChange("earlySettlement", dirty), [handleDirtyChange]);
-  const handleFundingDirtyChange = useCallback((isDirty: boolean) => handleDirtyChange("funding", isDirty), [handleDirtyChange]);
+  const handleAppearanceDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("appearance", isDirty),
+    [handleDirtyChange],
+  );
+  const handleOverdueDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("overdue", isDirty),
+    [handleDirtyChange],
+  );
+  const handleCreditScoreLimitsDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("creditScoreLimits", isDirty),
+    [handleDirtyChange],
+  );
+  const handlePlatformFeeDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("platformFee", isDirty),
+    [handleDirtyChange],
+  );
+  const handleEarlySettlementDirtyChange = useCallback(
+    (dirty: boolean) => handleDirtyChange("earlySettlement", dirty),
+    [handleDirtyChange],
+  );
+  const handleFundingDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("funding", isDirty),
+    [handleDirtyChange],
+  );
 
   const handleSectionClick = (id: SectionId) => {
-    // If the active section is dirty, warn the user before switching
+    if (id === activeSection) return;
     if (dirtySections.has(activeSection)) {
       setPendingSectionChange(id);
     } else {
@@ -78,7 +105,6 @@ export function SettingsLayout() {
 
   const confirmSwitchSection = () => {
     if (pendingSectionChange) {
-      // Clear dirty status of the section we are leaving
       setDirtySections((prev) => {
         const next = new Set(prev);
         next.delete(activeSection);
@@ -94,15 +120,27 @@ export function SettingsLayout() {
       case "overdue":
         return <OverdueSection onDirtyChange={handleOverdueDirtyChange} />;
       case "creditScoreLimits":
-        return <CreditScoreLimitsSection onDirtyChange={handleCreditScoreLimitsDirtyChange} />;
+        return (
+          <CreditScoreLimitsSection
+            onDirtyChange={handleCreditScoreLimitsDirtyChange}
+          />
+        );
       case "platformFee":
-        return <PlatformFeeSection onDirtyChange={handlePlatformFeeDirtyChange} />;
+        return (
+          <PlatformFeeSection onDirtyChange={handlePlatformFeeDirtyChange} />
+        );
       case "earlySettlement":
-        return <EarlySettlementSection onDirtyChange={handleEarlySettlementDirtyChange} />;
+        return (
+          <EarlySettlementSection
+            onDirtyChange={handleEarlySettlementDirtyChange}
+          />
+        );
       case "funding":
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "appearance":
-        return <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />;
+        return (
+          <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />
+        );
       case "roles":
         return <RolesSection />;
       case "storage":
@@ -114,25 +152,58 @@ export function SettingsLayout() {
     }
   };
 
-  if (!hasPermission("SYSTEM_CONFIG_MANAGE")) return <PageContainer><p>Bạn không có quyền quản lý cấu hình.</p></PageContainer>;
+  if (!hasPermission("SYSTEM_CONFIG_MANAGE")) {
+    return (
+      <PageContainer>
+        <p className="text-sm text-muted-foreground">
+          Bạn không có quyền quản lý cấu hình.
+        </p>
+      </PageContainer>
+    );
+  }
+
+  const canReadFinancial = hasPermission("FINANCIAL_DATA_READ");
+  const canReadStaff = Boolean(
+    user?.roles.includes("ADMIN") && hasPermission("USER_READ"),
+  );
 
   return (
-    <PageContainer className="max-w-7xl gap-5">
-      <div className="grid items-start gap-5 lg:grid-cols-[250px_1fr]">
-        <aside className="lg:sticky lg:top-16">
+    <PageContainer className="gap-6 pb-12">
+      <PageHeader
+        title="Cài đặt"
+        description="Quản lý cấu hình nghiệp vụ, chính sách tài chính và hệ thống PERA."
+        actions={
+          dirtySections.size > 0 ? (
+            <Badge
+              variant="outline"
+              className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+            >
+              {t("unsavedChanges")}
+            </Badge>
+          ) : undefined
+        }
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[256px_minmax(0,1fr)]">
+        <aside className="lg:sticky lg:top-20">
           <SettingsSidebar
             activeSection={activeSection}
             onSectionChange={handleSectionClick}
             dirtySections={dirtySections}
+            canReadFinancial={canReadFinancial}
+            canReadStaff={canReadStaff}
           />
         </aside>
 
-        <main className="min-w-0 space-y-5">
-          {renderActiveSection()}
-        </main>
+        <div className="min-w-0 space-y-6">{renderActiveSection()}</div>
       </div>
 
-      <Dialog open={pendingSectionChange !== null} onOpenChange={(open) => { if (!open) setPendingSectionChange(null); }}>
+      <Dialog
+        open={pendingSectionChange !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSectionChange(null);
+        }}
+      >
         <DialogContent>
           <DialogTitle>{t("resetTitle")}</DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
@@ -142,9 +213,7 @@ export function SettingsLayout() {
             <DialogClose asChild>
               <Button variant="outline">{tCommon("actions.cancel")}</Button>
             </DialogClose>
-            <Button onClick={confirmSwitchSection}>
-              {t("confirm")}
-            </Button>
+            <Button onClick={confirmSwitchSection}>{t("confirm")}</Button>
           </div>
         </DialogContent>
       </Dialog>

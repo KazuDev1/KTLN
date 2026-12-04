@@ -554,12 +554,13 @@ export class StaffAnalyticsService {
           metric(
             'grossDisbursed',
             'Giải ngân gộp đã xác nhận',
-            null,
-            'Authoritative Fineract disbursement events (not persisted)',
-            'Fee-ledger grossPrincipal is settlement context, not a complete authoritative disbursement population; core verification unavailable',
-            'actualDisbursementDate',
+            row.grossPrincipalMissing ? null : row.grossPrincipal,
+            'platform_fee_transactions',
+            'sum grossPrincipal POSTED in selected period',
+            'postedAt',
             '/reports?kind=loans',
-            'UNAVAILABLE',
+            row.grossPrincipalMissing ? 'UNAVAILABLE' : 'AVAILABLE',
+            row.last,
           ),
         );
         metrics.push(
@@ -1021,7 +1022,7 @@ export class StaffAnalyticsService {
         },
         '/loan-applications?aiRiskLevel=HIGH',
       ],
-      ['ekyc', 'ekyc_profiles', { status: 'PENDING' }, '/ekyc-reviews'],
+      ['ekyc', 'ekyc_profiles', { status: 'SUBMITTED' }, '/ekyc-reviews'],
       [
         'funding',
         'loans',

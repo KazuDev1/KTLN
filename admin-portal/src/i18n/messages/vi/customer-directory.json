@@ -47,10 +47,7 @@
   },
   "status": {
     "ACTIVE": "Đang hoạt động",
-    "PENDING_REGISTRATION": "Chờ đăng ký",
-    "SUSPENDED": "Tạm khóa",
-    "LOCKED": "Đã khóa",
-    "DISABLED": "Đã vô hiệu hóa"
+    "LOCKED": "Bị khóa"
   },
   "ekyc": {
     "NOT_STARTED": "Chưa xác thực",
@@ -59,7 +56,7 @@
     "UNDER_REVIEW": "Đang duyệt",
     "NEEDS_UPDATE": "Cần cập nhật",
     "PENDING": "Đang chờ",
-    "APPROVED": "Đã duyệt",
+    "APPROVED": "Đã xác thực",
     "REJECTED": "Từ chối",
     "EXPIRED": "Hết hạn",
     "MANUAL_REVIEW": "Duyệt thủ công"

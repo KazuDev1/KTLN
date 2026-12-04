@@ -130,7 +130,7 @@ export function LoginForm() {
                 aria-describedby={errors.email ? "email-error" : undefined}
                 aria-invalid={Boolean(errors.email)}
                 autoComplete="email"
-                className="h-11 rounded-[8px] border-border bg-card pl-10 text-sm text-foreground shadow-none placeholder:text-muted-foreground hover:border-primary/60 focus-visible:border-primary focus-visible:ring-primary/20 focus-visible:ring-offset-0"
+                className="h-10 rounded-lg border-border bg-card pl-10 text-sm text-foreground shadow-xs placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:ring-primary/20 focus-visible:ring-offset-0"
                 id="email"
                 placeholder="Nhập email của bạn"
                 type="email"
@@ -169,7 +169,7 @@ export function LoginForm() {
                     }
                     aria-invalid={Boolean(errors.password)}
                     autoComplete="current-password"
-                    className="h-11 rounded-[8px] border-border bg-card pl-10 pr-11 text-sm text-foreground shadow-none placeholder:text-muted-foreground hover:border-primary/60 focus-visible:border-primary focus-visible:ring-primary/20 focus-visible:ring-offset-0"
+                    className="h-10 rounded-lg border-border bg-card pl-10 pr-11 text-sm text-foreground shadow-xs placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:ring-primary/20 focus-visible:ring-offset-0"
                     id="password"
                     placeholder="Nhập mật khẩu"
                     type={showPassword ? "text" : "password"}
@@ -178,7 +178,7 @@ export function LoginForm() {
               />
               <button
                 aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
                 onClick={() => setShowPassword((shown) => !shown)}
                 type="button"
               >
@@ -197,7 +197,7 @@ export function LoginForm() {
           </div>
 
           <LoadingButton
-            className="!mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-[8px] border-0 bg-primary text-sm font-semibold text-primary-foreground shadow-none transition hover:bg-primary-hover"
+            className="!mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg border-0 bg-primary text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary-hover"
             loading={isSubmitting || isLoading}
             type="submit"
           >

@@ -15,7 +15,6 @@ CalendarClock,
 ChevronRight,
 CreditCard,
 RefreshCw,
-WalletCards,
 } from 'lucide-react-native';
 
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -108,6 +107,8 @@ export function ActiveRepaymentSchedulesScreen() {
     [items],
   );
 
+  const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
+
   if (loading && items.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -151,7 +152,7 @@ export function ActiveRepaymentSchedulesScreen() {
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
             colors={['transparent']}
@@ -164,127 +165,396 @@ export function ActiveRepaymentSchedulesScreen() {
       >
         <SmoothRefreshHeader refreshing={refreshing} />
 
-        {items.length > 0 ? (
-          <View style={[styles.summary, { backgroundColor: isDark ? '#1E293B' : modernBankingColors.warningBackground, borderColor: theme.borderWarm }]}>
-            <View style={[styles.summaryIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : modernBankingColors.warningBackground }]}>
-              <WalletCards color={theme.primary} size={22} />
-            </View>
-            <View style={styles.summaryText}>
-              <AppText color="mutedForeground" style={styles.eyebrow}>TỔNG CÒN PHẢI TRẢ</AppText>
-              <AppText style={[styles.total, { color: theme.foreground }]}>{formatVnd(totalRemaining, locale)}</AppText>
-              <AppText color="mutedForeground" style={styles.summaryCaption}>Trên {items.length} khoản vay đang hoạt động</AppText>
-            </View>
-          </View>
-        ) : null}
-
-        {items.length === 0 ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <CalendarClock color={theme.mutedForeground} size={40} />
-            <AppText style={styles.emptyTitle}>Chưa có lịch trả nợ</AppText>
-            <AppText color="mutedForeground" style={styles.emptyText}>Bạn hiện không có khoản vay nào đang hoạt động.</AppText>
-          </View>
-        ) : (
-          items.map(({ loan, schedule }) => {
-            const next = schedule?.nextInstallment;
-            const code = loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(-6).toUpperCase()}`;
-            const overdue = loan.status === 'OVERDUE' || next?.status === 'OVERDUE';
-            const accent = overdue ? theme.destructive : theme.primary;
-            const remaining = schedule?.remainingTotal ?? Number(loan.outstandingPrincipal ?? loan.amount);
-
-            return (
-              <View key={loan.id} style={[styles.loanCard, { backgroundColor: theme.surface, borderColor: overdue ? `${theme.destructive}55` : theme.border }]}>
-                <View style={[styles.cardAccent, { backgroundColor: accent }]} />
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardTitleWrap}>
-                    <AppText numberOfLines={1} style={styles.cardTitle}>{loan.loanProductName || loan.purpose || 'Khoản vay'}</AppText>
-                    <AppText color="mutedForeground" style={styles.loanCode}>{code}</AppText>
-                  </View>
-                  <View style={[styles.badge, { backgroundColor: overdue ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)' }]}>
-                    <AppText style={[styles.badgeText, { color: overdue ? theme.destructive : theme.success }]}>{overdue ? 'QUÁ HẠN' : 'ĐANG VAY'}</AppText>
-                  </View>
-                </View>
-
-                <View style={[styles.remainingBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : modernBankingColors.surfaceSecondary }]}>
-                  <AppText color="mutedForeground" style={styles.metricLabel}>Còn phải trả</AppText>
-                  <AppText style={[styles.remainingValue, { color: accent }]}>{formatVnd(remaining, locale)}</AppText>
-                  <AppText color="mutedForeground" style={styles.originalValue}>Khoản vay ban đầu: {formatVnd(Number(loan.amount), locale)}</AppText>
-                </View>
-
-                <View style={styles.nextRow}>
-                  <View style={[styles.calendarIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : modernBankingColors.warningBackground }]}>
-                    <CalendarClock color={accent} size={18} />
-                  </View>
-                  <View style={styles.nextDetails}>
-                    <AppText color="mutedForeground" style={styles.metricLabel}>KỲ THANH TOÁN TIẾP THEO</AppText>
-                    <AppText style={styles.nextDate}>{next?.dueDate ? formatLocaleDate(next.dueDate, locale) : 'Chưa có ngày đến hạn'}</AppText>
-                    {next ? <AppText color="mutedForeground" style={styles.installmentNo}>Kỳ {next.installmentNumber}/{schedule?.numberOfRepayments}</AppText> : null}
-                  </View>
-                  <AppText style={[styles.nextAmount, { color: accent }]}>{next ? formatVnd(next.remainingTotal, locale) : '—'}</AppText>
-                </View>
-
-                {!schedule ? <AppText color="mutedForeground" style={styles.scheduleWarning}>Chưa đồng bộ được lịch chi tiết. Kéo xuống để thử lại.</AppText> : null}
-
-                <View style={[styles.actions, { borderTopColor: theme.border }]}>
-                  {next && next.remainingTotal > 0 ? (
-                    <TouchableOpacity onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)} style={[styles.payButton, { backgroundColor: accent }]}>
-                      <CreditCard color={modernBankingColors.white} size={15} />
-                      <AppText style={styles.payText}>Thanh toán</AppText>
-                    </TouchableOpacity>
-                  ) : null}
-                  <TouchableOpacity onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)} style={[styles.detailButton, { borderColor: theme.border }]}>
-                    <AppText style={[styles.detailText, { color: theme.foreground }]}>Xem lịch chi tiết</AppText>
-                    <ChevronRight color={theme.mutedForeground} size={15} />
-                  </TouchableOpacity>
-                </View>
+        <View style={styles.contentWrap}>
+          {items.length > 0 ? (
+            <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.summaryTopRow}>
+                <AppText color="mutedForeground" style={styles.summaryLabel}>
+                  Tổng còn phải trả
+                </AppText>
+                <AppText color="mutedForeground" style={styles.summaryCount}>
+                  {items.length} khoản vay
+                </AppText>
               </View>
-            );
-          })
-        )}
+              <AppText style={[styles.total, { color: theme.primary }]}>
+                {formatVnd(totalRemaining, locale)}
+              </AppText>
+            </View>
+          ) : null}
+
+          {items.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <CalendarClock color={theme.mutedForeground} size={36} />
+              <AppText style={styles.emptyTitle}>Chưa có lịch trả nợ</AppText>
+              <AppText color="mutedForeground" style={styles.emptyText}>
+                Bạn hiện không có khoản vay nào đang hoạt động.
+              </AppText>
+            </View>
+          ) : (
+            items.map(({ loan, schedule }) => {
+              const next = schedule?.nextInstallment;
+              const code = loan.referenceCode ? `#${loan.referenceCode}` : `#${loan.id.slice(-6).toUpperCase()}`;
+              const overdue = loan.status === 'OVERDUE' || next?.status === 'OVERDUE';
+              const accent = overdue ? theme.destructive : theme.primary;
+              const remaining = schedule?.remainingTotal ?? Number(loan.outstandingPrincipal ?? loan.amount);
+
+              return (
+                <View
+                  key={loan.id}
+                  style={[
+                    styles.sectionBlock,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: overdue ? `${theme.destructive}55` : theme.border,
+                    },
+                  ]}
+                >
+                  {/* Hàng 1: Tên khoản vay + mã | Trạng thái */}
+                  <View style={styles.cardHeader}>
+                    <View style={styles.cardTitleWrap}>
+                      <AppText numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>
+                        {loan.loanProductName || loan.purpose || 'Khoản vay'}
+                      </AppText>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.loanCode}>
+                        {code}
+                      </AppText>
+                    </View>
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: overdue
+                            ? isDark
+                              ? 'rgba(239, 68, 68, 0.12)'
+                              : modernBankingColors.errorBackground
+                            : isDark
+                            ? 'rgba(59, 130, 246, 0.14)'
+                            : `${theme.primary}12`,
+                          borderColor: overdue
+                            ? isDark
+                              ? 'rgba(239, 68, 68, 0.30)'
+                              : modernBankingColors.border
+                            : isDark
+                            ? 'rgba(59, 130, 246, 0.30)'
+                            : `${theme.primary}30`,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        numberOfLines={1}
+                        style={[
+                          styles.badgeText,
+                          { color: overdue ? modernBankingColors.error : theme.primary },
+                        ]}
+                      >
+                        {overdue ? 'Quá hạn' : 'Đang vay'}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Hàng 2: Còn phải trả + Gốc ban đầu | Số tiền */}
+                  <View style={[styles.remainingRow, { borderTopColor: dividerColor }]}>
+                    <View style={styles.remainingLeft}>
+                      <AppText color="mutedForeground" style={styles.remainingLabel}>
+                        Còn phải trả
+                      </AppText>
+                      <AppText color="mutedForeground" numberOfLines={1} style={styles.originalValue}>
+                        Gốc ban đầu: {formatVnd(Number(loan.amount), locale)}
+                      </AppText>
+                    </View>
+                    <AppText numberOfLines={1} style={[styles.remainingValue, { color: accent }]}>
+                      {formatVnd(remaining, locale)}
+                    </AppText>
+                  </View>
+
+                  {/* Hàng 3: Kỳ tiếp theo */}
+                  <View style={[styles.nextRow, { borderTopColor: dividerColor }]}>
+                    <AppText color="mutedForeground" numberOfLines={1} style={styles.nextMetaText}>
+                      {next
+                        ? `Kỳ tiếp: ${next.installmentNumber}/${schedule?.numberOfRepayments} · ${
+                            next.dueDate ? formatLocaleDate(next.dueDate, locale) : '—'
+                          }`
+                        : 'Chưa có ngày đến hạn'}
+                    </AppText>
+                    <AppText numberOfLines={1} style={[styles.nextAmount, { color: accent }]}>
+                      {next ? formatVnd(next.remainingTotal, locale) : '—'}
+                    </AppText>
+                  </View>
+
+                  {!schedule ? (
+                    <AppText color="mutedForeground" style={styles.scheduleWarning}>
+                      Chưa đồng bộ được lịch chi tiết. Kéo xuống để thử lại.
+                    </AppText>
+                  ) : null}
+
+                  {/* Hàng 4: Nút thao tác */}
+                  <View style={[styles.actions, { borderTopColor: dividerColor }]}>
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)}
+                      style={[styles.detailButton, { borderColor: theme.border }]}
+                    >
+                      <AppText
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                        numberOfLines={1}
+                        style={[styles.detailText, { color: theme.foreground }]}
+                      >
+                        Lịch chi tiết
+                      </AppText>
+                      <ChevronRight color={theme.mutedForeground} size={15} />
+                    </TouchableOpacity>
+
+                    {next && next.remainingTotal > 0 ? (
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => router.push(`/loans/make-payment?loanId=${loan.id}`)}
+                        style={[styles.payButton, { backgroundColor: accent }]}
+                      >
+                        <CreditCard color={modernBankingColors.white} size={14} />
+                        <AppText
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
+                          numberOfLines={1}
+                          style={styles.payText}
+                        >
+                          Thanh toán
+                        </AppText>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 36, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  centerText: { fontSize: 12, marginTop: 12 },
-  errorTitle: { fontSize: 14, fontWeight: '700', marginTop: 12 },
-  errorMessage: { fontSize: 11, marginTop: 5, textAlign: 'center' },
-  retryButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 16, paddingHorizontal: 16, paddingVertical: 10 },
-  retryText: { color: modernBankingColors.white, fontSize: 12, fontWeight: '700' },
-  summary: { alignItems: 'center', borderRadius: 14, borderWidth: 1, flexDirection: 'row', padding: 15 },
-  summaryIcon: { alignItems: 'center', borderRadius: 12, height: 46, justifyContent: 'center', width: 46 },
-  summaryText: { flex: 1, marginLeft: 12 },
-  eyebrow: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
-  total: { fontSize: 22, fontWeight: '800', marginTop: 2 },
-  summaryCaption: { fontSize: 10, marginTop: 2 },
-  loanCard: { borderRadius: 14, borderWidth: 1, overflow: 'hidden', padding: 14, paddingTop: 16 },
-  cardAccent: { height: 3, left: 0, position: 'absolute', right: 0, top: 0 },
-  cardHeader: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between' },
-  cardTitleWrap: { flex: 1, marginRight: 10 },
-  cardTitle: { fontSize: 14, fontWeight: '700' },
-  loanCode: { fontSize: 9.5, marginTop: 3 },
-  badge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 4 },
-  badgeText: { fontSize: 8.5, fontWeight: '800' },
-  remainingBox: { borderRadius: 10, marginTop: 12, padding: 11 },
-  metricLabel: { fontSize: 8.5, fontWeight: '700', letterSpacing: 0.35 },
-  remainingValue: { fontSize: 19, fontWeight: '800', marginTop: 3 },
-  originalValue: { fontSize: 9.5, marginTop: 2 },
-  nextRow: { alignItems: 'center', flexDirection: 'row', marginTop: 13 },
-  calendarIcon: { alignItems: 'center', borderRadius: 9, height: 38, justifyContent: 'center', width: 38 },
-  nextDetails: { flex: 1, marginLeft: 10 },
-  nextDate: { fontSize: 11.5, fontWeight: '700', marginTop: 2 },
-  installmentNo: { fontSize: 9, marginTop: 1 },
-  nextAmount: { fontSize: 12.5, fontWeight: '800', marginLeft: 8 },
-  scheduleWarning: { fontSize: 9.5, marginTop: 10 },
-  actions: { borderTopWidth: 1, flexDirection: 'row', gap: 8, marginTop: 13, paddingTop: 12 },
-  payButton: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, justifyContent: 'center', minHeight: 40, paddingHorizontal: 13 },
-  payText: { color: modernBankingColors.white, fontSize: 11, fontWeight: '700' },
-  detailButton: { alignItems: 'center', borderRadius: 9, borderWidth: 1, flex: 1, flexDirection: 'row', justifyContent: 'center', minHeight: 40 },
-  detailText: { fontSize: 11, fontWeight: '700' },
-  emptyCard: { alignItems: 'center', borderRadius: 14, borderWidth: 1, marginTop: 40, padding: 28 },
-  emptyTitle: { fontSize: 14, fontWeight: '700', marginTop: 12 },
-  emptyText: { fontSize: 11, marginTop: 4, textAlign: 'center' },
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 28,
+  },
+  contentWrap: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    gap: 8,
+  },
+  sectionBlock: {
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    width: '100%',
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  centerText: {
+    fontSize: 13,
+    marginTop: 12,
+  },
+  errorTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  errorMessage: {
+    fontSize: 13,
+    marginTop: 5,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  retryButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 16,
+    minHeight: 42,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  retryText: {
+    color: modernBankingColors.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+
+  summaryTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  summaryLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  summaryCount: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  total: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+
+  cardHeader: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 9,
+  },
+  cardTitleWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  loanCode: {
+    fontSize: 12.5,
+    marginTop: 1,
+  },
+  badge: {
+    borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  badgeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+
+  remainingRow: {
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'space-between',
+    paddingTop: 9,
+  },
+  remainingLeft: {
+    flex: 1,
+    minWidth: 0,
+  },
+  remainingLabel: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  originalValue: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  remainingValue: {
+    flexShrink: 0,
+    fontSize: 17,
+    fontWeight: '800',
+    includeFontPadding: false,
+  },
+
+  nextRow: {
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'space-between',
+    marginTop: 9,
+    paddingTop: 8,
+  },
+  nextMetaText: {
+    flex: 1,
+    fontSize: 12.5,
+    minWidth: 0,
+  },
+  nextAmount: {
+    flexShrink: 0,
+    fontSize: 13.5,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+
+  scheduleWarning: {
+    fontSize: 12,
+    marginTop: 6,
+  },
+
+  actions: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 9,
+    paddingTop: 9,
+  },
+  detailButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 4,
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: 8,
+  },
+  detailText: {
+    flexShrink: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+  payButton: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: 10,
+  },
+  payText: {
+    color: modernBankingColors.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+
+  emptyCard: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 24,
+    padding: 24,
+  },
+  emptyTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+  emptyText: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+    textAlign: 'center',
+  },
 });

@@ -10,7 +10,7 @@
     "loan-history": "node src/get-loan-history.js",
     "verify-loan": "node src/verify-loan.js",
     "approve-loan": "node src/update-loan-status.js",
-    "serve": "node src/rest-server.js"
+    "serve": "node --env-file-if-exists=.env src/rest-server.js"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.2",

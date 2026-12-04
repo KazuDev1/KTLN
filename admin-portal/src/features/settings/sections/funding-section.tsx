@@ -1,22 +1,40 @@
 "use client";
-import { Button } from "@/components/ui/button";
 
-import { useRef, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useAuth } from "@/features/auth/auth-context";
-import { SectionCard } from "@/components/cards/section-card";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/features/auth/auth-context";
 import { appToast } from "@/lib/toast";
 import type { ApiError } from "@/services/api-client";
+import {
+  InputGroupSuffix,
+  PolicyNotice,
+  SettingsField,
+  SettingsGroup,
+  SettingsLoadingSkeleton,
+  SettingsRow,
+  SettingsSection,
+} from "../components/settings-primitives";
 import { SettingsSaveBar } from "../components/settings-save-bar";
-import { getSettingsSection, saveSettingsSection } from "../services/settings-api";
+import {
+  getSettingsSection,
+  saveSettingsSection,
+} from "../services/settings-api";
 
 type FundingSettings = {
   fundingDurationDays: number;
   allowFundingExtension: boolean;
 };
 
-export function FundingSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+export function FundingSection({
+  onDirtyChange,
+}: {
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
   const saveLock = useRef(false);
@@ -26,7 +44,10 @@ export function FundingSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty = useMemo(
-    () => value !== null && saved !== null && JSON.stringify(value) !== JSON.stringify(saved),
+    () =>
+      value !== null &&
+      saved !== null &&
+      JSON.stringify(value) !== JSON.stringify(saved),
     [value, saved],
   );
 
@@ -45,16 +66,36 @@ export function FundingSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
       .catch((caught: ApiError) => {
         if (!cancelled) setError(caught.message || t("funding.loadError"));
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [accessToken, t, loadAttempt]);
 
+  const durationError = useMemo(() => {
+    if (!value) return null;
+    if (
+      !Number.isInteger(value.fundingDurationDays) ||
+      value.fundingDurationDays < 1 ||
+      value.fundingDurationDays > 365
+    ) {
+      return "Thời hạn gọi vốn phải là số nguyên từ 1 đến 365 ngày.";
+    }
+    return null;
+  }, [value]);
+
   const save = async () => {
-    if (!accessToken || !value || !saved || saveLock.current) return;
+    if (!accessToken || !value || !saved || saveLock.current || durationError) {
+      return;
+    }
     saveLock.current = true;
     setIsSaving(true);
     setError(null);
     try {
-      const response = await saveSettingsSection(accessToken, "funding", value as unknown as Record<string, unknown>);
+      const response = await saveSettingsSection(
+        accessToken,
+        "funding",
+        value as unknown as Record<string, unknown>,
+      );
       const updated = response.value as unknown as FundingSettings;
       setValue(updated);
       setSaved(updated);
@@ -70,45 +111,117 @@ export function FundingSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
   };
 
   if (!value) {
-    return <SectionCard title={t("funding.title")}>
-      <p className="text-sm text-muted-foreground">{error ?? t("funding.loading")}</p>
-    {error && <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</Button>}
-    </SectionCard>;
+    if (error) {
+      return (
+        <Alert variant="destructive" className="max-w-3xl">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t("funding.title")}</AlertTitle>
+          <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Thử lại
+            </Button>
+          </AlertDescription>
+        </Alert>
+      );
+    }
+    return <SettingsLoadingSkeleton rows={3} />;
   }
 
-  return <div className="space-y-5">
-    <SectionCard title={t("funding.title")} description={t("funding.description")}>
-      <div className="max-w-xl space-y-5">
-        <label className="block space-y-2 text-sm font-medium">
-          <span>{t("funding.durationDays")}</span>
-          <Input
-            aria-label={t("funding.durationDays")}
-            type="number"
-            min={1}
-            max={365}
-            step={1}
-            value={value.fundingDurationDays}
-            onChange={(event) => {
-              setValue((current) => current ? { ...current, fundingDurationDays: Number(event.target.value) } : current);
-              setError(null);
-            }}
-          />
-        </label>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={value.allowFundingExtension}
-            onChange={(event) => setValue((current) => current ? { ...current, allowFundingExtension: event.target.checked } : current)}
-          />
-          <span>
-            <span className="block font-medium">{t("funding.allowExtension")}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">{t("funding.extensionNote")}</span>
-          </span>
-        </label>
-      </div>
-      {error ? <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
-      <p className="mt-4 text-xs text-muted-foreground">{t("funding.snapshotNote")}</p>
-    </SectionCard>
-    {isDirty ? <SettingsSaveBar onSave={save} onDiscard={() => { setValue(saved); setError(null); }} isSaving={isSaving} /> : null}
-  </div>;
+  return (
+    <div className="max-w-3xl space-y-6">
+      {error ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t("funding.saveError")}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <SettingsSection
+        title={t("funding.title")}
+        description={t("funding.description")}
+      >
+        <div className="space-y-6">
+          <SettingsField
+            htmlFor="funding-duration-days"
+            label={t("funding.durationDays")}
+            description="Giá trị cho phép từ 1 đến 365 ngày (mặc định 30 ngày)."
+            error={durationError}
+            className="max-w-[240px]"
+          >
+            <InputGroupSuffix suffix="ngày" invalid={Boolean(durationError)}>
+              <Input
+                id="funding-duration-days"
+                aria-label={t("funding.durationDays")}
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                className="text-right tabular-nums"
+                disabled={isSaving}
+                value={value.fundingDurationDays}
+                onChange={(event) => {
+                  setValue((current) =>
+                    current
+                      ? {
+                          ...current,
+                          fundingDurationDays: Number(event.target.value),
+                        }
+                      : current,
+                  );
+                  setError(null);
+                }}
+              />
+            </InputGroupSuffix>
+          </SettingsField>
+
+          <SettingsGroup className="border-t border-border pt-2">
+            <SettingsRow
+              htmlFor="funding-allow-extension"
+              title={t("funding.allowExtension")}
+              description={t("funding.extensionNote")}
+            >
+              <Switch
+                id="funding-allow-extension"
+                aria-label={t("funding.allowExtension")}
+                checked={value.allowFundingExtension}
+                disabled={isSaving}
+                onCheckedChange={(checked) =>
+                  setValue((current) =>
+                    current
+                      ? { ...current, allowFundingExtension: checked }
+                      : current,
+                  )
+                }
+              />
+            </SettingsRow>
+          </SettingsGroup>
+
+          <PolicyNotice variant="info" title="Phạm vi áp dụng">
+            {t("funding.snapshotNote")}
+          </PolicyNotice>
+        </div>
+      </SettingsSection>
+
+      {isDirty ? (
+        <SettingsSaveBar
+          onSave={() => void save()}
+          onDiscard={() => {
+            setValue(saved);
+            setError(null);
+          }}
+          isSaving={isSaving}
+          disabled={Boolean(durationError)}
+          validationMessage={durationError}
+        />
+      ) : null}
+    </div>
+  );
 }

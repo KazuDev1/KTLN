@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const { Contract } = require('fabric-contract-api');
 const { LedgerRepository, keys } = require('./repository/ledger-repository');
 const { PenaltyEngine } = require('./penalty/penalty-engine');
@@ -10,6 +11,7 @@ const {
   assertPlatformOrAuditor,
   emit,
   getInvoker,
+  parsePagination,
   putJson,
   readJson,
   requireBoolean,
@@ -19,12 +21,48 @@ const {
   requirePositiveInteger,
   requireTimestamp,
   requireValue,
+  sha256Canonical,
   transactionTimestamp,
 } = require('./utils/fabric');
 
 const LOAN_PREFIX = 'LOAN:';
 const RISK_TIERS = new Set(['A', 'B', 'C', 'D', 'E']);
 const CURRENCIES = new Set(['VND']);
+const WORKFLOW_EVENT_TYPES = new Set([
+  'LOAN_DRAFT_CREATED', 'LOAN_APPLICATION_SUBMITTED', 'LOAN_DOCUMENT_UPLOADED',
+  'LOAN_DOCUMENT_REMOVED', 'LOAN_STATUS_CHANGED', 'LOAN_DISBURSED',
+  'LOAN_REPAYMENT_RECORDED', 'INVESTMENT_COMMITTED',
+  'INVESTOR_REPAYMENT_ALLOCATED', 'CONTRACT_SIGNED',
+]);
+const WORKFLOW_EVENT_FIELDS = {
+  LOAN_DRAFT_CREATED: ['amount', 'currency', 'termMonths', 'annualInterestRate'],
+  LOAN_APPLICATION_SUBMITTED: ['amount', 'currency', 'termMonths', 'annualInterestRate', 'applicationHash'],
+  LOAN_DOCUMENT_UPLOADED: ['documentType', 'documentHash'],
+  LOAN_DOCUMENT_REMOVED: ['documentType', 'documentHash'],
+  LOAN_STATUS_CHANGED: ['fromStatus', 'toStatus'],
+  LOAN_DISBURSED: ['amount', 'currency', 'disbursementHash'],
+  LOAN_REPAYMENT_RECORDED: ['repaymentId', 'amount', 'currency', 'repaymentMode', 'paymentHash'],
+  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps', 'contractHash', 'acceptanceHash', 'signatureHash', 'signatureMethod'],
+  INVESTOR_REPAYMENT_ALLOCATED: ['investmentId', 'repaymentId', 'principalAmount', 'interestAmount', 'compensationAmount', 'currency'],
+  CONTRACT_SIGNED: ['contractHash', 'signatureHash', 'signatureMethod', 'version'],
+};
+const REQUIRED_WORKFLOW_EVENT_FIELDS = {
+  LOAN_DRAFT_CREATED: ['amount', 'currency', 'termMonths', 'annualInterestRate'],
+  LOAN_APPLICATION_SUBMITTED: ['amount', 'currency', 'termMonths', 'annualInterestRate', 'applicationHash'],
+  LOAN_DOCUMENT_UPLOADED: ['documentType', 'documentHash'],
+  LOAN_DOCUMENT_REMOVED: ['documentType', 'documentHash'],
+  LOAN_STATUS_CHANGED: ['toStatus'],
+  LOAN_DISBURSED: ['amount', 'currency', 'disbursementHash'],
+  LOAN_REPAYMENT_RECORDED: ['repaymentId', 'amount', 'currency', 'repaymentMode', 'paymentHash'],
+  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps', 'signatureMethod'],
+  INVESTOR_REPAYMENT_ALLOCATED: ['investmentId', 'repaymentId', 'principalAmount', 'interestAmount', 'compensationAmount', 'currency'],
+  CONTRACT_SIGNED: ['contractHash', 'signatureMethod', 'version'],
+};
+const LOAN_STATUSES = new Set([
+  'DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED', 'UNDER_REVIEW', 'CREDIT_ASSESSMENT', 'APPROVED',
+  'FUNDING', 'FUNDED', 'DISBURSING', 'ACTIVE', 'OVERDUE', 'RESCHEDULED',
+  'REJECTED', 'CANCELLED', 'DEFAULTED', 'SETTLED', 'COMPLETED',
+]);
 const LEGACY_TRANSITIONS = {
   CREATED: new Set(['APPROVED', 'REJECTED', 'CANCELLED']),
   APPROVED: new Set(['FUNDING', 'CANCELLED']),
@@ -174,6 +212,236 @@ class LoanContract extends Contract {
     loanId = requireValue('loanId', loanId);
     const key = ctx.stub.createCompositeKey('LOAN_APPLICATION_SUBMITTED', [loanId]);
     return JSON.stringify(await readJson(ctx, key));
+  }
+
+  /** Append-only, privacy-safe business timeline shared by loan and investment views. */
+  async RecordWorkflowEvent(ctx, eventId, aggregateType, aggregateId, eventType, actorRole, actorRef, detailsHash, detailsJson, occurredAt, subjectRef) {
+    assertPlatform(ctx);
+    eventId = requireHash('eventId', eventId);
+    aggregateType = requireValue('aggregateType', aggregateType).toUpperCase();
+    if (!['LOAN', 'INVESTMENT'].includes(aggregateType)) throw new Error('aggregateType must be LOAN or INVESTMENT');
+    aggregateId = requireValue('aggregateId', aggregateId);
+    if (aggregateId.length > 128 || /[\u0000-\u001f]/.test(aggregateId)) throw new Error('aggregateId is invalid');
+    eventType = requireValue('eventType', eventType).toUpperCase();
+    if (!WORKFLOW_EVENT_TYPES.has(eventType)) throw new Error('eventType is not allowed');
+    actorRole = requireValue('actorRole', actorRole).toUpperCase();
+    if (!['BORROWER', 'INVESTOR', 'ADMIN', 'SYSTEM'].includes(actorRole)) throw new Error('actorRole is not allowed');
+    actorRef = requireHash('actorRef', actorRef);
+    subjectRef = subjectRef ? requireHash('subjectRef', subjectRef) : '';
+    detailsHash = requireHash('detailsHash', detailsHash);
+    detailsJson = requireValue('detailsJson', detailsJson);
+    if (detailsJson.length > 4096) throw new Error('detailsJson is too large');
+    let details;
+    try { details = JSON.parse(detailsJson); } catch { throw new Error('detailsJson must be valid JSON'); }
+    if (!details || typeof details !== 'object' || Array.isArray(details)) throw new Error('detailsJson must be an object');
+    const keys = Object.keys(details).sort();
+    const allowed = WORKFLOW_EVENT_FIELDS[eventType].slice().sort();
+    if (keys.some((key) => !allowed.includes(key))) throw new Error('details contains an unsupported field');
+    if (REQUIRED_WORKFLOW_EVENT_FIELDS[eventType].some((key) => !Object.hasOwn(details, key))) {
+      throw new Error('details is missing a required field');
+    }
+    const canonicalHash = sha256Canonical(details);
+    const legacyHash = crypto.createHash('sha256').update(JSON.stringify(details), 'utf8').digest('hex');
+    if (detailsHash !== canonicalHash && detailsHash !== legacyHash) {
+      throw new Error('detailsHash does not match detailsJson');
+    }
+    for (const [key, value] of Object.entries(details)) {
+      if (['applicationHash', 'documentHash', 'disbursementHash', 'paymentHash', 'contractHash', 'acceptanceHash', 'signatureHash'].includes(key)) {
+        details[key] = requireHash(key, value);
+      } else if (['amount', 'principalAmount', 'interestAmount', 'compensationAmount'].includes(key)) {
+        details[key] = key === 'amount'
+          ? requirePositiveInteger(key, value)
+          : String(requireInteger(key, value, 0));
+      } else if (key === 'ownershipBps') {
+        details[key] = String(requireInteger(key, value, 1, 10000));
+      } else if (key === 'termMonths') {
+        details[key] = String(requireInteger(key, value, 1, 60));
+      } else if (key === 'version') {
+        details[key] = String(requirePositiveInteger(key, value));
+      } else if (key === 'annualInterestRate') {
+        details[key] = requireDecimal(key, value);
+      } else if (key === 'currency') {
+        details[key] = requireValue(key, value).toUpperCase();
+        if (!CURRENCIES.has(details[key])) throw new Error('currency is not allowed');
+      } else if (key === 'signatureMethod') {
+        details[key] = requireValue(key, value).toUpperCase();
+        if (!['HANDWRITTEN', 'SMART_CA'].includes(details[key])) throw new Error('signatureMethod is not allowed');
+      } else if (key === 'fromStatus' || key === 'toStatus') {
+        details[key] = requireValue(key, value).toUpperCase();
+        if (!LOAN_STATUSES.has(details[key])) throw new Error(`${key} is not allowed`);
+      } else if (key === 'documentType') {
+        details[key] = requireValue(key, value).toUpperCase();
+        if (!['PURPOSE_SUPPORTING_DOCUMENT', 'APPLICATION_CONTRACT', 'FUNDED_CONTRACT'].includes(details[key])) throw new Error('documentType is not allowed');
+      } else if (key === 'repaymentMode') {
+        details[key] = requireValue(key, value).toUpperCase();
+        if (!['INSTALLMENT', 'FULL_PAYOFF'].includes(details[key])) throw new Error('repaymentMode is not allowed');
+      } else if (['investmentId', 'loanId', 'repaymentId'].includes(key)) {
+        details[key] = requireValue(key, value);
+        if (details[key].length > 128 || /[\u0000-\u001f]/.test(details[key])) throw new Error(`${key} is invalid`);
+      }
+    }
+    occurredAt = requireTimestamp('occurredAt', occurredAt);
+
+    const eventKey = ctx.stub.createCompositeKey('WORKFLOW_EVENT', [aggregateType, aggregateId, eventId]);
+    const existing = await readJson(ctx, eventKey);
+    if (existing) {
+      if (existing.actorRole !== actorRole || existing.actorRef !== actorRef || existing.subjectRef !== (subjectRef || null) || existing.eventType !== eventType || existing.detailsHash !== detailsHash || existing.occurredAt !== occurredAt) {
+        throw new Error('Workflow event ID already exists with different evidence');
+      }
+      return JSON.stringify({ ...existing, idempotentReplay: true });
+    }
+
+    const event = {
+      aggregateId, aggregateType, actorRef, actorRole, subjectRef: subjectRef || null, details, detailsHash,
+      docType: 'workflowEvent', eventId, eventType, occurredAt,
+      recordedAt: transactionTimestamp(ctx), txId: ctx.stub.getTxID(),
+    };
+    await putJson(ctx, eventKey, event);
+    const actorIndex = ctx.stub.createCompositeKey('WORKFLOW_EVENT_ACTOR', [actorRef, eventId]);
+    await putJson(ctx, actorIndex, { aggregateId, aggregateType, eventId });
+    if (subjectRef) {
+      const subjectIndex = ctx.stub.createCompositeKey('WORKFLOW_EVENT_SUBJECT', [subjectRef, eventId]);
+      await putJson(ctx, subjectIndex, { aggregateId, aggregateType, eventId });
+    }
+    emit(ctx, 'WorkflowEventRecorded', {
+      aggregateId, aggregateType, eventId, eventType, timestamp: event.recordedAt,
+    });
+    return JSON.stringify(event);
+  }
+
+  async GetWorkflowEvents(ctx, aggregateType, aggregateId) {
+    aggregateType = requireValue('aggregateType', aggregateType).toUpperCase();
+    if (!['LOAN', 'INVESTMENT'].includes(aggregateType)) throw new Error('aggregateType must be LOAN or INVESTMENT');
+    aggregateId = requireValue('aggregateId', aggregateId);
+    const iterator = await ctx.stub.getStateByPartialCompositeKey('WORKFLOW_EVENT', [aggregateType, aggregateId]);
+    const events = [];
+    try {
+      for (let item = await iterator.next(); !item.done; item = await iterator.next()) events.push(decode(item.value.value));
+    } finally { await iterator.close(); }
+    return JSON.stringify(events);
+  }
+
+  async GetWorkflowEventsPaginated(ctx, aggregateType, aggregateId, pageSize, bookmark) {
+    aggregateType = requireValue('aggregateType', aggregateType).toUpperCase();
+    if (!['LOAN', 'INVESTMENT'].includes(aggregateType)) throw new Error('aggregateType must be LOAN or INVESTMENT');
+    aggregateId = requireValue('aggregateId', aggregateId);
+    const page = parsePagination(pageSize, bookmark);
+    const { items, nextBookmark, hasMore } = await this.iteratePartialCompositeKeyPaginated(
+      ctx,
+      'WORKFLOW_EVENT',
+      [aggregateType, aggregateId],
+      page.pageSize,
+      page.bookmark,
+    );
+    return JSON.stringify({
+      items,
+      nextBookmark,
+      pageSize: page.pageSize,
+      fetchedCount: items.length,
+      hasMore,
+    });
+  }
+
+  async GetWorkflowEventsByActor(ctx, actorRef) {
+    return this.workflowEventsByIndex(ctx, 'WORKFLOW_EVENT_ACTOR', requireHash('actorRef', actorRef));
+  }
+
+  async GetWorkflowEventsByActorPaginated(ctx, actorRef, pageSize, bookmark) {
+    const page = parsePagination(pageSize, bookmark);
+    return this.workflowEventsByIndexPaginated(ctx, 'WORKFLOW_EVENT_ACTOR', requireHash('actorRef', actorRef), page);
+  }
+
+  async GetWorkflowEventsBySubject(ctx, subjectRef) {
+    return this.workflowEventsByIndex(ctx, 'WORKFLOW_EVENT_SUBJECT', requireHash('subjectRef', subjectRef));
+  }
+
+  async GetWorkflowEventsBySubjectPaginated(ctx, subjectRef, pageSize, bookmark) {
+    const page = parsePagination(pageSize, bookmark);
+    return this.workflowEventsByIndexPaginated(ctx, 'WORKFLOW_EVENT_SUBJECT', requireHash('subjectRef', subjectRef), page);
+  }
+
+  async workflowEventsByIndex(ctx, indexType, reference) {
+    const iterator = await ctx.stub.getStateByPartialCompositeKey(indexType, [reference]);
+    const events = [];
+    try {
+      for (let item = await iterator.next(); !item.done; item = await iterator.next()) {
+        const index = decode(item.value.value);
+        const key = ctx.stub.createCompositeKey('WORKFLOW_EVENT', [index.aggregateType, index.aggregateId, index.eventId]);
+        const event = await readJson(ctx, key);
+        if (event) events.push(event);
+      }
+    } finally { await iterator.close(); }
+    return JSON.stringify(events);
+  }
+
+  async workflowEventsByIndexPaginated(ctx, indexType, reference, page) {
+    const { items: indexRows, nextBookmark, hasMore } = await this.iteratePartialCompositeKeyPaginated(
+      ctx,
+      indexType,
+      [reference],
+      page.pageSize,
+      page.bookmark,
+    );
+    const events = [];
+    for (const index of indexRows) {
+      const key = ctx.stub.createCompositeKey('WORKFLOW_EVENT', [index.aggregateType, index.aggregateId, index.eventId]);
+      const event = await readJson(ctx, key);
+      if (event) events.push(event);
+    }
+    return JSON.stringify({
+      items: events,
+      nextBookmark,
+      pageSize: page.pageSize,
+      fetchedCount: events.length,
+      hasMore,
+    });
+  }
+
+  async iteratePartialCompositeKeyPaginated(ctx, objectType, attributes, pageSize, bookmark) {
+    if (typeof ctx.stub.getStateByPartialCompositeKeyWithPagination === 'function') {
+      const { iterator, metadata } = await ctx.stub.getStateByPartialCompositeKeyWithPagination(
+        objectType,
+        attributes,
+        pageSize,
+        bookmark,
+      );
+      const items = [];
+      try {
+        for (let item = await iterator.next(); !item.done; item = await iterator.next()) {
+          items.push(decode(item.value.value));
+        }
+      } finally {
+        await iterator.close();
+      }
+      const rawBookmark = String(metadata?.bookmark ?? '');
+      const hasMore = Boolean(rawBookmark && items.length > 0 && items.length >= pageSize);
+      return {
+        items,
+        nextBookmark: hasMore ? rawBookmark : '',
+        hasMore,
+      };
+    }
+
+    // Deterministic fallback for legacy stubs lacking WithPagination API.
+    const iterator = await ctx.stub.getStateByPartialCompositeKey(objectType, attributes);
+    const all = [];
+    try {
+      for (let item = await iterator.next(); !item.done; item = await iterator.next()) {
+        all.push(decode(item.value.value));
+      }
+    } finally {
+      await iterator.close();
+    }
+    const offset = bookmark ? Number(bookmark) : 0;
+    if (!Number.isInteger(offset) || offset < 0) throw new Error('bookmark is invalid');
+    const items = all.slice(offset, offset + pageSize);
+    const nextOffset = offset + items.length;
+    const hasMore = nextOffset < all.length;
+    return {
+      items,
+      nextBookmark: hasMore ? String(nextOffset) : '',
+      hasMore,
+    };
   }
 
   async UpdateLoanStatus(ctx, loanId, newStatus, eventHash, updatedAt) {

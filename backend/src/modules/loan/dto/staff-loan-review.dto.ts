@@ -25,6 +25,10 @@ export const STAFF_LOAN_REVIEW_SCOPES = [
 ] as const;
 
 export class StaffLoanReviewQueryDto {
+  @IsIn(['APPLICATION', 'PORTFOLIO'])
+  @IsOptional()
+  lifecycle?: 'APPLICATION' | 'PORTFOLIO';
+
   @Type(() => Number)
   @IsInt()
   @Min(1)

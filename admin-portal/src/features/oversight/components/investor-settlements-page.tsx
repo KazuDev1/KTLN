@@ -9,22 +9,34 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
+  ChevronRight,
   Clock,
   ExternalLink,
   History,
   Layers,
   PieChart,
   RefreshCw,
+  Search,
   ShieldCheck,
   Users,
   Vote,
   Wallet,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyableId } from "@/components/ui/copyable-id";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useAuth } from "@/features/auth/auth-context";
 import {
   getStaffInvestorSettlementDetail,
@@ -63,32 +75,35 @@ export function InvestorSettlementsPage() {
   const [items, setItems] = useState<InvestorSettlementRequestItem[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const latestRequest = useRef(createLatestRequest());
+  const listRequest = useRef(createLatestRequest());
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const mutationLock = useRef(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<InvestorSettlementDetail | null>(null);
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [detailError, setDetailError] = useState("");
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
 
   const loadList = useCallback(async () => {
     if (!accessToken) return;
+    const isCurrent = listRequest.current.begin(status);
     setLoading(true);
     setError("");
     try {
       const result = await getStaffInvestorSettlementRequests(accessToken, status || undefined);
-      setItems(result);
-      setSelectedId((current) =>
-        current && result.some((item) => item.id === current) ? current : result[0]?.id ?? ""
-      );
+      if (isCurrent()) setItems(result);
     } catch (caught) {
+      if (!isCurrent()) return;
       setError(
         caught instanceof Error ? displayError(caught.message) : "Không tải được danh sách đề nghị tất toán."
       );
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [accessToken, status]);
 
@@ -96,14 +111,18 @@ export function InvestorSettlementsPage() {
     const isCurrent = latestRequest.current.begin(id);
     setDetail(null);
     setReason("");
-    if (!accessToken || !id) return;
+    setDetailError("");
+    if (!accessToken || !id) {
+      setDetailLoading(false);
+      return;
+    }
     setDetailLoading(true);
     try {
       const response = await getStaffInvestorSettlementDetail(accessToken, id);
       if (isCurrent()) setDetail(response);
     } catch (caught) {
       if (isCurrent())
-        setError(caught instanceof Error ? displayError(caught.message) : "Không tải được chi tiết.");
+        setDetailError(caught instanceof Error ? displayError(caught.message) : "Không tải được chi tiết.");
     } finally {
       if (isCurrent()) setDetailLoading(false);
     }
@@ -111,6 +130,8 @@ export function InvestorSettlementsPage() {
 
   useEffect(() => {
     void Promise.resolve().then(loadList);
+    const gate = listRequest.current;
+    return () => gate.invalidate();
   }, [loadList]);
 
   useEffect(() => {
@@ -138,21 +159,27 @@ export function InvestorSettlementsPage() {
       return;
     mutationLock.current = true;
     setBusy(true);
-    setError("");
+    setDetailError("");
     try {
       await reconcileStaffInvestorSettlement(accessToken, selectedId, reason);
       await Promise.all([loadList(), loadDetail(selectedId)]);
       setReason("");
     } catch (caught) {
-      setError(caught instanceof Error ? displayError(caught.message) : "Không thể tiếp tục đối soát.");
+      setDetailError(caught instanceof Error ? displayError(caught.message) : "Không thể tiếp tục đối soát.");
     } finally {
       mutationLock.current = false;
       setBusy(false);
     }
   };
 
-  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const query = search.trim().toLowerCase();
+  const visibleItems = query
+    ? items.filter((item) => [item.id, item.loanId, item.borrowerName, item.initiatorName, item.loanReferenceCode, item.loanPurpose]
+        .some((value) => value?.toLowerCase().includes(query)))
+    : items;
   const quote = detail?.quoteSnapshot ?? detail?.previewSnapshot ?? {};
+  const participantName = (id: unknown) => detail?.participantNames?.[String(id)] || "Chưa có tên";
+  const investmentReference = (id: unknown) => detail?.investmentReferenceCodes?.[String(id)] || "—";
 
   // Voting metrics calculation
   const approvedPct = detail?.votingSummary?.approvedVotingPowerPercent ?? 0;
@@ -213,119 +240,129 @@ export function InvestorSettlementsPage() {
         </div>
       ) : null}
 
-      {/* Master-Detail 2-column layout */}
-      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(320px,360px)_minmax(0,1fr)] xl:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] items-start">
-        {/* Left column: Request Master List */}
-        <Card className="shadow-xs">
-          <CardHeader className="py-3.5 px-4 border-b border-border">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold">
-                Danh sách đề nghị ({items.length})
-              </CardTitle>
-              {status ? (
-                <Badge variant="outline" className="text-[11px]">
-                  {displayText(status)}
-                </Badge>
-              ) : null}
-            </div>
-          </CardHeader>
-          <CardContent className="p-2 space-y-1.5 max-h-[calc(100vh-14rem)] overflow-y-auto scrollbar-thin">
-            {loading ? (
-              <div className="py-12 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
-                <RefreshCw className="size-5 animate-spin text-primary" />
-                <span>Đang tải danh sách đề nghị…</span>
-              </div>
-            ) : null}
-
-            {!loading && items.length === 0 ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                <p>Không có đề nghị tất toán sớm nào.</p>
-              </div>
-            ) : null}
-
-            {items.map((item) => {
-              const isSelected = selectedId === item.id;
+      <Card className="min-w-0 gap-0 overflow-hidden border-border py-0 shadow-xs">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-sm font-semibold">Danh sách đề nghị</CardTitle>
+            <Badge variant="secondary" aria-live="polite">{visibleItems.length}</Badge>
+          </div>
+          <div className="relative w-full sm:max-w-72">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Tìm đề nghị tất toán"
+              placeholder="Tìm tên, mã khoản vay…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+        </CardHeader>
+        <Table aria-label="Danh sách đề nghị tất toán sớm" aria-busy={loading} className="min-w-[960px]">
+          <TableHeader className="bg-muted/55">
+            <TableRow>
+              <TableHead>Người vay</TableHead>
+              <TableHead>Khoản vay</TableHead>
+              <TableHead>Nhà đầu tư đề nghị</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead className="text-right">Dự toán tất toán</TableHead>
+              <TableHead className="text-right">Tỷ lệ đồng ý</TableHead>
+              <TableHead>Ngày tạo</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading || error || visibleItems.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
+                  {loading ? "Đang tải danh sách đề nghị…" : error ? "Tải lại để xem danh sách." : query ? "Không tìm thấy đề nghị phù hợp." : "Không có đề nghị tất toán sớm."}
+                </TableCell>
+              </TableRow>
+            ) : visibleItems.map((item) => {
               const itemQuote = item.quoteSnapshot ?? item.previewSnapshot ?? {};
               const estimatedPayable = itemQuote.totalBorrowerPayable ?? itemQuote.estimatedSettlementAmount;
-
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    latestRequest.current.select(item.id);
-                    setDetail(null);
-                    setReason("");
-                    setSelectedId(item.id);
-                  }}
-                  className={`w-full rounded-lg border p-3 text-left transition-all duration-150 ${
-                    isSelected
-                      ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/20"
-                      : "border-border/70 hover:border-border hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs text-foreground truncate" title={item.loanId}>
-                      Khoản vay: <span className="font-mono">{item.loanId.length > 14 ? `${item.loanId.slice(0, 10)}…` : item.loanId}</span>
-                    </span>
-                    <Badge variant="outline" className={`text-[11px] shrink-0 ${settlementStatusTone(item.status)}`}>
-                      {displayText(item.status)}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-2 flex items-baseline justify-between">
-                    <div>
-                      <p className="text-[11px] text-muted-foreground">Người đề nghị</p>
-                      <p className="text-xs font-mono font-medium text-foreground truncate max-w-[140px]" title={item.initiatorInvestorId}>
-                        {item.initiatorInvestorId.length > 12 ? `${item.initiatorInvestorId.slice(0, 8)}…` : item.initiatorInvestorId}
-                      </p>
-                    </div>
-                    {estimatedPayable ? (
-                      <div className="text-right">
-                        <p className="text-[11px] text-muted-foreground">Dự toán tất toán</p>
-                        <p className="text-xs font-bold text-foreground">{formatMoney(estimatedPayable)}</p>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {item.votingSummary ? (
-                    <div className="mt-2 pt-1.5 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>Biểu quyết:</span>
-                      <span className="font-semibold text-foreground">{item.votingSummary.approvedVotingPowerPercent}% đồng ý</span>
-                    </div>
-                  ) : null}
-
-                  <p className="mt-1 text-[10px] text-muted-foreground text-right">
-                    Tạo lúc {formatDate(item.createdAt)}
-                  </p>
-                </button>
+                <TableRow key={item.id} data-state={selectedId === item.id ? "selected" : undefined}>
+                  <TableCell className="font-medium">{item.borrowerName || "Chưa có tên"}</TableCell>
+                  <TableCell className="max-w-64">
+                    <div className="font-medium">{item.loanReferenceCode || "Khoản vay"}</div>
+                    {item.loanPurpose && <div className="truncate text-xs text-muted-foreground" title={item.loanPurpose}>{item.loanPurpose}</div>}
+                  </TableCell>
+                  <TableCell>{item.initiatorName || "Chưa có tên"}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={`whitespace-nowrap ${settlementStatusTone(item.status)}`}>{displayText(item.status)}</Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
+                    {estimatedPayable == null ? "—" : formatMoney(estimatedPayable)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {item.votingSummary ? `${Number(item.votingSummary.approvedVotingPowerPercent).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}%` : "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Xem chi tiết đề nghị của ${item.borrowerName || item.loanReferenceCode || "khoản vay"}`}
+                      onClick={(event) => {
+                        detailTrigger.current = event.currentTarget;
+                        latestRequest.current.select(item.id);
+                        setDetail(null);
+                        setDetailError("");
+                        setDetailLoading(true);
+                        setShowTechnicalDetails(false);
+                        setSelectedId(item.id);
+                      }}
+                    >
+                      Chi tiết <ChevronRight aria-hidden="true" className="size-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </CardContent>
-        </Card>
+          </TableBody>
+        </Table>
+      </Card>
 
-        {/* Right column: Detail View */}
-        <div className="space-y-4">
-          {!detail || detail.id !== selectedId || detailLoading || !selected ? (
-            <Card className="min-h-[28rem] flex items-center justify-center p-8 text-center text-muted-foreground shadow-xs">
-              {detailLoading ? (
-                <div className="flex flex-col items-center gap-2">
-                  <RefreshCw className="size-6 animate-spin text-primary" />
-                  <p className="text-sm">Đang tải chi tiết đề nghị tất toán…</p>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">Chọn một đề nghị bên danh sách để xem chi tiết</p>
-                  <p className="text-xs text-muted-foreground">Thông tin biểu quyết, dự toán tài chính, quyền sở hữu và phân bổ sẽ hiển thị tại đây.</p>
-                </div>
-              )}
-            </Card>
-          ) : (
+      <Sheet open={Boolean(selectedId)} onOpenChange={(open) => {
+        if (!open && !mutationLock.current) {
+          latestRequest.current.invalidate();
+          setSelectedId("");
+        }
+      }}>
+        <SheetContent
+          className="w-full gap-0 sm:w-[min(100%,72rem)] sm:max-w-[72rem]"
+          onCloseAutoFocus={(event) => {
+            if (detailTrigger.current?.isConnected) {
+              event.preventDefault();
+              detailTrigger.current.focus();
+            }
+          }}
+        >
+          <SheetHeader className="shrink-0 border-b px-5 pr-12">
+            <SheetTitle>Chi tiết đề nghị tất toán</SheetTitle>
+            <SheetDescription>Biểu quyết, dự toán và kết quả thanh toán.</SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/15 p-4 sm:p-5">
+            {detailError && (
+              <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {detailError}
+                {!detail && !detailLoading && (
+                  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => void loadDetail(selectedId)}>Thử lại</Button>
+                )}
+              </div>
+            )}
+            {detailLoading || (detail && detail.id !== selectedId) ? (
+              <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground">
+                <RefreshCw aria-hidden="true" className="size-4 animate-spin text-primary" />
+                Đang tải chi tiết đề nghị…
+              </div>
+            ) : detail ? (
+
             <>
               {/* Section 1: Overview Banner Card */}
               <Card className="overflow-hidden shadow-xs border-border">
-                <div className="bg-primary-soft/40 border-b border-border/70 p-4 sm:p-5">
+                <div className="border-b border-border bg-muted/35 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
@@ -346,10 +383,6 @@ export function InvestorSettlementsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Mã đề nghị:</span>
-                      <CopyableId id={detail.id} label="mã đề nghị" prefixLength={10} suffixLength={6} maxLength={18} />
-                    </div>
                   </div>
 
                   {/* 4 Financial Highlight Metrics */}
@@ -386,7 +419,7 @@ export function InvestorSettlementsPage() {
                   <div className="mt-3 pt-3 border-t border-border/40 grid gap-2 sm:grid-cols-3 text-xs">
                     <div className="flex items-center justify-between sm:justify-start gap-1.5">
                       <span className="text-muted-foreground">Khoản vay:</span>
-                      <CopyableId id={detail.loanId} label="mã khoản vay" prefixLength={8} suffixLength={4} />
+                      <span className="font-medium">{detail.loanReferenceCode || detail.loanPurpose || "Xem khoản vay"}</span>
                       <Button asChild size="sm" variant="ghost" className="h-6 w-6 p-0">
                         <Link href={`/loans/${encodeURIComponent(detail.loanId)}`} title="Mở chi tiết khoản vay">
                           <ExternalLink className="size-3" />
@@ -395,7 +428,7 @@ export function InvestorSettlementsPage() {
                     </div>
                     <div className="flex items-center justify-between sm:justify-start gap-1.5">
                       <span className="text-muted-foreground">Người đề nghị:</span>
-                      <CopyableId id={detail.initiatorInvestorId} label="mã người đề nghị" prefixLength={8} suffixLength={4} />
+                      <span className="font-medium">{detail.initiatorName || participantName(detail.initiatorInvestorId)}</span>
                       <Button asChild size="sm" variant="ghost" className="h-6 w-6 p-0">
                         <Link href={`/investors/${encodeURIComponent(detail.initiatorInvestorId)}`} title="Mở hồ sơ nhà đầu tư">
                           <ExternalLink className="size-3" />
@@ -404,7 +437,7 @@ export function InvestorSettlementsPage() {
                     </div>
                     <div className="flex items-center justify-between sm:justify-start gap-1.5">
                       <span className="text-muted-foreground">Người vay:</span>
-                      <CopyableId id={detail.borrowerId} label="mã người vay" prefixLength={8} suffixLength={4} />
+                      <span className="font-medium">{detail.borrowerName || participantName(detail.borrowerId)}</span>
                       <Button asChild size="sm" variant="ghost" className="h-6 w-6 p-0">
                         <Link href={`/borrowers/${encodeURIComponent(detail.borrowerId)}`} title="Mở hồ sơ người vay">
                           <ExternalLink className="size-3" />
@@ -451,30 +484,30 @@ export function InvestorSettlementsPage() {
                       Danh sách biểu quyết ({detail.voters.length})
                     </p>
                     {detail.voters.length ? (
-                      <div className="overflow-x-auto rounded-lg border border-border">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-muted/40 border-b border-border font-semibold text-muted-foreground">
-                            <tr>
-                              <th className="px-3 py-2">Nhà đầu tư</th>
-                              <th className="px-3 py-2">Dư nợ sở hữu</th>
-                              <th className="px-3 py-2">Tỷ lệ biểu quyết</th>
-                              <th className="px-3 py-2">Quyết định</th>
-                              <th className="px-3 py-2">Thời điểm</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border/60">
+                      <div className="overflow-hidden rounded-lg border border-border">
+                        <Table className="text-xs">
+                          <TableHeader>
+                            <TableRow className="hover:bg-transparent">
+                              <TableHead>Nhà đầu tư</TableHead>
+                              <TableHead className="text-right">Dư nợ sở hữu</TableHead>
+                              <TableHead className="text-right">Tỷ lệ biểu quyết</TableHead>
+                              <TableHead>Quyết định</TableHead>
+                              <TableHead>Thời điểm</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {detail.voters.map((voter, index) => {
                               const decision = String(voter.decision ?? "PENDING");
                               const isApproved = decision === "APPROVE" || decision === "APPROVED";
                               const isRejected = decision === "REJECT" || decision === "REJECTED";
                               return (
-                                <tr key={`${String(voter.investorId)}-${index}`} className="hover:bg-muted/25 transition-colors">
-                                  <td className="px-3 py-2">
-                                    <CopyableId id={String(voter.investorId)} label="mã nhà đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
-                                  </td>
-                                  <td className="px-3 py-2 font-medium">{formatCents(voter.outstandingOwnershipCents)}</td>
-                                  <td className="px-3 py-2 font-semibold">{String(voter.votingPowerPercent ?? "—")}%</td>
-                                  <td className="px-3 py-2">
+                                <TableRow key={`${String(voter.investorId)}-${index}`}>
+                                  <TableCell>
+                                    <span className="font-medium">{participantName(voter.investorId)}</span>
+                                  </TableCell>
+                                  <TableCell className="text-right font-medium tabular-nums">{formatCents(voter.outstandingOwnershipCents)}</TableCell>
+                                  <TableCell className="text-right font-semibold tabular-nums">{String(voter.votingPowerPercent ?? "—")}%</TableCell>
+                                  <TableCell>
                                     <Badge
                                       variant="outline"
                                       className={`text-[10px] ${
@@ -487,13 +520,13 @@ export function InvestorSettlementsPage() {
                                     >
                                       {displayText(decision)}
                                     </Badge>
-                                  </td>
-                                  <td className="px-3 py-2 text-muted-foreground">{formatDate(voter.votedAt)}</td>
-                                </tr>
+                                  </TableCell>
+                                  <TableCell className="text-muted-foreground">{formatDate(voter.votedAt)}</TableCell>
+                                </TableRow>
                               );
                             })}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground italic py-2">Chưa có lượt biểu quyết nào được ghi nhận.</p>
@@ -552,11 +585,7 @@ export function InvestorSettlementsPage() {
                       <div>Phí tất toán ghi nhận: <strong>{formatMoney(detail.payment?.earlySettlementFeeAmount)}</strong></div>
                       <div className="flex items-center gap-1.5">
                         <span>Mã thanh toán:</span>
-                        {detail.payment?.id || detail.paymentId ? (
-                          <CopyableId id={detail.payment?.id ?? detail.paymentId ?? ""} label="mã thanh toán" prefixLength={8} suffixLength={4} maxLength={16} />
-                        ) : (
-                          <span>—</span>
-                        )}
+                        <strong>{detail.payment?.referenceCode || "—"}</strong>
                       </div>
                       <div>
                         Trạng thái phân bổ: <strong>{displayText(detail.payment?.allocationStatus ?? "—")}</strong>
@@ -623,37 +652,37 @@ export function InvestorSettlementsPage() {
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto rounded-lg border border-border max-h-56 scrollbar-thin">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/40 border-b border-border font-semibold text-muted-foreground sticky top-0">
-                        <tr>
-                          <th className="px-3 py-2">Nhà đầu tư</th>
-                          <th className="px-3 py-2">Khoản đầu tư</th>
-                          <th className="px-3 py-2">Trạng thái</th>
-                          <th className="px-3 py-2">Dư nợ sở hữu</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
+                  <div className="max-h-56 overflow-y-auto rounded-lg border border-border scrollbar-thin">
+                    <Table className="text-xs">
+                      <TableHeader className="sticky top-0 bg-card">
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead>Nhà đầu tư</TableHead>
+                          <TableHead>Khoản đầu tư</TableHead>
+                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="text-right">Dư nợ sở hữu</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {detail.ownershipSnapshot.map((row, index) => (
-                          <tr key={`${String(row.investmentId)}-${index}`} className="hover:bg-muted/25 transition-colors">
-                            <td className="px-3 py-2">
-                              <CopyableId id={String(row.investorId)} label="mã nhà đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
-                            </td>
-                            <td className="px-3 py-2">
-                              <CopyableId id={String(row.investmentId)} label="mã đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
-                            </td>
-                            <td className="px-3 py-2">
+                          <TableRow key={`${String(row.investmentId)}-${index}`}>
+                            <TableCell>
+                              {participantName(row.investorId)}
+                            </TableCell>
+                            <TableCell>
+                              {investmentReference(row.investmentId)}
+                            </TableCell>
+                            <TableCell>
                               <Badge variant="outline" className="text-[10px]">
                                 {displayText(row.status)}
                               </Badge>
-                            </td>
-                            <td className="px-3 py-2 font-semibold">
+                            </TableCell>
+                            <TableCell className="text-right font-semibold tabular-nums">
                               {formatCents(row.outstandingOwnershipCents)}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 </div>
 
@@ -680,35 +709,35 @@ export function InvestorSettlementsPage() {
                   </div>
 
                   {detail.platformFeeAllocations.length ? (
-                    <div className="overflow-x-auto rounded-lg border border-border max-h-56 scrollbar-thin">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-muted/40 border-b border-border font-semibold text-muted-foreground sticky top-0">
-                          <tr>
-                            <th className="px-3 py-2">Nhà đầu tư nhận phí</th>
-                            <th className="px-3 py-2">Số tiền</th>
-                            <th className="px-3 py-2">Trạng thái</th>
-                            <th className="px-3 py-2">Mã giao dịch</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/60">
+                    <div className="max-h-56 overflow-y-auto rounded-lg border border-border scrollbar-thin">
+                      <Table className="text-xs">
+                        <TableHeader className="sticky top-0 bg-card">
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead>Nhà đầu tư nhận phí</TableHead>
+                            <TableHead className="text-right">Số tiền</TableHead>
+                            <TableHead>Trạng thái</TableHead>
+                            <TableHead>Mã giao dịch</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {detail.platformFeeAllocations.map((row, index) => (
-                            <tr key={`${String(row.investorId)}-${index}`} className="hover:bg-muted/25 transition-colors">
-                              <td className="px-3 py-2">
-                                <CopyableId id={String(row.investorId)} label="mã nhà đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
-                              </td>
-                              <td className="px-3 py-2 font-semibold">{formatMoney(row.amount)}</td>
-                              <td className="px-3 py-2">
+                            <TableRow key={`${String(row.investorId)}-${index}`}>
+                              <TableCell>
+                                {participantName(row.investorId)}
+                              </TableCell>
+                              <TableCell className="text-right font-semibold tabular-nums">{formatMoney(row.amount)}</TableCell>
+                              <TableCell>
                                 <Badge variant="outline" className="text-[10px]">
                                   {displayText(String(row.status))}
                                 </Badge>
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                              </TableCell>
+                              <TableCell className="font-mono text-[11px] text-muted-foreground">
                                 {String(row.movementId ?? "—")}
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground italic py-1">Chưa có phân bổ phí nền tảng.</p>
@@ -725,39 +754,39 @@ export function InvestorSettlementsPage() {
                   </div>
 
                   {detail.payment?.settlementAllocations?.length ? (
-                    <div className="overflow-x-auto rounded-lg border border-border max-h-56 scrollbar-thin">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-muted/40 border-b border-border font-semibold text-muted-foreground sticky top-0">
-                          <tr>
-                            <th className="px-3 py-2">Khoản đầu tư</th>
-                            <th className="px-3 py-2">Nhà đầu tư thụ hưởng</th>
-                            <th className="px-3 py-2">Tiền gốc</th>
-                            <th className="px-3 py-2">Lãi phát sinh</th>
-                            <th className="px-3 py-2">Bù đắp tất toán</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/60">
+                    <div className="max-h-56 overflow-y-auto rounded-lg border border-border scrollbar-thin">
+                      <Table className="text-xs">
+                        <TableHeader className="sticky top-0 bg-card">
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead>Khoản đầu tư</TableHead>
+                            <TableHead>Nhà đầu tư thụ hưởng</TableHead>
+                            <TableHead className="text-right">Tiền gốc</TableHead>
+                            <TableHead className="text-right">Lãi phát sinh</TableHead>
+                            <TableHead className="text-right">Bù đắp tất toán</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {detail.payment.settlementAllocations.map((row, index) => (
-                            <tr key={index} className="hover:bg-muted/25 transition-colors">
-                              <td className="px-3 py-2">
-                                <CopyableId id={String(row.investmentId)} label="mã đầu tư" prefixLength={8} suffixLength={4} maxLength={14} />
-                              </td>
-                              <td className="px-3 py-2">
+                            <TableRow key={index}>
+                              <TableCell>
+                                {investmentReference(row.investmentId)}
+                              </TableCell>
+                              <TableCell>
                                 {row.beneficiaryInvestorId ? (
-                                  <CopyableId id={String(row.beneficiaryInvestorId)} label="mã thụ hưởng" prefixLength={8} suffixLength={4} maxLength={14} />
+                                  <span>{participantName(row.beneficiaryInvestorId)}</span>
                                 ) : (
                                   <span>—</span>
                                 )}
-                              </td>
-                              <td className="px-3 py-2 font-semibold">{formatMoney(row.principal)}</td>
-                              <td className="px-3 py-2">{formatMoney(row.interest)}</td>
-                              <td className="px-3 py-2 font-medium text-emerald-600 dark:text-emerald-400">
+                              </TableCell>
+                              <TableCell className="text-right font-semibold tabular-nums">{formatMoney(row.principal)}</TableCell>
+                              <TableCell className="text-right tabular-nums">{formatMoney(row.interest)}</TableCell>
+                              <TableCell className="text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
                                 {formatMoney(row.compensation)}
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   ) : (
                     <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
@@ -790,21 +819,17 @@ export function InvestorSettlementsPage() {
                               <Badge variant="outline" className={`text-[10px] ${settlementStatusTone(row.status)}`}>
                                 {displayText(row.status)}
                               </Badge>
-                              <CopyableId id={row.id} label="mã giao dịch" prefixLength={8} suffixLength={4} maxLength={16} />
                             </div>
                             <p className="text-muted-foreground">
-                              <span title={row.fromUserId ?? "Tài khoản lưu ký"}>
-                                {row.fromUserId ? `${row.fromUserId.slice(0, 8)}…` : "Tài khoản lưu ký"}
+                              <span>
+                                {row.fromUserId ? participantName(row.fromUserId) : "Tài khoản lưu ký"}
                               </span>{" "}
                               →{" "}
-                              <span title={row.toUserId ?? "Tài khoản lưu ký"}>
-                                {row.toUserId ? `${row.toUserId.slice(0, 8)}…` : "Tài khoản lưu ký"}
+                              <span>
+                                {row.toUserId ? participantName(row.toUserId) : "Tài khoản lưu ký"}
                               </span>
-                              {row.idempotencyKey ? ` · Khóa chống trùng: ${row.idempotencyKey.slice(0, 10)}…` : ""}
                             </p>
-                            <p className="text-muted-foreground text-[11px]">
-                              Mã nguồn Core: {row.fineractTransactionId ?? "—"} · {row.errorCode ?? "Không có lỗi"}
-                            </p>
+                            {row.errorCode && <p className="text-destructive">{displayText(row.errorCode)}</p>}
                           </div>
                           <strong className="text-sm sm:text-right font-bold text-foreground">
                             {formatMoney(row.amount)}
@@ -823,6 +848,7 @@ export function InvestorSettlementsPage() {
                 <div className="border-t border-border/80 px-4 sm:px-5 py-3 bg-muted/15">
                   <button
                     type="button"
+                    aria-expanded={showTechnicalDetails}
                     onClick={() => setShowTechnicalDetails((v) => !v)}
                     className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
@@ -853,7 +879,24 @@ export function InvestorSettlementsPage() {
                           <span className="text-muted-foreground">Mã khoản đầu tư khởi tạo:</span>
                           <CopyableId id={detail.initiatingInvestmentId} label="mã đầu tư khởi tạo" prefixLength={10} suffixLength={6} maxLength={18} />
                         </div>
+                        {(detail.payment?.id || detail.paymentId) && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">ID thanh toán:</span>
+                            <CopyableId id={detail.payment?.id ?? detail.paymentId ?? ""} label="ID thanh toán" prefixLength={10} suffixLength={6} maxLength={18} />
+                          </div>
+                        )}
                       </div>
+                      {detail.movements.length > 0 && (
+                        <div className="space-y-2 border-t pt-2">
+                          {detail.movements.map((row) => (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" key={row.id}>
+                              <CopyableId id={row.id} label="ID biến động tài chính" prefixLength={8} suffixLength={4} />
+                              {row.fineractTransactionId && <span>Core: {row.fineractTransactionId}</span>}
+                              {row.idempotencyKey && <CopyableId id={row.idempotencyKey} label="khóa chống trùng" prefixLength={10} suffixLength={6} />}
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {/* Agreement Evidence */}
                       {detail.agreementEvidence.length ? (
@@ -916,9 +959,10 @@ export function InvestorSettlementsPage() {
                 ) : null}
               </Card>
             </>
-          )}
-        </div>
-      </div>
+            ) : null}
+          </div>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

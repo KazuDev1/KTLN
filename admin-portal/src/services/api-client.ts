@@ -25,6 +25,7 @@ async function requestWithToken<T>(
   path: string,
   options: ApiRequestOptions,
   accessToken?: string,
+  parseResponse?: (response: Response) => Promise<T>,
 ) {
   const transportOptions = { ...options };
   delete transportOptions.retryAuth;
@@ -39,18 +40,19 @@ async function requestWithToken<T>(
   return transportRequest<T>(path, {
     ...transportOptions,
     headers,
-  });
+  }, parseResponse);
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
+  parseResponse?: (response: Response) => Promise<T>,
 ): Promise<T> {
   const storedAccessToken = getAuthSession()?.accessToken;
   const accessToken = storedAccessToken ?? options.accessToken;
 
   try {
-    return await requestWithToken(path, options, accessToken);
+    return await requestWithToken<T>(path, options, accessToken, parseResponse);
   } catch (caughtError) {
     const error = caughtError as ApiError;
     const shouldRefresh =
@@ -68,10 +70,11 @@ export async function apiRequest<T>(
     }
 
     try {
-      return await requestWithToken(
+      return await requestWithToken<T>(
         path,
         { ...options, retryAuth: true },
         refreshedSession.accessToken,
+        parseResponse,
       );
     } catch (retryError) {
       if ((retryError as ApiError).status === 401) {

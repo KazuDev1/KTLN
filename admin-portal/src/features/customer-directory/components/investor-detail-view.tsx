@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Activity,
+  Blocks,
   CheckCircle2,
   ChevronRight,
   Coins,
   ExternalLink,
   FileText,
-  Landmark,
   Search,
   ShieldCheck,
   User,
@@ -19,10 +18,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyableId } from "@/components/ui/copyable-id";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatDate, formatMoney } from "@/lib/business-format";
 import { statusLabel } from "@/lib/display-labels";
-import type { InvestorDetail } from "../types";
+import type { BlockchainEvent, InvestorDetail } from "../types";
 import { EkycImagesInline } from "./ekyc-images-inline";
+import { BlockchainEventTimeline, type BlockchainEventTimelineProps } from "./blockchain-event-timeline";
 import {
   type DetailModal,
   customerStatusBadgeClass,
@@ -34,6 +42,9 @@ import {
 
 export interface InvestorDetailViewProps {
   investor: InvestorDetail;
+  blockchainEvents: BlockchainEvent[];
+  blockchainEventsLoading: boolean;
+  blockchainTimeline?: Partial<BlockchainEventTimelineProps>;
   onRefresh: () => void;
   isRefreshing: boolean;
   onOpenModal: (modal: DetailModal) => void;
@@ -79,9 +90,12 @@ const INVESTMENT_STATUS_MAP: Record<string, string> = {
 
 export function InvestorDetailView({
   investor,
+  blockchainEvents,
+  blockchainEventsLoading,
+  blockchainTimeline,
   onOpenModal,
 }: InvestorDetailViewProps) {
-  const [activeTab, setActiveTab] = useState<"personal" | "profile" | "ekyc" | "investments">("personal");
+  const [activeTab, setActiveTab] = useState<"personal" | "profile" | "ekyc" | "investments" | "blockchain">("personal");
   const [investmentCategory, setInvestmentCategory] = useState<
     "all" | "active" | "completed" | "cancelled"
   >("all");
@@ -185,33 +199,24 @@ export function InvestorDetailView({
     <div className="space-y-4">
       {/* Investor overview KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Landmark className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Tổng vốn đầu tư lịch sử</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{formatMoney(investor.investmentSummary.totalAmount)}</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">{investor.investmentSummary.totalCount} khoản đầu tư đã ghi nhận</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Tổng vốn đầu tư lịch sử</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{formatMoney(investor.investmentSummary.totalAmount)}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">{investor.investmentSummary.totalCount} khoản đầu tư đã ghi nhận</div>
         </div>
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Activity className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Danh mục đang hoạt động</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{investor.investmentSummary.activeCount} khoản</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">Chờ xử lý, đã xác nhận hoặc đang hoạt động</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Danh mục đang hoạt động</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{investor.investmentSummary.activeCount} khoản</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">Chờ xử lý, đã xác nhận hoặc đang hoạt động</div>
         </div>
-        <div className="flex min-w-0 items-start gap-3 rounded-[6px] border border-border bg-card p-3.5 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><ShieldCheck className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Phân hạng & khẩu vị rủi ro</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{tierLabel}</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">Khẩu vị: {riskToleranceLabel}</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Phân hạng & khẩu vị rủi ro</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{tierLabel}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">Khẩu vị: {riskToleranceLabel}</div>
         </div>
       </div>
 
-      <nav aria-label="Mục chi tiết nhà đầu tư" role="tablist" className="flex gap-2 overflow-x-auto rounded-[6px] border border-border bg-card px-3">
+      <nav aria-label="Mục chi tiết nhà đầu tư" role="tablist" className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card px-3">
         <button role="tab" aria-selected={activeTab === "personal"} type="button" onClick={() => setActiveTab("personal")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "personal" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           <User className="h-4 w-4" /> Thông tin cá nhân
           {activeTab === "personal" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
@@ -227,6 +232,10 @@ export function InvestorDetailView({
         <button role="tab" aria-selected={activeTab === "investments"} type="button" onClick={() => setActiveTab("investments")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "investments" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           <WalletCards className="h-4 w-4" /> Hoạt động đầu tư
           {activeTab === "investments" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
+        </button>
+        <button role="tab" aria-selected={activeTab === "blockchain"} type="button" onClick={() => setActiveTab("blockchain")} className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "blockchain" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <Blocks className="h-4 w-4" /> Lịch sử Blockchain
+          {activeTab === "blockchain" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </button>
       </nav>
 
@@ -435,121 +444,107 @@ export function InvestorDetailView({
               Không có khoản đầu tư nào phù hợp với bộ lọc.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/80">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="py-2.5 px-3">Khoản đầu tư</th>
-                    <th className="py-2.5 px-3">Khoản vay mục tiêu</th>
-                    <th className="py-2.5 px-3">Số tiền đầu tư</th>
-                    <th className="py-2.5 px-3 text-center">Trạng thái</th>
-                    <th className="py-2.5 px-3">Ngày đầu tư</th>
-                    <th className="py-2.5 px-3">Giao dịch Blockchain</th>
-                    <th className="py-2.5 px-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {filteredInvestments.slice(0, 10).map((investment) => {
-                    return (
-                      <tr
-                        key={investment.id}
-                        className="transition-colors hover:bg-muted/30"
-                      >
-                        {/* Col 1: Mã đầu tư */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+            <div className="overflow-hidden rounded-lg border border-border/80">
+              <Table className="min-w-[700px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Khoản đầu tư</TableHead>
+                    <TableHead>Khoản vay mục tiêu</TableHead>
+                    <TableHead className="text-right">Số tiền đầu tư</TableHead>
+                    <TableHead className="text-center">Trạng thái</TableHead>
+                    <TableHead>Ngày đầu tư</TableHead>
+                    <TableHead>Giao dịch Blockchain</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredInvestments.slice(0, 10).map((investment) => (
+                    <TableRow key={investment.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <CopyableId
+                          id={investment.id}
+                          label="mã khoản đầu tư"
+                          prefixLength={10}
+                          suffixLength={5}
+                        />
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                           <CopyableId
-                            id={investment.id}
-                            label="mã khoản đầu tư"
-                            prefixLength={10}
-                            suffixLength={5}
+                            id={investment.loanId}
+                            label="mã khoản vay"
+                            prefixLength={8}
+                            suffixLength={4}
                           />
-                        </td>
-
-                        {/* Col 2: Khoản vay mục tiêu */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <CopyableId
-                              id={investment.loanId}
-                              label="mã khoản vay"
-                              prefixLength={8}
-                              suffixLength={4}
-                            />
-                            <Link
-                              href={`/loan-applications/${encodeURIComponent(
-                                investment.loanId,
-                              )}`}
-                              className="text-primary hover:text-primary/80 transition-colors"
-                              title="Xem khoản vay mục tiêu"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                            </Link>
-                          </div>
-                        </td>
-
-                        {/* Col 3: Số tiền đầu tư */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="font-semibold text-foreground">
-                            {formatMoney(investment.amount)}
-                          </div>
-                        </td>
-
-                        {/* Col 4: Trạng thái */}
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                          <Badge
-                            variant="outline"
-                            className={customerStatusBadgeClass(
-                              investment.status,
-                              "investment",
-                            )}
+                          <Link
+                            href={`/loan-applications/${encodeURIComponent(
+                              investment.loanId,
+                            )}`}
+                            className="text-primary transition-colors hover:text-primary/80"
+                            title="Xem khoản vay mục tiêu"
                           >
-                            {INVESTMENT_STATUS_MAP[investment.status] ??
-                              statusLabel(investment.status, "investments")}
-                          </Badge>
-                        </td>
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </div>
+                      </TableCell>
 
-                        {/* Col 5: Ngày đầu tư */}
-                        <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground">
-                          {formatDate(investment.createdAt)}
-                        </td>
+                      <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground">
+                        {formatMoney(investment.amount)}
+                      </TableCell>
 
-                        {/* Col 6: Blockchain Tx */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          {investment.blockchainTxId ? (
-                            <CopyableId
-                              id={investment.blockchainTxId}
-                              label="Tx Hash"
-                              maxLength={16}
-                              prefixLength={8}
-                              suffixLength={4}
-                            />
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
+                      <TableCell className="whitespace-nowrap text-center">
+                        <Badge
+                          variant="outline"
+                          className={customerStatusBadgeClass(
+                            investment.status,
+                            "investment",
                           )}
-                        </td>
+                        >
+                          {INVESTMENT_STATUS_MAP[investment.status] ??
+                            statusLabel(investment.status, "investments")}
+                        </Badge>
+                      </TableCell>
 
-                        {/* Col 7: Thao tác */}
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="group/btn h-8 gap-1.5 px-3 text-sm font-medium hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all duration-150 shadow-2xs"
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                        {formatDate(investment.createdAt)}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        {investment.blockchainTxId ? (
+                          <CopyableId
+                            id={investment.blockchainTxId}
+                            label="Tx Hash"
+                            maxLength={16}
+                            prefixLength={8}
+                            suffixLength={4}
+                          />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap text-right">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="group/btn h-8 gap-1.5 px-3 text-xs font-medium"
+                        >
+                          <Link
+                            href={`/loan-applications/${encodeURIComponent(
+                              investment.loanId,
+                            )}`}
                           >
-                            <Link
-                              href={`/loan-applications/${encodeURIComponent(
-                                investment.loanId,
-                              )}`}
-                            >
-                              Chi tiết vay
-                              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" />
-                            </Link>
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                            Chi tiết vay
+                            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:text-primary" />
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
 
@@ -567,6 +562,23 @@ export function InvestorDetailView({
             </div>
           )}
         </CardContent>
+        </Card>
+      ) : null}
+
+      {activeTab === "blockchain" ? (
+        <Card className="border-border/80 shadow-xs">
+          <CardHeader className="border-b border-border/60 p-4">
+            <div className="flex items-center gap-2"><Blocks className="h-4 w-4 text-primary" /><CardTitle className="text-base font-semibold">Lịch sử Blockchain</CardTitle></div>
+          </CardHeader>
+          <CardContent className="space-y-3 p-4">
+            <p className="text-xs text-muted-foreground">Gồm các lần đầu tư, hợp đồng đã ký và phần trả nợ được phân bổ cho nhà đầu tư. Thông tin cá nhân được bảo mật tại PERA; hệ thống chỉ lưu dấu vết nghiệp vụ để kiểm chứng khi cần.</p>
+            <BlockchainEventTimeline
+              {...blockchainTimeline}
+              customerRole="INVESTOR"
+              events={blockchainEvents}
+              loading={blockchainEventsLoading}
+            />
+          </CardContent>
         </Card>
       ) : null}
 

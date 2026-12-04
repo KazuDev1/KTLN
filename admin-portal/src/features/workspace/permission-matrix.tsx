@@ -4,7 +4,16 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2, LockKeyhole, Save } from "lucide-react";
 import { useLocale } from "next-intl";
 import { SectionCard } from "@/components/cards/section-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -222,12 +231,18 @@ export function PermissionMatrix({
       description="Mỗi dòng là một quyền riêng, với các chức năng được áp dụng ở bên cạnh. Thay đổi chỉ áp dụng khi bấm Lưu."
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Đang cấp <strong className="text-foreground">{draft.length}</strong>{" "}
-          quyền duy nhất
-        </p>
-        <div className="flex items-center gap-3 text-sm">
-          <label id="permission-role-label" htmlFor="permission-role-select">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Đang cấp</span>
+          <Badge variant="outline" className="font-mono tabular-nums text-foreground">
+            {draft.length} quyền
+          </Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label
+            id="permission-role-label"
+            htmlFor="permission-role-select"
+            className="text-xs font-medium text-muted-foreground"
+          >
             Vai trò
           </label>
           <Select
@@ -237,18 +252,17 @@ export function PermissionMatrix({
             <SelectTrigger
               id="permission-role-select"
               aria-labelledby="permission-role-label"
-              className="h-10 min-w-48 rounded-xl border-border bg-background px-4 text-sm shadow-sm hover:border-primary/40 focus:ring-primary/20"
+              className="h-9 min-w-48 bg-background text-sm"
               disabled={saving || switching}
             >
               <SelectValue placeholder="Chọn vai trò" />
             </SelectTrigger>
-            <SelectContent align="end" className="min-w-48 rounded-xl p-1.5">
+            <SelectContent align="end" className="min-w-48">
               {catalog.roles.map((role) => (
                 <SelectItem
                   key={role.code}
                   value={role.code}
                   disabled={saving || switching}
-                  className="rounded-lg py-2.5"
                 >
                   {roleLabel(role.code, locale)}
                 </SelectItem>
@@ -261,70 +275,75 @@ export function PermissionMatrix({
               className="h-4 w-4 animate-spin"
             />
           )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving || switching}
+            onClick={() => void selectRole(selected.code)}
+          >
+            Tải lại quyền
+          </Button>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={saving || switching}
-          onClick={() => void selectRole(selected.code)}
-        >
-          Tải lại quyền
-        </Button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[580px] text-sm">
-          <thead>
-            <tr className="border-b border-border text-muted-foreground">
-              <th scope="col" className="w-[35%] p-3 text-left">
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Table className="min-w-[580px]">
+          <TableHeader>
+            <TableRow className="bg-muted/30 hover:bg-muted/30">
+              <TableHead scope="col" className="w-[35%]">
                 Quyền truy cập
-              </th>
-              <th scope="col" className="p-3 text-left">
+              </TableHead>
+              <TableHead scope="col">
                 Chức năng áp dụng
-              </th>
-              <th scope="col" className="w-44 p-3 text-center">
+              </TableHead>
+              <TableHead scope="col" className="w-44 text-center">
                 Cấp quyền
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((group) => (
-              <Fragment key={group}>
-                <tr className="border-b border-border/60 bg-muted/20">
-                  <th colSpan={3} className="p-0 text-left">
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 p-3 font-semibold"
-                      aria-expanded={!collapsed.includes(group)}
-                      onClick={() =>
-                        setCollapsed((current) =>
-                          current.includes(group)
-                            ? current.filter((item) => item !== group)
-                            : [...current, group],
-                        )
-                      }
-                    >
-                      <ChevronDown
-                        className={`h-4 w-4 transition-transform ${collapsed.includes(group) ? "-rotate-90" : ""}`}
-                      />
-                      {group}
-                    </button>
-                  </th>
-                </tr>
-                {!collapsed.includes(group) &&
-                  rows
-                    .filter((row) => row.group === group)
-                    .map((row) => (
-                      <tr
-                        className="border-b border-border/50 hover:bg-muted/20"
-                        key={row.key}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {groups.map((group) => {
+              const groupRows = rows.filter((row) => row.group === group);
+              const grantedCount = groupRows.filter((row) =>
+                draft.includes(row.key),
+              ).length;
+              return (
+                <Fragment key={group}>
+                  <TableRow className="bg-muted/30 hover:bg-muted/30">
+                    <TableHead colSpan={3} className="p-0 text-left text-foreground">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 p-3 font-semibold"
+                        aria-expanded={!collapsed.includes(group)}
+                        onClick={() =>
+                          setCollapsed((current) =>
+                            current.includes(group)
+                              ? current.filter((item) => item !== group)
+                              : [...current, group],
+                          )
+                        }
                       >
-                        <th scope="row" className="p-3 text-left font-medium">
+                        <span className="flex items-center gap-2">
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform ${collapsed.includes(group) ? "-rotate-90" : ""}`}
+                          />
+                          {group}
+                        </span>
+                        <Badge variant="outline" className="font-mono text-[11px] font-normal">
+                          {grantedCount}/{groupRows.length}
+                        </Badge>
+                      </button>
+                    </TableHead>
+                  </TableRow>
+                  {!collapsed.includes(group) &&
+                    groupRows.map((row) => (
+                      <TableRow key={row.key}>
+                        <TableHead scope="row" className="h-auto whitespace-normal p-3 text-left font-medium text-foreground">
                           {permissionLabel(row.key, locale)}
                           <span className="mt-1 block break-all text-xs font-normal text-muted-foreground">
                             {row.key}
                           </span>
-                        </th>
-                        <td className="p-3 text-left text-muted-foreground">
+                        </TableHead>
+                        <TableCell className="whitespace-normal p-3 text-left text-muted-foreground">
                           {row.scopes.length ? (
                             <ul className="flex flex-wrap gap-1.5">
                               {row.scopes.map((scope) => (
@@ -345,16 +364,17 @@ export function PermissionMatrix({
                               locale,
                             )
                           )}
-                        </td>
-                        <td className="p-3 text-center">
+                        </TableCell>
+                        <TableCell className="p-3 text-center">
                           {checkbox(row.key, "Cấp quyền")}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
       </div>
       {error && (
         <p

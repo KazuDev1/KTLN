@@ -2,7 +2,7 @@ import {
   mapDirectoryEkyc,
   toDirectoryNumber as toNumber,
 } from './staff-customer-directory.mapper';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
@@ -20,6 +20,27 @@ import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/inv
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
+import {
+  BlockchainService,
+  type WorkflowDeliverySummary,
+  type WorkflowEvent,
+} from '@modules/blockchain/blockchain.service';
+
+export type CustomerBlockchainQuery = {
+  pageSize?: string;
+  bookmark?: string;
+  eventType?: string;
+  paginated?: string;
+};
+
+export type CustomerBlockchainEventsPage = {
+  items: WorkflowEvent[];
+  nextBookmark: string;
+  pageSize: number;
+  hasMore: boolean;
+  blockchainAvailable: boolean;
+  deliverySummary: WorkflowDeliverySummary;
+};
 
 const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
@@ -55,7 +76,107 @@ export class StaffCustomerDirectoryService {
     private readonly fineractClients: Model<FineractClientMapping>,
     @InjectModel(SavingsAccount.name)
     private readonly savingsAccounts: Model<SavingsAccount>,
+    @Optional() private readonly blockchain?: BlockchainService,
   ) {}
+
+  async getBorrowerBlockchainEvents(
+    userId: string,
+    query?: CustomerBlockchainQuery,
+  ): Promise<WorkflowEvent[] | CustomerBlockchainEventsPage> {
+    return this.fetchCustomerBlockchainEvents('BORROWER', userId, query);
+  }
+
+  async getInvestorBlockchainEvents(
+    userId: string,
+    query?: CustomerBlockchainQuery,
+  ): Promise<WorkflowEvent[] | CustomerBlockchainEventsPage> {
+    return this.fetchCustomerBlockchainEvents('INVESTOR', userId, query);
+  }
+
+  private async fetchCustomerBlockchainEvents(
+    role: 'BORROWER' | 'INVESTOR',
+    userId: string,
+    query?: CustomerBlockchainQuery,
+  ): Promise<WorkflowEvent[] | CustomerBlockchainEventsPage> {
+    await this.assertCustomerExists(userId);
+    const wantsPaginated =
+      query?.paginated === 'true' ||
+      query?.pageSize !== undefined ||
+      query?.bookmark !== undefined ||
+      query?.eventType !== undefined;
+
+    if (!wantsPaginated) {
+      const events =
+        role === 'BORROWER'
+          ? await this.blockchain?.getWorkflowEventsBySubject(userId)
+          : await this.blockchain?.getWorkflowEventsByActor(userId);
+      return this.sortedWorkflowEvents(events);
+    }
+
+    const pageSize = Math.min(100, Math.max(1, Number(query?.pageSize ?? 25) || 25));
+    const bookmark = query?.bookmark?.trim() ?? '';
+    const eventTypeFilter = query?.eventType?.trim().toUpperCase() || '';
+    const emptySummary: WorkflowDeliverySummary = {
+      pending: 0,
+      retrying: 0,
+      failed: 0,
+      confirmed: 0,
+    };
+
+    const deliverySummary =
+      (await this.blockchain?.getOutboxSummaryForCustomer(userId, role).catch(() => emptySummary)) ??
+      emptySummary;
+
+    if (!this.blockchain || !this.blockchain.isEnabled()) {
+      return {
+        items: [],
+        nextBookmark: '',
+        pageSize,
+        hasMore: false,
+        blockchainAvailable: false,
+        deliverySummary,
+      };
+    }
+
+    try {
+      const page =
+        role === 'BORROWER'
+          ? await this.blockchain.getWorkflowEventsBySubjectPaginated(userId, pageSize, bookmark)
+          : await this.blockchain.getWorkflowEventsByActorPaginated(userId, pageSize, bookmark);
+      const sorted = this.sortedWorkflowEvents(page.items);
+      const filtered = eventTypeFilter
+        ? sorted.filter((event) => event.eventType === eventTypeFilter)
+        : sorted;
+      return {
+        items: filtered,
+        nextBookmark: page.nextBookmark,
+        pageSize: page.pageSize,
+        hasMore: page.hasMore,
+        blockchainAvailable: true,
+        deliverySummary,
+      };
+    } catch {
+      return {
+        items: [],
+        nextBookmark: '',
+        pageSize,
+        hasMore: false,
+        blockchainAvailable: false,
+        deliverySummary,
+      };
+    }
+  }
+
+  private async assertCustomerExists(userId: string) {
+    const user = await this.users.findOne({ id: userId }).select('id').lean().exec();
+    if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
+  }
+
+  private sortedWorkflowEvents(events?: WorkflowEvent[]) {
+    return (events ?? []).sort((left, right) =>
+      right.recordedAt.localeCompare(left.recordedAt),
+    );
+  }
 
   async listBorrowers(query: StaffCustomerDirectoryQueryDto) {
     const result = await this.list('borrower', query);
@@ -268,9 +389,17 @@ export class StaffCustomerDirectoryService {
           };
 
     pipeline.push({
+      $addFields: {
+        ekycSortRank: {
+          $cond: [{ $eq: ['$resolvedEkycStatus', 'APPROVED'] }, 0, 1],
+        },
+      },
+    });
+
+    pipeline.push({
       $facet: {
         items: [
-          { $sort: { [sortField]: sortDirection, _id: -1 } },
+          { $sort: { ekycSortRank: 1, [sortField]: sortDirection, _id: -1 } },
           { $skip: (page - 1) * limit },
           { $limit: limit },
           { $project: projection },
@@ -420,7 +549,8 @@ export class StaffCustomerDirectoryService {
   private userMatch(kind: CustomerKind, query: StaffCustomerDirectoryQueryDto) {
     const role = kind === 'borrower' ? 'BORROWER' : 'INVESTOR';
     const and: Record<string, unknown>[] = [this.roleFilter(role)];
-    if (query.status) and.push({ status: query.status });
+    if (query.status === 'ACTIVE') and.push({ status: 'ACTIVE' });
+    if (query.status === 'LOCKED') and.push({ status: { $ne: 'ACTIVE' } });
     if (query.fromDate || query.toDate) {
       const createdAt: Record<string, Date> = {};
       if (query.fromDate) createdAt.$gte = new Date(query.fromDate);

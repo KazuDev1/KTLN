@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { LoanReviewList } from "@/features/loans/components/loan-review-list";
 
 export default function LoansPage() {
-  redirect("/loan-applications");
+  return <Suspense><LoanReviewList portfolio /></Suspense>;
 }

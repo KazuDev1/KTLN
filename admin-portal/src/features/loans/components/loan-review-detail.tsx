@@ -31,6 +31,14 @@ import {
 import { PageContainer } from "@/components/layout/page-container";
 import { useSetBreadcrumbLabel } from "@/components/layout/breadcrumb-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -521,6 +529,15 @@ export function LoanReviewDetail() {
 
   return (
     <PageContainer className="space-y-4 pb-12">
+      {hasPermission("FINANCIAL_DATA_READ") && (
+        <div className="flex justify-end">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/contracts?loanId=${encodeURIComponent(id)}`}>
+              {t("detail.viewContracts")}
+            </Link>
+          </Button>
+        </div>
+      )}
       {/* Action buttons */}
       {(canDecide || detail.status === "APPROVED" || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
         <div className="flex justify-end">
@@ -579,7 +596,7 @@ export function LoanReviewDetail() {
       {/* 3. Financial KPI Summary Cards (4 Cards) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Card 1: Gốc khoản vay */}
-        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/25">
           <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Số tiền vay</span>
             <Coins className="h-4 w-4 text-primary shrink-0" />
@@ -593,7 +610,7 @@ export function LoanReviewDetail() {
         </div>
 
         {/* Card 2: Lãi suất & Chi phí */}
-        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/25">
           <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Lãi suất năm</span>
             <Activity className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -607,7 +624,7 @@ export function LoanReviewDetail() {
         </div>
 
         {/* Card 3: Tiến độ huy động vốn */}
-        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/25">
           <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Tiến độ gọi vốn</span>
             <Landmark className="h-4 w-4 text-blue-500 shrink-0" />
@@ -625,7 +642,7 @@ export function LoanReviewDetail() {
         </div>
 
         {/* Card 4: Dư nợ & Nghĩa vụ hiện tại */}
-        <div className="rounded-[6px] border border-border bg-card p-4 shadow-xs transition-shadow hover:shadow-sm">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/25">
           <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Dư nợ còn lại</span>
             <CreditCard className="h-4 w-4 text-amber-500 shrink-0" />
@@ -644,7 +661,7 @@ export function LoanReviewDetail() {
       </div>
 
       {/* 4. Tab Navigation Bar */}
-      <nav aria-label="Mục chi tiết hồ sơ vay" role="tablist" className="flex gap-2 overflow-x-auto rounded-[6px] border border-border bg-card px-3">
+      <nav aria-label="Mục chi tiết hồ sơ vay" role="tablist" className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card px-3">
         <Button
           variant="ghost"
           size="sm"
@@ -1137,44 +1154,44 @@ export function LoanReviewDetail() {
             <CardContent className="p-0">
               {detail.repaymentPreview?.installments?.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-3 text-center w-16">Kỳ #</th>
-                        <th className="px-4 py-3">Ngày đến hạn</th>
-                        <th className="px-4 py-3 text-right">Tiền gốc</th>
-                        <th className="px-4 py-3 text-right">Tiền lãi</th>
-                        <th className="px-4 py-3 text-right">Tổng phải trả</th>
-                        <th className="px-4 py-3 text-center">Trạng thái kỳ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-16 text-center">Kỳ #</TableHead>
+                        <TableHead>Ngày đến hạn</TableHead>
+                        <TableHead className="text-right">Tiền gốc</TableHead>
+                        <TableHead className="text-right">Tiền lãi</TableHead>
+                        <TableHead className="text-right">Tổng phải trả</TableHead>
+                        <TableHead className="text-center">Trạng thái kỳ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {detail.repaymentPreview.installments.map((inst) => (
-                        <tr key={inst.installmentNumber} className="hover:bg-muted/20 transition-colors">
-                          <td className="px-4 py-3 text-center font-mono font-medium text-xs text-muted-foreground">
+                        <TableRow key={inst.installmentNumber}>
+                          <TableCell className="text-center font-mono text-xs font-medium text-muted-foreground tabular-nums">
                             {inst.installmentNumber}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-foreground font-medium">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap font-medium text-foreground">
                             {formatDate(inst.dueDate)}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap text-foreground">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right tabular-nums text-foreground">
                             {formatMoney(inst.principal, detail.acceptedTerms.currency ?? "đ")}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap text-foreground">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right tabular-nums text-foreground">
                             {formatMoney(inst.interest, detail.acceptedTerms.currency ?? "đ")}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap font-bold text-foreground">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-foreground">
                             {formatMoney(inst.total, detail.acceptedTerms.currency ?? "đ")}
-                          </td>
-                          <td className="px-4 py-3 text-center whitespace-nowrap">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-center">
                             <Badge variant="outline" className="border-border text-muted-foreground">
                               {isSettled ? "Đã thanh toán" : "Theo lịch"}
                             </Badge>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               ) : (
                 <div className="p-6 text-center text-sm text-muted-foreground">

@@ -6,12 +6,8 @@ describe('Customer PermissionService', () => {
 
   it.each<[EkycStatus, ReturnType<PermissionService['getNextAction']>]>([
     ['NOT_STARTED', 'START_EKYC'],
-    ['IN_PROGRESS', 'CONTINUE_EKYC'],
     ['SUBMITTED', 'WAIT_FOR_REVIEW'],
-    ['PENDING', 'WAIT_FOR_REVIEW'],
-    ['MANUAL_REVIEW', 'WAIT_FOR_REVIEW'],
     ['REJECTED', 'RETRY_EKYC'],
-    ['EXPIRED', 'REVERIFY'],
     ['APPROVED', 'NONE'],
   ])('maps %s to the correct next action', (status, nextAction) => {
     expect(service.getNextAction(status)).toBe(nextAction);

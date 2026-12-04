@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthGate } from '@/features/auth/components/auth-gate';
+import { OtaUpdateHost } from '@/components/updates/ota-update-host';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { queryClient } from '@/services/query/query-client';
 import { ToastProvider } from '@/components/ui/toast';
@@ -56,6 +57,7 @@ function RootContent() {
                 <Stack.Screen name="(ekyc)" />
                 <Stack.Screen name="(app)" />
               </Stack>
+              <OtaUpdateHost />
             </AuthGate>
           </ToastProvider>
         </I18nProvider>

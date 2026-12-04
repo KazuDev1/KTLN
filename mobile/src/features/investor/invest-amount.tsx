@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
     color: modernBankingColors.white,
     fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0,
+    includeFontPadding: false,
   },
   creditScoreBtn: {
     paddingHorizontal: 8,

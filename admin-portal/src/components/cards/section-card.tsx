@@ -18,17 +18,17 @@ export function SectionCard({
   contentClassName?: string;
 }) {
   return (
-    <Card className={cn("overflow-hidden flex flex-col h-full", className)}>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4 shrink-0">
+    <Card className={cn("flex h-full flex-col overflow-hidden", className)}>
+      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-3 shrink-0">
         <div className="space-y-1">
-          <CardTitle>{title}</CardTitle>
+          <CardTitle className="text-base font-semibold">{title}</CardTitle>
           {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {actions ? <div className="flex items-center shrink-0">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 items-center">{actions}</div> : null}
       </CardHeader>
-      <CardContent className={cn("flex-1 flex flex-col justify-between min-h-0", contentClassName)}>{children}</CardContent>
+      <CardContent className={cn("flex min-h-0 flex-1 flex-col justify-between pt-0", contentClassName)}>{children}</CardContent>
     </Card>
   );
 }

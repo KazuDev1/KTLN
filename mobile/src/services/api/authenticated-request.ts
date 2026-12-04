@@ -1,4 +1,5 @@
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
+import { trackOtaOperation } from '@/services/updates/ota-activity';
 
 type ApiEnvelope<T> = {
   data?: T;
@@ -69,10 +70,10 @@ export async function authenticatedRequest(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const send = async (accessToken: string | null) => {
-    const formData = isFormDataBody(init.body);
-    const url = `${apiBaseUrl()}${path}`;
-    try {
+  return trackOtaOperation(async () => {
+    const send = async (accessToken: string | null) => {
+      const formData = isFormDataBody(init.body);
+      const url = `${apiBaseUrl()}${path}`;
       const response = await fetch(url, {
         ...init,
         headers: {
@@ -84,19 +85,17 @@ export async function authenticatedRequest(
       });
 
       return response;
-    } catch (error) {
-      throw error;
+    };
+
+    const firstResponse = await send(await secureTokenStorage.getAccessToken());
+    if (firstResponse.status !== 401) return firstResponse;
+
+    const refreshedAccessToken = await sharedRefresh();
+    if (!refreshedAccessToken) {
+      await secureTokenStorage.clearSession();
+      return firstResponse;
     }
-  };
 
-  const firstResponse = await send(await secureTokenStorage.getAccessToken());
-  if (firstResponse.status !== 401) return firstResponse;
-
-  const refreshedAccessToken = await sharedRefresh();
-  if (!refreshedAccessToken) {
-    await secureTokenStorage.clearSession();
-    return firstResponse;
-  }
-
-  return send(refreshedAccessToken);
+    return send(refreshedAccessToken);
+  });
 }

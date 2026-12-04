@@ -57,6 +57,16 @@ Các transaction cũ vẫn được giữ để không làm hỏng client đã t
 Các bản ghi dùng hash/document reference; dữ liệu gốc vẫn thuộc backend,
 MinIO hoặc hệ thống nghiệp vụ off-chain.
 
+### 1.1. Nhật ký nghiệp vụ theo vai trò
+
+`RecordWorkflowEvent` ghi timeline bất biến cho hồ sơ vay: tạo/nộp hồ sơ,
+thêm/gỡ tài liệu, đổi trạng thái, ký hợp đồng, giải ngân và trả nợ. Timeline
+đầu tư ghi nhà đầu tư xác nhận vốn/hợp đồng và phần thanh toán được phân bổ.
+Mỗi sự kiện gắn vai trò người thực hiện; mã người dùng được băm, còn dữ liệu
+được giới hạn theo loại sự kiện. Tên, CCCD và file gốc không được gửi lên chain.
+Các sự kiện chỉ phát sinh cho thao tác thực hiện sau khi bật tích hợp; dữ liệu
+cũ không được tự tạo lịch sử ngược.
+
 ### 2. Rule Engine
 
 Luồng V2 dùng cấu hình do Auditor quản trị, không hard-code hạn mức hay mức
@@ -182,7 +192,7 @@ commit. Khi nâng cấp chaincode, tăng cả version và sequence:
 
 ```bash
 cd blockchain
-CC_VERSION=1.1 CC_SEQUENCE=2 bash network/scripts/deploy-chaincode.sh
+CC_VERSION=1.2 CC_SEQUENCE=2 bash network/scripts/deploy-chaincode.sh
 ```
 
 Dừng container nhưng giữ ledger volume:

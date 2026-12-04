@@ -71,7 +71,7 @@ function EkycImagePlaceholder({
 
 function CompactEmpty({ message }: { message: string }) {
   return (
-    <p className="rounded-[4px] border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+    <p className="rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
       {message}
     </p>
   );

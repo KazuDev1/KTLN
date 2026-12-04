@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
   AlertTriangle,
+  ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
@@ -25,6 +27,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyableId } from "@/components/ui/copyable-id";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/features/auth/auth-context";
@@ -369,7 +379,13 @@ export function PolicyHistoryPage() {
       {/* Header */}
       <PageHeader
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild className="h-9 gap-1.5 px-3 text-xs font-medium" size="sm" variant="outline">
+              <Link href="/settings">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Quay lại Cài đặt
+              </Link>
+            </Button>
             <Badge className="border-border bg-muted/40 font-normal text-muted-foreground" variant="outline">
               <ShieldCheck className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
               {t("readOnly")}
@@ -414,60 +430,46 @@ export function PolicyHistoryPage() {
       ) : (
         <div className="space-y-4">
           {/* Policy Group Tabs */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-            <button
-              aria-selected={activeTab === "overdue"}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-all duration-150",
-                activeTab === "overdue"
-                  ? "border-primary bg-primary/10 font-semibold text-primary shadow-2xs ring-1 ring-primary/30"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-              )}
-              onClick={() => setActiveTab("overdue")}
-              role="tab"
-              type="button"
-            >
-              <History className="h-4 w-4" />
-              <span>{t("tabs.overdue")}</span>
-              <Badge
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div role="tablist" className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
+              <button
+                aria-selected={activeTab === "overdue"}
                 className={cn(
-                  "ml-1 px-1.5 py-0 text-[10px] font-semibold",
+                  "inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
                   activeTab === "overdue"
-                    ? "border-primary/40 bg-primary/20 text-primary"
-                    : "border-border bg-muted/50 text-muted-foreground",
+                    ? "bg-background font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
-                variant="outline"
+                onClick={() => setActiveTab("overdue")}
+                role="tab"
+                type="button"
               >
-                {t("tabs.overdueCount", { count: data?.versions?.length ?? 0 })}
-              </Badge>
-            </button>
+                <History className="h-3.5 w-3.5" />
+                <span>{t("tabs.overdue")}</span>
+                <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-semibold">
+                  {t("tabs.overdueCount", { count: data?.versions?.length ?? 0 })}
+                </Badge>
+              </button>
 
-            <button
-              aria-selected={activeTab === "snapshots"}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-all duration-150",
-                activeTab === "snapshots"
-                  ? "border-primary bg-primary/10 font-semibold text-primary shadow-2xs ring-1 ring-primary/30"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-              )}
-              onClick={() => setActiveTab("snapshots")}
-              role="tab"
-              type="button"
-            >
-              <Layers className="h-4 w-4" />
-              <span>{t("tabs.snapshots")}</span>
-              <Badge
+              <button
+                aria-selected={activeTab === "snapshots"}
                 className={cn(
-                  "ml-1 px-1.5 py-0 text-[10px] font-semibold",
+                  "inline-flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
                   activeTab === "snapshots"
-                    ? "border-primary/40 bg-primary/20 text-primary"
-                    : "border-border bg-muted/50 text-muted-foreground",
+                    ? "bg-background font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
-                variant="outline"
+                onClick={() => setActiveTab("snapshots")}
+                role="tab"
+                type="button"
               >
-                {t("tabs.snapshotsCount", { count: data?.snapshots?.length ?? 0 })}
-              </Badge>
-            </button>
+                <Layers className="h-3.5 w-3.5" />
+                <span>{t("tabs.snapshots")}</span>
+                <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-semibold">
+                  {t("tabs.snapshotsCount", { count: data?.snapshots?.length ?? 0 })}
+                </Badge>
+              </button>
+            </div>
           </div>
 
           {/* TAB 1: Overdue Policy Versions */}
@@ -922,46 +924,46 @@ export function PolicyHistoryPage() {
                         </CardHeader>
 
                         <div className="overflow-x-auto">
-                          <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                            <thead>
-                              <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                <th className="px-4 py-3">{t("tiers.columns.tier")}</th>
-                                <th className="px-4 py-3">{t("tiers.columns.daysRange")}</th>
-                                <th className="px-4 py-3">{t("tiers.columns.status")}</th>
-                                <th className="px-4 py-3 text-center">{t("tiers.columns.creditScore")}</th>
-                                <th className="px-4 py-3 text-center">{t("tiers.columns.allowLoan")}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
+                          <Table className="min-w-[640px] text-xs">
+                            <TableHeader>
+                              <TableRow className="hover:bg-transparent">
+                                <TableHead>{t("tiers.columns.tier")}</TableHead>
+                                <TableHead>{t("tiers.columns.daysRange")}</TableHead>
+                                <TableHead>{t("tiers.columns.status")}</TableHead>
+                                <TableHead className="text-center">{t("tiers.columns.creditScore")}</TableHead>
+                                <TableHead className="text-center">{t("tiers.columns.allowLoan")}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
                               {selectedVersion.configuration.tiers.map((tier, idx) => {
                                 const badgeClass =
                                   STATUS_BADGE_CLASSES[tier.resultingStatus] ??
                                   "border-border bg-muted text-foreground";
 
                                 return (
-                                  <tr className="transition-colors hover:bg-muted/20" key={tier.id || idx}>
-                                    <td className="px-4 py-3 text-foreground">
+                                  <TableRow key={tier.id || idx}>
+                                    <TableCell className="text-foreground">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="font-semibold text-xs">
+                                        <span className="text-xs font-semibold">
                                           {formatTierName(tier.id, locale)}
                                         </span>
                                         <span className="font-mono text-[10px] text-muted-foreground">
                                           ({tier.id})
                                         </span>
                                       </div>
-                                    </td>
-                                    <td className="px-4 py-3 font-medium text-foreground">
+                                    </TableCell>
+                                    <TableCell className="font-medium text-foreground">
                                       {formatDaysRange(tier.minOverdueDays, tier.maxOverdueDays, t)}
-                                    </td>
-                                    <td className="px-4 py-3">
+                                    </TableCell>
+                                    <TableCell>
                                       <Badge
                                         className={cn("px-2 py-0.5 text-xs font-normal", badgeClass)}
                                         variant="outline"
                                       >
                                         {getStatusLabel(tier.resultingStatus)}
                                       </Badge>
-                                    </td>
-                                    <td className="px-4 py-3 text-center font-mono font-semibold">
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono font-semibold tabular-nums">
                                       <Badge
                                         className={cn(
                                           "px-2 py-0.5 text-xs font-semibold",
@@ -978,8 +980,8 @@ export function PolicyHistoryPage() {
                                               : tier.creditScorePenalty,
                                         })}
                                       </Badge>
-                                    </td>
-                                    <td className="px-4 py-3 text-center">
+                                    </TableCell>
+                                    <TableCell className="text-center">
                                       {tier.allowNewLoan ? (
                                         <Badge
                                           className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
@@ -989,18 +991,18 @@ export function PolicyHistoryPage() {
                                         </Badge>
                                       ) : (
                                         <Badge
-                                          className="border-destructive/30 bg-destructive/10 text-destructive font-medium"
+                                          className="border-destructive/30 bg-destructive/10 font-medium text-destructive"
                                           variant="outline"
                                         >
                                           {t("tiers.blocked")}
                                         </Badge>
                                       )}
-                                    </td>
-                                  </tr>
+                                    </TableCell>
+                                  </TableRow>
                                 );
                               })}
-                            </tbody>
-                          </table>
+                            </TableBody>
+                          </Table>
                         </div>
                       </Card>
                     ) : null}
@@ -1065,26 +1067,26 @@ export function PolicyHistoryPage() {
 
               <div className="overflow-x-auto">
                 {data?.snapshots && data.snapshots.length > 0 ? (
-                  <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <th className="w-12 px-4 py-3 text-center">{t("snapshots.columns.index")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.overdueRule")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.platformFee")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.loanRisk")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.disbursement")}</th>
-                        <th className="px-4 py-3 text-right">{t("snapshots.columns.loanCount")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.firstObserved")}</th>
-                        <th className="px-4 py-3">{t("snapshots.columns.lastObserved")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
+                  <Table className="min-w-[760px] text-xs">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-12 text-center">{t("snapshots.columns.index")}</TableHead>
+                        <TableHead>{t("snapshots.columns.overdueRule")}</TableHead>
+                        <TableHead>{t("snapshots.columns.platformFee")}</TableHead>
+                        <TableHead>{t("snapshots.columns.loanRisk")}</TableHead>
+                        <TableHead>{t("snapshots.columns.disbursement")}</TableHead>
+                        <TableHead className="text-right">{t("snapshots.columns.loanCount")}</TableHead>
+                        <TableHead>{t("snapshots.columns.firstObserved")}</TableHead>
+                        <TableHead>{t("snapshots.columns.lastObserved")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {data.snapshots.map((snap, idx) => (
-                        <tr className="transition-colors hover:bg-muted/20" key={idx}>
-                          <td className="px-4 py-3 text-center font-mono text-muted-foreground">
+                        <TableRow key={idx}>
+                          <TableCell className="text-center font-mono text-muted-foreground tabular-nums">
                             {idx + 1}
-                          </td>
-                          <td className="px-4 py-3 font-medium text-foreground">
+                          </TableCell>
+                          <TableCell className="font-medium text-foreground">
                             {snap._id.overdueRule ? (
                               <div className="flex items-center gap-1.5">
                                 <Badge className="text-[11px] font-normal" variant="outline">
@@ -1097,8 +1099,8 @@ export function PolicyHistoryPage() {
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-foreground">
+                          </TableCell>
+                          <TableCell className="text-foreground">
                             {snap._id.platformFeeVersion != null && snap._id.platformFeeVersion !== "" ? (
                               <Badge
                                 className="font-mono text-[11px] font-normal"
@@ -1110,8 +1112,8 @@ export function PolicyHistoryPage() {
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-foreground">
+                          </TableCell>
+                          <TableCell className="text-foreground">
                             {snap._id.loanRiskVersion ? (
                               <Badge
                                 className="font-mono text-[11px] font-normal"
@@ -1123,8 +1125,8 @@ export function PolicyHistoryPage() {
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-foreground">
+                          </TableCell>
+                          <TableCell className="text-foreground">
                             {snap._id.disbursementPolicyVersion ? (
                               <Badge
                                 className="font-mono text-[11px] font-normal"
@@ -1136,20 +1138,20 @@ export function PolicyHistoryPage() {
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-foreground">
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold tabular-nums text-foreground">
                             {snap.loanCount.toLocaleString(locale === "vi" ? "vi-VN" : "en-US")}
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
                             {formatDate(snap.firstObserved)}
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
                             {formatDate(snap.lastObserved)}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 ) : (
                   <div className="p-8 text-center text-xs text-muted-foreground">
                     {t("snapshots.empty")}

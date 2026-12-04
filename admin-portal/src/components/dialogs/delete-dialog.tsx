@@ -18,6 +18,7 @@ export function DeleteDialog({
     <ConfirmDialog
       confirmLabel={t("actions.delete")}
       description={t("dialog.deleteDescription")}
+      destructive
       onConfirm={onConfirm}
       onOpenChange={onOpenChange}
       open={open}

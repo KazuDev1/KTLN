@@ -27,6 +27,8 @@ import {
 const ACTIVE_STATES = ['INVESTOR_VOTING', 'WAITING_BORROWER', 'BORROWER_ACCEPTED', 'SETTLING', 'RECONCILIATION_REQUIRED', 'STALE_REQUIRES_REVIEW'];
 const VOTE_TTL_HOURS = 48;
 const AGREEMENT_VERSION = 'INVESTOR_REQUESTED_EARLY_SETTLEMENT_V1';
+const uniqueIds = (ids: unknown[]) =>
+  [...new Set(ids.filter((id): id is string => typeof id === 'string' && Boolean(id)))];
 
 export function splitPlatformFeeByInvestor(total: number, investorIds: string[]) {
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid platform fee total');
@@ -457,7 +459,27 @@ export class InvestorSettlementService {
     const filter: Record<string, unknown> = {};
     if (status) filter.status = status;
     const requests = await this.requests.find(filter).sort({ updatedAt: -1 }).limit(200).exec();
-    return requests.map((request) => this.publicRequest(request));
+    const [names, loans] = await Promise.all([
+      this.staffParticipantNames(requests.flatMap((request) => [request.borrowerId, request.initiatorInvestorId])),
+      this.loans.find({ id: { $in: uniqueIds(requests.map((request) => request.loanId)) } })
+        .select('id referenceCode purpose').lean().exec(),
+    ]);
+    const loansById = new Map(loans.map((loan) => [loan.id, loan]));
+    return requests.map((request) => ({
+      ...this.publicRequest(request),
+      borrowerName: names.get(request.borrowerId) ?? null,
+      initiatorName: names.get(request.initiatorInvestorId) ?? null,
+      loanReferenceCode: loansById.get(request.loanId)?.referenceCode ?? null,
+      loanPurpose: loansById.get(request.loanId)?.purpose ?? null,
+    }));
+  }
+
+  private async staffParticipantNames(ids: unknown[]) {
+    const distinct = uniqueIds(ids);
+    if (!distinct.length) return new Map<string, string>();
+    const users = await this.requests.db.collection<{ id: string; fullName?: string }>('users')
+      .find({ id: { $in: distinct } }, { projection: { _id: 0, id: 1, fullName: 1 } }).toArray();
+    return new Map(users.flatMap((user) => user.fullName ? [[user.id, user.fullName.trim()]] as const : []));
   }
 
   async staffDetail(requestId: string) {
@@ -479,7 +501,34 @@ export class InvestorSettlementService {
       loanId: request.loanId,
       $or: movementAlternatives,
     }).sort({ createdAt: 1 }).lean().exec();
-    return { ...this.publicRequest(request), platformFeeLedger: platformFeeLedger ? {
+    const allocations = payment?.settlementAllocations ?? [];
+    const [names, loan, positions] = await Promise.all([
+      this.staffParticipantNames([
+        request.borrowerId, request.initiatorInvestorId,
+        ...request.ownershipSnapshot.map((position) => position.investorId),
+        ...request.voters.map((voter) => voter.investorId),
+        ...request.platformFeeAllocations.map((row) => row.investorId),
+        ...allocations.map((position) => position.beneficiaryInvestorId),
+        ...movements.flatMap((movement) => [movement.fromUserId, movement.toUserId]),
+      ]),
+      this.loans.findOne({ id: request.loanId }).select('referenceCode purpose').lean().exec(),
+      this.investments.find({
+        loanId: request.loanId,
+        id: { $in: uniqueIds([
+          request.initiatingInvestmentId,
+          ...request.ownershipSnapshot.map((position) => position.investmentId),
+          ...allocations.map((position) => position.investmentId),
+        ]) },
+      }).select('id referenceCode').lean().exec(),
+    ]);
+    return { ...this.publicRequest(request),
+      borrowerName: names.get(request.borrowerId) ?? null,
+      initiatorName: names.get(request.initiatorInvestorId) ?? null,
+      loanReferenceCode: loan?.referenceCode ?? null,
+      loanPurpose: loan?.purpose ?? null,
+      participantNames: Object.fromEntries(names),
+      investmentReferenceCodes: Object.fromEntries(positions.map((position) => [position.id, position.referenceCode])),
+      platformFeeLedger: platformFeeLedger ? {
       status: platformFeeLedger.status,
       feeAmount: decimalToSafeNumber(platformFeeLedger.feeAmount),
       idempotencyKey: platformFeeLedger.idempotencyKey,
@@ -487,6 +536,7 @@ export class InvestorSettlementService {
       lastFailureCode: platformFeeLedger.lastFailureCode,
     } : null, payment: payment ? {
       id: payment.id,
+      referenceCode: payment.referenceCode ?? null,
       status: payment.status,
       amount: decimalToSafeNumber(payment.amount),
       earlySettlementFeeAmount: decimalToSafeNumber(payment.earlySettlementFeeAmount),

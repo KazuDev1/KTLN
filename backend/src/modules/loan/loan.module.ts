@@ -80,7 +80,6 @@ import {
 import { LoanRescheduleService } from './loan-reschedule.service';
 import { InvestorRescheduleVoteController } from './investor-reschedule-vote.controller';
 import { RescheduleResolutionService } from './reschedule-resolution.service';
-import { RescheduleAddendum, RescheduleAddendumSchema } from './schemas/reschedule-addendum.schema';
 import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-log.schema';
 
 @Module({
@@ -116,7 +115,6 @@ import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-lo
       { name: RefundItem.name, schema: RefundItemSchema },
       { name: RescheduleRequest.name, schema: RescheduleRequestSchema },
       { name: RescheduleVote.name, schema: RescheduleVoteSchema },
-      { name: RescheduleAddendum.name, schema: RescheduleAddendumSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: BorrowerProfile.name, schema: BorrowerProfileSchema },
       { name: Contract.name, schema: ContractSchema },

@@ -160,6 +160,7 @@ const writes = Object.freeze({
   'POST /api/v1/penalty-policies/disable': { organization: 'AuditorOrgMSP', transaction: 'DisablePenaltyPolicy', fields: ['policyId'] },
   'POST /api/v1/loan': { organization: 'PlatformOrgMSP', transaction: 'CreateLoanV2', fields: ['loanId', 'borrowerRef', 'lenderRef', 'principalAmount', 'currency', 'termMonths', 'annualInterestRate', 'purposeCode', 'riskTier', 'creditScore', 'documentHash', 'dueDate'] },
   'POST /api/v1/loan/application-submitted': { organization: 'PlatformOrgMSP', transaction: 'RecordLoanApplicationSubmitted', fields: ['loanId', 'borrowerRef', 'principalAmount', 'currency', 'termMonths', 'applicationHash', 'submittedAt'] },
+  'POST /api/v1/workflow-events': { organization: 'PlatformOrgMSP', transaction: 'RecordWorkflowEvent', fields: ['eventId', 'aggregateType', 'aggregateId', 'eventType', 'actorRole', 'actorRef', 'detailsHash', 'detailsJson', 'occurredAt', 'subjectRef'] },
   'POST /api/v1/loan/approve': { organization: 'AuditorOrgMSP', transaction: 'ApproveLoan', fields: ['loanId', 'approvalHash'] },
   'POST /api/v1/loan/reject': { organization: 'AuditorOrgMSP', transaction: 'RejectLoan', fields: ['loanId', 'rejectionHash'] },
   'POST /api/v1/loan/repay': { organization: 'PlatformOrgMSP', transaction: 'RepayLoan', fields: ['repaymentId', 'loanId', 'borrowerRef', 'amount', 'repaymentHash'] },
@@ -172,6 +173,9 @@ function routeLabel(method, pathname) {
   const key = `${method} ${pathname}`;
   if (writes[key]) return pathname;
   if (/^\/api\/v1\/loan\/[^/]+\/application-submitted$/.test(pathname)) return '/api/v1/loan/{loanId}/application-submitted';
+  if (/^\/api\/v1\/workflow-events\/actor\/[^/]+$/.test(pathname)) return '/api/v1/workflow-events/actor/{actorRef}';
+  if (/^\/api\/v1\/workflow-events\/subject\/[^/]+$/.test(pathname)) return '/api/v1/workflow-events/subject/{subjectRef}';
+  if (/^\/api\/v1\/workflow-events\/[^/]+\/[^/]+$/.test(pathname)) return '/api/v1/workflow-events/{aggregateType}/{aggregateId}';
   if (/^\/api\/v1\/loan\/[^/]+\/penalties$/.test(pathname)) return '/api/v1/loan/{loanId}/penalties';
   if (/^\/api\/v1\/borrower\/[^/]+\/penalties$/.test(pathname)) return '/api/v1/borrower/{borrowerRef}/penalties';
   if (/^\/api\/v1\/penalty\/[^/]+\/history$/.test(pathname)) return '/api/v1/penalty/{penaltyId}/history';
@@ -188,6 +192,26 @@ function dynamicId(pathname, pattern) {
   } catch {
     throw new GatewayRequestError(400, 'INVALID_PATH');
   }
+}
+
+function parsePaginationQuery(url) {
+  const hasPageSize = url.searchParams.has('pageSize');
+  const hasBookmark = url.searchParams.has('bookmark');
+  if (!hasPageSize && !hasBookmark) return null;
+
+  const rawPageSize = hasPageSize ? String(url.searchParams.get('pageSize') || '').trim() : '25';
+  if (!/^[1-9]\d*$/.test(rawPageSize)) {
+    throw new GatewayRequestError(400, 'INVALID_PAGINATION');
+  }
+  const pageSize = Number(rawPageSize);
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new GatewayRequestError(400, 'INVALID_PAGINATION');
+  }
+  const bookmark = hasBookmark ? String(url.searchParams.get('bookmark') || '') : '';
+  if (bookmark.length > 512 || /[\u0000-\u001f]/.test(bookmark)) {
+    throw new GatewayRequestError(400, 'INVALID_PAGINATION');
+  }
+  return { pageSize, bookmark };
 }
 
 async function handleRequest(req, res, { mspId, authToken, evaluateFn, submitFn }) {
@@ -232,6 +256,42 @@ async function handleRequest(req, res, { mspId, authToken, evaluateFn, submitFn 
   const loanEvidenceId = dynamicId(url.pathname, /^\/api\/v1\/loan\/([^/]+)\/application-submitted$/);
   if (req.method === 'GET' && loanEvidenceId !== null) {
     return response(res, 200, await evaluateFn('GetLoanApplicationSubmitted', [loanEvidenceId]));
+  }
+  const actorRef = dynamicId(url.pathname, /^\/api\/v1\/workflow-events\/actor\/([^/]+)$/);
+  if (req.method === 'GET' && actorRef !== null) {
+    const pagination = parsePaginationQuery(url);
+    return response(
+      res,
+      200,
+      pagination
+        ? await evaluateFn('GetWorkflowEventsByActorPaginated', [actorRef, String(pagination.pageSize), pagination.bookmark])
+        : await evaluateFn('GetWorkflowEventsByActor', [actorRef]),
+    );
+  }
+  const subjectRef = dynamicId(url.pathname, /^\/api\/v1\/workflow-events\/subject\/([^/]+)$/);
+  if (req.method === 'GET' && subjectRef !== null) {
+    const pagination = parsePaginationQuery(url);
+    return response(
+      res,
+      200,
+      pagination
+        ? await evaluateFn('GetWorkflowEventsBySubjectPaginated', [subjectRef, String(pagination.pageSize), pagination.bookmark])
+        : await evaluateFn('GetWorkflowEventsBySubject', [subjectRef]),
+    );
+  }
+  const workflowMatch = url.pathname.match(/^\/api\/v1\/workflow-events\/([^/]+)\/([^/]+)$/);
+  if (req.method === 'GET' && workflowMatch) {
+    const aggregateType = decodeURIComponent(workflowMatch[1]);
+    const aggregateId = dynamicId(url.pathname, /^\/api\/v1\/workflow-events\/[^/]+\/([^/]+)$/);
+    if (!['LOAN', 'INVESTMENT'].includes(aggregateType)) return response(res, 400, { error: 'INVALID_AGGREGATE_TYPE' });
+    const pagination = parsePaginationQuery(url);
+    return response(
+      res,
+      200,
+      pagination
+        ? await evaluateFn('GetWorkflowEventsPaginated', [aggregateType, aggregateId, String(pagination.pageSize), pagination.bookmark])
+        : await evaluateFn('GetWorkflowEvents', [aggregateType, aggregateId]),
+    );
   }
   const loanPenaltyId = dynamicId(url.pathname, /^\/api\/v1\/loan\/([^/]+)\/penalties$/);
   if (req.method === 'GET' && loanPenaltyId !== null) {

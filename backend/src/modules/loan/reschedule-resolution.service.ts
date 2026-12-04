@@ -7,7 +7,7 @@ import { NotificationService } from '@modules/notification/notification.service'
 import { Loan } from './schemas/loan.schema';
 import { RescheduleRequest } from './schemas/reschedule-request.schema';
 import { RescheduleVote } from './schemas/reschedule-vote.schema';
-import { RescheduleAddendum } from './schemas/reschedule-addendum.schema';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 
@@ -24,7 +24,6 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
     @InjectModel(RescheduleRequest.name) private readonly requests: Model<RescheduleRequest>,
     @InjectModel(RescheduleVote.name) private readonly votes: Model<RescheduleVote>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
-    @InjectModel(RescheduleAddendum.name) private readonly addenda: Model<RescheduleAddendum>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly notifications: NotificationService,
     private readonly fineract: FineractService,
@@ -193,7 +192,8 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
   }
 
   private async ensureAddendum(request: RescheduleRequest, now: Date) {
-    const existing = await this.addenda.findOne({ requestId: request.id }).exec();
+    const readAddendum = async () => (await this.requests.findOne({ id: request.id }).select('+addendum').exec())?.addendum;
+    const existing = await readAddendum();
     if (existing) return existing;
     const votes = await this.votes.find({ requestId: request.id }).sort({ votedAt: 1 }).lean().exec();
     const contentSnapshot = {
@@ -217,23 +217,26 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
       })),
     };
     const documentHash = createHash('sha256').update(JSON.stringify(contentSnapshot)).digest('hex');
-    try {
-      const addendum = await this.addenda.create({
-        requestId: request.id, loanId: request.loanId, version: 'RESCHEDULE_ADDENDUM_V1',
-        proposalHash: request.proposalHash, documentHash, contentSnapshot, generatedAt: now,
-      });
-      await this.auditLogs.create({
-        actorUserId: null, action: 'RESCHEDULE_ADDENDUM_GENERATED', targetType: 'RESCHEDULE_ADDENDUM',
-        targetId: addendum.id, result: 'SUCCESS', correlationId: request.id,
-        metadata: { loanId: request.loanId, proposalHash: request.proposalHash, documentHash, version: addendum.version },
-      });
-      return addendum;
-    } catch (error) {
-      if ((error as { code?: number }).code !== 11000) throw error;
-      const raced = await this.addenda.findOne({ requestId: request.id }).exec();
-      if (!raced) throw error;
+    const addendum = {
+      id: generateCanonicalId('resadd'), requestId: request.id, loanId: request.loanId,
+      version: 'RESCHEDULE_ADDENDUM_V1', proposalHash: request.proposalHash,
+      documentHash, contentSnapshot, generatedAt: now,
+    };
+    const write = await this.requests.updateOne(
+      { id: request.id, addendum: { $exists: false } },
+      { $set: { addendum } },
+    ).exec();
+    if (!write.modifiedCount) {
+      const raced = await readAddendum();
+      if (!raced) throw new Error('Reschedule request missing its addendum');
       return raced;
     }
+    await this.auditLogs.create({
+      actorUserId: null, action: 'RESCHEDULE_ADDENDUM_GENERATED', targetType: 'RESCHEDULE_ADDENDUM',
+      targetId: addendum.id, result: 'SUCCESS', correlationId: request.id,
+      metadata: { loanId: request.loanId, proposalHash: request.proposalHash, documentHash, version: addendum.version },
+    });
+    return addendum;
   }
 
   private schedule(items: any[]) {

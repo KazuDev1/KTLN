@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
+import { EkycReviewList } from "@/features/users/components/ekyc-review-list/ekyc-review-list";
 
-export default function EkycReviewDetailPage() {
-  redirect("/ekyc-reviews");
+export default async function EkycReviewDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <EkycReviewList key={id} reviewId={id} />;
 }

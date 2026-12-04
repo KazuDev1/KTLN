@@ -1,5 +1,59 @@
 'use strict';
 
+const crypto = require('crypto');
+
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/**
+ * Deterministic, recursive JSON serialization matching backend's canonicalSerialize
+ * (sorted object keys, preserved array order, UTF-8 safe).
+ */
+function canonicalSerialize(value) {
+  if (value === null) return 'null';
+  if (typeof value === 'string' || typeof value === 'boolean') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new TypeError('Canonical serialization requires finite numbers');
+    }
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalSerialize).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalSerialize(value[key])}`)
+      .join(',')}}`;
+  }
+  throw new TypeError(`Unsupported canonical value type: ${typeof value}`);
+}
+
+function sha256Canonical(value) {
+  return crypto.createHash('sha256').update(canonicalSerialize(value), 'utf8').digest('hex');
+}
+
+function parsePagination(pageSize = DEFAULT_PAGE_SIZE, bookmark = '') {
+  const rawSize = pageSize === undefined || pageSize === null || String(pageSize).trim() === ''
+    ? String(DEFAULT_PAGE_SIZE)
+    : String(pageSize).trim();
+  if (!/^[1-9]\d*$/.test(rawSize)) {
+    throw new Error(`pageSize must be an integer between 1 and ${MAX_PAGE_SIZE}`);
+  }
+  const parsedSize = Number(rawSize);
+  if (!Number.isSafeInteger(parsedSize) || parsedSize < 1 || parsedSize > MAX_PAGE_SIZE) {
+    throw new Error(`pageSize must be an integer between 1 and ${MAX_PAGE_SIZE}`);
+  }
+  const normalizedBookmark = bookmark === undefined || bookmark === null ? '' : String(bookmark);
+  if (normalizedBookmark.length > 512 || /[\u0000-\u001f]/.test(normalizedBookmark)) {
+    throw new Error('bookmark is invalid');
+  }
+  return { pageSize: parsedSize, bookmark: normalizedBookmark };
+}
+
 function requireValue(name, value) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`${name} must not be empty`);
@@ -141,13 +195,17 @@ function emit(ctx, type, payload) {
 }
 
 module.exports = {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
   assertAuditor,
   assertPlatform,
   assertPlatformOrAuditor,
+  canonicalSerialize,
   decimalToScaled,
   emit,
   getInvoker,
   listByRange,
+  parsePagination,
   putJson,
   readJson,
   requireBoolean,
@@ -157,6 +215,7 @@ module.exports = {
   requirePositiveInteger,
   requireTimestamp,
   requireValue,
+  sha256Canonical,
   transactionDate,
   transactionTimestamp,
 };

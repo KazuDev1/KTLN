@@ -5,7 +5,7 @@
     "users": "Customers",
     "verification": "Verification",
     "configuration": "Configuration",
-    "investment": "Investments",
+    "investment": "Investments & transactions",
     "financial": "Payments & finance",
     "reports": "Reports",
     "staff": "Staff management"
@@ -22,6 +22,7 @@
     "investorSettlements": "Investor settlement requests",
     "investors": "Investors",
     "loanApplications": "Loan Applications",
+    "loans": "Loans",
     "repayments": "Repayments",
     "roles": "Roles",
     "settings": "Settings",

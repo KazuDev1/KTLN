@@ -10,6 +10,7 @@ import { PaymentController } from './payment.controller';
 import { PaymentStaffController } from './payment-staff.controller';
 import { BorrowerPayoffController } from './borrower-payoff.controller';
 import { PaymentService } from './payment.service';
+import { BlockchainModule } from '@modules/blockchain/blockchain.module';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
 import {
   Investment,
@@ -33,6 +34,7 @@ import {
   imports: [
     AuthModule,
     BankingModule,
+    BlockchainModule,
     DatabaseModule,
     FinancialMovementModule,
     FineractModule,

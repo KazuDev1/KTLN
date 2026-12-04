@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const LoanContract = require('../lib/loan-contract');
+const { canonicalSerialize, sha256Canonical } = require('../lib/utils/fabric');
 
 const hash = 'a'.repeat(64);
 
@@ -38,6 +40,34 @@ class Stub {
       .map(([key, value]) => ({ key, value }));
     let index = 0;
     return { next: async () => index < values.length ? { done: false, value: values[index++] } : { done: true }, close: async () => {} };
+  }
+  async getStateByPartialCompositeKey(type, attrs) {
+    const prefix = `${type}:${attrs.join(':')}:`;
+    const values = [...this.state.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => ({ key, value }));
+    let index = 0;
+    return { next: async () => index < values.length ? { done: false, value: values[index++] } : { done: true }, close: async () => {} };
+  }
+  async getStateByPartialCompositeKeyWithPagination(type, attrs, pageSize = 25, bookmark = '') {
+    const prefix = `${type}:${attrs.join(':')}:`;
+    const all = [...this.state.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => ({ key, value }));
+    const start = bookmark ? all.findIndex((item) => item.key >= bookmark) : 0;
+    const resolvedStart = start === -1 ? all.length : start;
+    const page = all.slice(resolvedStart, resolvedStart + pageSize);
+    const nextItem = all[resolvedStart + pageSize];
+    let index = 0;
+    return {
+      iterator: { next: async () => index < page.length ? { done: false, value: page[index++] } : { done: true }, close: async () => {} },
+      metadata: {
+        fetchedRecordsCount: page.length,
+        bookmark: nextItem ? nextItem.key : '',
+      },
+    };
   }
 }
 
@@ -182,6 +212,40 @@ test('submission evidence is deterministic and idempotent without storing PII', 
   );
 });
 
+test('workflow timeline records loan evidence by actor and subject without PII', async () => {
+  const contract = new LoanContract();
+  const context = ctx();
+  const details = {
+    amount: '50000000', currency: 'VND', termMonths: '12',
+    annualInterestRate: '12.5', applicationHash: hash,
+  };
+  const detailsJson = JSON.stringify(details);
+  const detailsHash = require('crypto').createHash('sha256').update(detailsJson).digest('hex');
+  const actorRef = 'b'.repeat(64);
+  const subjectRef = 'c'.repeat(64);
+  const args = [
+    'd'.repeat(64), 'LOAN', 'loan-public-id', 'LOAN_APPLICATION_SUBMITTED',
+    'BORROWER', actorRef, detailsHash, detailsJson,
+    '2026-01-01T00:00:00.000Z', subjectRef,
+  ];
+
+  const first = JSON.parse(await contract.RecordWorkflowEvent(context, ...args));
+  const replay = JSON.parse(await contract.RecordWorkflowEvent(context, ...args));
+  assert.equal(first.eventType, 'LOAN_APPLICATION_SUBMITTED');
+  assert.equal(replay.idempotentReplay, true);
+  assert.equal(first.subjectRef, subjectRef);
+  assert.deepEqual(JSON.parse(await contract.GetWorkflowEventsByActor(context, actorRef)), [first]);
+  assert.deepEqual(JSON.parse(await contract.GetWorkflowEventsBySubject(context, subjectRef)), [first]);
+  assert.equal(JSON.stringify(first).includes('borrower@example.com'), false);
+
+  const invalidDetails = JSON.stringify({ ...details, fullName: 'Private Name' });
+  const invalidHash = require('crypto').createHash('sha256').update(invalidDetails).digest('hex');
+  await assert.rejects(
+    contract.RecordWorkflowEvent(context, ...args.slice(0, 6), invalidHash, invalidDetails, ...args.slice(8)),
+    /unsupported field/,
+  );
+});
+
 test('legacy API rejects duplicates, invalid amount and invalid hash', async () => {
   const contract = new LoanContract(); const context = ctx();
   await createLegacy(contract, context);
@@ -277,4 +341,174 @@ test('Penalty Engine supports multiple independently configured penalties and re
   await contract.ApplyPenalty(auditor, 'PENALTY-A', loan.loanId, 'LATE', 'LATE');
   await contract.ApplyPenalty(auditor, 'PENALTY-B', loan.loanId, 'WARNING', 'WARNING');
   assert.equal(JSON.parse(await contract.GetPenalties(auditor)).filter((item) => item.loanId === loan.loanId).length, 2);
+});
+
+test('canonical JSON serialization handles unsorted keys, nested objects, arrays, empty objects, and Vietnamese UTF-8 identically across layers', async () => {
+  const objA = {
+    z: true,
+    empty: {},
+    arr: [3, { b: 'tiếng Việt có dấu đĐ ₫', a: null }, false],
+    a: 100,
+  };
+  const objB = {
+    a: 100,
+    arr: [3, { a: null, b: 'tiếng Việt có dấu đĐ ₫' }, false],
+    empty: {},
+    z: true,
+  };
+  assert.equal(canonicalSerialize(objA), canonicalSerialize(objB));
+  assert.equal(sha256Canonical(objA), sha256Canonical(objB));
+  // Preserves array element order
+  assert.notEqual(canonicalSerialize({ items: [1, 2] }), canonicalSerialize({ items: [2, 1] }));
+
+  // RecordWorkflowEvent accepts unsorted JSON keys when hash matches canonical hash
+  const contract = new LoanContract();
+  const context = ctx();
+  const sortedDetails = {
+    amount: '50000000',
+    annualInterestRate: '14.4',
+    applicationHash: hash,
+    currency: 'VND',
+    termMonths: '12',
+  };
+  const canonicalHash = sha256Canonical(sortedDetails);
+  const unsortedJson = JSON.stringify({
+    termMonths: '12',
+    currency: 'VND',
+    applicationHash: hash,
+    annualInterestRate: '14.4',
+    amount: '50000000',
+  });
+  const recorded = JSON.parse(await contract.RecordWorkflowEvent(
+    context,
+    'e'.repeat(64),
+    'LOAN',
+    'loan-canonical-1',
+    'LOAN_APPLICATION_SUBMITTED',
+    'BORROWER',
+    'a'.repeat(64),
+    canonicalHash,
+    unsortedJson,
+    '2026-08-15T00:00:00.000Z',
+    'a'.repeat(64),
+  ));
+  assert.equal(recorded.detailsHash, canonicalHash);
+
+  // fabric-contract-api datamarshall counts Function.length (stops at default params)
+  assert.equal(contract.RecordWorkflowEvent.length, 11);
+  assert.equal(contract.GetWorkflowEventsPaginated.length, 5);
+  assert.equal(contract.GetWorkflowEventsByActorPaginated.length, 4);
+  assert.equal(contract.GetWorkflowEventsBySubjectPaginated.length, 4);
+
+  // Tampered payload, invalid JSON, and mismatched hash must reject
+  await assert.rejects(
+    contract.RecordWorkflowEvent(context, 'f'.repeat(64), 'LOAN', 'loan-canonical-1', 'LOAN_STATUS_CHANGED', 'ADMIN', 'a'.repeat(64), canonicalHash, '{"toStatus":"APPROVED"}', '2026-08-15T00:00:00.000Z', 'b'.repeat(64)),
+    /detailsHash does not match/,
+  );
+  await assert.rejects(
+    contract.RecordWorkflowEvent(context, 'f'.repeat(64), 'LOAN', 'loan-canonical-1', 'LOAN_STATUS_CHANGED', 'ADMIN', 'a'.repeat(64), canonicalHash, '{not-json', '2026-08-15T00:00:00.000Z', 'b'.repeat(64)),
+    /valid JSON/,
+  );
+  await assert.rejects(
+    contract.RecordWorkflowEvent(context, 'f'.repeat(64), 'LOAN', 'loan-canonical-1', 'LOAN_STATUS_CHANGED', 'ADMIN', 'a'.repeat(64), 'bad-hash', '{}', '2026-08-15T00:00:00.000Z', 'b'.repeat(64)),
+    /64-character SHA-256/,
+  );
+});
+
+test('workflow pagination pages cleanly without duplicates or omissions and rejects invalid params', async () => {
+  const contract = new LoanContract();
+  const context = ctx();
+  const actorRef = '1'.repeat(64);
+  const subjectRef = '2'.repeat(64);
+
+  for (let i = 0; i < 65; i++) {
+    const eventId = i.toString(16).padStart(64, '0');
+    const details = { toStatus: 'FUNDING' };
+    const detailsHash = sha256Canonical(details);
+    await contract.RecordWorkflowEvent(
+      context,
+      eventId,
+      'LOAN',
+      'loan-paged-1',
+      'LOAN_STATUS_CHANGED',
+      'ADMIN',
+      actorRef,
+      detailsHash,
+      JSON.stringify(details),
+      `2026-09-01T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`,
+      subjectRef,
+    );
+  }
+
+  // Page through all 65 events using pageSize=25 across loan, actor, and subject queries
+  const seenSubject = [];
+  let bookmark = '';
+  let guard = 0;
+  do {
+    const page = JSON.parse(await contract.GetWorkflowEventsBySubjectPaginated(context, subjectRef, '25', bookmark));
+    assert.ok(page.items.length <= 25);
+    seenSubject.push(...page.items.map((e) => e.eventId));
+    bookmark = page.hasMore ? page.nextBookmark : '';
+    guard += 1;
+  } while (bookmark && guard < 10);
+
+  assert.equal(seenSubject.length, 65);
+  assert.equal(new Set(seenSubject).size, 65);
+
+  const actorPage1 = JSON.parse(await contract.GetWorkflowEventsByActorPaginated(context, actorRef, '10', ''));
+  assert.equal(actorPage1.items.length, 10);
+  assert.equal(actorPage1.hasMore, true);
+
+  const loanPage = JSON.parse(await contract.GetWorkflowEventsPaginated(context, 'LOAN', 'loan-paged-1', '100', ''));
+  assert.equal(loanPage.items.length, 65);
+  assert.equal(loanPage.hasMore, false);
+
+  await assert.rejects(contract.GetWorkflowEventsBySubjectPaginated(context, subjectRef, '0', ''), /pageSize/);
+  await assert.rejects(contract.GetWorkflowEventsBySubjectPaginated(context, subjectRef, '101', ''), /pageSize/);
+  await assert.rejects(contract.GetWorkflowEventsBySubjectPaginated(context, subjectRef, '25', 'bad\u0001mark'), /bookmark/);
+});
+
+test('workflow paginated query benchmark across 100, 1000, and 10000 indexed events', async () => {
+  const contract = new LoanContract();
+  const context = ctx();
+  const subjectRef = '9'.repeat(64);
+  const actorRef = '8'.repeat(64);
+  const recordedAt = '2026-10-01T00:00:00.000Z';
+
+  // Seed state directly to isolate query & pagination cost at scale (100 -> 1,000 -> 10,000)
+  for (const targetCount of [100, 1000, 10000]) {
+    const current = [...context.stub.state.keys()].filter((k) => k.startsWith('WORKFLOW_EVENT_SUBJECT:')).length;
+    for (let i = current; i < targetCount; i++) {
+      const eventId = i.toString(16).padStart(64, '0');
+      const aggregateId = `loan-bench-${Math.floor(i / 10)}`;
+      const evKey = `WORKFLOW_EVENT:LOAN:${aggregateId}:${eventId}`;
+      const idxKey = `WORKFLOW_EVENT_SUBJECT:${subjectRef}:${eventId}`;
+      context.stub.state.set(evKey, Buffer.from(JSON.stringify({
+        aggregateId,
+        aggregateType: 'LOAN',
+        actorRef,
+        actorRole: 'SYSTEM',
+        subjectRef,
+        details: { toStatus: 'ACTIVE' },
+        detailsHash: hash,
+        docType: 'workflowEvent',
+        eventId,
+        eventType: 'LOAN_STATUS_CHANGED',
+        occurredAt: recordedAt,
+        recordedAt,
+        txId: `TX-${i}`,
+      })));
+      context.stub.state.set(idxKey, Buffer.from(JSON.stringify({
+        aggregateId,
+        aggregateType: 'LOAN',
+        eventId,
+      })));
+    }
+    const startNs = process.hrtime.bigint();
+    const page = JSON.parse(await contract.GetWorkflowEventsBySubjectPaginated(context, subjectRef, '25', ''));
+    const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+    assert.equal(page.items.length, 25);
+    assert.equal(page.hasMore, true);
+    console.log(`# BENCHMARK_PAGINATED_25_OF_${targetCount}=${elapsedMs.toFixed(3)}ms`);
+  }
 });

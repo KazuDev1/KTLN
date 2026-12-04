@@ -1,16 +1,27 @@
 "use client";
 import { formatMoney, formatDate } from "@/lib/business-format";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Banknote, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, RefreshCw, Wallet } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHeader } from "@/components/layout/page-header";
 import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { semanticBadgeClass } from "@/lib/status-badge";
 import {
   Dialog,
   DialogClose,
@@ -52,10 +63,7 @@ type InvestorAction = { paymentId: string; action: "retry" | "reconcile" };
 
 
 function statusClass(status: string) {
-  if (status === "COMPLETED") return "border-success/30 bg-success/10 text-success font-semibold";
-  if (status === "PROCESSING" || status === "PENDING") return "border-warning/30 bg-warning/10 text-warning font-semibold";
-  if (status === "FAILED" || status === "REVERSED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  return "border-border bg-muted text-muted-foreground font-semibold";
+  return semanticBadgeClass(status);
 }
 
 export function PaymentsPage() {
@@ -177,35 +185,48 @@ export function PaymentsPage() {
       label: t("kpis.completedAmount"),
       value: formatMoney(data?.summary.completedAmount),
       icon: Wallet,
-      cardClass: "border-l-4 border-l-success bg-success/5",
+      cardClass: "",
       iconClass: "text-success",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-success/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
     },
     {
       key: "completedCount",
       label: t("kpis.completedCount"),
       value: data ? String(data.summary.completedCount) : "—",
       icon: CircleCheck,
-      cardClass: "border-l-4 border-l-info bg-info/5",
-      iconClass: "text-info",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-info/10 p-2",
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
     {
       key: "total",
       label: t("kpis.total"),
       value: data ? String(data.total) : "—",
       icon: Banknote,
-      cardClass: "border-l-4 border-l-primary bg-primary/5",
+      cardClass: "",
       iconClass: "text-primary",
-      iconBgClass: "rounded-[var(--radius-sm)] bg-primary/10 p-2",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
     },
   ];
 
   return (
-    <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title={t("title")} />
+
+      <nav aria-label={t("quickFilters")} className="flex flex-wrap gap-2">
+        <Button asChild size="sm" variant={!status && !type ? "default" : "outline"} className="rounded-full">
+          <Link href="/payments">{t("allTransactions")}</Link>
+        </Button>
+        <Button asChild size="sm" variant={status === "FAILED" && !type ? "default" : "outline"} className="rounded-full">
+          <Link href="/payments?status=FAILED">{t("failedTransactions")}</Link>
+        </Button>
+        <Button asChild size="sm" variant={status === "FAILED" && type === "INVESTOR_RETURN" ? "default" : "outline"} className="rounded-full">
+          <Link href="/payments?status=FAILED&type=INVESTOR_RETURN">{t("failedInvestorReturns")}</Link>
+        </Button>
+      </nav>
       <section
         aria-label={t("title")}
-        className="grid shrink-0 grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {summaryCards.map(({ key, label, value, icon: Icon, cardClass, iconClass, iconBgClass }) => (
           <SummaryCard className={cardClass} key={key} label={label}>
@@ -324,29 +345,27 @@ export function PaymentsPage() {
             </div>
           </Card>
         ) : (
-          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden border shadow-xs">
+          <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-border bg-primary-soft/70 backdrop-blur-sm">
-                  <tr>
-                    <th className="w-12 whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-muted-foreground">STT</th>
+              <Table className="min-w-[1040px]">
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center">STT</TableHead>
                     {columns.map((column) => (
-                      <th className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-muted-foreground" key={column}>
-                        {column}
-                      </th>
+                      <TableHead key={column}>{column}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.items.map((item, index) => (
-                    <tr className="group transition-colors duration-150 hover:bg-primary-soft/25" key={item.id}>
-                      <td className="px-4 py-3 text-center font-mono text-xs font-medium text-muted-foreground">
+                    <TableRow className="group" key={item.id}>
+                      <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                         {(data.page - 1) * (data.limit ?? PAGE_SIZE) + index + 1}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                         {formatDate(item.createdAt)}
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <UserIdentifier
                           id={item.userId}
                           name={item.payerName}
@@ -354,18 +373,18 @@ export function PaymentsPage() {
                           href={`/borrowers/${encodeURIComponent(item.userId)}`}
                           kind="borrower"
                         />
-                      </td>
-                      <td className="min-w-[160px] px-4 py-3">
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
                         <LoanIdentifier
                           loanId={item.loanId}
                           status={item.loanStatus}
                           href={item.loanId ? `/loans/${encodeURIComponent(item.loanId)}` : undefined}
                         />
                         {item.installmentNumber ? <p className="mt-1 text-[10px] text-muted-foreground font-medium">Kỳ trả nợ {item.installmentNumber}</p> : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs font-medium">{t(`type.${item.type}`)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-foreground">{formatMoney(item.amount)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs font-medium">{t(`type.${item.type}`)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground">{formatMoney(item.amount)}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                         {item.principalAmount !== null || item.interestAmount !== null ? (
                           <>
                             <p>{t("breakdown.principal")}: {formatMoney(item.principalAmount)}</p>
@@ -379,17 +398,19 @@ export function PaymentsPage() {
                             {item.earlySettlementFee != null && item.earlySettlementFee > 0 ? <p>{t("breakdown.earlySettlementFee")}: {formatMoney(item.earlySettlementFee)}</p> : null}
                           </>
                         ) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap px-2.5 py-0.5 text-xs")} variant="outline">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">
                           {t(`status.${item.status}`)}
                         </Badge>
-                      </td>
-                      <td className="max-w-32 truncate px-4 py-3 font-mono text-xs text-muted-foreground" title={item.externalReference ?? ""}>
+                      </TableCell>
+                      <TableCell className="max-w-32 truncate font-mono text-xs text-muted-foreground" title={item.externalReference ?? ""}>
                         {item.externalReference ?? "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        {item.type === "INVESTOR_RETURN" && item.status !== "COMPLETED" ? (
+                      </TableCell>
+                      <TableCell>
+                        {item.externalReference?.startsWith("DEMO-SERVICING:") ? (
+                          <Badge variant="outline">Demo</Badge>
+                        ) : item.type === "INVESTOR_RETURN" && item.status !== "COMPLETED" ? (
                           <Button
                             className="h-8 gap-1 px-2.5 text-xs"
                             disabled={!hasPermission("INVESTOR_RETURN_RECONCILE") || Boolean(retryingPaymentId)}
@@ -412,11 +433,11 @@ export function PaymentsPage() {
                             {t("reconcile")}
                           </Button>
                         ) : null}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">

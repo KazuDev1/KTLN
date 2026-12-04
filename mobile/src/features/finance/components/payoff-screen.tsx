@@ -23,7 +23,6 @@ CheckCircle2,
 Info,
 LockKeyhole,
 RefreshCw,
-ShieldCheck,
 X,
 } from 'lucide-react-native';
 
@@ -265,7 +264,6 @@ export function PayoffScreen() {
   };
 
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border;
-  const dashedBorderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
 
   if (loading && !quote && !noActiveLoan) {
     return (
@@ -344,9 +342,11 @@ export function PayoffScreen() {
     : (loanDetail?.loanProductName || 'Tất toán khoản vay');
   const displaySubtitle = hasDistinctPurpose
     ? `${loanCode}${loanDetail?.loanProductName ? ` · ${loanDetail.loanProductName}` : ''}`
-    : `${loanCode} · Hợp đồng vay P2P`;
+    : loanCode;
 
   const payoffComponents = earlySettlementDisplayRows(quote);
+  const nonZeroPayoffComponents = payoffComponents.filter((row) => row.amount > 0);
+  const visiblePayoffComponents = nonZeroPayoffComponents.length > 0 ? nonZeroPayoffComponents : payoffComponents;
   const payoffFormulaLines = payoffComponents.length > 0
     ? [
         `Tổng tất toán = ${payoffComponents.map((item) => item.label).join(' + ')}`,
@@ -384,26 +384,14 @@ export function PayoffScreen() {
         <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
-          {/* Tổng quan số tiền tất toán (Hero) */}
+          {/* Tổng quan số tiền tất toán */}
           <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.heroTopRow}>
               <View style={styles.heroHeaderLeft}>
-                <View
-                  style={[
-                    styles.iconSquare,
-                    {
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}15`,
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.25)' : `${theme.primary}30`,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <ShieldCheck color={theme.primary} size={15} />
-                </View>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <AppText numberOfLines={1} style={[styles.heroTitle, { color: theme.foreground }]}>
-                    {displayPurpose}
-                  </AppText>
+                <AppText numberOfLines={1} style={[styles.heroTitle, { color: theme.foreground }]}>
+                  {displayPurpose}
+                </AppText>
+                {displaySubtitle ? (
                   <AppText
                     numberOfLines={1}
                     ellipsizeMode="tail"
@@ -411,7 +399,7 @@ export function PayoffScreen() {
                   >
                     {displaySubtitle}
                   </AppText>
-                </View>
+                ) : null}
               </View>
 
               <View
@@ -427,12 +415,8 @@ export function PayoffScreen() {
                   },
                 ]}
               >
-                {expired ? (
-                  <AlertCircle color={modernBankingColors.error} size={11} strokeWidth={2.4} />
-                ) : (
-                  <CheckCircle2 color={modernBankingColors.success} size={11} strokeWidth={2.4} />
-                )}
                 <AppText
+                  numberOfLines={1}
                   style={[
                     styles.statusBadgeText,
                     { color: expired ? modernBankingColors.error : modernBankingColors.success },
@@ -443,9 +427,9 @@ export function PayoffScreen() {
               </View>
             </View>
 
-            <View style={styles.amountDisplaySection}>
+            <View style={[styles.amountDisplaySection, { borderTopColor: dividerColor }]}>
               <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
-                TỔNG TIỀN TẤT TOÁN TOÀN BỘ
+                TỔNG TIỀN TẤT TOÁN
               </AppText>
               <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
                 {formatVnd(quote.totalPayoffAmount, locale)}
@@ -453,10 +437,9 @@ export function PayoffScreen() {
               <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
                 {settlementAttempted ? 'Bạn có thể kiểm tra lại giao dịch với cùng báo giá; hệ thống sẽ trả kết quả đã xử lý.' : expired
                   ? 'Báo giá đã hết hạn. Vui lòng bấm Cập nhật báo giá bên dưới.'
-                  : 'Báo giá có hiệu lực trong thời gian ngắn và sẽ được kiểm tra lại khi xác nhận.'}
+                  : 'Báo giá tạm thời · Tự động kiểm tra lại khi xác nhận.'}
               </AppText>
             </View>
-
           </View>
 
           {/* Chi tiết tất toán */}
@@ -468,13 +451,12 @@ export function PayoffScreen() {
             </View>
 
             <View style={styles.detailList}>
-              {payoffComponents.map((row) => <React.Fragment key={row.label}>
-                <View style={styles.detailRow}>
-                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{row.label}:</AppText>
+              {visiblePayoffComponents.map((row) => (
+                <View key={row.label} style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                  <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>{row.label}</AppText>
                   <AppText style={[styles.detailVal, { color: theme.foreground }]}>{formatVnd(row.amount, locale)}</AppText>
                 </View>
-                <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-              </React.Fragment>)}
+              ))}
               {/* Hàng tổng cộng nổi bật + trigger giải thích cách tính */}
               <FinancialExplanationSheet
                 locale={locale}
@@ -487,15 +469,15 @@ export function PayoffScreen() {
                 renderTrigger={(onPress) => (
                   <Pressable
                     onPress={onPress}
-                    style={[styles.detailRow, { minHeight: 40, paddingTop: 8 }]}
+                    style={[styles.detailRow, { minHeight: 34, paddingTop: 7, paddingBottom: 0 }]}
                     accessibilityRole="button"
                     accessibilityLabel="Xem cách tính số tiền tất toán"
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <AppText style={[styles.detailKeyTotal, { color: theme.foreground }]}>
-                        Tổng tiền tất toán:
+                        Tổng tiền tất toán
                       </AppText>
-                      <Info color={theme.primary} size={15} />
+                      <Info color={theme.primary} size={14} />
                     </View>
                     <AppText style={[styles.detailValTotal, { color: theme.primary }]}>
                       {formatVnd(quote.totalPayoffAmount, locale)}
@@ -510,28 +492,26 @@ export function PayoffScreen() {
           <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                Phương thức thanh toán
+                Thanh toán & xác thực
               </AppText>
             </View>
 
             <View style={styles.detailList}>
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Nguồn tiền thanh toán:</AppText>
+              <View style={[styles.detailRow, { borderBottomColor: dividerColor, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Nguồn tiền</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>Ví PERA</AppText>
               </View>
 
-              <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-
-              <View style={styles.detailRow}>
-                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Phương thức xác thực:</AppText>
+              <View style={[styles.detailRow, { paddingBottom: 2 }]}>
+                <AppText style={[styles.detailKey, { color: theme.mutedForeground }]}>Xác thực</AppText>
                 <AppText style={[styles.detailVal, { color: theme.foreground }]}>Mã PIN + Smart OTP</AppText>
               </View>
             </View>
-          </View>
 
-          <AppText style={[styles.closingNoteText, { color: theme.mutedForeground }]}>
-            Hợp đồng vay sẽ đóng vĩnh viễn sau khi tất toán.
-          </AppText>
+            <AppText style={[styles.closingNoteText, { color: theme.mutedForeground, borderTopColor: dividerColor }]}>
+              Hợp đồng vay sẽ đóng vĩnh viễn sau khi tất toán thành công.
+            </AppText>
+          </View>
         </View>
       </ScrollView>
 
@@ -566,9 +546,14 @@ export function PayoffScreen() {
           {loading || submitting ? (
             <ActivityIndicator color={modernBankingColors.white} size="small" />
           ) : (
-            <CheckCircle2 color={modernBankingColors.white} size={16} />
+            <CheckCircle2 color={modernBankingColors.white} size={15} />
           )}
-          <AppText style={styles.primaryActionBtnText}>
+          <AppText
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            numberOfLines={1}
+            style={styles.primaryActionBtnText}
+          >
             {submitting ? 'Đang xử lý...' : 'Xác nhận tất toán'}
           </AppText>
         </TouchableOpacity>
@@ -714,7 +699,14 @@ export function PayoffScreen() {
                 else router.replace('/(app)/(tabs)/loans');
               }}
             >
-              <AppText style={styles.primaryActionBtnText}>Xem chi tiết khoản vay</AppText>
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                numberOfLines={1}
+                style={styles.primaryActionBtnText}
+              >
+                Xem chi tiết khoản vay
+              </AppText>
             </TouchableOpacity>
           </View>
         </View>
@@ -795,27 +787,18 @@ const styles = StyleSheet.create({
 
   heroTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
   heroHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     flex: 1,
-  },
-  iconSquare: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 0,
   },
   heroTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: -0.1,
   },
   heroSubTitle: {
     fontSize: 12.5,
@@ -824,45 +807,44 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
+    gap: 3.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
     flexShrink: 0,
   },
   statusBadgeText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   amountDisplaySection: {
-    paddingVertical: 4,
-    marginTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
   },
   microLabel: {
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.25,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   bigAmountText: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.4,
-    marginVertical: 2,
+    marginBottom: 2,
   },
   originalAmountText: {
-    fontSize: 12.5,
-    marginTop: 2,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 17,
   },
 
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 4,
   },
   sectionTitle: {
     fontSize: 15,
@@ -870,38 +852,38 @@ const styles = StyleSheet.create({
   },
 
   detailList: {
-    paddingTop: 1,
+    paddingTop: 0,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 34,
-    paddingVertical: 6,
-  },
-  dashedDivider: {
-    borderBottomWidth: 1,
-    borderStyle: 'dashed',
+    gap: 8,
+    minHeight: 30,
+    paddingVertical: 5,
   },
   detailKey: {
-    fontSize: 13.5,
+    fontSize: 13,
+    flexShrink: 1,
   },
   detailVal: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '600',
   },
   detailKeyTotal: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
   detailValTotal: {
-    fontSize: 16.5,
+    fontSize: 15.5,
     fontWeight: '800',
   },
   closingNoteText: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    paddingHorizontal: 4,
+    fontSize: 12,
+    lineHeight: 17,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
+    paddingTop: 8,
   },
 
   bottomActionBar: {
@@ -910,21 +892,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: 1,
   },
   primaryActionBtn: {
-    height: 48,
-    borderRadius: 10,
+    minHeight: 46,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   primaryActionBtnText: {
     color: modernBankingColors.white,
-    fontSize: 15.5,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
+    includeFontPadding: false,
   },
 
   // Modal 1: 6-Box PIN Sheet Modal
