@@ -6721,8 +6721,14 @@ export class LoanService {
       typeof needsReviewCountQuery?.exec === 'function'
         ? needsReviewCountQuery.exec()
         : needsReviewCountQuery;
-    const [needsHumanReview, totals] = await Promise.all([
+    const totalCountQuery: any = this.loans.countDocuments({});
+    const totalCountExecution =
+      typeof totalCountQuery?.exec === 'function'
+        ? totalCountQuery.exec()
+        : totalCountQuery;
+    const [needsHumanReview, totalLoans, totals] = await Promise.all([
       needsReviewCountExecution,
+      totalCountExecution,
       Promise.all(
         statuses.map(async (status) => {
           const countQuery: any = this.loans.countDocuments({
@@ -6737,9 +6743,10 @@ export class LoanService {
       ),
     ]);
     return {
+      total: Number(totalLoans) || 0,
       needsHumanReview: Number(needsHumanReview) || 0,
       ...Object.fromEntries(totals),
-    } as Record<(typeof statuses)[number] | 'needsHumanReview', number>;
+    } as Record<(typeof statuses)[number] | 'needsHumanReview' | 'total', number>;
   }
 
   async getLoanReviewDetail(loanId: string): Promise<StaffLoanReviewDetail> {

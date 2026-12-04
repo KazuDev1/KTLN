@@ -8,7 +8,8 @@
     "needsHumanReview": "Needs review",
     "FUNDING": "Funding",
     "FUNDED": "Awaiting disbursement",
-    "ACTIVE": "Active"
+    "ACTIVE": "Active",
+    "OVERDUE": "Overdue"
   },
   "filters": {
     "search": "Search by loan ID or borrower",

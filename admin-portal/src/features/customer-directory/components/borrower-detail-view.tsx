@@ -7,11 +7,7 @@ import {
   ChevronRight,
   Clock,
   Blocks,
-  Coins,
-  CreditCard,
   FileText,
-  Landmark,
-  Layers,
   Search,
   Shield,
   User,
@@ -263,59 +259,47 @@ export function BorrowerDetailView({
       {/* 2. Tổng quan tài chính (4 KPI Cards) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Card 1: Tổng tiền vay lịch sử */}
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Landmark className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
         </div>
 
         {/* Card 2: Dư nợ hiện tại */}
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Coins className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
-            {outstandingInfo.isVerified ? (
-              outstandingInfo.display
-            ) : (
-              <span className="text-amber-600 dark:text-amber-400 font-semibold text-lg">
-                {outstandingInfo.display}
-              </span>
-            )}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>{outstandingInfo.subtext}</div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          {outstandingInfo.isVerified ? (
+            outstandingInfo.display
+          ) : (
+            <span className="text-amber-600 dark:text-amber-400 font-semibold text-lg">
+              {outstandingInfo.display}
+            </span>
+          )}
           </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate" title={outstandingInfo.subtext}>{outstandingInfo.subtext}</div>
         </div>
 
         {/* Card 3: Khoản vay đang hoạt động */}
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Layers className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
         </div>
 
         {/* Card 4: Hạn mức tín dụng */}
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><CreditCard className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
-            <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
-            {borrower.credit.creditLimit ? (
-              formatMoney(borrower.credit.creditLimit)
-            ) : (
-              <span className="text-muted-foreground text-sm font-normal">Chưa có hạn mức</span>
-            )}
-            </div>
-            <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.credit.rating
-              ? `Xếp hạng ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating} · Tối đa/khoản`
-              : "Chưa phân hạng tín dụng"}
-            </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
+          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          {borrower.credit.creditLimit ? (
+            formatMoney(borrower.credit.creditLimit)
+          ) : (
+            <span className="text-muted-foreground text-sm font-normal">Chưa có hạn mức</span>
+          )}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.credit.rating
+            ? `Xếp hạng ${creditRatingLabels[borrower.credit.rating] ?? borrower.credit.rating} · Tối đa/khoản`
+            : "Chưa phân hạng tín dụng"}
           </div>
         </div>
       </div>
@@ -883,6 +867,7 @@ export function BorrowerDetailView({
             </p>
             <BlockchainEventTimeline
               {...blockchainTimeline}
+              customerRole="BORROWER"
               events={blockchainEvents}
               loading={blockchainEventsLoading}
             />

@@ -9,6 +9,7 @@ import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import {
   Activity,
+  AlertTriangle,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
   ClipboardCheck,
   Download,
   Eye,
+  FileText,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -264,11 +266,11 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
     return result;
   }, [allStages, portfolio, urlSearch]);
-  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery)) => {
+  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery), includeAllStages = allStages) => {
     const next = typeof update === "function" ? update(query) : update;
     const params = new URLSearchParams(); for (const [key,value] of Object.entries(next)) if (value !== undefined && value !== "") params.set(key,String(value));
     params.delete("lifecycle");
-    if (allStages) params.set("allStages", "true");
+    if (includeAllStages) params.set("allStages", "true");
     router.replace(`${listRoute}?${params}`);
   }, [allStages, listRoute, query, router]);
   const [draftSearch, setDraftSearch] = useState("");
@@ -572,7 +574,7 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
       status: status || undefined,
       reviewScope,
       page: 1,
-    }));
+    }), allStages || (!portfolio && Boolean(status && portfolioStatuses.has(status))));
   };
 
   if (!canReview) {
@@ -583,7 +585,25 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     );
   }
 
+  const totalAllLoans = !summary
+    ? null
+    : typeof summary.total === "number"
+      ? summary.total
+      : Object.entries(summary)
+          .filter(([key]) => key !== "needsHumanReview" && key !== "total")
+          .reduce((acc, [, val]) => acc + (typeof val === "number" ? val : 0), 0);
+
   const summaryCards = [
+    {
+      key: "total" as const,
+      label: portfolio ? "Tổng khoản vay" : "Tổng hồ sơ vay",
+      icon: FileText,
+      cardClass: "",
+      iconClass: "text-primary",
+      iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
+      numClass: "text-foreground",
+      onClick: () => setQuery({ page: 1, limit: query.limit ?? 10, reviewScope: "ALL" }, true),
+    },
     {
       key: "needsHumanReview" as const,
       icon: ClipboardCheck,
@@ -620,6 +640,15 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
       numClass: "text-foreground",
       onClick: () => applySummaryFilter("ACTIVE"),
     },
+    {
+      key: "OVERDUE" as const,
+      icon: AlertTriangle,
+      cardClass: "",
+      iconClass: "text-destructive",
+      iconBgClass: "rounded-lg border border-destructive/30 bg-destructive/10 p-2",
+      numClass: "text-destructive",
+      onClick: () => applySummaryFilter("OVERDUE"),
+    },
   ];
 
   return (
@@ -639,21 +668,26 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
         </div>
       )}
       <section
-        className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+        className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5"
         aria-label={t("summary.title")}
       >
-        {summaryCards.filter(({ key }) => allStages || (portfolio ? key !== "needsHumanReview" : key === "needsHumanReview")).map(({ key, icon: Icon, cardClass, iconClass, iconBgClass, numClass, onClick }) => (
-          <SummaryCard key={key} label={t(`summary.${key}`)} className={cardClass} onClick={onClick}>
-            <div className="flex items-center justify-between">
-              <strong className={cn("text-2xl md:text-3xl font-bold tracking-tight tabular-nums", numClass)}>
-                {loading ? "—" : (summary?.[key] ?? "—")}
-              </strong>
-              <div className={iconBgClass}>
-                <Icon className={cn("h-5 w-5 shrink-0", iconClass)} aria-hidden="true" />
+        {summaryCards.filter(({ key }) => portfolio ? key !== "needsHumanReview" : key !== "OVERDUE").map((card) => {
+          const { key, icon: Icon, cardClass, iconClass, iconBgClass, numClass, onClick } = card;
+          const cardLabel = "label" in card && card.label ? card.label : t(`summary.${key}`);
+          const rawValue = key === "total" ? totalAllLoans : summary?.[key];
+          return (
+            <SummaryCard key={key} label={cardLabel} className={cardClass} onClick={onClick}>
+              <div className="flex items-center justify-between">
+                <strong className={cn("text-2xl md:text-3xl font-bold tracking-tight tabular-nums", numClass)}>
+                  {loading || rawValue == null ? "—" : rawValue.toLocaleString("vi-VN")}
+                </strong>
+                <div className={iconBgClass}>
+                  <Icon className={cn("h-5 w-5 shrink-0", iconClass)} aria-hidden="true" />
+                </div>
               </div>
-            </div>
-          </SummaryCard>
-        ))}
+            </SummaryCard>
+          );
+        })}
       </section>
 
       <Card className="shrink-0">

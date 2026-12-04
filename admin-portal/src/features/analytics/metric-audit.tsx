@@ -26,7 +26,6 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
-  DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AdminDatePicker } from "@/components/ui/date-picker";
@@ -608,7 +607,7 @@ function MetricAuditContent({
   };
 
   return (
-    <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-4xl translate-x-0 translate-y-0 overflow-y-auto rounded-none border-l border-border bg-background p-5 sm:p-6 shadow-2xl focus:outline-none">
+    <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-[62rem] sm:max-w-[62rem] translate-x-0 translate-y-0 overflow-y-auto rounded-none border-l border-border bg-background p-5 sm:p-6 shadow-2xl focus:outline-none">
         {/* A. Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1 pr-2">
@@ -628,7 +627,7 @@ function MetricAuditContent({
             </DialogDescription>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 pr-10">
             {(activeMetricId || (selection !== "all" && (singleMetric || singleOperation))) && (
               <Button
                 variant="outline"
@@ -640,11 +639,6 @@ function MetricAuditContent({
                 Tất cả chỉ tiêu
               </Button>
             )}
-            <DialogClose asChild>
-              <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground">
-                Đóng
-              </Button>
-            </DialogClose>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, Eye, RefreshCw, ShieldAlert } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -110,7 +110,71 @@ function displayDetail(key: string, value: string) {
   return `${DETAIL_LABELS[key] ?? key}: ${value}`;
 }
 
+type AggregateEventGroup = {
+  key: string;
+  aggregateType: BlockchainEvent["aggregateType"];
+  aggregateId: string;
+  label: string;
+  events: BlockchainEvent[];
+  latestRecordedAt: string;
+  confirmedCount: number;
+  summary: string;
+};
+
+function buildGroupSummary(groupEvents: BlockchainEvent[]): string {
+  const preferred =
+    groupEvents.find((e) => e.eventType === "LOAN_APPLICATION_SUBMITTED") ??
+    groupEvents.find((e) => e.eventType === "LOAN_DRAFT_CREATED") ??
+    groupEvents.find((e) => e.eventType === "INVESTMENT_COMMITTED") ??
+    groupEvents.find((e) => e.details.amount) ??
+    groupEvents[0];
+
+  if (!preferred) return "—";
+  const parts: string[] = [];
+  if (preferred.details.amount) {
+    parts.push(`Số tiền: ${formatMoney(Number(preferred.details.amount))}`);
+  }
+  if (preferred.details.termMonths) {
+    parts.push(`${preferred.details.termMonths} tháng`);
+  }
+  if (preferred.details.annualInterestRate) {
+    parts.push(`${preferred.details.annualInterestRate}%/năm`);
+  }
+  if (preferred.details.ownershipBps) {
+    parts.push(`Tỷ lệ: ${(Number(preferred.details.ownershipBps) / 100).toFixed(2)}%`);
+  }
+  if (parts.length) return parts.join(" · ");
+  return EVENT_LABELS[preferred.eventType] ?? preferred.eventType;
+}
+
+function groupEventsByAggregate(events: BlockchainEvent[]): AggregateEventGroup[] {
+  const map = new Map<string, BlockchainEvent[]>();
+  for (const event of events) {
+    const key = `${event.aggregateType}:${event.aggregateId}`;
+    const list = map.get(key);
+    if (list) {
+      list.push(event);
+    } else {
+      map.set(key, [event]);
+    }
+  }
+  return Array.from(map.entries()).map(([key, groupEvents]) => {
+    const [first] = groupEvents;
+    return {
+      key,
+      aggregateType: first.aggregateType,
+      aggregateId: first.aggregateId,
+      label: first.aggregateType === "INVESTMENT" ? "Khoản đầu tư" : "Khoản vay",
+      events: groupEvents,
+      latestRecordedAt: first.recordedAt ?? "",
+      confirmedCount: groupEvents.filter((e) => Boolean(e.txId && e.txId.trim().length > 0)).length,
+      summary: buildGroupSummary(groupEvents),
+    };
+  });
+}
+
 export interface BlockchainEventTimelineProps {
+  customerRole?: "BORROWER" | "INVESTOR";
   events: BlockchainEvent[];
   loading: boolean;
   error?: string;
@@ -142,6 +206,20 @@ export function BlockchainEventTimeline({
   onRefresh,
 }: BlockchainEventTimelineProps) {
   const [selectedEvent, setSelectedEvent] = useState<BlockchainEvent | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const groups = useMemo(() => groupEventsByAggregate(events), [events]);
+  const allExpanded = groups.length > 0 && groups.every((g) => expandedGroups.has(g.key));
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const toggleAllGroups = () => {
+    setExpandedGroups(allExpanded ? new Set() : new Set(groups.map((g) => g.key)));
+  };
   const latestEvent = events[0] ?? null;
   const pendingCount = (deliverySummary?.pending ?? 0) + (deliverySummary?.retrying ?? 0);
   const failedCount = deliverySummary?.failed ?? 0;
@@ -208,12 +286,19 @@ export function BlockchainEventTimeline({
               </Select>
             ) : null}
           </div>
-          {onRefresh ? (
-            <Button size="sm" variant="outline" onClick={onRefresh} disabled={loading} className="h-8 gap-1.5 text-xs">
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Làm mới
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {groups.length > 0 ? (
+              <Button size="sm" variant="outline" onClick={toggleAllGroups} className="h-8 text-xs">
+                {allExpanded ? "Thu gọn tất cả" : "Mở tất cả"}
+              </Button>
+            ) : null}
+            {onRefresh ? (
+              <Button size="sm" variant="outline" onClick={onRefresh} disabled={loading} className="h-8 gap-1.5 text-xs">
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                Làm mới
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {!blockchainAvailable ? (
@@ -251,6 +336,7 @@ export function BlockchainEventTimeline({
             <Table className="min-w-[720px] text-xs">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Sự kiện</TableHead>
                   <TableHead>Vai trò</TableHead>
                   <TableHead>Nội dung nghiệp vụ</TableHead>
@@ -260,65 +346,122 @@ export function BlockchainEventTimeline({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {events.map((event) => {
-                  const hasValidTx = Boolean(event.txId && event.txId.trim().length > 0);
-                  const visibleDetails = Object.entries(event.details).filter(
-                    ([key]) => !HIDDEN_TABLE_FIELDS.has(key) && !HASH_FIELDS.has(key),
-                  );
+                {groups.map((group, groupIndex) => {
+                  const isExpanded = expandedGroups.has(group.key);
+                  const allConfirmed = group.confirmedCount === group.events.length;
                   return (
-                    <TableRow key={event.eventId}>
-                      <TableCell className="font-medium whitespace-nowrap">
-                        {EVENT_LABELS[event.eventType] ?? event.eventType}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant="outline" className="text-xs font-normal">
-                          {ROLE_LABELS[event.actorRole] ?? event.actorRole}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {visibleDetails.length ? (
-                          <div className="flex max-w-[380px] flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                            {visibleDetails.map(([key, value]) => (
-                              <span key={key}>{displayDetail(key, value)}</span>
-                            ))}
+                    <Fragment key={group.key}>
+                      <TableRow
+                        onClick={() => toggleGroup(group.key)}
+                        className="cursor-pointer bg-card hover:bg-muted/40"
+                      >
+                        <TableCell className="text-center font-medium tabular-nums text-muted-foreground">
+                          {groupIndex + 1}
+                        </TableCell>
+                        <TableCell className="font-semibold whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            {isExpanded ? (
+                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span>{group.label}</span>
+                            <span onClick={(e) => e.stopPropagation()} className="font-normal">
+                              <CopyableId id={group.aggregateId} label={group.label} prefixLength={8} suffixLength={5} maxLength={16} />
+                            </span>
+                            <span className="font-normal text-muted-foreground">({group.events.length})</span>
                           </div>
-                        ) : (
-                          <span className="text-muted-foreground">Đã lưu dấu vết chứng cứ</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {hasValidTx ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Badge variant="outline" className={`${semanticBadgeClass("APPROVED", "success")} gap-1`}>
-                                <CheckCircle2 className="h-3 w-3" />
-                                Đã lưu chứng cứ
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent className="text-xs">
-                              Sự kiện đã được ghi nhận bất biến và có mã đối chiếu trong mục Xem.
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <Badge variant="outline" className={`${semanticBadgeClass("PENDING", "warning")} gap-1`}>
-                            <Clock className="h-3 w-3" />
-                            Chờ ghi nhận
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">{formatDate(event.recordedAt)}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSelectedEvent(event)}
-                          className="h-7 gap-1 px-2 text-xs"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Xem
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">—</TableCell>
+                        <TableCell className="text-foreground">{group.summary}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {allConfirmed ? (
+                            <Badge variant="outline" className={`${semanticBadgeClass("APPROVED", "success")} gap-1`}>
+                              <CheckCircle2 className="h-3 w-3" />
+                              Đã lưu {group.confirmedCount}/{group.events.length}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className={`${semanticBadgeClass("PENDING", "warning")} gap-1`}>
+                              <Clock className="h-3 w-3" />
+                              {group.confirmedCount}/{group.events.length} đã lưu
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                          {formatDate(group.latestRecordedAt)}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground">
+                          {isExpanded ? "Thu gọn" : "Mở rộng"}
+                        </TableCell>
+                      </TableRow>
+
+                      {isExpanded
+                        ? group.events.map((event, eventIndex) => {
+                            const hasValidTx = Boolean(event.txId && event.txId.trim().length > 0);
+                            const visibleDetails = Object.entries(event.details).filter(
+                              ([key]) => !HIDDEN_TABLE_FIELDS.has(key) && !HASH_FIELDS.has(key),
+                            );
+                            return (
+                              <TableRow key={event.eventId} className="bg-slate-50 dark:bg-slate-900/50 hover:bg-slate-100/80 dark:hover:bg-slate-800/60">
+                                <TableCell className="border-l-2 border-l-primary/50 text-center text-[11px] tabular-nums text-muted-foreground">
+                                  {`${groupIndex + 1}.${eventIndex + 1}`}
+                                </TableCell>
+                                <TableCell className="pl-8 font-medium whitespace-nowrap">
+                                  {EVENT_LABELS[event.eventType] ?? event.eventType}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  <Badge variant="outline" className="text-xs font-normal">
+                                    {ROLE_LABELS[event.actorRole] ?? event.actorRole}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {visibleDetails.length ? (
+                                    <div className="flex max-w-[380px] flex-wrap gap-x-3 gap-y-1 text-foreground">
+                                      {visibleDetails.map(([key, value]) => (
+                                        <span key={key}>{displayDetail(key, value)}</span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-foreground">Đã lưu dấu vết chứng cứ</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  {hasValidTx ? (
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Badge variant="outline" className={`${semanticBadgeClass("APPROVED", "success")} gap-1`}>
+                                          <CheckCircle2 className="h-3 w-3" />
+                                          Đã lưu chứng cứ
+                                        </Badge>
+                                      </TooltipTrigger>
+                                      <TooltipContent className="text-xs">
+                                        Sự kiện đã được ghi nhận bất biến và có mã đối chiếu trong mục Xem.
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  ) : (
+                                    <Badge variant="outline" className={`${semanticBadgeClass("PENDING", "warning")} gap-1`}>
+                                      <Clock className="h-3 w-3" />
+                                      Chờ ghi nhận
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap tabular-nums">{formatDate(event.recordedAt)}</TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setSelectedEvent(event)}
+                                    className="h-7 gap-1 px-2 text-xs"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    Xem
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })
+                        : null}
+                    </Fragment>
                   );
                 })}
               </TableBody>

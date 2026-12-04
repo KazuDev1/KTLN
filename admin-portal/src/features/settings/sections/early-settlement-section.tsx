@@ -209,7 +209,7 @@ export function EarlySettlementSection({
   if (!value) {
     if (error) {
       return (
-        <Alert variant="destructive" className="max-w-4xl">
+        <Alert variant="destructive" className="w-full">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Không tải được chính sách tất toán sớm</AlertTitle>
           <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3">
@@ -243,7 +243,7 @@ export function EarlySettlementSection({
       : 0;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       {error ? (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />

@@ -17,6 +17,8 @@ const BASE32_CROCKFORD = '0123456789abcdefghjkmnpqrstvwxyz';
 const PBKDF2_ITERATIONS = 120_000;
 const TARGET_TOTAL_USERS = 200;
 const TARGET_APPROVED_EKYC = 180;
+const CREDIT_SCORE_MIN = 403;
+const CREDIT_SCORE_MAX = 706;
 
 const LAST_NAMES = [
   'Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ',
@@ -166,7 +168,7 @@ function renderProgress(label, current, total, width = 20) {
   const line = `  ${label}: [${'█'.repeat(filled)}${'░'.repeat(width - filled)}] ${pct}% (${clamped}/${safeTotal})`;
   if (process.stdout.isTTY) {
     process.stdout.write(`\r${line}${clamped === safeTotal ? '\n' : ''}`);
-  } else if (clamped === safeTotal || clamped === 0) {
+  } else if (clamped === safeTotal || clamped === 0 || clamped % 50 === 0) {
     console.info(line);
   }
 }
@@ -184,10 +186,10 @@ async function insertManyChunked(col, docs, chunkSize = 500) {
 
 function parseArgs(argv) {
   const [flag = '--dry-run', ...extra] = argv;
-  if (!['--dry-run', '--apply'].includes(flag) || extra.length) {
-    throw new Error('Usage: node scripts/seed-production-history.cjs [--dry-run|--apply]');
+  if (!['--dry-run', '--apply', '--blockchain-backfill'].includes(flag) || extra.length) {
+    throw new Error('Usage: node scripts/seed-production-history.cjs [--dry-run|--apply|--blockchain-backfill]');
   }
-  return { apply: flag === '--apply' };
+  return { mode: flag.slice(2) };
 }
 
 function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, existingPhones, existingEmails, existingCccdHashes, endDate) {
@@ -271,7 +273,7 @@ function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, e
     const monthlyIncome = role === 'BORROWER'
       ? (12 + Math.floor(rand() * 54)) * 1_000_000
       : (35 + Math.floor(rand() * 110)) * 1_000_000;
-    const creditScore = Math.min(795, Math.max(495, 535 + Math.floor(rand() * 255)));
+    const creditScore = Math.min(CREDIT_SCORE_MAX, Math.max(455, 475 + Math.floor(rand() * 232)));
 
     users.push({
       id,
@@ -305,157 +307,286 @@ function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, e
   return users;
 }
 
-async function seedRealBlockchainSamples(loansWithContext) {
-  const gatewayUrl = (process.env.BLOCKCHAIN_GATEWAY_URL || '').replace(/\/+$/, '');
-  const token = process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN || '';
-  if (process.env.BLOCKCHAIN_ENABLED !== 'true' || !gatewayUrl || token.length < 32) {
-    return 0;
-  }
-  try {
-    const health = await fetch(`${gatewayUrl}/health`, { signal: AbortSignal.timeout(2500) });
-    if (!health.ok) return 0;
-  } catch {
-    return 0;
-  }
+function toNum(val, fallback = 0) {
+  if (val == null) return fallback;
+  const n = Number(val.toString ? val.toString() : val);
+  return Number.isFinite(n) ? n : fallback;
+}
 
-  // Count total events for progress bar
-  const totalEvents = loansWithContext.reduce((acc, item) => {
-    let count = 2; // draft + submit
-    if (item.loan.disbursedAt) count += 1;
-    if (item.contractDoc) count += 1;
-    if (item.firstPayment) count += 1;
-    return acc + count;
-  }, 0);
-
-  let sent = 0;
-  for (const item of loansWithContext) {
-    const { loan, feeAmount, netDisbursement, firstPayment, contractDoc } = item;
-    const events = [
-      {
-        eventType: 'LOAN_DRAFT_CREATED',
-        actorRole: 'BORROWER',
-        actorId: loan.borrowerId,
-        subjectId: loan.borrowerId,
-        idempotencyKey: `hist-draft:${loan.id}`,
-        occurredAt: loan.createdAt,
-        details: {
-          amount: String(Math.round(Number(loan.amount.toString()))),
-          annualInterestRate: Number(loan.annualInterestRate.toString()).toFixed(2),
-          currency: 'VND',
-          termMonths: String(loan.termMonths),
-        },
-      },
-      {
-        eventType: 'LOAN_APPLICATION_SUBMITTED',
-        actorRole: 'BORROWER',
-        actorId: loan.borrowerId,
-        subjectId: loan.borrowerId,
-        idempotencyKey: `hist-submit:${loan.id}`,
-        occurredAt: addDays(loan.createdAt, 0.02),
-        details: {
-          amount: String(Math.round(Number(loan.amount.toString()))),
-          annualInterestRate: Number(loan.annualInterestRate.toString()).toFixed(2),
-          applicationHash: sha256Hex(`app:${loan.id}:${loan.amount.toString()}`),
-          currency: 'VND',
-          termMonths: String(loan.termMonths),
-        },
-      },
-    ];
-
-    if (loan.disbursedAt) {
-      events.push({
-        eventType: 'LOAN_DISBURSED',
-        actorRole: 'SYSTEM',
-        actorId: 'FINERACT_DISBURSEMENT_WORKER',
-        subjectId: loan.borrowerId,
-        idempotencyKey: `hist-disbursed:${loan.id}`,
-        occurredAt: loan.disbursedAt,
-        details: {
-          amount: String(netDisbursement),
-          currency: 'VND',
-          disbursementHash: sha256Hex(`disb:${loan.id}:${feeAmount}:${netDisbursement}`),
-        },
-      });
-    }
-    if (contractDoc) {
-      events.push({
-        eventType: 'CONTRACT_SIGNED',
-        actorRole: 'BORROWER',
-        actorId: loan.borrowerId,
-        subjectId: loan.borrowerId,
-        idempotencyKey: `hist-contract:${contractDoc.id}`,
-        occurredAt: contractDoc.finalizedAt || contractDoc.signedAt,
-        details: {
-          contractHash: contractDoc.documentHash,
-          signatureHash: sha256Hex(`sig:${contractDoc.id}`),
-          signatureMethod: contractDoc.borrowerAcceptance?.signatureMethod || 'HANDWRITTEN',
-          version: '1',
-        },
-      });
-    }
-    if (firstPayment) {
-      events.push({
-        eventType: 'LOAN_REPAYMENT_RECORDED',
-        actorRole: 'BORROWER',
-        actorId: loan.borrowerId,
-        subjectId: loan.borrowerId,
-        idempotencyKey: `hist-repay:${firstPayment.id}`,
-        occurredAt: firstPayment.completedAt,
-        details: {
-          amount: String(Math.round(Number(firstPayment.amount.toString()))),
-          currency: 'VND',
-          paymentHash: sha256Hex(`pay:${firstPayment.id}`),
-          repaymentId: firstPayment.id,
-          repaymentMode: firstPayment.repaymentMode || 'INSTALLMENT',
-        },
-      });
-    }
-
-    for (const ev of events) {
-      const eventId = sha256Hex(canonicalSerialize({
-        aggregateId: loan.id,
-        aggregateType: 'LOAN',
-        eventType: ev.eventType,
-        idempotencyKey: ev.idempotencyKey,
-      }));
-      const detailsJson = canonicalSerialize(ev.details);
-      const detailsHash = sha256Hex(detailsJson);
-      const actorRef = sha256Hex(`actor:${ev.actorId}`);
-      const subjectRef = sha256Hex(`actor:${ev.subjectId}`);
-
+async function postWorkflowEventWithRetry(gatewayUrl, token, payload) {
+  const body = JSON.stringify(payload);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
       const res = await fetch(`${gatewayUrl}/api/v1/workflow-events`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          eventId,
-          aggregateType: 'LOAN',
-          aggregateId: loan.id,
-          eventType: ev.eventType,
-          actorRole: ev.actorRole,
-          actorRef,
-          subjectRef,
-          detailsHash,
-          detailsJson,
-          occurredAt: ev.occurredAt.toISOString(),
-        }),
-        signal: AbortSignal.timeout(15_000),
+        body,
+        signal: AbortSignal.timeout(20_000),
       });
-      if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        throw new Error(`Blockchain sample write failed (${res.status}): ${body}`);
+      if (res.ok) return;
+      const errText = await res.text().catch(() => '');
+      if (res.status < 500 || attempt === 2) {
+        throw new Error(`Blockchain write failed (${res.status}) [${payload.eventType} ${payload.aggregateId}]: ${errText}`);
       }
-      sent += 1;
-      renderProgress('Phase 5/5 Blockchain', sent, totalEvents);
+    } catch (err) {
+      if (attempt === 2) {
+        const cause = err?.cause?.code || err?.cause?.message || '';
+        throw new Error(`${err?.message || err}${cause ? ` (${cause})` : ''}`);
+      }
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }
   }
-  return sent;
+}
+
+async function backfillBlockchainForAllUsers(db) {
+  const gatewayUrl = (process.env.BLOCKCHAIN_GATEWAY_URL || '').replace(/\/+$/, '');
+  const token = process.env.BLOCKCHAIN_GATEWAY_AUTH_TOKEN || '';
+  if (process.env.BLOCKCHAIN_ENABLED !== 'true' || !gatewayUrl || token.length < 32) {
+    return { borrowersCovered: 0, investorsCovered: 0, eventsSent: 0 };
+  }
+  try {
+    const health = await fetch(`${gatewayUrl}/health`, { signal: AbortSignal.timeout(2500) });
+    if (!health.ok) return { borrowersCovered: 0, investorsCovered: 0, eventsSent: 0 };
+  } catch {
+    return { borrowersCovered: 0, investorsCovered: 0, eventsSent: 0 };
+  }
+
+  // Pick one rich representative loan per distinct borrower (preferring disbursed loans)
+  const allLoans = await db.collection('loans')
+    .find({}, {
+      projection: {
+        id: 1, borrowerId: 1, amount: 1, annualInterestRate: 1, termMonths: 1,
+        currency: 1, status: 1, disbursementStatus: 1, disbursedAt: 1,
+        actualDisbursementDate: 1, createdAt: 1, submittedAt: 1,
+      },
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const loanPriority = (l) => {
+    if (l.disbursementStatus === 'COMPLETED' || ['SETTLED', 'ACTIVE', 'OVERDUE', 'RESCHEDULED'].includes(l.status)) return 3;
+    if (['FUNDED', 'FUNDING'].includes(l.status)) return 2;
+    return 1;
+  };
+  const repLoanByBorrower = new Map();
+  const loanById = new Map();
+  for (const loan of allLoans) {
+    loanById.set(loan.id, loan);
+    const prev = repLoanByBorrower.get(loan.borrowerId);
+    if (!prev || loanPriority(loan) > loanPriority(prev)) {
+      repLoanByBorrower.set(loan.borrowerId, loan);
+    }
+  }
+
+  // Pick one representative investment per distinct investor
+  const allInvestments = await db.collection('investments')
+    .find({ status: { $in: ['COMPLETED', 'ACTIVE', 'CONFIRMED', 'TRANSFERRED'] } }, {
+      projection: {
+        id: 1, investorId: 1, loanId: 1, amount: 1, acceptedAt: 1, signedAt: 1, createdAt: 1,
+      },
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const repInvByInvestor = new Map();
+  for (const inv of allInvestments) {
+    if (!repInvByInvestor.has(inv.investorId) && loanById.has(inv.loanId)) {
+      repInvByInvestor.set(inv.investorId, inv);
+    }
+  }
+
+  const targetLoanIds = [...new Set([
+    ...[...repLoanByBorrower.values()].map((l) => l.id),
+    ...[...repInvByInvestor.values()].map((i) => i.loanId),
+  ])];
+
+  const [contracts, feeTxs, repayments] = await Promise.all([
+    db.collection('contracts').find({ loanId: { $in: targetLoanIds }, scope: 'FUNDED', status: 'ACTIVE' }).toArray(),
+    db.collection('platform_fee_transactions').find({ loanId: { $in: targetLoanIds } }).toArray(),
+    db.collection('payments').find({ loanId: { $in: targetLoanIds }, type: 'REPAYMENT', status: 'COMPLETED' }).sort({ completedAt: 1 }).toArray(),
+  ]);
+
+  const contractByLoan = new Map(contracts.map((c) => [c.loanId, c]));
+  const feeByLoan = new Map(feeTxs.map((f) => [f.loanId, f]));
+  const firstRepaymentByLoan = new Map();
+  for (const rep of repayments) {
+    if (!firstRepaymentByLoan.has(rep.loanId)) firstRepaymentByLoan.set(rep.loanId, rep);
+  }
+
+  const payloads = [];
+  const enqueueEvent = (aggregateId, ev) => {
+    const occurredAtIso = new Date(ev.occurredAt || Date.now()).toISOString();
+    const eventId = sha256Hex(canonicalSerialize({
+      aggregateId,
+      aggregateType: 'LOAN',
+      eventType: ev.eventType,
+      idempotencyKey: `${ev.idempotencyKey}:${occurredAtIso}`,
+    }));
+    const detailsJson = canonicalSerialize(ev.details);
+    payloads.push({
+      eventId,
+      aggregateType: 'LOAN',
+      aggregateId,
+      eventType: ev.eventType,
+      actorRole: ev.actorRole,
+      actorRef: sha256Hex(`actor:${ev.actorId}`),
+      subjectRef: sha256Hex(`actor:${ev.subjectId}`),
+      detailsHash: sha256Hex(detailsJson),
+      detailsJson,
+      occurredAt: occurredAtIso,
+    });
+  };
+
+  for (const loan of repLoanByBorrower.values()) {
+    const amountStr = String(Math.max(1, Math.round(toNum(loan.amount, 10_000_000))));
+    const rateStr = toNum(loan.annualInterestRate, 14.4).toFixed(2);
+    const termStr = String(loan.termMonths || 12);
+    const createdAt = new Date(loan.createdAt || loan.submittedAt || Date.now());
+
+    enqueueEvent(loan.id, {
+      eventType: 'LOAN_DRAFT_CREATED',
+      actorRole: 'BORROWER',
+      actorId: loan.borrowerId,
+      subjectId: loan.borrowerId,
+      idempotencyKey: `hist-draft:${loan.id}`,
+      occurredAt: createdAt,
+      details: { amount: amountStr, annualInterestRate: rateStr, currency: 'VND', termMonths: termStr },
+    });
+
+    enqueueEvent(loan.id, {
+      eventType: 'LOAN_APPLICATION_SUBMITTED',
+      actorRole: 'BORROWER',
+      actorId: loan.borrowerId,
+      subjectId: loan.borrowerId,
+      idempotencyKey: `hist-submit:${loan.id}`,
+      occurredAt: addDays(createdAt, 0.02),
+      details: {
+        amount: amountStr,
+        annualInterestRate: rateStr,
+        applicationHash: sha256Hex(`app:${loan.id}:${amountStr}`),
+        currency: 'VND',
+        termMonths: termStr,
+      },
+    });
+
+    const contractDoc = contractByLoan.get(loan.id);
+    if (contractDoc?.documentHash) {
+      enqueueEvent(loan.id, {
+        eventType: 'CONTRACT_SIGNED',
+        actorRole: 'BORROWER',
+        actorId: loan.borrowerId,
+        subjectId: loan.borrowerId,
+        idempotencyKey: `hist-contract:${contractDoc.id}`,
+        occurredAt: contractDoc.finalizedAt || contractDoc.signedAt || createdAt,
+        details: {
+          contractHash: contractDoc.documentHash,
+          signatureHash: sha256Hex(`sig:${contractDoc.id}`),
+          signatureMethod: contractDoc.borrowerAcceptance?.signatureMethod || 'HANDWRITTEN',
+          version: String(contractDoc.version || 1),
+        },
+      });
+    }
+
+    const disbDate = loan.disbursedAt || loan.actualDisbursementDate;
+    if (disbDate) {
+      const feeDoc = feeByLoan.get(loan.id);
+      const netDisb = Math.max(1, Math.round(toNum(feeDoc?.netDisbursement, toNum(loan.amount) * 0.985)));
+      const feeAmt = Math.max(0, Math.round(toNum(feeDoc?.feeAmount, toNum(loan.amount) * 0.015)));
+      enqueueEvent(loan.id, {
+        eventType: 'LOAN_DISBURSED',
+        actorRole: 'SYSTEM',
+        actorId: 'FINERACT_DISBURSEMENT_WORKER',
+        subjectId: loan.borrowerId,
+        idempotencyKey: `hist-disbursed:${loan.id}`,
+        occurredAt: disbDate,
+        details: {
+          amount: String(netDisb),
+          currency: 'VND',
+          disbursementHash: sha256Hex(`disb:${loan.id}:${feeAmt}:${netDisb}`),
+        },
+      });
+    }
+
+    const firstRep = firstRepaymentByLoan.get(loan.id);
+    if (firstRep) {
+      const repAmt = Math.max(1, Math.round(toNum(firstRep.amount)));
+      enqueueEvent(loan.id, {
+        eventType: 'LOAN_REPAYMENT_RECORDED',
+        actorRole: 'BORROWER',
+        actorId: loan.borrowerId,
+        subjectId: loan.borrowerId,
+        idempotencyKey: `hist-repay:${firstRep.id}`,
+        occurredAt: firstRep.completedAt || firstRep.createdAt,
+        details: {
+          amount: String(repAmt),
+          currency: 'VND',
+          paymentHash: sha256Hex(`pay:${firstRep.id}`),
+          repaymentId: firstRep.id,
+          repaymentMode: firstRep.repaymentMode || 'INSTALLMENT',
+        },
+      });
+    }
+  }
+
+  for (const inv of repInvByInvestor.values()) {
+    const parentLoan = loanById.get(inv.loanId);
+    const invAmt = Math.max(1, Math.round(toNum(inv.amount)));
+    const loanAmt = Math.max(invAmt, Math.round(toNum(parentLoan.amount)));
+    const ownershipBps = Math.max(1, Math.min(10000, Math.round((invAmt / loanAmt) * 10000)));
+    const contractDoc = contractByLoan.get(inv.loanId);
+
+    enqueueEvent(inv.loanId, {
+      eventType: 'INVESTMENT_COMMITTED',
+      actorRole: 'INVESTOR',
+      actorId: inv.investorId,
+      subjectId: parentLoan.borrowerId,
+      idempotencyKey: `hist-inv:${inv.id}`,
+      occurredAt: inv.acceptedAt || inv.signedAt || inv.createdAt || parentLoan.createdAt,
+      details: {
+        amount: String(invAmt),
+        ...(contractDoc?.documentHash ? { contractHash: contractDoc.documentHash } : {}),
+        currency: 'VND',
+        investmentId: inv.id,
+        loanId: inv.loanId,
+        ownershipBps: String(ownershipBps),
+        signatureMethod: 'HANDWRITTEN',
+      },
+    });
+  }
+
+  if (!payloads.length) {
+    return { borrowersCovered: 0, investorsCovered: 0, eventsSent: 0 };
+  }
+
+  const CONCURRENCY = 2;
+  let cursor = 0;
+  let sent = 0;
+  renderProgress('Phase 5/5 Blockchain', 0, payloads.length);
+
+  async function worker() {
+    while (true) {
+      const idx = cursor;
+      cursor += 1;
+      if (idx >= payloads.length) return;
+      await postWorkflowEventWithRetry(gatewayUrl, token, payloads[idx]);
+      sent += 1;
+      renderProgress('Phase 5/5 Blockchain', sent, payloads.length);
+    }
+  }
+
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+  return {
+    borrowersCovered: repLoanByBorrower.size,
+    investorsCovered: repInvByInvestor.size,
+    eventsSent: sent,
+  };
 }
 
 async function main() {
-  const { apply } = parseArgs(process.argv.slice(2));
+  const { mode } = parseArgs(process.argv.slice(2));
   const now = new Date();
   const nodeEnv = process.env.NODE_ENV || 'development';
   const uri = process.env.MONGODB_URI;
@@ -466,13 +597,13 @@ async function main() {
     throw new Error('Configure a local development database in backend/.env.');
   }
 
-  if (!apply) {
+  if (mode === 'dry-run') {
     console.log('[DRY-RUN] seed-production-history.cjs plan:');
     console.log('  - Top up customers to 200 total (~180 APPROVED eKYC, ~20 unapproved)');
     console.log('  - Backfill registration_jobs, smart_otp_credentials, auto_invest_configs');
     console.log('  - Generate 1,200 loans from 2025-10-01 to now across SETTLED (normal + early payoff), ACTIVE, OVERDUE, DEFAULTED, RESCHEDULED, FUNDING, FUNDED, REVIEW, REJECTED/CANCELLED');
     console.log('  - Generate contracts, investments, investor_acceptances, auto_invest_executions, secondary transfers/exits, reschedule requests/addenda, investor settlements, overdue_ledger, credit_score_history, platform_fee_transactions, financial_movements, payments');
-    console.log('  - Record representative Fabric workflow events if Gateway is online');
+    console.log('  - Backfill Fabric workflow events for 100% of borrowers with loans and investors with investments (--blockchain-backfill runs this phase standalone)');
     return;
   }
 
@@ -483,6 +614,11 @@ async function main() {
 
   try {
     const db = connection.db;
+    if (mode === 'blockchain-backfill') {
+      const stats = await backfillBlockchainForAllUsers(db);
+      console.info(`Blockchain backfill complete: borrowers=${stats.borrowersCovered}, investors=${stats.investorsCovered}, eventsSent=${stats.eventsSent}`);
+      return;
+    }
     const usersCol = db.collection('users');
     const existingHistCount = await usersCol.countDocuments({ seedSource: SEED_SOURCE });
     if (existingHistCount > 0) {
@@ -1328,7 +1464,7 @@ async function main() {
           previousScore: 680,
           delta,
           requestedDelta: delta,
-          newScore: Math.max(350, 680 + delta),
+          newScore: Math.max(CREDIT_SCORE_MIN, Math.min(CREDIT_SCORE_MAX, 680 + delta)),
           appliedAt: addDays(now, -Math.max(1, overdueDays - 10)),
           createdAt: now,
           updatedAt: now,
@@ -1619,7 +1755,7 @@ async function main() {
       renderProgress('Phase 4/5 MongoDB   ', b + 1, batches.length);
     }
 
-    const blockchainEventsCount = await seedRealBlockchainSamples(blockchainSampleContexts);
+    const blockchainStats = await backfillBlockchainForAllUsers(db);
 
     console.info(`Production history seeded into "${dbName}":`);
     console.info(`  users added: ${userDocs.length} (total customers: ${allUsers.length})`);
@@ -1627,7 +1763,7 @@ async function main() {
     console.info(`  investments: ${investments.length + buyerInvestments.length} | payments: ${payments.length}`);
     console.info(`  reschedules: ${rescheduleRequests.length} | exits/transfers: ${exitRequests.length}/${transfers.length}`);
     console.info(`  auto-invest configs/execs: ${autoInvestConfigs.length}/${autoExecs.length} | smart-otp: ${smartOtpDocs.length}`);
-    console.info(`  blockchain workflow events sent: ${blockchainEventsCount}`);
+    console.info(`  blockchain workflow events sent: ${blockchainStats.eventsSent} (borrowers: ${blockchainStats.borrowersCovered}, investors: ${blockchainStats.investorsCovered})`);
   } finally {
     await connection.close();
   }

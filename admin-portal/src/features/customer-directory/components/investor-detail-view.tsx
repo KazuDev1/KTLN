@@ -3,14 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Activity,
   Blocks,
   CheckCircle2,
   ChevronRight,
   Coins,
   ExternalLink,
   FileText,
-  Landmark,
   Search,
   ShieldCheck,
   User,
@@ -201,29 +199,20 @@ export function InvestorDetailView({
     <div className="space-y-4">
       {/* Investor overview KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Landmark className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Tổng vốn đầu tư lịch sử</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{formatMoney(investor.investmentSummary.totalAmount)}</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">{investor.investmentSummary.totalCount} khoản đầu tư đã ghi nhận</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Tổng vốn đầu tư lịch sử</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{formatMoney(investor.investmentSummary.totalAmount)}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">{investor.investmentSummary.totalCount} khoản đầu tư đã ghi nhận</div>
         </div>
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><Activity className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Danh mục đang hoạt động</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{investor.investmentSummary.activeCount} khoản</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">Chờ xử lý, đã xác nhận hoặc đang hoạt động</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Danh mục đang hoạt động</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{investor.investmentSummary.activeCount} khoản</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">Chờ xử lý, đã xác nhận hoặc đang hoạt động</div>
         </div>
-        <div className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10"><ShieldCheck className="h-5 w-5 text-primary" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-muted-foreground">Phân hạng & khẩu vị rủi ro</div>
-            <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{tierLabel}</div>
-            <div className="mt-1 truncate text-xs text-muted-foreground">Khẩu vị: {riskToleranceLabel}</div>
-          </div>
+        <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Phân hạng & khẩu vị rủi ro</div>
+          <div className="mt-1 truncate text-xl font-bold tracking-tight text-foreground">{tierLabel}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">Khẩu vị: {riskToleranceLabel}</div>
         </div>
       </div>
 
@@ -585,6 +574,7 @@ export function InvestorDetailView({
             <p className="text-xs text-muted-foreground">Gồm các lần đầu tư, hợp đồng đã ký và phần trả nợ được phân bổ cho nhà đầu tư. Thông tin cá nhân được bảo mật tại PERA; hệ thống chỉ lưu dấu vết nghiệp vụ để kiểm chứng khi cần.</p>
             <BlockchainEventTimeline
               {...blockchainTimeline}
+              customerRole="INVESTOR"
               events={blockchainEvents}
               loading={blockchainEventsLoading}
             />

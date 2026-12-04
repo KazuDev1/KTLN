@@ -35,7 +35,6 @@ import {
   dashboardSummaryState,
   lifecycleBreakdown,
   metricFor,
-  metricState,
 } from "./dashboard-model";
 
 const DAY_MS = 86_400_000;
@@ -140,11 +139,6 @@ export function DashboardOverview() {
 
   const summaryState = dashboardSummaryState(loading, error, data);
 
-  const hasUnverified =
-    data &&
-    (data.metrics.some((item) => metricState(item) !== "available") ||
-      Object.values(data.sections).some((status) => status !== "AVAILABLE"));
-
   return (
     <PageContainer className="gap-5 py-5">
       {/* Page Header */}
@@ -215,7 +209,7 @@ export function DashboardOverview() {
         <div className="flex max-w-full flex-wrap items-center gap-2 lg:justify-end">
           <PeriodFilter value={selectedPeriod} onChange={change} />
           <div className="flex shrink-0 items-center gap-2">
-            {hasUnverified ? (
+            {data ? (
               <Button
                 size="sm"
                 onClick={() => setAudit("all")}

@@ -8,7 +8,8 @@
     "needsHumanReview": "Cần xử lý",
     "FUNDING": "Đang gọi vốn",
     "FUNDED": "Đã đủ vốn / Chờ giải ngân",
-    "ACTIVE": "Đang vay"
+    "ACTIVE": "Đang vay",
+    "OVERDUE": "Quá hạn"
   },
   "filters": {
     "search": "Tìm theo mã khoản vay hoặc người vay",

@@ -97,6 +97,7 @@ async function seed(stage: Stage, db: Connection, session: ClientSession) {
       type: 'REPAYMENT', status: 'COMPLETED', installmentNumber: 1,
       amount: toDecimal128(first.principal + first.interest),
       principalAmount: toDecimal128(first.principal), interestAmount: toDecimal128(first.interest),
+      feeAmount: toDecimal128(0), penaltyAmount: toDecimal128(0), earlySettlementFeeAmount: toDecimal128(0),
       dueAt: paidDates.firstDue, completedAt: paidDates.firstDue, createdAt: paidDates.firstDue,
       externalReference: LABEL + 'INSTALLMENT-1',
     }], { session });
@@ -126,6 +127,7 @@ async function seed(stage: Stage, db: Connection, session: ClientSession) {
       userId: payout.investorId, investmentId: payout.id, borrowerRepaymentId: repaymentId, loanId: paidLoan.id,
       type: 'INVESTOR_RETURN', status: 'FAILED', amount: toDecimal128(principal + interest),
       principalAmount: toDecimal128(principal), interestAmount: toDecimal128(interest),
+      feeAmount: toDecimal128(0), penaltyAmount: toDecimal128(0), earlySettlementFeeAmount: toDecimal128(0),
     } }, { session, upsert: true, runValidators: true }).exec();
     return;
   }
@@ -144,6 +146,8 @@ async function seed(stage: Stage, db: Connection, session: ClientSession) {
     id: payoffId, idempotencyKey: payoffId, userId: paidLoan.borrowerId, loanId: paidLoan.id, externalReference: payoffReference,
     type: 'REPAYMENT', repaymentMode: 'FULL_PAYOFF', status: 'COMPLETED',
     amount: toDecimal128(principal), principalAmount: toDecimal128(principal),
+    interestAmount: toDecimal128(0), feeAmount: toDecimal128(0),
+    penaltyAmount: toDecimal128(0), earlySettlementFeeAmount: toDecimal128(0),
     completedAt: now, payoffSnapshot: { settlementInitiator: 'INVESTOR_REQUEST', demo: true },
   }], { session });
   await settlements.create([{

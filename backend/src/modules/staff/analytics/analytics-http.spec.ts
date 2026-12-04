@@ -116,7 +116,7 @@ enabled(
         (result.body as { items: { amount: string }[] }).items[0].amount,
       ).toBe('123.45');
     });
-    it('permits ADMIN and marks authoritative gross unavailable', async () => {
+    it('permits ADMIN and returns confirmed grossDisbursed from platform_fee_transactions', async () => {
       const result = await request(server)
         .get(`${route}/overview?from=2026-10-01&to=2026-10-01`)
         .auth('admin-staff', { type: 'bearer' })
@@ -127,8 +127,8 @@ enabled(
         }
       ).metrics;
       expect(metrics.find((row) => row.id === 'grossDisbursed')).toMatchObject({
-        value: null,
-        status: 'UNAVAILABLE',
+        value: expect.any(String),
+        status: 'AVAILABLE',
       });
     });
     it('streams full CSV with source/period metadata and no private fields', async () => {
