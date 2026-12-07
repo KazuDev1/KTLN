@@ -161,6 +161,7 @@ function authGateHarness() {
     '@/features/ekyc/api/ekyc.api': { ekycService: { getEkycStatus: () => profile.promise } },
     '@/features/ekyc/components/ekyc-ui': {},
     '@/features/ekyc/stores/ekyc.store': { useEkycStore: ekycStore },
+    '@/features/ekyc/utils/temporary-capture-files': { clearPreviousSessionCaptures: noop },
     '@/hooks/use-theme': { useTheme: () => ({}) },
     '@/i18n/i18n-provider': { useI18n: () => ({ t: (key) => key }) },
   });
@@ -173,6 +174,47 @@ test('late hydration cannot overwrite a replacement login session', async () => 
   const h = authGateHarness(); h.replaceSession();
   h.restored.resolve({ user: { id: 'old-customer' } }); await settle();
   assert.equal(h.writes.length, 0);
+});
+
+test('a late token refresh cannot update or retry against a replacement session', async () => {
+  const refresh = deferred();
+  const refreshStarted = deferred();
+  let revision = 1;
+  let cleared = false;
+  let updated = false;
+  const requests = [];
+  const { authenticatedRequest } = loadModule('../src/services/api/authenticated-request.ts', {
+    '@/features/auth/stores/auth.store': { useAuthStore: { getState: () => ({ clearSession: () => { cleared = true; } }) } },
+    '@/services/api/api-base-url': { getApiBaseUrl: () => 'https://api.example.test' },
+    '@/services/storage/secure-token-storage': { secureTokenStorage: {
+      getSessionRevision: () => revision,
+      getSession: async () => ({ accessToken: 'access', refreshToken: 'refresh' }),
+      updateTokens: async (_access, _refresh, expectedRevision) => {
+        if (revision !== expectedRevision) return false;
+        updated = true;
+        return true;
+      },
+      clearSession: async () => { cleared = true; },
+    } },
+    '@/services/updates/ota-activity': { trackOtaOperation: (operation) => operation() },
+  }, {
+    fetch: async (url) => {
+      requests.push(url);
+      if (url.endsWith('/refresh')) {
+        refreshStarted.resolve();
+        return refresh.promise;
+      }
+      return new Response(JSON.stringify({ error: { code: 'AUTH_TOKEN_INVALID' } }), { status: 401 });
+    },
+  });
+  const rejected = assert.rejects(authenticatedRequest('/private'), /AUTH_SESSION_CHANGED/);
+  await refreshStarted.promise;
+  revision++;
+  refresh.resolve(new Response(JSON.stringify({ accessToken: 'old-access', refreshToken: 'old-refresh' })));
+  await rejected;
+  assert.equal(updated, false);
+  assert.equal(cleared, false);
+  assert.equal(requests.length, 2);
 });
 
 test('eKYC response from the same user in an older session is ignored', async () => {

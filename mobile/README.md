@@ -179,6 +179,8 @@ The application reads its configuration from `.env` via Expo's built-in public e
 | Variable | Required | Description | Example |
 | :--- | :---: | :--- | :--- |
 | `EXPO_PUBLIC_API_BASE_URL` | **Yes** | Base URL of the backend API gateway | `http://192.168.1.100:3000` |
+| `EXPO_PUBLIC_SMART_CA_ORIGIN` | If separate from the API | Exact origin of the backend SmartCA launch URL | `https://sign.example.com` |
+| `EXPO_PUBLIC_DOCUMENT_ORIGIN` | If separate from the API | Exact origin of the document storage or reverse proxy | `https://documents.example.com` |
 
 ### Platform-Specific Connection Notes:
 - **Physical Device (Expo Go)**: Set `EXPO_PUBLIC_API_BASE_URL` to your development machine's local IP address (e.g., `http://192.168.x.x:3000`). Both phone and computer must be on the same Wi-Fi network.
@@ -264,6 +266,7 @@ The project is pre-configured with **EAS Build** (`eas.json`):
   eas build --profile production --platform android
   ```
   Builds the production Android App Bundle (AAB) with version auto-incrementing.
+  Set `EXPO_PUBLIC_API_BASE_URL` in the EAS `production` environment to the deployed HTTPS API base URL. The production profile disables Android cleartext traffic and uses the release credentials managed by EAS. Verify the signing certificate on the resulting AAB before distributing it.
 
 *Note: iOS native builds require an Apple Developer account and macOS or EAS cloud build infrastructure.*
 

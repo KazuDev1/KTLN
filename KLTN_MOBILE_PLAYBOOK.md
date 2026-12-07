@@ -53,12 +53,21 @@ Phần dọn mã và asset đã hoàn tất. Mục rà log vẫn đang mở.
 
 ### Chặng 1 — Bảo vệ phiên, dữ liệu và giao dịch
 
-- Đối chiếu `app.json`, plugin Android, cấu hình EAS và build thực tế khi rà HTTP. Cấu hình `production` trong [eas.json](mobile/eas.json) hiện đặt API URL dùng HTTP. Kiểm tra giá trị hiệu lực và quyền cleartext trên bản build trước khi phát hành. Dùng HTTPS cho môi trường phát hành.
+- Đối chiếu cấu hình Expo, plugin Android, cấu hình EAS và build thực tế khi rà HTTP. Profile `production` đọc API URL từ môi trường EAS, yêu cầu HTTPS và tắt Android cleartext. [EAS](mobile/eas.json), [cấu hình Expo](mobile/app.config.js)
 - Lần theo nguồn URL ở `Linking.openURL` và WebView, nhất là hợp đồng và callback. Xác thực scheme, host và đường dẫn theo từng luồng. Rà quyền truy cập file của WebView theo nhu cầu thực tế.
 - Kiểm tra vòng đời token, Smart OTP, cache truy vấn và file tải về khi hết phiên, đăng xuất hoặc đổi tài khoản. Dùng cơ chế SecureStore hiện có cho dữ liệu bí mật cần lưu trên thiết bị.
 - Giữ luồng eKYC theo thứ tự mặt trước CCCD → mặt sau CCCD → selfie. Kiểm tra quyền camera, chụp lại, khôi phục sau gián đoạn và trạng thái sau khi gửi hồ sơ.
 - Với đầu tư, thanh toán và thao tác hợp đồng, kiểm tra bước xác thực, khóa gửi lặp và trạng thái khi request timeout. Đối chiếu trạng thái nghiệp vụ từ backend trước khi hiển thị kết quả cuối.
 - Khi rà dependency, dùng `npm audit --omit=dev --audit-level=high`. Đối chiếu gói trực tiếp và lockfile trước khi đề xuất bản vá tương thích với Expo. Tránh tự động nâng dependency bằng `npm audit fix --force`.
+
+#### Kiểm tra triển khai Chặng 1
+
+Đã kiểm tra cấu hình production từ chối HTTP, manifest Android tắt cleartext, bundle Android xuất thành công và trình xem render hai trang PDF trên Chromium. Backend auth đạt 28/28 test. Mobile đạt 57/58 test, với lỗi thuật ngữ màn lịch trả nợ còn từ Chặng 0. Audit còn 3 mục High trong chuỗi Expo Router và 5 mục Moderate.
+
+- Triển khai backend và mobile cùng đợt để màn Smart OTP gửi mật khẩu hiện tại theo hợp đồng API mới. Kiểm tra kích hoạt mới, khôi phục secret và trường hợp mật khẩu sai.
+- Đăng ký lại sinh trắc học sau khi chuyển sang kho khóa có xác thực hệ điều hành. Kiểm tra cả thao tác hủy prompt và đăng nhập thành công.
+- Đặt API HTTPS thật trong môi trường EAS `production`. Nếu SmartCA hoặc kho tài liệu dùng origin riêng, cấu hình biến tương ứng theo [README Mobile](mobile/README.md#7-environment-configuration).
+- Kiểm tra ứng dụng trên thiết bị với hai tài khoản demo. Bao gồm đổi tài khoản khi request còn chạy, yêu cầu lại mã đặt mật khẩu, chụp CCCD và selfie rồi đăng xuất, xem PDF nhiều trang và hoàn tất luồng ký SmartCA. Xác minh chứng thư ký của AAB production trước khi phát hành.
 
 ### Chặng 2 — Đo và cải thiện hiệu năng
 

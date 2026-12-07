@@ -11,12 +11,12 @@ const NETWORK_SECURITY_XML = `<?xml version="1.0" encoding="utf-8"?>
 </network-security-config>
 `;
 
-function withAndroidCleartext(config) {
+function withAndroidCleartext(config, { enabled = true } = {}) {
   config = withAndroidManifest(config, (mod) => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
 
     app.$ = app.$ || {};
-    app.$['android:usesCleartextTraffic'] = 'true';
+    app.$['android:usesCleartextTraffic'] = String(enabled);
     app.$['android:networkSecurityConfig'] = '@xml/network_security_config';
 
     const replaceValue = app.$['tools:replace'];
@@ -40,7 +40,10 @@ function withAndroidCleartext(config) {
     async (mod) => {
       const xmlDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'xml');
       fs.mkdirSync(xmlDir, { recursive: true });
-      fs.writeFileSync(path.join(xmlDir, 'network_security_config.xml'), NETWORK_SECURITY_XML, 'utf8');
+      const xml = enabled
+        ? NETWORK_SECURITY_XML
+        : NETWORK_SECURITY_XML.replace(/  <domain-config[\s\S]*?<\/domain-config>\n/, '');
+      fs.writeFileSync(path.join(xmlDir, 'network_security_config.xml'), xml, 'utf8');
       return mod;
     },
   ]);

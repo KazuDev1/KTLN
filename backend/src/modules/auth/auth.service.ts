@@ -663,7 +663,8 @@ export class AuthService {
     };
   }
 
-  async activateSmartOtp(userId: string) {
+  async activateSmartOtp(userId: string, currentPassword: string) {
+    await this.requireCurrentPassword(userId, currentPassword);
     const existing = await this.smartOtpCredentials
       .findOne({ userId })
       .select('+secretEncrypted algorithm digits period status')
@@ -1428,10 +1429,11 @@ export class AuthService {
       .exec();
     const token = await this.findRefreshToken(tokens, refreshToken);
     if (!token) throw this.invalidCredentials();
-    await this.refreshTokens.updateOne(
-      { id: token.id },
+    const revoked = await this.refreshTokens.updateOne(
+      { id: token.id, revokedAt: null },
       { $set: { revokedAt: new Date() } },
     );
+    if (revoked.modifiedCount !== 1) throw this.invalidCredentials();
     return this.issueTokenPair(user);
   }
 

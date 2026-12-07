@@ -1,3 +1,5 @@
+import { trackTemporaryCapture } from '@/features/ekyc/utils/temporary-capture-files';
+import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import { maxFormWidth, modernBankingColors } from '@/theme/tokens';
 import {
 ActivityIndicator,
@@ -707,6 +709,7 @@ export function RealtimeFaceDetectionCamera({
     if (!started || loading) return;
 
     let cancelled = false;
+    const revision = secureTokenStorage.getSessionRevision();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const schedule = (delay: number) => {
@@ -725,6 +728,8 @@ export function RealtimeFaceDetectionCamera({
       try {
         const photo = await camera.takePictureAsync({ base64: true, quality: 0.85, skipProcessing: false });
         if (!photo?.uri) throw new Error('CAMERA_EMPTY_PHOTO');
+        const isCurrent = trackTemporaryCapture(photo.uri, revision);
+        if (cancelled || !isCurrent) return;
 
         capturedPhotosRef.current.push(photo.uri);
         if (photo.base64) capturedPhotosBase64Ref.current.push(photo.base64);

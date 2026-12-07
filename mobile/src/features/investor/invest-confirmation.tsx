@@ -1,3 +1,4 @@
+import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
@@ -286,7 +287,7 @@ export function InvestConfirmationScreen() {
     setErrorMessage(null);
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();

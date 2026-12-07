@@ -26,6 +26,7 @@ export type PasswordResetInput = {
   otpCode: string;
   password: string;
   phoneNumber: string;
+  resetRequestId: string;
 };
 
 export type RegisterInput = {

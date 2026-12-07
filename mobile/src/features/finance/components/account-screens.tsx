@@ -563,9 +563,10 @@ export function ProfileScreen() {
   async function performLogout() {
     setIsLoggingOut(true);
     try {
-      await authService.logout();
+      const logout = authService.logout();
       clearSession();
       router.replace('/login');
+      await logout;
     } finally {
       setIsLoggingOut(false);
       setShowLogoutModal(false);

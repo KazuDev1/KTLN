@@ -1,3 +1,5 @@
+import { trackTemporaryCapture } from '@/features/ekyc/utils/temporary-capture-files';
+import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import { AuthUser } from '@/features/auth/types/auth.types';
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
@@ -183,13 +185,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (payload.data ?? payload) as T;
 }
 
+function requestForSession(revision: number): typeof request {
+  return async <T>(path: string, init?: RequestInit) => {
+    if (secureTokenStorage.getSessionRevision() !== revision) throw new Error('AUTH_SESSION_CHANGED');
+    const result = await request<T>(path, init);
+    if (secureTokenStorage.getSessionRevision() !== revision) throw new Error('AUTH_SESSION_CHANGED');
+    return result;
+  };
+}
+
 function normalizeMimeType(mime?: string | null): 'image/jpeg' | 'image/png' | 'image/webp' {
   if (mime === 'image/png') return 'image/png';
   if (mime === 'image/webp') return 'image/webp';
   return 'image/jpeg';
 }
 
-async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'camera'): Promise<string> {
+async function captureAndUpload(path: string, source: 'camera' | 'gallery', revision: number): Promise<string> {
+  const request = requestForSession(revision);
   let result;
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -211,6 +223,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
   }
   if (result.canceled || !result.assets[0]) throw new Error('EKYC_CAPTURE_CANCELLED');
   const asset = result.assets[0];
+  if (!trackTemporaryCapture(asset.uri, revision)) throw new Error('AUTH_SESSION_CHANGED');
   const side = path.endsWith('/front') ? 'front' : 'back';
 
   const uploadBase64 = async (b64Data: string) => {
@@ -274,6 +287,7 @@ async function captureAndUpload(path: string, source: 'camera' | 'gallery' = 'ca
 }
 
 async function profileFor(user: AuthUser, current?: EkycProfile): Promise<EkycProfile> {
+  const request = requestForSession(secureTokenStorage.getSessionRevision());
   const stored = current ?? useEkycStore.getState().profile ?? undefined;
   const existing = stored?.userId === user.id ? stored : undefined;
   try {
@@ -295,7 +309,7 @@ export function getDocumentStreamPath(side: 'front' | 'back' | 'selfie'): string
   return `/api/v1/ekyc/documents/${side}/content`;
 }
 
-async function uploadImageUris(path: string, uris: string[]): Promise<LivenessResult> {
+async function uploadImageUris(path: string, uris: string[], send: typeof request): Promise<LivenessResult> {
   const form = new FormData();
   try {
     for (const [index, uri] of uris.entries()) {
@@ -313,20 +327,20 @@ async function uploadImageUris(path: string, uris: string[]): Promise<LivenessRe
     throw error;
   }
   try {
-    const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+    const result = await send<LivenessResult>(path, { body: form, method: 'POST' });
     return result;
   } catch (error) {
     if (error instanceof Error && error.message === 'EKYC_SESSION_NOT_FOUND') {
-      await request('/api/v1/ekyc/sessions', { method: 'POST' });
-      const result = await request<LivenessResult>(path, { body: form, method: 'POST' });
+      await send('/api/v1/ekyc/sessions', { method: 'POST' });
+      const result = await send<LivenessResult>(path, { body: form, method: 'POST' });
       return result;
     }
     throw error;
   }
 }
 
-async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
-  const submit = () => request<LivenessResult>('/api/v1/ekyc/selfie/base64', {
+async function uploadSelfieBase64(images: string[], send: typeof request): Promise<LivenessResult> {
+  const submit = () => send<LivenessResult>('/api/v1/ekyc/selfie/base64', {
     body: JSON.stringify({ images }),
     method: 'POST',
   });
@@ -340,7 +354,7 @@ async function uploadSelfieBase64(images: string[]): Promise<LivenessResult> {
 
     // Sessions expire after a short period. Create a fresh session, then the
     // backend safely reuses the account's stored front CCCD for face matching.
-    await request('/api/v1/ekyc/sessions', { method: 'POST' });
+    await send('/api/v1/ekyc/sessions', { method: 'POST' });
     return submit();
   }
 }
@@ -349,6 +363,7 @@ export const ekycService = {
   getEkycStatus: (user: AuthUser) => profileFor(user),
 
   async saveEkycDraft(profile: EkycProfile, currentStep?: EkycStep) {
+    const request = requestForSession(secureTokenStorage.getSessionRevision());
     if (profile.ocrCompleted && currentStep === 'selfie-capture') {
       await request('/api/v1/ekyc/profile', {
         body: JSON.stringify({
@@ -367,7 +382,9 @@ export const ekycService = {
   },
 
   async uploadDocumentFront(profile: EkycProfile, source: 'camera' | 'gallery' = 'camera'): Promise<EkycProfile> {
-    const uri = await captureAndUpload('/api/v1/ekyc/documents/front', source);
+    const revision = secureTokenStorage.getSessionRevision();
+    const uri = await captureAndUpload('/api/v1/ekyc/documents/front', source, revision);
+    if (revision !== secureTokenStorage.getSessionRevision()) throw new Error('AUTH_SESSION_CHANGED');
     // Store local URI for immediate display; mark remote as available after successful upload
     const updated: EkycProfile = { ...profile, frontDocumentUri: uri, frontRemoteAvailable: true };
     useEkycStore.getState().setProfile(updated);
@@ -375,7 +392,9 @@ export const ekycService = {
   },
 
   async uploadDocumentBack(profile: EkycProfile, source: 'camera' | 'gallery' = 'camera'): Promise<EkycProfile> {
-    const uri = await captureAndUpload('/api/v1/ekyc/documents/back', source);
+    const revision = secureTokenStorage.getSessionRevision();
+    const uri = await captureAndUpload('/api/v1/ekyc/documents/back', source, revision);
+    if (revision !== secureTokenStorage.getSessionRevision()) throw new Error('AUTH_SESSION_CHANGED');
     const updated: EkycProfile = { ...profile, backDocumentUri: uri, backRemoteAvailable: true };
     useEkycStore.getState().setProfile(updated);
     return updated;
@@ -416,9 +435,12 @@ export const ekycService = {
         ? [profile.selfieUri]
         : [];
     if (!uris.length) throw new Error('EKYC_SELFIE_REQUIRED');
+    const revision = secureTokenStorage.getSessionRevision();
+    const request = requestForSession(revision);
     const result = selfieBase64?.length === uris.length
-      ? await uploadSelfieBase64(selfieBase64)
-      : await uploadImageUris('/api/v1/ekyc/selfie', uris);
+      ? await uploadSelfieBase64(selfieBase64, request)
+      : await uploadImageUris('/api/v1/ekyc/selfie', uris, request);
+    if (revision !== secureTokenStorage.getSessionRevision()) throw new Error('AUTH_SESSION_CHANGED');
     const updated: EkycProfile = {
       ...profile,
       livenessCompleted: isLivenessVerified(result),

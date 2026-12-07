@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { getApiBaseUrl } from '@/services/api/api-base-url';
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import { trackOtaOperation } from '@/services/updates/ota-activity';
 
@@ -12,13 +14,7 @@ type RefreshResponse = {
   refreshToken: string;
 };
 
-let refreshInFlight: Promise<string | null> | null = null;
-
-function apiBaseUrl(): string {
-  const value = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
-  if (!value) throw new Error('API_BASE_URL_MISSING');
-  return value;
-}
+let refreshInFlight: { revision: number; result: Promise<string | null> } | null = null;
 
 function isFormDataBody(body: BodyInit | null | undefined): body is FormData {
   if (!body || typeof FormData === 'undefined') return false;
@@ -34,32 +30,32 @@ function isFormDataBody(body: BodyInit | null | undefined): body is FormData {
     (typeof candidate.append === 'function' && Object.prototype.toString.call(body) === '[object FormData]');
 }
 
-async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = await secureTokenStorage.getRefreshToken();
-  if (!refreshToken) return null;
+async function refreshAccessToken(refreshToken: string, revision: number): Promise<string | null> {
 
-  const response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
     body: JSON.stringify({ refreshToken }),
     headers: { 'Content-Type': 'application/json' },
     method: 'POST',
   });
   const envelope = (await response.json().catch(() => ({}))) as ApiEnvelope<RefreshResponse>;
   const data = (envelope.data ?? envelope) as RefreshResponse;
+  if (response.status === 401 || response.status === 403) return null;
   if (!response.ok || envelope.success === false || !data.accessToken || !data.refreshToken) {
-    return null;
+    throw new Error('TOKEN_REFRESH_FAILED');
   }
 
-  await secureTokenStorage.updateTokens(data.accessToken, data.refreshToken);
-  return data.accessToken;
+  const updated = await secureTokenStorage.updateTokens(data.accessToken, data.refreshToken, revision);
+  return updated ? data.accessToken : null;
 }
 
-async function sharedRefresh(): Promise<string | null> {
-  if (!refreshInFlight) {
-    refreshInFlight = refreshAccessToken().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-  return refreshInFlight;
+function sharedRefresh(refreshToken: string, revision: number): Promise<string | null> {
+  if (refreshInFlight?.revision === revision) return refreshInFlight.result;
+
+  const result = refreshAccessToken(refreshToken, revision).finally(() => {
+    if (refreshInFlight?.result === result) refreshInFlight = null;
+  });
+  refreshInFlight = { revision, result };
+  return result;
 }
 
 /**
@@ -73,7 +69,7 @@ export async function authenticatedRequest(
   return trackOtaOperation(async () => {
     const send = async (accessToken: string | null) => {
       const formData = isFormDataBody(init.body);
-      const url = `${apiBaseUrl()}${path}`;
+      const url = `${getApiBaseUrl()}${path}`;
       const response = await fetch(url, {
         ...init,
         headers: {
@@ -87,15 +83,34 @@ export async function authenticatedRequest(
       return response;
     };
 
-    const firstResponse = await send(await secureTokenStorage.getAccessToken());
-    if (firstResponse.status !== 401) return firstResponse;
+    const revision = secureTokenStorage.getSessionRevision();
+    const session = await secureTokenStorage.getSession();
+    const isCurrent = () => revision === secureTokenStorage.getSessionRevision();
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
 
-    const refreshedAccessToken = await sharedRefresh();
+    const firstResponse = await send(session?.accessToken ?? null);
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
+    if (firstResponse.status !== 401 || !session) return firstResponse;
+    const envelope = await firstResponse.clone().json().catch(() => null) as ApiEnvelope<unknown> | null;
+    const code = typeof envelope?.error === 'string' ? envelope.error : envelope?.error?.code;
+    if (code && code !== 'AUTH_TOKEN_INVALID') return firstResponse;
+
+    const latest = await secureTokenStorage.getSession();
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
+    const refreshedAccessToken = latest && latest.accessToken !== session.accessToken
+      ? latest.accessToken
+      : await sharedRefresh(session.refreshToken, revision);
+
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
     if (!refreshedAccessToken) {
-      await secureTokenStorage.clearSession();
+      const clearing = secureTokenStorage.clearSession();
+      useAuthStore.getState().clearSession();
+      await clearing;
       return firstResponse;
     }
 
-    return send(refreshedAccessToken);
+    const response = await send(refreshedAccessToken);
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
+    return response;
   });
 }

@@ -16,6 +16,14 @@ type SessionPayload = {
 const webMemoryStore = new Map<string, string>();
 let runtimeSession: SessionPayload | null = null;
 let runtimeSessionIsPersisted = false;
+let sessionRevision = 0;
+let pendingWrite: Promise<unknown> = Promise.resolve();
+
+function writeInOrder(operation: () => Promise<unknown>) {
+  const result = pendingWrite.then(operation);
+  pendingWrite = result.catch(() => undefined);
+  return result;
+}
 
 async function setItem(key: string, value: string) {
   if (Platform.OS === 'web') {
@@ -44,26 +52,37 @@ async function deleteItem(key: string) {
 }
 
 export const secureTokenStorage = {
+  getSessionRevision() {
+    return sessionRevision;
+  },
   async saveRuntimeSession(payload: SessionPayload) {
+    sessionRevision++;
     runtimeSession = payload;
     runtimeSessionIsPersisted = false;
     await this.clearPersistedSession();
   },
   async persistSession(payload: SessionPayload) {
+    sessionRevision++;
     runtimeSession = payload;
     runtimeSessionIsPersisted = true;
-    await Promise.all([
-      setItem(ACCESS_TOKEN_KEY, payload.accessToken),
-      setItem(REFRESH_TOKEN_KEY, payload.refreshToken),
-      setItem(USER_KEY, payload.userJson),
-    ]);
-    await setItem(REMEMBER_ME_KEY, 'true');
+    await writeInOrder(async () => {
+      await Promise.all([
+        setItem(ACCESS_TOKEN_KEY, payload.accessToken),
+        setItem(REFRESH_TOKEN_KEY, payload.refreshToken),
+        setItem(USER_KEY, payload.userJson),
+      ]);
+      await setItem(REMEMBER_ME_KEY, 'true');
+    });
   },
   async getSession() {
     return runtimeSession;
   },
   async loadPersistedSession(): Promise<SessionPayload | null> {
+    const revision = sessionRevision;
+    await pendingWrite;
+    if (revision !== sessionRevision) return null;
     const rememberMe = await getItem(REMEMBER_ME_KEY);
+    if (revision !== sessionRevision) return null;
     if (rememberMe !== 'true') {
       await this.clearPersistedSession();
       return null;
@@ -75,6 +94,7 @@ export const secureTokenStorage = {
       getItem(USER_KEY),
     ]);
 
+    if (revision !== sessionRevision) return null;
     if (!accessToken || !refreshToken || !userJson) {
       await this.clearPersistedSession();
       return null;
@@ -88,44 +108,47 @@ export const secureTokenStorage = {
     runtimeSession = payload;
     if (!runtimeSessionIsPersisted) return;
 
-    await Promise.all([
+    await writeInOrder(() => Promise.all([
       setItem(ACCESS_TOKEN_KEY, payload.accessToken),
       setItem(REFRESH_TOKEN_KEY, payload.refreshToken),
       setItem(USER_KEY, payload.userJson),
-    ]);
-  },
-  async getAccessToken() {
-    return runtimeSession?.accessToken ?? null;
+    ]));
   },
   async getRefreshToken() {
     return runtimeSession?.refreshToken ?? null;
   },
-  async getUserJson() {
-    return runtimeSession?.userJson ?? null;
-  },
-  async updateTokens(accessToken: string, refreshToken: string) {
-    if (runtimeSession) {
-      runtimeSession = { ...runtimeSession, accessToken, refreshToken };
+  async updateUserJson(userJson: string, revision: number) {
+    if (revision !== sessionRevision || !runtimeSession) return false;
+    runtimeSession = { ...runtimeSession, userJson };
+    if (runtimeSessionIsPersisted) {
+      await writeInOrder(() => setItem(USER_KEY, userJson));
     }
-    if (!runtimeSessionIsPersisted) return;
-
-    await Promise.all([
-      setItem(ACCESS_TOKEN_KEY, accessToken),
-      setItem(REFRESH_TOKEN_KEY, refreshToken),
-    ]);
+    return revision === sessionRevision;
+  },
+  async updateTokens(accessToken: string, refreshToken: string, revision: number) {
+    if (revision !== sessionRevision || !runtimeSession) return false;
+    runtimeSession = { ...runtimeSession, accessToken, refreshToken };
+    if (runtimeSessionIsPersisted) {
+      await writeInOrder(() => Promise.all([
+        setItem(ACCESS_TOKEN_KEY, accessToken),
+        setItem(REFRESH_TOKEN_KEY, refreshToken),
+      ]));
+    }
+    return revision === sessionRevision;
   },
   async clearSession() {
+    sessionRevision++;
     runtimeSession = null;
     runtimeSessionIsPersisted = false;
     await this.clearPersistedSession();
   },
   async clearPersistedSession() {
-    await Promise.all([
+    await writeInOrder(() => Promise.all([
       deleteItem(ACCESS_TOKEN_KEY),
       deleteItem(REFRESH_TOKEN_KEY),
       deleteItem(USER_KEY),
       deleteItem(REMEMBER_ME_KEY),
-    ]);
+    ]));
   },
   async saveEkycProfile(userId: string, profileJson: string) {
     await setItem(`${EKYC_PROFILE_PREFIX}${userId}`, profileJson);

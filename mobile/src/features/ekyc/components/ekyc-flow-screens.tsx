@@ -36,6 +36,7 @@ function useEkycContext() {
   const profile = useEkycStore((state) => state.profile);
   const setProfile = useEkycStore((state) => state.setProfile);
   const currentUser = useAuthStore((state) => state.currentUser);
+  const sessionRevision = useAuthStore((state) => state.sessionRevision);
   const setCurrentUser = useAuthStore((state) => state.setCurrentUser);
   const router = useRouter();
 
@@ -46,8 +47,11 @@ function useEkycContext() {
   }
 
   async function syncAuthStatus(status: EkycStatus) {
-    const session = await authService.updateEkycStatus(status);
-    setCurrentUser(session.user);
+    const isCurrent = () => useAuthStore.getState().sessionRevision === sessionRevision;
+    if (!currentUser || !isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
+    const user = await authService.updateEkycStatus(status, currentUser.id);
+    if (!isCurrent()) throw new Error('AUTH_SESSION_CHANGED');
+    setCurrentUser(user);
   }
 
   return { currentUser, profile, router, save, setProfile, syncAuthStatus };

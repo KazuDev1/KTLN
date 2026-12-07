@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from '@/services/api/api-base-url';
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
 import {
 clearPendingVerification,
@@ -48,12 +49,6 @@ type FirebaseLoginResponse = ApiSession | {
 export type FirebaseAuthenticationResult =
   | { phoneNumber: string; registrationRequired: true }
   | { registrationRequired: false; session: AuthSession };
-
-function getApiBaseUrl() {
-  const value = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
-  if (!value) throw new AuthError('NETWORK_ERROR');
-  return value;
-}
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   const controller = new AbortController();
@@ -227,8 +222,8 @@ export const authService = {
     return session;
   },
 
-  async requestPasswordReset(phoneNumber: string): Promise<void> {
-    await post('/api/v1/auth/password-reset/request', {
+  async requestPasswordReset(phoneNumber: string) {
+    return post<{ resetRequestId: string }>('/api/v1/auth/password-reset/request', {
       phoneNumber: validatePhoneNumber(phoneNumber),
     });
   },
@@ -239,6 +234,7 @@ export const authService = {
       otpCode: input.otpCode,
       password: input.password,
       phoneNumber: validatePhoneNumber(input.phoneNumber),
+      resetRequestId: input.resetRequestId,
     });
   },
 
@@ -247,7 +243,9 @@ export const authService = {
   },
 
   async restoreSession() {
+    const revision = secureTokenStorage.getSessionRevision();
     const persistedPayload = await secureTokenStorage.loadPersistedSession();
+    if (revision !== secureTokenStorage.getSessionRevision()) return null;
     const storedSession = parseSessionPayload(persistedPayload);
     if (!storedSession) {
       await secureTokenStorage.clearSession();
@@ -257,6 +255,7 @@ export const authService = {
     try {
       return await this.refreshStoredSession(storedSession);
     } catch (error) {
+      if (revision !== secureTokenStorage.getSessionRevision()) return null;
       if (
         error instanceof AuthError &&
         ['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(error.code)
@@ -276,14 +275,20 @@ export const authService = {
   },
 
   async refreshWithToken(refreshToken: string): Promise<AuthSession> {
+    const revision = secureTokenStorage.getSessionRevision();
     const response = await post<ApiSession>('/api/v1/auth/refresh', { refreshToken });
+    if (revision !== secureTokenStorage.getSessionRevision()) {
+      throw new AuthError('INVALID_CREDENTIALS');
+    }
     const session = toAuthSession(response);
     await updateStoredSession(session);
     return session;
   },
 
   async logout() {
-    const refreshToken = await secureTokenStorage.getRefreshToken();
+    const token = secureTokenStorage.getRefreshToken();
+    const clear = Promise.allSettled([secureTokenStorage.clearSession(), clearPendingVerification()]);
+    const refreshToken = await token;
     try {
       if (refreshToken) {
         await post('/api/v1/auth/logout', { refreshToken });
@@ -291,16 +296,18 @@ export const authService = {
     } catch {
       // Local logout must still succeed if the backend is unavailable.
     } finally {
-      await Promise.all([secureTokenStorage.clearSession(), clearPendingVerification()]);
+      await clear;
     }
   },
 
-  async updateEkycStatus(status: AuthUser['ekycStatus']) {
+  async updateEkycStatus(status: AuthUser['ekycStatus'], userId: string) {
+    const revision = secureTokenStorage.getSessionRevision();
     const session = parseSessionPayload(await secureTokenStorage.getSession());
-    if (!session) throw new AuthError('UNEXPECTED_ERROR');
-
-    const nextSession = { ...session, user: { ...session.user, ekycStatus: status } };
-    await updateStoredSession(nextSession);
-    return nextSession;
+    if (session?.user.id !== userId) throw new AuthError('INVALID_CREDENTIALS');
+    const user = { ...session.user, ekycStatus: status };
+    if (!(await secureTokenStorage.updateUserJson(JSON.stringify(user), revision))) {
+      throw new AuthError('INVALID_CREDENTIALS');
+    }
+    return user;
   },
 };

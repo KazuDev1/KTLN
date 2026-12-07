@@ -46,6 +46,6 @@ export const accountSecurityApi = {
   revokeBiometric: (input: { deviceId: string }) => post<{ success: boolean }>('/api/v1/auth/biometric/revoke', input),
   logoutAll: () => post<{ success: boolean }>('/api/v1/auth/logout-all', {}),
 
-  activateSmartOtp: () => post<SmartOtpActivationResponse>('/api/v1/auth/smart-otp/activate', {}),
+  activateSmartOtp: (currentPassword: string) => post<SmartOtpActivationResponse>('/api/v1/auth/smart-otp/activate', { currentPassword }),
   verifySmartOtp: (otp: string) => post<{ valid: boolean }>('/api/v1/auth/smart-otp/verify', { otp }),
 };

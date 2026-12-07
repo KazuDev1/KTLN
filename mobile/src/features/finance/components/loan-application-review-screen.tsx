@@ -1,3 +1,4 @@
+import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { modernBankingColors } from '@/theme/tokens';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -236,7 +237,7 @@ export function LoanApplicationReviewScreen() {
     setActionError(undefined);
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();
@@ -612,11 +613,15 @@ export function LoanApplicationReviewScreen() {
                     {document.viewUrl ? (
                       <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() =>
-                          document.viewUrl
-                            ? void WebBrowser.openBrowserAsync(document.viewUrl, { toolbarColor: theme.primary })
-                            : undefined
-                        }
+                        onPress={async () => {
+                          if (!document.viewUrl) return;
+                          try {
+                            const url = trustedBrowserUrl(document.viewUrl, 'document');
+                            await WebBrowser.openBrowserAsync(url, { toolbarColor: theme.primary });
+                          } catch {
+                            setActionError(t('finance.loanApplicationReview.documentUnavailable'));
+                          }
+                        }}
                         style={[
                           styles.docViewButton,
                           {
