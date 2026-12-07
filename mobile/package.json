@@ -65,7 +65,6 @@
     "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
     "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "start": "expo start --go",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
