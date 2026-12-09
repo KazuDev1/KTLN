@@ -51,4 +51,8 @@ export class InvestmentStaffQueryDto {
   @IsDateString()
   @IsOptional()
   toDate?: string;
+
+  @IsIn(['loan'])
+  @IsOptional()
+  groupBy?: 'loan';
 }

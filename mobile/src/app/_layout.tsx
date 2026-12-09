@@ -56,6 +56,7 @@ function RootContent() {
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(ekyc)" />
                 <Stack.Screen name="(app)" />
+                <Stack.Screen name="smart-ca-callback" />
               </Stack>
               <OtaUpdateHost />
             </AuthGate>

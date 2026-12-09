@@ -121,6 +121,37 @@ export function requestLoanRiskAssessment(token: string, id: string) {
   );
 }
 
+export function regenerateLoanAiRecommendation(token: string, id: string) {
+  return apiRequest<{
+    loanId: string;
+    aiRecommendation: string | null;
+    source: "gemini" | "fallback";
+    configured: boolean;
+    reason: string | null;
+  }>(`/api/v1/staff/loans/${encodeURIComponent(id)}/ai-recommendation`, {
+    method: "POST",
+    accessToken: token,
+  });
+}
+
+export function refreshPendingLoanAiRecommendations(
+  token: string,
+  options?: { limit?: number; force?: boolean },
+) {
+  return apiRequest<{
+    configured: boolean;
+    processed: number;
+    updated: number;
+    skipped: number;
+    failed: number;
+    quotaExceeded: boolean;
+  }>("/api/v1/staff/loans/ai-recommendation/refresh-pending", {
+    method: "POST",
+    accessToken: token,
+    body: JSON.stringify(options ?? {}),
+  });
+}
+
 export function approveLoanReview(token: string, id: string) {
   return apiRequest<LoanReviewItem>(`/api/v1/staff/loans/${encodeURIComponent(id)}/approve`, {
     method: "POST",

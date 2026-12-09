@@ -433,7 +433,7 @@ export type ApiBorrowerRescheduleRequest = {
   applicationMessage: string | null;
 };
 
-type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string } | string; message?: string; success?: boolean };
+type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string | string[] } | string; message?: string | string[]; success?: boolean };
 
 export const financeConstraints = {
   loanMaximum: 2_000_000_000,
@@ -744,6 +744,8 @@ export type ApiInvestment = {
   loan: ApiLoan | null;
   loanId: string;
   status: string;
+  fundingState?: 'PENDING' | 'CONFIRMED' | 'FAILED';
+  refundState?: 'NONE' | 'PENDING' | 'RECONCILIATION_REQUIRED' | 'REFUNDED';
   investedPrincipal: number;
   principalReturned: number;
   interestReceived: number;
@@ -1094,8 +1096,12 @@ export type TopUpAutoInvestRequest = {
 };
 
 export class FinanceApiError extends Error {
-  constructor(readonly status: number, readonly code: string) {
-    super(code);
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly detail?: string,
+  ) {
+    super(detail || code);
   }
 }
 
@@ -1151,10 +1157,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await authenticatedRequest(path, init);
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok || payload.success === false) {
-    const error = typeof payload.error === 'string'
+    const rawDetail = typeof payload.error === 'object' && payload.error
+      ? payload.error.message ?? payload.message
+      : payload.message;
+    const detail = Array.isArray(rawDetail) ? rawDetail.join(', ') : rawDetail;
+    const code = typeof payload.error === 'string'
       ? payload.error
-      : payload.error?.message ?? payload.error?.code ?? payload.message;
-    throw new FinanceApiError(response.status, error ?? 'REQUEST_FAILED');
+      : payload.error?.code ?? detail;
+    throw new FinanceApiError(response.status, code ?? 'REQUEST_FAILED', detail);
   }
   return (payload.data ?? payload) as T;
 }
@@ -1346,7 +1356,8 @@ export const financeApi = {
     method: 'POST',
   }).then(normalizeSmartCaTransaction),
   smartCaConnection: () => request<ApiSmartCaConnection>('/api/v1/borrower/smart-ca/connection'),
-  startSmartCaAuthorization: () => request<ApiSmartCaAuthorization>('/api/v1/borrower/smart-ca/authorization', {
+  startSmartCaAuthorization: (redirectTarget?: string) => request<ApiSmartCaAuthorization>('/api/v1/borrower/smart-ca/authorization', {
+    body: redirectTarget ? JSON.stringify({ redirectTarget }) : undefined,
     method: 'POST',
   }),
   checkSmartCaCertificate: (loanId: string, citizenId: string) => request<{
@@ -1604,7 +1615,16 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'FINANCIAL_TRANSFER_PENDING_RECONCILIATION') return 'The transaction is pending reconciliation. Please retry later.';
     if (error.code === 'INVALID_LOAN_ID') return 'Loan request is invalid. Please return to the loan list.';
     if (error.code === 'LOAN_INTEREST_RATE_OUT_OF_RANGE') return 'Lãi suất yêu cầu không hợp lệ.';
-    if (error.code === 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT') return 'Số tiền vay không nằm trong hạn mức cho phép.';
+    if (error.code === 'LOAN_AMOUNT_EXCEEDS_CREDIT_LIMIT') {
+      return error.detail && error.detail !== error.code
+        ? error.detail
+        : 'Số tiền vay không nằm trong hạn mức cho phép.';
+    }
+    if (error.code === 'ELIGIBILITY_CHANGED') {
+      return error.detail && error.detail !== error.code
+        ? error.detail
+        : 'Bạn hiện chưa đủ điều kiện vay khoản mới theo chính sách tín dụng.';
+    }
     if (error.code === 'LOAN_TERM_INVALID') return 'Kỳ hạn vay không hợp lệ.';
     if (error.code === 'LOAN_NOT_ACTIVE') return 'Khoản vay chưa có lịch trả nợ chính thức.';
     if (error.code === 'LOAN_NOT_FOUND') return 'Không tìm thấy khoản vay.';
@@ -1626,6 +1646,7 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'EARLY_SETTLEMENT_NOT_ALLOWED_FOR_DEFAULTED_LOAN') return 'Khoản vay đã chuyển xử lý nợ; không thể tất toán qua luồng thông thường.';
     if (error.code === 'PAYOFF_NOT_AVAILABLE') return 'Khoản vay hiện không thể tất toán. Vui lòng kiểm tra lại trạng thái khoản vay.';
     if (error.code === 'LOAN_DOCUMENT_UNAVAILABLE') return 'The contract document is temporarily unavailable. Please try again.';
+    if (error.code === 'LOAN_PREVIEW_STALE') return 'Điều khoản sản phẩm đã thay đổi. Vui lòng xem lại lịch trả nợ dự kiến.';
     if (error.code === 'LOAN_PREVIEW_REQUIRED') return 'Vui lòng xem và xác nhận dự toán trước khi nộp yêu cầu vay.';
     if (error.code === 'SMART_OTP_NOT_ACTIVE') return 'Bạn cần kích hoạt Smart OTP trước khi thực hiện giao dịch.';
     if (error.code === 'SMART_OTP_INVALID' || error.code === 'SMART_OTP_REPLAYED') return 'Smart OTP không hợp lệ, đã hết hạn hoặc đã được sử dụng.';
@@ -1640,8 +1661,15 @@ export function apiErrorMessage(error: unknown): string {
     if (error.code === 'SIGNATURE_UPLOAD_FAILED' || error.code === 'SIGNATURE_CAPTURE_FAILED') return 'Không thể lưu chữ ký. Vui lòng thử lại.';
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
-    if (error.status >= 400) return 'Không thể xử lý yêu cầu. Vui lòng kiểm tra lại thông tin và thử lại.';
+    if (error.status >= 400) {
+      return error.detail && error.detail !== error.code
+        ? `${error.detail} [${error.code}]`
+        : `Không thể xử lý yêu cầu. Vui lòng kiểm tra lại thông tin và thử lại. [${error.code}]`;
+    }
     if (error.status === 0) return 'Chưa cấu hình địa chỉ API cho ứng dụng.';
+  }
+  if (error instanceof Error && error.message === 'Địa chỉ mở trong trình duyệt không hợp lệ.') {
+    return error.message;
   }
   return 'Không thể kết nối máy chủ. Vui lòng thử lại.';
 }

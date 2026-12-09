@@ -13,13 +13,30 @@ export interface InvestmentItem {
   loanFundedAmount: number | null;
   amount: number | null;
   status: string;
+  fundingState?: string;
+  refundState?: string;
   blockchainTxId: string | null;
   createdAt: string;
 }
 
+export interface InvestmentLoanGroup {
+  loanId: string;
+  referenceCode?: string | null;
+  loanStatus: string | null;
+  loanAmount: number | null;
+  loanFundedAmount: number | null;
+  fundingPercentage: number | null;
+  investmentCount: number;
+  totalAmount: number;
+  latestCreatedAt: string | null;
+  items: InvestmentItem[];
+}
+
 export interface InvestmentListResponse {
   items: InvestmentItem[];
+  groups?: InvestmentLoanGroup[];
   total: number;
+  totalGroups?: number;
   page: number;
   limit: number;
   totalPages: number;
@@ -223,4 +240,89 @@ export interface OversightQuery {
   search?: string;
   fromDate?: string;
   toDate?: string;
+  groupBy?: "loan";
+}
+
+export interface AutoInvestQuery {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+}
+
+export interface AutoInvestExecutionQuery {
+  page?: number;
+  limit?: number;
+  status?: string;
+  investorId?: string;
+  loanId?: string;
+  search?: string;
+}
+
+export interface AutoInvestConfigItem {
+  id: string;
+  investorId: string;
+  investorName: string | null;
+  investorEmail: string | null;
+  investorPhone: string | null;
+  mandateCode: string;
+  status: "ACTIVE" | "PAUSED" | "CANCELLED";
+  totalBudget: number;
+  eligibleAmount: number;
+  activePrincipal: number;
+  reservedAmount: number;
+  perLoanAmount: number;
+  perBorrowerLimit: number;
+  minInterestRate: number;
+  maxInterestRate: number;
+  riskLevels: Array<"LOW" | "MEDIUM" | "HIGH">;
+  termRanges: Array<{ minMonths: number; maxMonths: number }>;
+  autoReinvest: boolean;
+  matchedCount: number;
+  matchedTotalAmount: number;
+  lastMatchedAt: string | null;
+  signedAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AutoInvestConfigListResponse {
+  items: AutoInvestConfigItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: {
+    totalConfigs: number;
+    activeCount: number;
+    pausedCount: number;
+    cancelledCount: number;
+    totalActiveBudget: number;
+    totalActivePrincipal: number;
+    totalMatchedExecutions: number;
+  };
+}
+
+export interface AutoInvestExecutionItem {
+  id: string;
+  configId: string;
+  investorId: string;
+  investorName: string | null;
+  investorEmail: string | null;
+  loanId: string;
+  loanReferenceCode: string | null;
+  loanStatus: string | null;
+  investmentId: string | null;
+  amount: number;
+  unitCount: number | null;
+  status: string;
+  failureCode: string | null;
+  createdAt: string;
+}
+
+export interface AutoInvestExecutionListResponse {
+  items: AutoInvestExecutionItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }

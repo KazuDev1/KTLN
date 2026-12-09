@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '@modules/auth/auth.module';
 import { AutoInvestController } from './auto-invest.controller';
+import { AutoInvestStaffController } from './auto-invest-staff.controller';
 import { AutoInvestService } from './auto-invest.service';
+import { AutoInvestStaffService } from './auto-invest-staff.service';
+import { User, UserSchema } from '@modules/users/schemas/user.schema';
 import {
   AutoInvestConfig,
   AutoInvestConfigSchema,
@@ -30,7 +33,7 @@ import {
 } from './schemas/auto-invest-config-version.schema';
 
 @Module({
-  controllers: [AutoInvestController],
+  controllers: [AutoInvestController, AutoInvestStaffController],
   exports: [AutoInvestService],
   imports: [
     AuthModule,
@@ -45,6 +48,7 @@ import {
       { name: AutoInvestExecution.name, schema: AutoInvestExecutionSchema },
       { name: Loan.name, schema: LoanSchema },
       { name: Investment.name, schema: InvestmentSchema },
+      { name: User.name, schema: UserSchema },
       {
         name: AutoInvestBudgetTransaction.name,
         schema: AutoInvestBudgetTransactionSchema,
@@ -53,6 +57,7 @@ import {
   ],
   providers: [
     AutoInvestService,
+    AutoInvestStaffService,
     AutoInvestMatchingService,
     AutoInvestWorkerService,
   ],

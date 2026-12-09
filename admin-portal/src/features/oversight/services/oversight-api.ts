@@ -1,5 +1,9 @@
 import { apiRequest } from "@/services/api-client";
 import type {
+  AutoInvestConfigListResponse,
+  AutoInvestExecutionListResponse,
+  AutoInvestExecutionQuery,
+  AutoInvestQuery,
   ContractListResponse,
   InvestmentListResponse,
   InvestorSettlementDetail,
@@ -9,7 +13,7 @@ import type {
   RoleCatalogResponse,
 } from "../types";
 
-function buildSuffix(query: OversightQuery = {}) {
+function buildSuffix(query: Record<string, string | number | undefined> = {}) {
   const params = new URLSearchParams();
   Object.entries(query).forEach(([key, value]) => {
     if (value !== undefined && value !== "") params.set(key, String(value));
@@ -19,7 +23,21 @@ function buildSuffix(query: OversightQuery = {}) {
 
 export function getStaffInvestments(token: string, query: OversightQuery = {}) {
   return apiRequest<InvestmentListResponse>(
-    `/api/v1/staff/investments${buildSuffix(query)}`,
+    `/api/v1/staff/investments${buildSuffix({ ...query })}`,
+    { accessToken: token },
+  );
+}
+
+export function getStaffAutoInvestConfigs(token: string, query: AutoInvestQuery = {}) {
+  return apiRequest<AutoInvestConfigListResponse>(
+    `/api/v1/staff/auto-invest${buildSuffix({ ...query })}`,
+    { accessToken: token },
+  );
+}
+
+export function getStaffAutoInvestExecutions(token: string, query: AutoInvestExecutionQuery = {}) {
+  return apiRequest<AutoInvestExecutionListResponse>(
+    `/api/v1/staff/auto-invest/executions${buildSuffix({ ...query })}`,
     { accessToken: token },
   );
 }
@@ -47,7 +65,7 @@ export function reconcileStaffInvestorSettlement(token: string, requestId: strin
 
 export function getStaffContracts(token: string, query: OversightQuery = {}) {
   return apiRequest<ContractListResponse>(
-    `/api/v1/staff/contracts${buildSuffix(query)}`,
+    `/api/v1/staff/contracts${buildSuffix({ ...query })}`,
     { accessToken: token },
   );
 }
@@ -67,7 +85,7 @@ export function getStaffContractPdf(token: string, id: string) {
 
 export function getStaffPayments(token: string, query: OversightQuery = {}) {
   return apiRequest<PaymentListResponse>(
-    `/api/v1/staff/payments${buildSuffix(query)}`,
+    `/api/v1/staff/payments${buildSuffix({ ...query })}`,
     { accessToken: token },
   );
 }

@@ -47,6 +47,7 @@ import {
   StaffLoanSupportingDocumentController,
 } from './loan-supporting-document.controller';
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
+import { AiRecommendationService } from './ai-recommendation.service';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
@@ -90,7 +91,13 @@ import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-lo
     StaffLoanSupportingDocumentController,
     InvestorRescheduleVoteController,
   ],
-  exports: [LoanService, ReducingBalanceService, BorrowingCapacityService, FundingLifecycleService],
+  exports: [
+    LoanService,
+    ReducingBalanceService,
+    BorrowingCapacityService,
+    FundingLifecycleService,
+    AiRecommendationService,
+  ],
   imports: [
     AuthModule,
     BankingModule,
@@ -143,6 +150,7 @@ import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-lo
     ReducingBalanceService,
     BorrowerCreditHistoryDerivationService,
     LoanSupportingDocumentService,
+    AiRecommendationService,
   ],
 })
 export class LoanModule {}

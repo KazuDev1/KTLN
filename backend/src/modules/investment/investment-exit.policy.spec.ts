@@ -50,8 +50,8 @@ describe('investor exit business policy', () => {
     expect(investmentExitEligibilityError({ ...eligible, loanStatus })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
   });
 
-  it('blocks pending, completed, transferred, and refunded investment positions', () => {
-    for (const investmentStatus of ['PENDING', 'COMPLETED', 'TRANSFERRED', 'REFUNDED', 'REFUND_PENDING']) {
+  it('blocks completed, transferred, and cancelled investment positions', () => {
+    for (const investmentStatus of ['COMPLETED', 'TRANSFERRED', 'CANCELLED']) {
       expect(investmentExitEligibilityError({ ...eligible, investmentStatus })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
     }
   });

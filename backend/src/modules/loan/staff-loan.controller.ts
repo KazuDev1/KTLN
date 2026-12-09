@@ -8,8 +8,10 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsInt,
   IsObject,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -75,6 +77,18 @@ class ConfirmAutoApprovalBatchDto {
   policyVersion!: string;
 }
 
+class RefreshAiRecommendationsDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  limit?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
+}
+
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
 @StaffOnly()
@@ -134,6 +148,15 @@ export class StaffLoanController {
     return this.service.getLoanReviewDetail(loanId);
   }
 
+  @Post('ai-recommendation/refresh-pending')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  refreshPendingAiRecommendations(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body?: RefreshAiRecommendationsDto,
+  ) {
+    return this.service.refreshPendingAiRecommendations(user.id, body);
+  }
+
   /** Reuses a completed result or starts an idempotent asynchronous retry. */
   @Post(':id/risk-assessment')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
@@ -142,6 +165,15 @@ export class StaffLoanController {
     @Param('id') loanId: string,
   ) {
     return this.service.requestAiRiskAssessment(loanId, user.id);
+  }
+
+  @Post(':id/ai-recommendation')
+  @Roles(Role.ADMIN, Role.EMPLOYEE)
+  regenerateAiRecommendation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') loanId: string,
+  ) {
+    return this.service.regenerateAiRecommendation(loanId, user.id);
   }
 
   @Post(':id/approve')

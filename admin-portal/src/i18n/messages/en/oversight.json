@@ -32,16 +32,11 @@
       "allStatuses": "All statuses"
     },
     "status": {
-      "PENDING": "Pending",
-      "CONFIRMED": "Confirmed",
+      "CONFIRMED": "Awaiting disbursement",
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
-      "CANCELLED": "Cancelled",
-      "FAILED": "Failed",
       "TRANSFERRED": "Transferred",
-      "REFUND_PENDING": "Refund pending",
-      "REFUND_RECONCILIATION": "Refund reconciliation",
-      "REFUNDED": "Refunded"
+      "CANCELLED": "Cancelled / Refunded"
     }
   },
   "contracts": {

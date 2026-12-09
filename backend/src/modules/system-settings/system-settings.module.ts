@@ -13,6 +13,7 @@ import { SystemSettingsService } from './system-settings.service';
 import { DatabaseMaintenanceService } from './database-maintenance.service';
 import { LegalLendingPolicyService } from './legal-lending-policy.service';
 import { OverduePolicyService } from './overdue-policy.service';
+import { AiAssistantSettingsService } from './ai-assistant-settings.service';
 import {
   OverduePolicyVersion,
   OverduePolicyVersionSchema,
@@ -20,7 +21,12 @@ import {
 
 @Module({
   controllers: [SystemSettingsController],
-  exports: [SystemSettingsService, OverduePolicyService, LegalLendingPolicyService],
+  exports: [
+    SystemSettingsService,
+    OverduePolicyService,
+    LegalLendingPolicyService,
+    AiAssistantSettingsService,
+  ],
   imports: [
     MongooseModule.forFeature([
       { name: SystemSetting.name, schema: SystemSettingSchema },
@@ -33,6 +39,7 @@ import {
     SystemSettingsService,
     LegalLendingPolicyService,
     OverduePolicyService,
+    AiAssistantSettingsService,
   ],
 })
 export class SystemSettingsModule {}

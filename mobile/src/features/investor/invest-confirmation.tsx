@@ -19,6 +19,7 @@ View,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import {
 Check,
@@ -280,8 +281,12 @@ export function InvestConfirmationScreen() {
     setSmartCaActionInProgress(true);
     setErrorMessage(null);
     try {
-      const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
+      const redirectTarget = Linking.createURL('smart-ca-callback');
+      const authorization = await financeApi.startSmartCaAuthorization(redirectTarget);
+      await WebBrowser.openAuthSessionAsync(
+        trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'),
+        redirectTarget,
+      );
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();

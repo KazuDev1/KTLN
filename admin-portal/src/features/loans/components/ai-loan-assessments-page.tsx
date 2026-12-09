@@ -50,6 +50,7 @@ import { formatProductName, formatProbability } from "@/features/loans/loan-form
 import {
   approveLoanReview,
   getLoanReviews,
+  refreshPendingLoanAiRecommendations,
   rejectLoanReview,
   requestLoanRiskAssessment,
 } from "@/features/loans/services/loan-review-api";
@@ -129,6 +130,11 @@ export function AiLoanAssessmentsPage() {
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const [busyLoanId, setBusyLoanId] = useState<string | null>(null);
+  const [aiRefreshPending, setAiRefreshPending] = useState(false);
+  const [aiNotice, setAiNotice] = useState<{
+    tone: "info" | "success" | "warning";
+    message: string;
+  } | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LoanReviewItem | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -233,6 +239,51 @@ export function AiLoanAssessmentsPage() {
     }
   }
 
+  async function handleRefreshGeminiRecommendations() {
+    if (!accessToken || aiRefreshPending) return;
+    setAiRefreshPending(true);
+    setAiNotice(null);
+    try {
+      const result = await refreshPendingLoanAiRecommendations(accessToken, {
+        limit: 10,
+      });
+      if (!result.configured) {
+        setAiNotice({
+          tone: "warning",
+          message:
+            "Chưa có Gemini API Key nào đang bật. Hãy vào Cài đặt → Trợ lý AI (Gemini) để thêm một hoặc nhiều API key.",
+        });
+        toast.info("Chưa cấu hình Gemini API Key trong Cài đặt → Trợ lý AI.");
+        return;
+      }
+      if (result.quotaExceeded) {
+        setAiNotice({
+          tone: "warning",
+          message: `Đã tạo khuyến nghị Gemini AI cho ${result.updated} hồ sơ; tạm dừng do chạm giới hạn miễn phí Gemini (429), hãy thử lại sau 1 phút.`,
+        });
+      } else if (result.updated === 0 && result.skipped > 0) {
+        setAiNotice({
+          tone: "info",
+          message: `Tất cả ${result.skipped} hồ sơ chờ duyệt gần nhất đều đã có khuyến nghị AI riêng.`,
+        });
+      } else {
+        setAiNotice({
+          tone: "success",
+          message: `Đã tạo khuyến nghị Gemini AI cho ${result.updated} hồ sơ (bỏ qua ${result.skipped} hồ sơ đã có khuyến nghị).`,
+        });
+      }
+      if (result.updated > 0) {
+        triggerReload();
+      }
+    } catch (caught) {
+      toast.error(
+        financialActionErrorMessage(caught, "Không thể tạo khuyến nghị Gemini AI."),
+      );
+    } finally {
+      setAiRefreshPending(false);
+    }
+  }
+
   if (!canReview) {
     return (
       <PageContainer>
@@ -291,7 +342,33 @@ export function AiLoanAssessmentsPage() {
         <RefreshToolbarButton loading={loading} onClick={triggerReload} />
         <LoanAutoApprovalSettings onSaved={() => { setPage(1); triggerReload(); }} />
         <LoanBatchApproval onApproved={() => { setPage(1); triggerReload(); }} />
+        <Button
+          className="h-9 gap-1.5 text-xs"
+          disabled={aiRefreshPending || loading}
+          onClick={() => void handleRefreshGeminiRecommendations()}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {aiRefreshPending ? "Đang tạo khuyến nghị AI..." : "Tạo khuyến nghị Gemini AI"}
+        </Button>
       </FilterCard>
+
+      {aiNotice ? (
+        <div
+          role="status"
+          className={
+            aiNotice.tone === "warning"
+              ? "rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300"
+              : aiNotice.tone === "success"
+                ? "rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300"
+                : "rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-foreground"
+          }
+        >
+          {aiNotice.message}
+        </div>
+      ) : null}
 
       {loading ? (
         <TableSkeleton rows={6} />

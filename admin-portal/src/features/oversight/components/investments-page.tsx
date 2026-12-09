@@ -1,9 +1,10 @@
 "use client";
-import { formatMoney, formatDate } from "@/lib/business-format";
+import { formatMoney, formatDate, loanStatusLabel } from "@/lib/business-format";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Coins,
@@ -50,7 +51,7 @@ import { apiRequest } from "@/services/api-client";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 import { cn } from "@/lib/utils";
 import { getStaffInvestments } from "../services/oversight-api";
-import type { InvestmentListResponse, InvestmentItem } from "../types";
+import type { InvestmentListResponse, InvestmentItem, InvestmentLoanGroup } from "../types";
 import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/components/ui/business-id";
 
 
@@ -59,7 +60,18 @@ const PAGE_SIZE = 20;
 
 
 function statusClass(status: string) {
-  return semanticBadgeClass(status);
+  return semanticBadgeClass(
+    status,
+    status === "CONFIRMED" || status === "TRANSFERRED" ? "info" : undefined,
+  );
+}
+
+function investmentOperationalNote(item: InvestmentItem): string | null {
+  if (item.status !== "CANCELLED") return null;
+  if (item.refundState === "PENDING") return "Đang hoàn tiền";
+  if (item.refundState === "RECONCILIATION_REQUIRED") return "Cần đối soát hoàn tiền";
+  if (item.fundingState === "FAILED") return "Góp vốn lỗi";
+  return null;
 }
 
 export function InvestmentsPage() {
@@ -76,6 +88,7 @@ export function InvestmentsPage() {
   const [data, setData] = useState<InvestmentListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -88,14 +101,57 @@ export function InvestmentsPage() {
           limit: PAGE_SIZE,
           search: search || undefined,
           status: status || undefined,
+          groupBy: "loan",
         }),
       );
+      setExpandedGroups(new Set());
     } catch {
       setError(t("error"));
     } finally {
       setLoading(false);
     }
   }, [accessToken, page, search, status, t]);
+
+  const groups = useMemo<InvestmentLoanGroup[]>(() => {
+    if (!data) return [];
+    if (data.groups) return data.groups;
+    const byLoan = new Map<string, InvestmentItem[]>();
+    for (const item of data.items) {
+      const list = byLoan.get(item.loanId);
+      if (list) list.push(item);
+      else byLoan.set(item.loanId, [item]);
+    }
+    return Array.from(byLoan.entries()).map(([loanId, groupItems]) => {
+      const first = groupItems[0];
+      return {
+        loanId,
+        referenceCode: first?.referenceCode ?? null,
+        loanStatus: first?.loanStatus ?? null,
+        loanAmount: first?.loanAmount ?? null,
+        loanFundedAmount: first?.loanFundedAmount ?? null,
+        fundingPercentage: first?.fundingPercentage ?? null,
+        investmentCount: groupItems.length,
+        totalAmount: groupItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+        latestCreatedAt: first?.createdAt ?? null,
+        items: groupItems,
+      };
+    });
+  }, [data]);
+
+  const allExpanded = groups.length > 0 && groups.every((group) => expandedGroups.has(group.loanId));
+
+  const toggleGroup = (loanId: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(loanId)) next.delete(loanId);
+      else next.add(loanId);
+      return next;
+    });
+  };
+
+  const toggleAllGroups = () => {
+    setExpandedGroups(allExpanded ? new Set() : new Set(groups.map((group) => group.loanId)));
+  };
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -127,11 +183,12 @@ export function InvestmentsPage() {
   ];
 
   const handleExport = () => {
-    if (!data?.items.length) return;
+    const exportItems = data?.items?.length ? data.items : groups.flatMap((g) => g.items);
+    if (!exportItems.length || !data) return;
     exportToExcel(
       `danh_sach_dau_tu_trang_${data.page}`,
       columns.slice(0, 6),
-      data.items.map((item: InvestmentItem) => [
+      exportItems.map((item: InvestmentItem) => [
         item.createdAt,
         item.investorName ?? item.investorId,
         item.loanId,
@@ -234,6 +291,7 @@ export function InvestmentsPage() {
           onChange={(value) => {
             setSearch(value);
             setPage(1);
+            setExpandedGroups(new Set());
           }}
           placeholder={t("filters.search")}
           value={search}
@@ -243,6 +301,7 @@ export function InvestmentsPage() {
             onValueChange={(value) => {
               setStatus(value === "__all__" ? "" : value);
               setPage(1);
+              setExpandedGroups(new Set());
             }}
             value={status || "__all__"}
           >
@@ -251,7 +310,7 @@ export function InvestmentsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">{t("filters.allStatuses")}</SelectItem>
-              {["PENDING", "CONFIRMED", "ACTIVE", "COMPLETED", "CANCELLED", "FAILED", "TRANSFERRED", "REFUND_PENDING", "REFUND_RECONCILIATION", "REFUNDED"].map((value) => (
+              {["CONFIRMED", "ACTIVE", "COMPLETED", "TRANSFERRED", "CANCELLED"].map((value) => (
                 <SelectItem key={value} value={value}>
                   {t(`status.${value}`)}
                 </SelectItem>
@@ -259,8 +318,13 @@ export function InvestmentsPage() {
             </SelectContent>
           </Select>
         </div>
+        {groups.length > 0 ? (
+          <Button className="h-9 text-xs" onClick={toggleAllGroups} size="sm" variant="outline">
+            {allExpanded ? "Thu gọn tất cả" : "Mở tất cả"}
+          </Button>
+        ) : null}
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
-        <ExportExcelButton disabled={loading || !data?.items.length} onClick={handleExport} />
+        <ExportExcelButton disabled={loading || !groups.length} onClick={handleExport} />
         <ImportExcelButton
           entityLabel={t("title")}
           sampleRow={["2026-08-23T09:30:00Z", "Nguyễn Văn A", "LN-2026-0001", 50000000, "100%", "PENDING"]}
@@ -275,7 +339,7 @@ export function InvestmentsPage() {
           <TableSkeleton rows={8} />
         ) : error ? (
           <ErrorState message={error} onAction={() => void load()} />
-        ) : !data?.items.length ? (
+        ) : !groups.length ? (
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="flex flex-1 items-center justify-center p-8">
               <EmptyState message={t("empty")} />
@@ -284,91 +348,225 @@ export function InvestmentsPage() {
         ) : (
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
             <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-              <Table className="min-w-[960px]">
+              <Table className="min-w-[1040px]">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-12 text-center">STT</TableHead>
-                    {columns.map((column) => (
-                      <TableHead key={column}>{column}</TableHead>
-                    ))}
+                    <TableHead>Khoản vay / Nhà đầu tư</TableHead>
+                    <TableHead className="text-right">Số tiền</TableHead>
+                    <TableHead>Tiến độ gọi vốn</TableHead>
+                    <TableHead>Trạng thái</TableHead>
+                    <TableHead>Giao dịch blockchain</TableHead>
+                    <TableHead>Thời điểm</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.items.map((item, index) => (
-                    <TableRow className="group" key={item.id}>
-                      <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
-                        {((data?.page ?? 1) - 1) * (data?.limit ?? PAGE_SIZE) + index + 1}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                        {formatDate(item.createdAt)}
-                      </TableCell>
-                      <TableCell className="min-w-[160px]">
-                        <UserIdentifier
-                          id={item.investorId}
-                          name={item.investorName}
-                          email={item.investorEmail}
-                          href={`/investors/${encodeURIComponent(item.investorId)}`}
-                          kind="investor"
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-[160px]">
-                        <LoanIdentifier
-                          loanId={item.loanId}
-                          referenceCode={item.referenceCode}
-                          status={item.loanStatus}
-                          href={`/loans/${encodeURIComponent(item.loanId)}`}
-                        />
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground">
-                        {formatMoney(item.amount)}
-                      </TableCell>
-                      <TableCell>
-                        {item.fundingPercentage != null ? (
-                          <div className="min-w-28">
-                            <p className="text-xs font-medium tabular-nums">
-                              {Number(item.fundingPercentage).toFixed(0)}%
-                            </p>
-                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-                              <div
-                                className="h-full rounded-full bg-primary"
-                                style={{ width: `${Math.min(100, Number(item.fundingPercentage))}%` }}
-                              />
+                  {groups.map((group, groupIndex) => {
+                    const rowNumber = ((data?.page ?? 1) - 1) * (data?.limit ?? PAGE_SIZE) + groupIndex + 1;
+                    const isExpanded = expandedGroups.has(group.loanId);
+                    const confirmedTxCount = group.items.filter(
+                      (item) => Boolean(item.blockchainTxId && item.blockchainTxId.trim().length > 0),
+                    ).length;
+
+                    return (
+                      <Fragment key={group.loanId}>
+                        <TableRow
+                          className="cursor-pointer bg-card hover:bg-muted/40"
+                          onClick={() => toggleGroup(group.loanId)}
+                        >
+                          <TableCell className="text-center font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                            {rowNumber}
+                          </TableCell>
+                          <TableCell className="min-w-[220px] font-semibold whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              {isExpanded ? (
+                                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              )}
+                              <span>Khoản vay</span>
+                              <span className="font-normal" onClick={(event) => event.stopPropagation()}>
+                                <LoanIdentifier
+                                  loanId={group.loanId}
+                                  referenceCode={group.referenceCode}
+                                  href={`/loans/${encodeURIComponent(group.loanId)}`}
+                                  showStatusBadge={false}
+                                  className="max-w-none"
+                                />
+                              </span>
+                              <span className="font-normal text-muted-foreground">
+                                ({group.investmentCount})
+                              </span>
                             </div>
-                          </div>
-                        ) : "—"}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">
-                          {t(`status.${item.status}`)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <TransactionIdentifier
-                          hash={item.blockchainTxId}
-                          label="mã băm blockchain"
-                          prefixLength={8}
-                          suffixLength={6}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {item.canRefund && hasPermission("INVESTMENT_REFUND") && <Button disabled={busy} size="sm" className="h-8 text-xs" onClick={() => { setAction({ item, kind: "refund" }); setReason(""); }}>Hoàn tiền</Button>}
-                        {item.canRetryFunding && hasPermission("FUNDING_RETRY") && <Button disabled={busy} size="sm" className="h-8 text-xs" onClick={() => { setAction({ item, kind: "retry-funding" }); setReason(""); }}>Thử lại góp vốn</Button>}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right tabular-nums">
+                            <div className="font-semibold text-foreground">
+                              {formatMoney(group.totalAmount)}
+                            </div>
+                            {group.loanAmount != null ? (
+                              <div className="text-[11px] text-muted-foreground">
+                                Mục tiêu: {formatMoney(group.loanAmount)}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell>
+                            {group.fundingPercentage != null ? (
+                              <div className="min-w-28">
+                                <p className="text-xs font-medium tabular-nums">
+                                  {Number(group.fundingPercentage).toFixed(0)}%
+                                </p>
+                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                                  <div
+                                    className="h-full rounded-full bg-primary"
+                                    style={{ width: `${Math.min(100, Number(group.fundingPercentage))}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {group.loanStatus ? (
+                              <Badge
+                                className={cn(semanticBadgeClass(group.loanStatus), "whitespace-nowrap")}
+                                variant="outline"
+                              >
+                                {loanStatusLabel(group.loanStatus)}
+                              </Badge>
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {confirmedTxCount > 0 ? (
+                              <Badge
+                                className={cn(
+                                  semanticBadgeClass(
+                                    confirmedTxCount === group.investmentCount ? "APPROVED" : "PENDING",
+                                    confirmedTxCount === group.investmentCount ? "success" : "warning",
+                                  ),
+                                  "whitespace-nowrap",
+                                )}
+                                variant="outline"
+                              >
+                                {confirmedTxCount}/{group.investmentCount} đã lưu
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                            {formatDate(group.latestCreatedAt)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-xs text-muted-foreground">
+                            {isExpanded ? "Thu gọn" : "Mở rộng"}
+                          </TableCell>
+                        </TableRow>
+
+                        {isExpanded
+                          ? group.items.map((item, itemIndex) => (
+                              <TableRow
+                                key={item.id}
+                                className="bg-slate-50 hover:bg-slate-100/80 dark:bg-slate-900/50 dark:hover:bg-slate-800/60"
+                              >
+                                <TableCell className="border-l-2 border-l-primary/50 text-center font-mono text-[11px] tabular-nums text-muted-foreground">
+                                  {`${rowNumber}.${itemIndex + 1}`}
+                                </TableCell>
+                                <TableCell className="min-w-[200px] pl-8">
+                                  <UserIdentifier
+                                    id={item.investorId}
+                                    name={item.investorName}
+                                    email={item.investorEmail}
+                                    href={`/investors/${encodeURIComponent(item.investorId)}`}
+                                    kind="investor"
+                                  />
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums text-foreground">
+                                  {formatMoney(item.amount)}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                                  {group.loanAmount && item.amount
+                                    ? `${((item.amount / group.loanAmount) * 100).toFixed(1)}% khoản đầu tư`
+                                    : "—"}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  <Badge
+                                    className={cn(statusClass(item.status), "whitespace-nowrap")}
+                                    variant="outline"
+                                  >
+                                    {t(`status.${item.status}`)}
+                                  </Badge>
+                                  {investmentOperationalNote(item) ? (
+                                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                                      {investmentOperationalNote(item)}
+                                    </span>
+                                  ) : null}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  <TransactionIdentifier
+                                    hash={item.blockchainTxId}
+                                    label="mã băm blockchain"
+                                    prefixLength={8}
+                                    suffixLength={6}
+                                  />
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                                  {formatDate(item.createdAt)}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-right">
+                                  {item.canRefund && hasPermission("INVESTMENT_REFUND") ? (
+                                    <Button
+                                      disabled={busy}
+                                      size="sm"
+                                      className="h-8 text-xs"
+                                      onClick={() => {
+                                        setAction({ item, kind: "refund" });
+                                        setReason("");
+                                      }}
+                                    >
+                                      Hoàn tiền
+                                    </Button>
+                                  ) : null}
+                                  {item.canRetryFunding && hasPermission("FUNDING_RETRY") ? (
+                                    <Button
+                                      disabled={busy}
+                                      size="sm"
+                                      className="h-8 text-xs"
+                                      onClick={() => {
+                                        setAction({ item, kind: "retry-funding" });
+                                        setReason("");
+                                      }}
+                                    >
+                                      Thử lại góp vốn
+                                    </Button>
+                                  ) : null}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          : null}
+                      </Fragment>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <span>
-                {tSection("pagination.summary", { page: data.page, totalPages: Math.max(1, data.totalPages), total: data.total })}
+                Trang {data?.page ?? 1}/{Math.max(1, data?.totalPages ?? 1)} ·{" "}
+                {(data?.totalGroups ?? groups.length).toLocaleString("vi-VN")} khoản vay (
+                {(data?.total ?? 0).toLocaleString("vi-VN")} lượt đầu tư)
               </span>
               <div className="flex items-center gap-1.5">
                 <Button
                   className="h-8 gap-1 px-2.5 text-xs font-medium"
-                  disabled={data.page <= 1}
-                  onClick={() => setPage(Math.max(1, data.page - 1))}
+                  disabled={(data?.page ?? 1) <= 1}
+                  onClick={() => {
+                    setPage(Math.max(1, (data?.page ?? 1) - 1));
+                    setExpandedGroups(new Set());
+                  }}
                   size="sm"
                   variant="outline"
                 >
@@ -376,12 +574,22 @@ export function InvestmentsPage() {
                   {tSection("pagination.previous")}
                 </Button>
 
-                <PaginationPageButtons page={data.page} totalPages={Math.max(1, data.totalPages)} onPageChange={setPage} />
+                <PaginationPageButtons
+                  page={data?.page ?? 1}
+                  totalPages={Math.max(1, data?.totalPages ?? 1)}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    setExpandedGroups(new Set());
+                  }}
+                />
 
                 <Button
                   className="h-8 gap-1 px-2.5 text-xs font-medium"
-                  disabled={data.page >= Math.max(1, data.totalPages)}
-                  onClick={() => setPage(data.page + 1)}
+                  disabled={(data?.page ?? 1) >= Math.max(1, data?.totalPages ?? 1)}
+                  onClick={() => {
+                    setPage((data?.page ?? 1) + 1);
+                    setExpandedGroups(new Set());
+                  }}
                   size="sm"
                   variant="outline"
                 >

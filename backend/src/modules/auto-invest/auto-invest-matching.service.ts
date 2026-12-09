@@ -118,7 +118,7 @@ export class AutoInvestMatchingService {
       .find({
         borrowerId: loan.borrowerId,
         investorId: config.investorId,
-        status: { $in: ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+        status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
       })
       .select('amount loanId principalReturned')
       .lean()

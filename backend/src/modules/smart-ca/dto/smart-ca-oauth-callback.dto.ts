@@ -24,3 +24,10 @@ export class SmartCaOAuthLaunchDto {
   @MaxLength(512)
   state!: string;
 }
+
+export class SmartCaStartAuthorizationDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  redirectTarget?: string;
+}

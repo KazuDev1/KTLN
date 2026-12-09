@@ -66,6 +66,11 @@ describe('EkycService.liveness', () => {
       { id: 'profile-1' },
       { $set: { livenessResult: false } },
     );
+    expect(sessions.updateOne).toHaveBeenCalledWith(
+      { id: 'session-1' },
+      expect.any(Array),
+      { updatePipeline: true },
+    );
     expect(sessions.find).toHaveBeenCalledWith({ profileId: 'profile-1' });
   });
 });

@@ -60,18 +60,29 @@ export const LOAN_APPLICATION_STEPS = ['DRAFT', 'SIGNATURE', 'RECEIVED', 'REVIEW
 export type LoanApplicationStep = (typeof LOAN_APPLICATION_STEPS)[number];
 
 export const INVESTMENT_STATUSES = [
-  'PENDING',
   'CONFIRMED',
   'ACTIVE',
   'COMPLETED',
-  'CANCELLED',
-  'FAILED',
-  'REFUND_PENDING',
-  'REFUND_RECONCILIATION',
-  'REFUNDED',
   'TRANSFERRED',
+  'CANCELLED',
 ] as const;
 export type InvestmentStatus = (typeof INVESTMENT_STATUSES)[number];
+
+export const INVESTMENT_FUNDING_STATES = [
+  'PENDING',
+  'CONFIRMED',
+  'FAILED',
+] as const;
+export type InvestmentFundingState =
+  (typeof INVESTMENT_FUNDING_STATES)[number];
+
+export const INVESTMENT_REFUND_STATES = [
+  'NONE',
+  'PENDING',
+  'RECONCILIATION_REQUIRED',
+  'REFUNDED',
+] as const;
+export type InvestmentRefundState = (typeof INVESTMENT_REFUND_STATES)[number];
 
 export const CONTRACT_TYPES = ['LOAN', 'INVESTMENT'] as const;
 export type ContractType = (typeof CONTRACT_TYPES)[number];

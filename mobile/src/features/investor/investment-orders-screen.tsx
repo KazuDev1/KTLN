@@ -32,7 +32,7 @@ import type { TranslationKey } from '@/i18n/types';
 
 const PAGE_SIZE = 10;
 
-type FilterTab = 'ALL' | 'CONFIRMED' | 'ACTIVE' | 'COMPLETED';
+type FilterTab = 'ALL' | 'CONFIRMED' | 'ACTIVE' | 'COMPLETED' | 'TRANSFERRED' | 'CANCELLED';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -42,60 +42,35 @@ function statusDisplay(status: string, t: Translate) {
     case 'CONFIRMED':
       return {
         color: modernBankingColors.primary,
-        label: t('ui.investor.confirmed') || 'Đã xác nhận',
+        label: t('ui.investor.confirmed') || 'Chờ giải ngân',
         bg: modernBankingColors.primaryLight,
         border: modernBankingColors.border,
       };
     case 'ACTIVE':
       return {
         color: modernBankingColors.success,
-        label: t('ui.investor.earningInvestments') || 'Đang sinh lời',
+        label: t('ui.investor.earningInvestments') || 'Đang hoạt động',
         bg: modernBankingColors.successBackground,
-        border: modernBankingColors.border,
-      };
-    case 'COMMITTED':
-    case 'PENDING':
-    case 'FUNDING':
-      return {
-        color: modernBankingColors.warning,
-        label: t('ui.investor.fundingInvestments') || 'Đang huy động',
-        bg: modernBankingColors.warningBackground,
         border: modernBankingColors.border,
       };
     case 'COMPLETED':
-    case 'REPAID':
-    case 'SETTLED':
       return {
         color: modernBankingColors.success,
-        label: t('ui.investor.settledInvestments') || 'Đã tất toán',
+        label: t('ui.investor.settledInvestments') || 'Hoàn tất',
         bg: modernBankingColors.successBackground,
         border: modernBankingColors.border,
       };
-    case 'REFUNDED':
+    case 'TRANSFERRED':
       return {
-        color: modernBankingColors.textSecondary,
-        label: t('ui.investor.refunded') || 'Đã hoàn tiền',
-        bg: '#6B728015',
-        border: '#6B728035',
-      };
-    case 'REFUND_PENDING':
-      return {
-        color: modernBankingColors.warning,
-        label: t('ui.investor.refundPending'),
-        bg: modernBankingColors.warningBackground,
+        color: modernBankingColors.primary,
+        label: t('ui.investor.transferred') || 'Đã chuyển nhượng',
+        bg: modernBankingColors.primaryLight,
         border: modernBankingColors.border,
       };
-    case 'REFUND_RECONCILIATION':
-      return {
-        color: modernBankingColors.warning,
-        label: t('ui.investor.refundReconciliation'),
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-      };
-    case 'FAILED':
+    case 'CANCELLED':
       return {
         color: modernBankingColors.error,
-        label: t('ui.investor.failed') || 'Thất bại',
+        label: t('ui.investor.cancelled') || 'Đã hủy / Hoàn tiền',
         bg: modernBankingColors.errorBackground,
         border: modernBankingColors.border,
       };
@@ -127,7 +102,7 @@ export function InvestmentOrdersScreen() {
 
   useEffect(() => {
     let active = true;
-    const tabs: FilterTab[] = ['ALL', 'CONFIRMED', 'ACTIVE', 'COMPLETED'];
+    const tabs: FilterTab[] = ['ALL', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED', 'CANCELLED'];
     void Promise.all(tabs.map(async (status) => {
       const result = await financeApi.investmentsPage({ page: 1, limit: 1, status: status === 'ALL' ? undefined : status });
       return [status, result.pagination.totalItems] as const;
@@ -155,9 +130,11 @@ export function InvestmentOrdersScreen() {
 
   const filterTabs: Array<{ key: FilterTab; label: string }> = [
     { key: 'ALL', label: 'Tất cả' },
-    { key: 'CONFIRMED', label: 'Đã xác nhận' },
-    { key: 'ACTIVE', label: 'Đang sinh lời' },
-    { key: 'COMPLETED', label: 'Đã tất toán' },
+    { key: 'CONFIRMED', label: 'Chờ giải ngân' },
+    { key: 'ACTIVE', label: 'Đang hoạt động' },
+    { key: 'COMPLETED', label: 'Hoàn tất' },
+    { key: 'TRANSFERRED', label: 'Đã chuyển nhượng' },
+    { key: 'CANCELLED', label: 'Đã hủy / Hoàn tiền' },
   ];
 
   return (
@@ -199,11 +176,11 @@ export function InvestmentOrdersScreen() {
                       styles.filterStatusDot,
                       {
                         backgroundColor:
-                          tab.key === 'CONFIRMED'
+                          tab.key === 'CONFIRMED' || tab.key === 'TRANSFERRED'
                             ? modernBankingColors.primary
-                            : tab.key === 'ACTIVE'
+                            : tab.key === 'ACTIVE' || tab.key === 'COMPLETED'
                               ? modernBankingColors.success
-                              : '#6B7280',
+                              : modernBankingColors.error,
                       },
                     ]}
                   />

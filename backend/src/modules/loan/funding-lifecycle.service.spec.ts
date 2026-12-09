@@ -40,6 +40,7 @@ function createHarness(inputInvestments: any[] = []) {
     amount: toDecimal128(investment.amount),
     refundedAmount: toDecimal128(investment.refundedAmount ?? 0),
     status: investment.status ?? 'CONFIRMED',
+    refundState: (investment.refundState ?? 'NONE') as string,
     sourceSavingsAccountId: investment.sourceSavingsAccountId ?? `savings-${index + 1}`,
     save: jest.fn().mockImplementation(async function (this: any) { return this; }),
   }));
@@ -108,7 +109,7 @@ function createHarness(inputInvestments: any[] = []) {
     findOne: jest.fn((filter: any) => query(() => investmentDocs.find((item) => item.id === filter.id) ?? null)),
     updateOne: jest.fn((filter: any, update: any) => {
       const investment = investmentDocs.find((item) => item.id === filter.id);
-      if (investment && investment.status !== 'REFUNDED') Object.assign(investment, update.$set ?? {});
+      if (investment && investment.refundState !== 'REFUNDED') Object.assign(investment, update.$set ?? {});
       return query({ modifiedCount: investment ? 1 : 0 });
     }),
   };
@@ -232,7 +233,13 @@ describe('FundingLifecycleService', () => {
       'FUNDING_REFUND:loan-1:investment-2',
       'FUNDING_REFUND:loan-1:investment-3',
     ]);
-    expect(harness.investmentDocs.every((investment) => investment.status === 'REFUND_PENDING')).toBe(true);
+    expect(
+      harness.investmentDocs.every(
+        (investment) =>
+          investment.status === 'CANCELLED' &&
+          investment.refundState === 'PENDING',
+      ),
+    ).toBe(true);
   });
 
   it('sends each refund with a stable reference and only retries the failed investor item', async () => {
@@ -301,7 +308,8 @@ describe('FundingLifecycleService', () => {
     const batch = await harness.service.ensureRefundBatch(harness.loan, 'FUNDING_EXPIRED', {});
     await harness.service.processBatch(batch, false);
     expect(harness.itemDocs[0].status).toBe('RECONCILIATION_REQUIRED');
-    expect(harness.investmentDocs[0].status).toBe('REFUND_RECONCILIATION');
+    expect(harness.investmentDocs[0].status).toBe('CANCELLED');
+    expect(harness.investmentDocs[0].refundState).toBe('RECONCILIATION_REQUIRED');
     expect(batch.status).toBe('RECONCILIATION_REQUIRED');
     expect(harness.movements.execute).not.toHaveBeenCalled();
   });
@@ -317,7 +325,8 @@ describe('FundingLifecycleService', () => {
     await harness.service.processBatch(batch, false);
     expect(harness.movements.execute).toHaveBeenCalledTimes(1);
     expect(harness.itemDocs[0].status).toBe('COMPLETED');
-    expect(harness.investmentDocs[0].status).toBe('REFUNDED');
+    expect(harness.investmentDocs[0].status).toBe('CANCELLED');
+    expect(harness.investmentDocs[0].refundState).toBe('REFUNDED');
     expect(harness.itemDocs[0].movementId).toBe('movement-already-completed');
     expect(Number(harness.loan.fundedAmount.toString())).toBe(20_000_000);
   });

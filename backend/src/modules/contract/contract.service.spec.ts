@@ -50,7 +50,8 @@ describe('ContractService SmartCA signing', () => {
   const loan = {
     id: loanId,
     borrowerId,
-    status: 'DRAFT',
+    status: 'APPLICATION',
+    applicationStep: 'DRAFT',
     amount: toDecimal128(1_000_000),
     annualInterestRate: toDecimal128(18),
     acceptedInterestRatePerPeriod: toDecimal128(1.5),

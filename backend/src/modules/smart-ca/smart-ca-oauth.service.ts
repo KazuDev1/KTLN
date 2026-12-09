@@ -21,7 +21,7 @@ import {
 
 interface SmartCaTokenResponse {
   access_token: string;
-  refresh_token: string;
+  refresh_token?: string;
   token_type?: string;
   expires_in: number | string;
   scope?: string;
@@ -47,11 +47,15 @@ export class SmartCaOAuthService {
     private readonly identityVerification: SmartCaIdentityVerificationService,
   ) {}
 
-  async startAuthorization(userId: string) {
+  async startAuthorization(
+    userId: string,
+    requestOrigin?: string,
+    redirectTarget?: string,
+  ) {
     const state = randomBytes(32).toString('base64url');
     await this.oauthStates.create({
       expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS),
-      redirectTarget: null,
+      redirectTarget: this.sanitizeRedirectTarget(redirectTarget),
       stateHash: this.hashState(state),
       usedAt: null,
       userId,
@@ -59,6 +63,17 @@ export class SmartCaOAuthService {
 
     const redirectUri = this.required('integrations.smartCaOauthRedirectUri');
     const launchUrl = new URL(redirectUri);
+    if (requestOrigin) {
+      try {
+        const callerUrl = new URL(requestOrigin);
+        if (callerUrl.protocol === 'http:' || callerUrl.protocol === 'https:') {
+          launchUrl.protocol = callerUrl.protocol;
+          launchUrl.host = callerUrl.host;
+        }
+      } catch {
+        // Fall back to the configured callback origin when requestOrigin is invalid.
+      }
+    }
     launchUrl.pathname = launchUrl.pathname.replace(/\/callback$/, '/launch');
     launchUrl.search = '';
     launchUrl.searchParams.set('state', state);
@@ -139,7 +154,12 @@ export class SmartCaOAuthService {
         targetId: oauthState.userId,
         targetType: 'SMART_CA_CONNECTION',
       });
-      return { connected: true };
+      return {
+        connected: true,
+        redirectTarget: this.sanitizeRedirectTarget(
+          oauthState.redirectTarget ?? null,
+        ),
+      };
     } catch (error) {
       await this.auditLogs.create({
         action: 'SMART_CA_CONNECTION_FAILED',
@@ -162,12 +182,20 @@ export class SmartCaOAuthService {
   async getConnectionStatus(userId: string) {
     const connection = await this.connections.findOne({ userId }).exec();
     if (!connection) return { connected: false, status: 'NOT_CONNECTED' };
+    const tokenExpiredWithoutRefresh =
+      connection.status === 'ACTIVE' &&
+      !connection.refreshTokenExpiresAt &&
+      connection.accessTokenExpiresAt.getTime() <=
+        Date.now() + ACCESS_TOKEN_REFRESH_SKEW_MS;
+    const status = tokenExpiredWithoutRefresh
+      ? ('REAUTH_REQUIRED' as const)
+      : connection.status;
     return {
-      connected: connection.status === 'ACTIVE',
+      connected: status === 'ACTIVE',
       connectedAt: connection.connectedAt,
       defaultCredentialId: connection.defaultCredentialId,
       scope: connection.scope,
-      status: connection.status,
+      status,
     };
   }
 
@@ -212,7 +240,11 @@ export class SmartCaOAuthService {
     ) {
       return decryptAes256Gcm(connection.accessTokenEncrypted, key);
     }
-    if (connection.refreshTokenExpiresAt.getTime() <= Date.now()) {
+    if (
+      !connection.refreshTokenEncrypted ||
+      !connection.refreshTokenExpiresAt ||
+      connection.refreshTokenExpiresAt.getTime() <= Date.now()
+    ) {
       await this.requireReauthentication(userId);
       throw new AppException(ErrorCode.SMART_CA_CONNECTION_REQUIRED);
     }
@@ -251,7 +283,6 @@ export class SmartCaOAuthService {
     const expiresIn = Number(response.expires_in);
     if (
       !response.access_token ||
-      !response.refresh_token ||
       !Number.isFinite(expiresIn) ||
       expiresIn <= 0
     ) {
@@ -270,8 +301,12 @@ export class SmartCaOAuthService {
     const values: Record<string, unknown> = {
       accessTokenEncrypted: encryptAes256Gcm(tokens.access_token, key),
       accessTokenExpiresAt: new Date(now.getTime() + tokens.expires_in * 1000),
-      refreshTokenEncrypted: encryptAes256Gcm(tokens.refresh_token, key),
-      refreshTokenExpiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+      refreshTokenEncrypted: tokens.refresh_token
+        ? encryptAes256Gcm(tokens.refresh_token, key)
+        : null,
+      refreshTokenExpiresAt: tokens.refresh_token
+        ? new Date(now.getTime() + REFRESH_TOKEN_TTL_MS)
+        : null,
       refreshedAt: refreshed ? now : null,
       scope: tokens.scope ?? '',
       status: 'ACTIVE',
@@ -333,6 +368,30 @@ export class SmartCaOAuthService {
     const key = this.config.get<string>('auth.smartOtpEncryptionKey');
     if (!key) throw new AppException(ErrorCode.SMART_CA_NOT_CONFIGURED);
     return key;
+  }
+
+  async findRedirectTargetForState(state?: string): Promise<string | null> {
+    if (!state) return null;
+    const record = await this.oauthStates
+      .findOne({ stateHash: this.hashState(state) })
+      .select('redirectTarget')
+      .lean()
+      .exec();
+    return this.sanitizeRedirectTarget(record?.redirectTarget ?? null);
+  }
+
+  private sanitizeRedirectTarget(raw?: string | null): string | null {
+    const trimmed = raw?.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (!['p2plending:', 'exp:', 'exps:'].includes(parsed.protocol)) {
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      return null;
+    }
   }
 
   private hashState(state: string): string {

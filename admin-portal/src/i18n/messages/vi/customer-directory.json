@@ -89,12 +89,11 @@
     "CRITICAL": "Quá hạn rất nghiêm trọng"
   },
   "investmentStatus": {
-    "PENDING": "Đang chờ",
-    "CONFIRMED": "Đã xác nhận",
+    "CONFIRMED": "Chờ giải ngân",
     "ACTIVE": "Đang hoạt động",
     "COMPLETED": "Hoàn tất",
-    "CANCELLED": "Đã hủy",
-    "FAILED": "Thất bại"
+    "TRANSFERRED": "Đã chuyển nhượng",
+    "CANCELLED": "Đã hủy / Hoàn tiền"
   },
   "table": {
     "activeCount": "{count} đang hoạt động"

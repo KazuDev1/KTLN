@@ -1,7 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { INVESTMENT_STATUSES } from '@infra/database/schemas/database.enums';
-import type { InvestmentStatus } from '@infra/database/schemas/database.enums';
+import {
+  INVESTMENT_FUNDING_STATES,
+  INVESTMENT_REFUND_STATES,
+  INVESTMENT_STATUSES,
+} from '@infra/database/schemas/database.enums';
+import type {
+  InvestmentFundingState,
+  InvestmentRefundState,
+  InvestmentStatus,
+} from '@infra/database/schemas/database.enums';
 import {
   PublicDocument,
   configureSchema,
@@ -125,12 +133,28 @@ export class Investment extends PublicDocument {
   totalReceived!: Types.Decimal128;
 
   @Prop({
-    default: 'PENDING',
+    default: 'CONFIRMED',
     enum: INVESTMENT_STATUSES,
     index: true,
     type: String,
   })
   status!: InvestmentStatus;
+
+  @Prop({
+    default: 'CONFIRMED',
+    enum: INVESTMENT_FUNDING_STATES,
+    index: true,
+    type: String,
+  })
+  fundingState!: InvestmentFundingState;
+
+  @Prop({
+    default: 'NONE',
+    enum: INVESTMENT_REFUND_STATES,
+    index: true,
+    type: String,
+  })
+  refundState!: InvestmentRefundState;
 
   @Prop({ default: null, type: String })
   blockchainTxId!: string | null;

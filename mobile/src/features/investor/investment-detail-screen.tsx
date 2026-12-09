@@ -51,9 +51,9 @@ export function InvestmentDetailScreen() {
   const interestReceived = Number(investment?.interestReceived) || 0;
   const totalReceived = Number(investment?.totalCashReceived ?? investment?.totalReceived) || 0;
   const refundedAmount = Number(investment?.refundedAmount) || 0;
-  const isRefundPending = investment?.status === 'REFUND_PENDING';
-  const isRefundReconciliation = investment?.status === 'REFUND_RECONCILIATION';
-  const isRefunded = investment?.status === 'REFUNDED';
+  const isRefundPending = investment?.refundState === 'PENDING';
+  const isRefundReconciliation = investment?.refundState === 'RECONCILIATION_REQUIRED';
+  const isRefunded = investment?.refundState === 'REFUNDED';
   const fundingExpired = investment?.loan?.cancellationReason === 'FUNDING_EXPIRED';
   const outstandingPrincipal = Number(investment?.outstandingPrincipal) || 0;
   const settlementPreview = useFinanceResource(useCallback(() => id ? financeApi.investorSettlementPreview(id) : Promise.resolve(null), [id]));
