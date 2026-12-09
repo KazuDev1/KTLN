@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
+import { BotMessageSquare, Check, ChevronLeft, ChevronRight, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -51,6 +51,7 @@ import {
   approveLoanReview,
   getLoanReviews,
   refreshPendingLoanAiRecommendations,
+  regenerateLoanAiRecommendation,
   rejectLoanReview,
   requestLoanRiskAssessment,
 } from "@/features/loans/services/loan-review-api";
@@ -137,6 +138,7 @@ export function AiLoanAssessmentsPage() {
   } | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LoanReviewItem | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [regeneratingLoanId, setRegeneratingLoanId] = useState<string | null>(null);
 
   const triggerReload = () => {
     setLoading(true);
@@ -281,6 +283,38 @@ export function AiLoanAssessmentsPage() {
       );
     } finally {
       setAiRefreshPending(false);
+    }
+  }
+
+  async function handleRegenerateRowRecommendation(item: LoanReviewItem) {
+    if (!accessToken || regeneratingLoanId || busyLoanId) return;
+    setRegeneratingLoanId(item.id);
+    try {
+      const result = await regenerateLoanAiRecommendation(accessToken, item.id);
+      if (!result.configured) {
+        toast.info("Chưa bật hoặc chưa có Gemini API Key. Hãy cấu hình tại Cài đặt → Trợ lý AI (Gemini).");
+        return;
+      }
+      if (result.source === "gemini" && result.aiRecommendation) {
+        setItems((current) =>
+          current.map((entry) =>
+            entry.id === item.id
+              ? { ...entry, aiRecommendation: result.aiRecommendation }
+              : entry,
+          ),
+        );
+        toast.success("Đã tạo lại khuyến nghị Gemini AI.");
+      } else if (result.reason === "QUOTA_EXCEEDED") {
+        toast.error("Các key Gemini đang chạm giới hạn quota (429), vui lòng thử lại sau.");
+      } else {
+        toast.error("Không thể gọi Gemini AI lúc này, vẫn giữ khuyến nghị hiện tại.");
+      }
+    } catch (caught) {
+      toast.error(
+        financialActionErrorMessage(caught, "Không thể tạo lại khuyến nghị Gemini AI."),
+      );
+    } finally {
+      setRegeneratingLoanId(null);
     }
   }
 
@@ -466,7 +500,36 @@ export function AiLoanAssessmentsPage() {
                         {formatProbability(item.aiProbabilityOfDefault)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
-                        {recommendationLabel(item.aiRecommendation, t)}
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 flex-1">
+                            {recommendationLabel(item.aiRecommendation, t)}
+                          </span>
+                          {item.aiScoringStatus === "COMPLETED" &&
+                          item.aiProbabilityOfDefault != null ? (
+                            <Button
+                              aria-label="Phân tích lại bằng Chatbot AI"
+                              className="h-7 w-7 shrink-0 text-primary/75 hover:bg-primary/10 hover:text-primary"
+                              disabled={
+                                Boolean(busyLoanId) ||
+                                Boolean(regeneratingLoanId) ||
+                                aiRefreshPending
+                              }
+                              onClick={() =>
+                                void handleRegenerateRowRecommendation(item)
+                              }
+                              size="icon"
+                              title="Nhờ Chatbot AI phân tích lại hồ sơ này"
+                              type="button"
+                              variant="ghost"
+                            >
+                              {regeneratingLoanId === item.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <BotMessageSquare className="h-4 w-4" />
+                              )}
+                            </Button>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                         {formatDate(item.submittedAt)}

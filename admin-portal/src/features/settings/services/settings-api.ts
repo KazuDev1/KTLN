@@ -66,6 +66,16 @@ export interface AiAssistantApiKeyItem {
   lastError: string | null;
   lastUsedAt: string | null;
   cooldownUntil: string | null;
+  todayRequests?: number;
+  todayTokens?: number;
+  totalRequests?: number;
+  totalTokens?: number;
+}
+
+export interface GeminiTokenUsage {
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
 }
 
 export interface AiAssistantSettingsValue {
@@ -97,6 +107,7 @@ export interface PreviewAiAssistantPromptResponse {
   keyLabel?: string;
   latencyMs: number;
   message: string;
+  usage?: GeminiTokenUsage;
 }
 
 export function previewAiAssistantPrompt(
@@ -128,6 +139,7 @@ export interface TestAiAssistantKeyResponse {
   message: string;
   httpStatus?: number;
   availableModels?: string[];
+  usage?: GeminiTokenUsage;
 }
 
 export function testAiAssistantKey(

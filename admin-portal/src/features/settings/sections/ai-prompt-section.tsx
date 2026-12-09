@@ -55,7 +55,7 @@ function toPromptDraft(loaded: AiAssistantSettingsValue): PromptDraftState {
     maxOutputChars:
       typeof loaded.maxOutputChars === "number" && Number.isFinite(loaded.maxOutputChars)
         ? loaded.maxOutputChars
-        : 360,
+        : 420,
     maxOutputTokens:
       typeof loaded.maxOutputTokens === "number" && Number.isFinite(loaded.maxOutputTokens)
         ? loaded.maxOutputTokens
@@ -186,7 +186,7 @@ export function AiPromptSection({
             ...current,
             systemPrompt: current.defaultSystemPrompt,
             temperature: 0.3,
-            maxOutputChars: 360,
+            maxOutputChars: 420,
             maxOutputTokens: 512,
           }
         : current,
@@ -457,7 +457,7 @@ export function AiPromptSection({
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Khi chấm điểm, hệ thống tự động đính kèm dữ liệu hồ sơ ẩn danh (PD, khoản vay, thu nhập, điểm tín dụng, nhóm nợ, số tài liệu) — không gửi tên, CCCD, SĐT hay email người vay.
+                Khi chấm điểm, hệ thống tự động đính kèm dữ liệu hồ sơ ẩn danh (xác suất vỡ nợ, tỷ lệ trả nợ trên thu nhập, khoản vay, thu nhập, điểm tín dụng, nhóm nợ, dư nợ, xác thực danh tính, tài liệu) — không gửi tên, CCCD, SĐT hay email người vay.
               </p>
             )}
           </div>
@@ -466,7 +466,7 @@ export function AiPromptSection({
 
       <SettingsSection
         title="Xem trước kết quả chạy thử"
-        description="Dùng hồ sơ mẫu ẩn danh (30 triệu / 12 tháng, PD 14.2%, thu nhập 18 triệu, điểm tín dụng 645, nhóm nợ 1, 2 tài liệu) với System Prompt đang nhập."
+        description="Dùng hồ sơ mẫu ẩn danh (30 triệu / 12 tháng, tỷ lệ trả nợ/thu nhập 15,2%, xác suất vỡ nợ 14,2%, thu nhập 18 triệu, điểm 645, tất toán 1 khoản, đã xác thực danh tính, 2 tài liệu PDF) với System Prompt đang nhập."
         contentClassName="pt-3 pb-3"
       >
         {previewResult ? (

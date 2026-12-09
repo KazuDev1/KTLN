@@ -1876,34 +1876,23 @@ export class LoanService {
         this.aiRecommendation &&
         (await this.aiRecommendation.hasConfiguredKeys())
       ) {
-        const [docs, bands] = await Promise.all([
-          this.supportingDocuments
-            ?.listForStaff(loanPublicId)
-            .catch(() => []),
-          typeof this.creditScore?.getActiveBands === 'function'
-            ? this.creditScore.getActiveBands().catch(() => [])
-            : Promise.resolve([]),
-        ]);
-        const internalCreditScore = this.toReviewNumber(profile?.creditScore);
-        const generated = await this.aiRecommendation.generateRecommendation({
+        const ctx = await this.buildRecommendationContextForLoan(loan, {
           probabilityOfDefault: aiResponse.probabilityOfDefault,
           riskLevel: aiResponse.riskLevel,
           modelScore: aiResponse.score,
           loanAmountVnd: input.loanAmountVnd,
           termMonths: Number(loan.termMonths ?? 12),
           annualInterestRate: input.loanAnnualInterestRate,
-          purpose: loan.purpose ?? null,
           monthlyIncomeVnd: input.personIncomeMonthlyVnd,
           loanPercentIncome: input.loanPercentIncome,
           age: input.personAge,
           employmentLengthYears: input.personEmploymentLengthYears,
           homeOwnership: input.personHomeOwnership,
           creditHistoryLengthYears: input.creditHistoryLengthYears,
-          internalCreditScore,
-          creditRating: this.reviewRating(internalCreditScore, bands),
-          debtGroup: profile?.debtGroup ?? null,
-          supportingDocumentCount: Array.isArray(docs) ? docs.length : 0,
+          profile,
+          borrower,
         });
+        const generated = await this.aiRecommendation.generateRecommendation(ctx);
         if (generated.text) {
           recommendationText = generated.text;
         }
@@ -7761,29 +7750,159 @@ export class LoanService {
     return this.creditScore.getCreditSummary(loan.borrowerId);
   }
 
+  private estimateMonthlyPaymentVnd(
+    principal: number,
+    annualRatePercent: number | null,
+    termMonths: number,
+  ): number | null {
+    if (!Number.isFinite(principal) || principal <= 0) return null;
+    if (!Number.isFinite(termMonths) || termMonths <= 0) return null;
+    const rate =
+      annualRatePercent !== null &&
+      Number.isFinite(annualRatePercent) &&
+      annualRatePercent >= 0
+        ? annualRatePercent / 100 / 12
+        : 0;
+    if (rate === 0) {
+      return Math.round(principal / termMonths);
+    }
+    const factor = (1 + rate) ** termMonths;
+    if (!Number.isFinite(factor) || factor <= 1) {
+      return Math.round(principal / termMonths);
+    }
+    return Math.round((principal * rate * factor) / (factor - 1));
+  }
+
+  private summarizeSupportingDocsPiiFree(docs: unknown[]): string | null {
+    if (!Array.isArray(docs) || docs.length === 0) return null;
+    let pdfCount = 0;
+    let imageCount = 0;
+    let otherCount = 0;
+    for (const item of docs) {
+      const mime = String((item as { mimeType?: unknown })?.mimeType ?? '').toLowerCase();
+      if (mime.includes('pdf')) pdfCount += 1;
+      else if (mime.startsWith('image/')) imageCount += 1;
+      else otherCount += 1;
+    }
+    const parts: string[] = [];
+    if (pdfCount > 0) parts.push(`${pdfCount} tài liệu PDF`);
+    if (imageCount > 0) parts.push(`${imageCount} ảnh chứng từ`);
+    if (otherCount > 0) parts.push(`${otherCount} tệp khác`);
+    return parts.length > 0 ? parts.join(', ') : null;
+  }
+
   private async buildRecommendationContextForLoan(
     loan: any,
+    overrides?: {
+      probabilityOfDefault?: number;
+      riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
+      modelScore?: number | null;
+      loanAmountVnd?: number;
+      termMonths?: number;
+      annualInterestRate?: number | null;
+      monthlyIncomeVnd?: number;
+      loanPercentIncome?: number;
+      age?: number;
+      employmentLengthYears?: number;
+      homeOwnership?: string;
+      creditHistoryLengthYears?: number;
+      profile?: any;
+      borrower?: any;
+    },
   ): Promise<AiRecommendationContext> {
     const loanPublicId = String(loan.id ?? loan._id);
-    const [profile, borrower, docs, bands] = await Promise.all([
-      this.borrowerProfiles
-        .findOne({ userId: loan.borrowerId })
-        .select('monthlyIncome employmentLengthYears homeOwnership creditScore debtGroup')
-        .lean()
-        .exec(),
-      this.users
-        .findOne({ id: loan.borrowerId })
-        .select('dateOfBirth')
-        .lean()
-        .exec(),
-      this.supportingDocuments
+    const safeLeanQuery = <T>(
+      queryObj: any,
+      fallback: T,
+    ): Promise<T> => {
+      if (!queryObj || typeof queryObj.exec !== 'function') {
+        return Promise.resolve(fallback);
+      }
+      return Promise.resolve(queryObj.exec()).catch(() => fallback);
+    };
+
+    const [
+      fetchedProfile,
+      fetchedBorrower,
+      docs,
+      bands,
+      otherLoans,
+      completedRepaymentCount,
+      ekycRecord,
+    ] = await Promise.all([
+      overrides?.profile
+        ? Promise.resolve(overrides.profile)
+        : this.borrowerProfiles &&
+            typeof this.borrowerProfiles.findOne === 'function'
+          ? safeLeanQuery(
+              this.borrowerProfiles
+                .findOne({ userId: loan.borrowerId })
+                .select(
+                  'monthlyIncome employmentLengthYears homeOwnership creditScore debtGroup',
+                )
+                .lean?.(),
+              null,
+            )
+          : Promise.resolve(null),
+      overrides?.borrower
+        ? Promise.resolve(overrides.borrower)
+        : this.users && typeof this.users.findOne === 'function'
+          ? safeLeanQuery(
+              this.users
+                .findOne({ id: loan.borrowerId })
+                .select('dateOfBirth ekycStatus')
+                .lean?.(),
+              null,
+            )
+          : Promise.resolve(null),
+      this.supportingDocuments &&
+      typeof this.supportingDocuments.listForStaff === 'function'
         ? this.supportingDocuments.listForStaff(loanPublicId).catch(() => [])
         : Promise.resolve([]),
       typeof this.creditScore?.getActiveBands === 'function'
-        ? this.creditScore.getActiveBands().catch(() => [])
+        ? this.creditScore.getActiveBands().catch(() => [] as P2pCreditBand[])
+        : Promise.resolve([] as P2pCreditBand[]),
+      this.loans && typeof this.loans.find === 'function'
+        ? safeLeanQuery<any[]>(
+            this.loans
+              .find({ borrowerId: loan.borrowerId, id: { $ne: loanPublicId } })
+              .select('status stoppedReason amount outstandingPrincipal')
+              .lean?.(),
+            [],
+          )
         : Promise.resolve([]),
+      this.payments && typeof this.payments.countDocuments === 'function'
+        ? safeLeanQuery<number>(
+            this.payments.countDocuments({
+              userId: loan.borrowerId,
+              type: 'REPAYMENT',
+              status: 'COMPLETED',
+            }),
+            0,
+          )
+        : Promise.resolve(0),
+      this.ekycProfiles && typeof this.ekycProfiles.findOne === 'function'
+        ? safeLeanQuery<any>(
+            this.ekycProfiles
+              .findOne({ userId: loan.borrowerId })
+              .select('status')
+              .lean?.(),
+            null,
+          )
+        : Promise.resolve(null),
     ]);
+
+    const profile = fetchedProfile;
+    const borrower = fetchedBorrower;
     const internalCreditScore = this.toReviewNumber(profile?.creditScore);
+    const matchedBand: P2pCreditBand | null =
+      internalCreditScore !== null && Array.isArray(bands)
+        ? (bands as readonly P2pCreditBand[]).find(
+            (band) =>
+              internalCreditScore >= band.minimumScore &&
+              internalCreditScore <= band.maximumScore,
+          ) ?? null
+        : null;
 
     const features = loan.aiInputSnapshot?.features ?? {};
     const featNum = (key: string): number | null => {
@@ -7796,39 +7915,132 @@ export class LoanService {
     };
 
     const loanAmountVnd =
-      featNum('loan_amnt') ?? this.toReviewNumber(loan.amount) ?? 0;
+      overrides?.loanAmountVnd ??
+      featNum('loan_amnt') ??
+      this.toReviewNumber(loan.amount) ??
+      0;
+    const termMonths = Number(overrides?.termMonths ?? loan.termMonths ?? 12);
     const monthlyIncomeVnd =
-      featNum('person_income') ?? this.toReviewNumber(profile?.monthlyIncome) ?? 0;
+      overrides?.monthlyIncomeVnd ??
+      featNum('person_income') ??
+      this.toReviewNumber(profile?.monthlyIncome) ??
+      0;
     const annualRate =
-      featNum('loan_int_rate') ?? this.toReviewNumber(loan.annualInterestRate);
+      overrides?.annualInterestRate !== undefined
+        ? overrides.annualInterestRate
+        : (featNum('loan_int_rate') ?? this.toReviewNumber(loan.annualInterestRate));
     const derivedPercentIncome =
       monthlyIncomeVnd > 0 ? loanAmountVnd / (monthlyIncomeVnd * 12) : 0;
 
-    return {
-      probabilityOfDefault: Number(loan.aiProbabilityOfDefault ?? 0),
-      riskLevel: (loan.aiRiskLevel ?? 'MEDIUM') as 'LOW' | 'MEDIUM' | 'HIGH',
-      modelScore: loan.aiRiskScore ?? null,
+    const estimatedMonthlyPaymentVnd = this.estimateMonthlyPaymentVnd(
       loanAmountVnd,
-      termMonths: Number(loan.termMonths ?? 12),
+      annualRate,
+      termMonths,
+    );
+    const monthlyDtiPercent =
+      estimatedMonthlyPaymentVnd !== null && monthlyIncomeVnd > 0
+        ? (estimatedMonthlyPaymentVnd / monthlyIncomeVnd) * 100
+        : null;
+
+    let activeLoanCount = 0;
+    let existingOutstandingPrincipalVnd = 0;
+    let completedLoanCount = 0;
+    let overdueOrDefaultedLoanCount = 0;
+    let rejectedLoanCount = 0;
+
+    for (const item of Array.isArray(otherLoans) ? otherLoans : []) {
+      const status = String(item?.status ?? '');
+      const stoppedReason = String(item?.stoppedReason ?? '');
+      if (['FUNDING', 'FUNDED', 'ACTIVE', 'OVERDUE'].includes(status)) {
+        activeLoanCount += 1;
+        const principal =
+          this.toReviewNumber(item?.outstandingPrincipal) ??
+          this.toReviewNumber(item?.amount) ??
+          0;
+        existingOutstandingPrincipalVnd += Math.max(0, principal);
+      }
+      if (status === 'COMPLETED') {
+        completedLoanCount += 1;
+      }
+      if (
+        status === 'OVERDUE' ||
+        (status === 'STOPPED' && stoppedReason === 'DEFAULTED')
+      ) {
+        overdueOrDefaultedLoanCount += 1;
+      }
+      if (status === 'STOPPED' && stoppedReason === 'REJECTED') {
+        rejectedLoanCount += 1;
+      }
+    }
+
+    const ekycVerified =
+      ekycRecord?.status === 'VERIFIED' || borrower?.ekycStatus === 'VERIFIED'
+        ? true
+        : ekycRecord || borrower?.ekycStatus
+          ? false
+          : null;
+
+    const docList = Array.isArray(docs) ? docs : [];
+
+    return {
+      probabilityOfDefault: Number(
+        overrides?.probabilityOfDefault ?? loan.aiProbabilityOfDefault ?? 0,
+      ),
+      riskLevel: (overrides?.riskLevel ?? loan.aiRiskLevel ?? 'MEDIUM') as
+        | 'LOW'
+        | 'MEDIUM'
+        | 'HIGH',
+      modelScore:
+        overrides?.modelScore !== undefined
+          ? overrides.modelScore
+          : (loan.aiRiskScore ?? null),
+      loanAmountVnd,
+      termMonths,
       annualInterestRate: annualRate,
       purpose: loan.purpose ?? null,
       monthlyIncomeVnd,
-      loanPercentIncome: featNum('loan_percent_income') ?? derivedPercentIncome,
+      loanPercentIncome:
+        overrides?.loanPercentIncome ??
+        featNum('loan_percent_income') ??
+        derivedPercentIncome,
       age:
+        overrides?.age ??
         featNum('person_age') ??
         this.ageFromDateOfBirth(borrower?.dateOfBirth) ??
         25,
       employmentLengthYears:
+        overrides?.employmentLengthYears ??
         featNum('person_emp_length') ??
         Number(profile?.employmentLengthYears ?? 0),
       homeOwnership:
+        overrides?.homeOwnership ??
         featStr('person_home_ownership') ??
         String(profile?.homeOwnership ?? 'OTHER'),
-      creditHistoryLengthYears: featNum('cb_person_cred_hist_length') ?? 0,
+      creditHistoryLengthYears:
+        overrides?.creditHistoryLengthYears ??
+        featNum('cb_person_cred_hist_length') ??
+        0,
       internalCreditScore,
-      creditRating: this.reviewRating(internalCreditScore, bands),
+      creditRating:
+        matchedBand?.rating ?? this.reviewRating(internalCreditScore, bands),
       debtGroup: profile?.debtGroup ?? null,
-      supportingDocumentCount: Array.isArray(docs) ? docs.length : 0,
+      supportingDocumentCount: docList.length,
+      supportingDocumentSummary: this.summarizeSupportingDocsPiiFree(docList),
+      estimatedMonthlyPaymentVnd,
+      monthlyDtiPercent,
+      activeLoanCount,
+      existingOutstandingPrincipalVnd,
+      completedLoanCount,
+      overdueOrDefaultedLoanCount,
+      rejectedLoanCount,
+      completedRepaymentCount: Number(completedRepaymentCount ?? 0),
+      maxPerLoanLimitVnd: matchedBand
+        ? this.toReviewNumber(matchedBand.maxLoanAmount)
+        : null,
+      totalBorrowingLimitVnd: matchedBand
+        ? this.toReviewNumber(matchedBand.totalBorrowingLimit)
+        : null,
+      ekycVerified,
     };
   }
 
