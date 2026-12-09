@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthGate } from '@/features/auth/components/auth-gate';
@@ -51,7 +52,7 @@ function RootContent() {
           <ToastProvider>
             <AuthGate>
               <StatusBar style={isDark ? 'light' : 'dark'} />
-              <Stack screenOptions={{ animation: 'fade_from_bottom', animationDuration: 220, freezeOnBlur: true, gestureEnabled: true, headerShown: false }}>
+              <Stack screenOptions={{ animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', contentStyle: { backgroundColor: theme.background }, fullScreenGestureEnabled: true, gestureEnabled: true, headerShown: false }}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(ekyc)" />

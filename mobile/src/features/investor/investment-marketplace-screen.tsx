@@ -30,11 +30,7 @@ X,
 
 import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -317,7 +313,6 @@ export function InvestmentMarketplaceScreen() {
           contentContainerStyle={styles.listContent}
           data={paginatedLoans}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={<SmoothRefreshHeader refreshing={resource.loading} />}
           ListFooterComponent={
             <AppPagination
               currentPage={currentPage}
@@ -330,12 +325,11 @@ export function InvestmentMarketplaceScreen() {
           }
           refreshControl={
             <RefreshControl
-              colors={['transparent']}
+              colors={[theme.primary]}
               onRefresh={resource.reload}
-              progressBackgroundColor="transparent"
-              progressViewOffset={-1000}
+              progressBackgroundColor={theme.surface}
               refreshing={resource.loading}
-              tintColor="transparent"
+              tintColor={theme.primary}
             />
           }
           renderItem={renderLoanCard}

@@ -69,10 +69,12 @@ export function BorrowerSettlementListScreen() {
           }}
           refreshControl={
             <RefreshControl
+              colors={[theme.primary]}
               onRefresh={() => {
                 setRefreshing(true);
                 void load(true);
               }}
+              progressBackgroundColor={theme.surface}
               refreshing={refreshing}
               tintColor={theme.primary}
             />
@@ -321,7 +323,9 @@ export function BorrowerSettlementDetailScreen() {
             ]}
             refreshControl={
               <RefreshControl
+                colors={[theme.primary]}
                 onRefresh={onRefresh}
+                progressBackgroundColor={theme.surface}
                 refreshing={refreshing}
                 tintColor={theme.primary}
               />

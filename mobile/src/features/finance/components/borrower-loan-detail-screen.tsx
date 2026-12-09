@@ -32,11 +32,7 @@ Repeat2,X
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
@@ -685,17 +681,15 @@ export function BorrowerLoanDetailScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={onRefresh}
-            progressBackgroundColor="transparent"
-            progressViewOffset={-1000}
+            progressBackgroundColor={theme.surface}
             refreshing={refreshing}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
           {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (

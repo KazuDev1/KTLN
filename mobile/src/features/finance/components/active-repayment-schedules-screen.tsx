@@ -19,11 +19,7 @@ RefreshCw,
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppText } from '@/components/ui/app-text';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -155,15 +151,15 @@ export function ActiveRepaymentSchedulesScreen() {
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={onRefresh}
+            progressBackgroundColor={theme.surface}
             refreshing={refreshing}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
           {items.length > 0 ? (

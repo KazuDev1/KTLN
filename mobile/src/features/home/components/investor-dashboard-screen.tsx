@@ -33,10 +33,7 @@ QuickFeaturesCategory,
 QuickFeaturesGrid,
 QuickFeatureItem,
 } from '@/features/home/components/quick-features-grid';
-import {
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
 ApiLoan,
@@ -424,17 +421,15 @@ export function InvestorDashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={handleRefresh}
-            progressBackgroundColor="transparent"
-            progressViewOffset={-1000}
+            progressBackgroundColor={theme.surface}
             refreshing={isRefreshing}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <SmoothRefreshHeader refreshing={isRefreshing} />
 
         <View style={styles.heroCardShadow}>
           <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>

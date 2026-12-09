@@ -1,7 +1,7 @@
 import { Href, useRouter } from 'expo-router';
 import { ArrowLeft, ChevronRight, CircleAlert, LucideIcon, RefreshCw } from 'lucide-react-native';
-import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { ReactNode, useEffect, useMemo } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { ScreenContainer } from '@/components/layouts/screen-container';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -128,7 +128,36 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 export function SkeletonCard() {
   const theme = useTheme();
-  return <InfoCard><View style={[styles.skeletonLine, { backgroundColor: theme.input, width: '48%' }]} /><View style={[styles.skeletonLine, { backgroundColor: theme.input, width: '76%' }]} /><View style={[styles.skeletonLine, { backgroundColor: theme.input, width: '64%' }]} /></InfoCard>;
+  const pulseAnim = useMemo(() => new Animated.Value(0.35), []);
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          toValue: 0.85,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          toValue: 0.35,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulseAnim]);
+
+  return (
+    <InfoCard>
+      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '48%' }]} />
+      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '76%' }]} />
+      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '64%' }]} />
+    </InfoCard>
+  );
 }
 
 export function RiskNotice() {

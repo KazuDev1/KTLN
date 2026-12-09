@@ -86,8 +86,8 @@ export function InvestorTabsLayout() {
       tabBar={(props) => <InvestorTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        freezeOnBlur: true,
         lazy: true,
+        sceneStyle: { backgroundColor: theme.background },
         tabBarHideOnKeyboard: true,
       }}
     >
