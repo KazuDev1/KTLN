@@ -9,15 +9,10 @@ import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { toDecimal128 } from '@common/utils/decimal.util';
 
-const OUTSTANDING_STATUSES = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] as const;
-const RESERVED_STATUSES = [
-  'SUBMITTED',
-  'CREDIT_ASSESSMENT',
-  'APPROVED',
-  'FUNDING',
-  'FUNDED',
-] as const;
-const OPEN_STATUSES = [...OUTSTANDING_STATUSES, ...RESERVED_STATUSES];
+const OUTSTANDING_STATUSES = ['ACTIVE', 'OVERDUE'] as const;
+const RESERVED_APPLICATION_STEPS = ['RECEIVED', 'REVIEW'] as const;
+const KEEP_RESERVATION_STEPS = ['DRAFT', 'SIGNATURE', 'RECEIVED', 'REVIEW'] as const;
+const OPEN_STATUSES = ['ACTIVE', 'OVERDUE', 'FUNDING', 'FUNDED', 'APPLICATION'] as const;
 
 export type BorrowingCapacity = {
   creditScore: number;
@@ -34,15 +29,19 @@ export type BorrowingCapacity = {
   blockedReason: string | null;
 };
 
-export function splitBorrowingCapacityLoans<T extends { status: string }>(
-  loans: T[],
-) {
+export function splitBorrowingCapacityLoans<
+  T extends { status: string; applicationStep?: string | null },
+>(loans: T[]) {
   return {
     outstanding: loans.filter((loan) =>
       OUTSTANDING_STATUSES.includes(loan.status as any),
     ),
-    reserved: loans.filter((loan) =>
-      RESERVED_STATUSES.includes(loan.status as any),
+    reserved: loans.filter(
+      (loan) =>
+        loan.status === 'FUNDING' ||
+        loan.status === 'FUNDED' ||
+        (loan.status === 'APPLICATION' &&
+          RESERVED_APPLICATION_STEPS.includes((loan.applicationStep ?? '') as any)),
     ),
   };
 }
@@ -134,7 +133,7 @@ export class BorrowingCapacityService {
       query.session(options.session);
     }
     const openLoans: any[] = await query
-      .select('id status amount outstandingPrincipal fineractLoanId')
+      .select('id status applicationStep amount outstandingPrincipal fineractLoanId')
       .lean()
       .exec();
 
@@ -348,29 +347,32 @@ export class BorrowingCapacityService {
     );
     if (reservationIds.length === 0) return;
 
-    const staleQuery: any = this.loans.find({
+    const existingQuery: any = this.loans.find({
       borrowerId,
       id: { $in: reservationIds },
-      status: {
-        $in: [
-          'ACTIVE',
-          'OVERDUE',
-          'REPAID',
-          'SETTLED',
-          'REJECTED',
-          'CANCELLED',
-        ],
-      },
     });
-    if (session && typeof staleQuery.session === 'function') {
-      staleQuery.session(session);
+    if (session && typeof existingQuery.session === 'function') {
+      existingQuery.session(session);
     }
-    const completed = await staleQuery.select('id').lean().exec();
-    const completedIds = completed.map((loan: any) => String(loan.id));
-    if (completedIds.length > 0) {
+    const existingLoans = await existingQuery.select('id status applicationStep').lean().exec();
+    const liveReservedOrPendingIds = new Set<string>(
+      existingLoans
+        .filter(
+          (loan: any) =>
+            loan.status === 'FUNDING' ||
+            loan.status === 'FUNDED' ||
+            (loan.status === 'APPLICATION' &&
+              KEEP_RESERVATION_STEPS.includes((loan.applicationStep ?? '') as any)),
+        )
+        .map((loan: any) => String(loan.id)),
+    );
+    const staleIds = reservationIds.filter(
+      (id: string) => !liveReservedOrPendingIds.has(id),
+    );
+    if (staleIds.length > 0) {
       await this.exposures.updateOne(
         { borrowerId },
-        { $pull: { reservations: { loanId: { $in: completedIds } } } },
+        { $pull: { reservations: { loanId: { $in: staleIds } } } },
         { session },
       );
     }

@@ -9,7 +9,7 @@ import * as SecureStore from 'expo-secure-store';
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
 

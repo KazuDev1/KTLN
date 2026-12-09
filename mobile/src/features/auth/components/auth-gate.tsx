@@ -9,6 +9,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { ekycService } from '@/features/ekyc/api/ekyc.api';
 import { DocumentCaptureSkeleton, EkycStepLayout } from '@/features/ekyc/components/ekyc-ui';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
+import { clearPreviousSessionCaptures } from '@/features/ekyc/utils/temporary-capture-files';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -58,6 +59,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     let mounted = true;
 
     if (!isHydrated) return () => { mounted = false; };
+    clearPreviousSessionCaptures();
     if (!currentUser) {
       clearEkyc();
       return () => { mounted = false; };

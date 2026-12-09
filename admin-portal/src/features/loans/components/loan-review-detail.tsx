@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   BrainCircuit,
   CalendarDays,
-  Check,
   CircleCheck,
   Clock,
   Clock3,
@@ -25,7 +24,6 @@ import {
   Rocket,
   ShieldCheck,
   User,
-  X,
 } from "lucide-react";
 
 import { PageContainer } from "@/components/layout/page-container";
@@ -34,6 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
+  TableFooter,
   TableCell,
   TableHead,
   TableHeader,
@@ -111,7 +110,10 @@ const enumTranslationKeys: Record<string, string> = {
   PROCESSING: "values.processing",
   COMPLETED: "values.completed",
   RECONCILIATION_REQUIRED: "values.reconciliationRequired",
-  PENDING_SIGNATURE: "values.pendingSignature",
+  DRAFT: "values.draft",
+  SIGNATURE: "values.signature",
+  RECEIVED: "values.received",
+  STOPPED: "values.stopped",
 };
 
 function humanize(value: string) {
@@ -149,11 +151,11 @@ function documentSideLabel(side: string | null | undefined) {
 
 function statusClass(status: string | null) {
   if (status === "FUNDING") return "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold";
-  if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold";
-  if (status === "REPAID" || status === "SETTLED" || status === "CLOSED") return "border-success/30 bg-success/10 text-success font-semibold";
+  if (status === "FUNDED" || status === "ACTIVE") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold";
+  if (status === "COMPLETED") return "border-success/30 bg-success/10 text-success font-semibold";
   if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
-  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED" || status === "DEFAULTED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "PENDING" || status === "SUBMITTED" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
+  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "STOPPED" || status === "DEFAULTED") return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
+  if (status === "APPLICATION" || status === "PENDING" || status === "UNDER_REVIEW" || status === "IN_PROGRESS") return "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold";
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
@@ -491,36 +493,47 @@ export function LoanReviewDetail() {
   }
 
   const awaitingBorrowerSignature =
-    detail.status === "PENDING_SIGNATURE" ||
-    (detail.status === "SUBMITTED" && detail.applicationSignatureStatus !== "SIGNED");
+    detail.status === "APPLICATION" &&
+    (detail.applicationStep === "DRAFT" ||
+      detail.applicationStep === "SIGNATURE" ||
+      detail.applicationSignatureStatus !== "SIGNED");
   const canDecide =
     !awaitingBorrowerSignature &&
     canReview &&
-    detail.status === "CREDIT_ASSESSMENT" &&
+    detail.status === "APPLICATION" &&
+    detail.applicationStep === "REVIEW" &&
     detail.applicationSignatureStatus === "SIGNED" &&
     detail.decision.outcome !== "APPROVED" &&
     detail.decision.outcome !== "REJECTED" &&
     !pending;
 
   const decisionComplete = [
-    "APPROVED",
-    "REJECTED",
     "FUNDING",
     "FUNDED",
     "ACTIVE",
     "OVERDUE",
-    "REPAID",
-    "CANCELLED",
-    "SETTLED",
-    "CLOSED",
+    "COMPLETED",
+    "STOPPED",
   ].includes(detail.status);
 
   const disbursement = detail.disbursement;
   const productName = formatProductName(detail.product.name, detail.product.id, t);
   const principalFormatted = formatMoney(detail.acceptedTerms.principal, detail.acceptedTerms.currency ?? "đ");
+  const scheduleTotals = (detail.repaymentPreview?.installments ?? []).reduce(
+    (totals, installment) => ({
+      principal: totals.principal + installment.principal,
+      interest: totals.interest + installment.interest,
+      payable: totals.payable + installment.total,
+    }),
+    { principal: 0, interest: 0, payable: 0 },
+  );
 
   // Outstanding / remaining calculation
-  const isSettled = detail.status === "REPAID" || detail.status === "SETTLED" || detail.status === "CLOSED";
+  const isSettled = detail.status === "COMPLETED";
+  const canOpenFunding =
+    detail.status === "FUNDING" &&
+    !detail.fundingStartedAt &&
+    !detail.funding?.startedAt;
   const remainingExposureDisplay = isSettled
     ? "0 đ"
     : detail.repaymentSummary
@@ -529,7 +542,7 @@ export function LoanReviewDetail() {
 
   return (
     <PageContainer className="space-y-4 pb-12">
-      {hasPermission("FINANCIAL_DATA_READ") && (
+      {disbursement.guards.finalAgreementFinalized && hasPermission("FINANCIAL_DATA_READ") && (
         <div className="flex justify-end">
           <Button asChild size="sm" variant="outline">
             <Link href={`/contracts?loanId=${encodeURIComponent(id)}`}>
@@ -539,33 +552,11 @@ export function LoanReviewDetail() {
         </div>
       )}
       {/* Action buttons */}
-      {(canDecide || detail.status === "APPROVED" || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
+      {(canOpenFunding || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
         <div className="flex justify-end">
           <div className="flex flex-wrap items-center gap-2">
             {/* Contextual Action Buttons */}
-            {canDecide ? (
-              <>
-                <Button
-                  size="sm"
-                  className="h-9 gap-1.5 px-3 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                  onClick={() => setApproveOpen(true)}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Duyệt hồ sơ
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  className="h-9 gap-1.5 px-3 text-sm font-medium"
-                  onClick={() => setRejectOpen(true)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Từ chối
-                </Button>
-              </>
-            ) : null}
-
-            {detail.status === "APPROVED" ? (
+            {canOpenFunding ? (
               <Button
                 size="sm"
                 className="h-9 gap-1.5 px-3 text-sm font-medium bg-primary text-primary-foreground shadow-xs"
@@ -723,7 +714,7 @@ export function LoanReviewDetail() {
           className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <Activity className="h-4 w-4" />
-          Nhật ký & Đối soát (Customer 360°)
+          {t("detail.activityTab")}
           {activeTab === "activity" ? <span aria-hidden="true" className="absolute inset-x-0 bottom-[-1px] h-[3px] bg-primary" /> : null}
         </Button>
       </nav>
@@ -783,14 +774,28 @@ export function LoanReviewDetail() {
                   <div className="space-y-2 rounded-md border border-border/70 bg-muted/30 p-3 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">
-                        {detail.status === "REJECTED" ? "Hồ sơ đã bị từ chối" : "Hồ sơ đã được phê duyệt"}
+                        {detail.decision.outcome === "REJECTED"
+                          ? "Hồ sơ đã bị từ chối"
+                          : detail.status === "STOPPED"
+                            ? loanStatusLabel(detail.status, detail.cancellationReason, {
+                                applicationStep: detail.applicationStep,
+                                decisionOutcome: detail.decision.outcome,
+                                fundingStartedAt: detail.fundingStartedAt ?? detail.funding?.startedAt,
+                                rescheduleCount: detail.rescheduleCount,
+                              })
+                            : "Hồ sơ đã được phê duyệt"}
                       </span>
                       <Badge variant="outline" className={statusClass(detail.status)}>
-                        {loanStatusLabel(detail.status, detail.cancellationReason)}
+                        {loanStatusLabel(detail.status, detail.cancellationReason, {
+                          applicationStep: detail.applicationStep,
+                          decisionOutcome: detail.decision.outcome,
+                          fundingStartedAt: detail.fundingStartedAt ?? detail.funding?.startedAt,
+                          rescheduleCount: detail.rescheduleCount,
+                        })}
                       </Badge>
                     </div>
                     <p className="text-muted-foreground">
-                      Người thực hiện: <span className="font-medium text-foreground">{valueOrDash(detail.status === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</span>
+                      Người thực hiện: <span className="font-medium text-foreground">{valueOrDash(detail.decision.outcome === "REJECTED" ? detail.decision.rejectedByName ?? detail.decision.rejectedBy : detail.decision.approvedByName ?? detail.decision.approvedBy)}</span>
                     </p>
                     <p className="text-muted-foreground">
                       Thời điểm quyết định: <span className="font-medium text-foreground">{formatDate(detail.decision.approvedAt ?? detail.decision.rejectedAt)}</span>
@@ -813,7 +818,7 @@ export function LoanReviewDetail() {
                     </p>
                     {canDecide ? (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <Button size="sm" onClick={() => setApproveOpen(true)}>Duyệt thủ công</Button>
+                        <Button size="sm" onClick={() => setApproveOpen(true)}>{t("detail.approveApplication")}</Button>
                         <Button size="sm" variant="destructive" onClick={() => setRejectOpen(true)}>Từ chối</Button>
                       </div>
                     ) : null}
@@ -1191,6 +1196,23 @@ export function LoanReviewDetail() {
                         </TableRow>
                       ))}
                     </TableBody>
+                    <TableFooter>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead scope="row" colSpan={2} className="font-semibold text-foreground">
+                          {t("detail.scheduleTotal")}
+                        </TableHead>
+                        <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
+                          {formatMoney(scheduleTotals.principal.toFixed(2), detail.acceptedTerms.currency ?? "đ")}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
+                          {formatMoney(scheduleTotals.interest.toFixed(2), detail.acceptedTerms.currency ?? "đ")}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-bold tabular-nums">
+                          {formatMoney(scheduleTotals.payable.toFixed(2), detail.acceptedTerms.currency ?? "đ")}
+                        </TableCell>
+                        <TableCell />
+                      </TableRow>
+                    </TableFooter>
                   </Table>
                 </div>
               ) : (
@@ -1206,7 +1228,6 @@ export function LoanReviewDetail() {
         </div>
       ) : null}
 
-      {/* TAB 5: NHẬT KÝ & KHÔNG GIAN ĐỐI SOÁT (CUSTOMER 360) */}
       {activeTab === "activity" ? (
         <div className="space-y-4">
           {/* Dòng thời gian Timeline */}

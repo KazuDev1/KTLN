@@ -5,11 +5,18 @@ import { Platform } from 'react-native';
 
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import { authService } from '@/features/auth/api/auth.api';
-import { AuthSession } from '@/features/auth/types/auth.types';
+import { AuthError, AuthSession } from '@/features/auth/types/auth.types';
 
-const BIOMETRIC_ENABLED_KEY = 'p2p_biometric_enabled';
-const BIOMETRIC_CREDENTIAL_KEY = 'p2p_biometric_credential';
+const LEGACY_BIOMETRIC_ENABLED_KEY = 'p2p_biometric_enabled';
+const LEGACY_BIOMETRIC_CREDENTIAL_KEY = 'p2p_biometric_credential';
+const BIOMETRIC_ENABLED_KEY = 'p2p_biometric_enabled_v2';
+const BIOMETRIC_CREDENTIAL_KEY = 'p2p_biometric_credential_v2';
 const BIOMETRIC_DEVICE_ID_KEY = 'p2p_biometric_device_id';
+const credentialOptions: SecureStore.SecureStoreOptions = {
+  authenticationPrompt: 'Xác thực để đăng nhập PERA',
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  requireAuthentication: true,
+};
 
 export type BiometricLoginStatus = {
   available: boolean;
@@ -18,16 +25,20 @@ export type BiometricLoginStatus = {
 
 export const biometricAuth = {
   async getStatus(): Promise<BiometricLoginStatus> {
-    const [enabled, hasHardware, enrolled, credential] = await Promise.all([
+    if (Platform.OS === 'web') return { available: false, enabled: false };
+    const [enabled, hasHardware, enrolled] = await Promise.all([
       SecureStore.getItemAsync(BIOMETRIC_ENABLED_KEY),
       LocalAuthentication.hasHardwareAsync(),
       LocalAuthentication.isEnrolledAsync(),
-      SecureStore.getItemAsync(BIOMETRIC_CREDENTIAL_KEY),
     ]);
-    return {
-      available: hasHardware && enrolled,
-      enabled: enabled === 'true' && hasHardware && enrolled && !!credential,
-    };
+    if (enabled !== 'true') {
+      await Promise.allSettled([
+        SecureStore.deleteItemAsync(LEGACY_BIOMETRIC_ENABLED_KEY),
+        SecureStore.deleteItemAsync(LEGACY_BIOMETRIC_CREDENTIAL_KEY),
+      ]);
+    }
+    const available = hasHardware && enrolled && SecureStore.canUseBiometricAuthentication();
+    return { available, enabled: available && enabled === 'true' };
   },
 
   async authenticate(promptMessage = 'Xác thực sinh trắc học'): Promise<boolean> {
@@ -68,14 +79,8 @@ export const biometricAuth = {
         platform,
       });
 
-      await Promise.all([
-        SecureStore.setItemAsync(BIOMETRIC_ENABLED_KEY, 'true', {
-          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-        }),
-        SecureStore.setItemAsync(BIOMETRIC_CREDENTIAL_KEY, biometricCredential, {
-          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-        }),
-      ]);
+      await SecureStore.setItemAsync(BIOMETRIC_CREDENTIAL_KEY, biometricCredential, credentialOptions);
+      await SecureStore.setItemAsync(BIOMETRIC_ENABLED_KEY, 'true');
       return true;
     } catch {
       return false;
@@ -83,13 +88,16 @@ export const biometricAuth = {
   },
 
   async login(): Promise<AuthSession | null> {
-    const authenticated = await this.authenticate('Xác thực để đăng nhập P2P Lending');
-    if (!authenticated) return null;
+    if (!(await this.getStatus()).enabled) return null;
 
-    const [credential, deviceId] = await Promise.all([
-      SecureStore.getItemAsync(BIOMETRIC_CREDENTIAL_KEY),
-      SecureStore.getItemAsync(BIOMETRIC_DEVICE_ID_KEY),
-    ]);
+    let credential: string | null;
+    try {
+      credential = await SecureStore.getItemAsync(BIOMETRIC_CREDENTIAL_KEY, credentialOptions);
+    } catch {
+      // Cancellation and OS authentication failures leave enrollment intact.
+      return null;
+    }
+    const deviceId = await SecureStore.getItemAsync(BIOMETRIC_DEVICE_ID_KEY);
 
     if (!credential || !deviceId) {
       await this.disable();
@@ -98,9 +106,10 @@ export const biometricAuth = {
 
     try {
       return await authService.biometricLogin({ credential, deviceId });
-    } catch {
-      // If server rejects (401), we assume credential revoked or expired. Disable locally.
-      await this.disable();
+    } catch (error) {
+      if (error instanceof AuthError && error.code === 'INVALID_CREDENTIALS') {
+        await this.disable();
+      }
       return null;
     }
   },
@@ -122,6 +131,8 @@ export const biometricAuth = {
     await Promise.all([
       SecureStore.deleteItemAsync(BIOMETRIC_ENABLED_KEY),
       SecureStore.deleteItemAsync(BIOMETRIC_CREDENTIAL_KEY),
+      SecureStore.deleteItemAsync(LEGACY_BIOMETRIC_ENABLED_KEY),
+      SecureStore.deleteItemAsync(LEGACY_BIOMETRIC_CREDENTIAL_KEY),
     ]);
   },
 };

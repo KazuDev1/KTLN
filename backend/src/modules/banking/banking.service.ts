@@ -11,7 +11,7 @@ import type {
 } from '@integrations/integration.types';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { FineractSavingsAccountMapping } from './schemas/fineract-savings-account-mapping.schema';
-import { LOCAL_TEST_CUSTOMER_EMAILS, LOCAL_TEST_OPENING_BALANCE, SIMULATED_BANK, SUPPORTED_BANKS } from './constants/banking.constants';
+import { LOCAL_TEST_OPENING_BALANCE, SIMULATED_BANK, SUPPORTED_BANKS } from './constants/banking.constants';
 import { User } from '@modules/users/schemas/user.schema';
 
 export interface BankAccountDto {
@@ -133,12 +133,7 @@ export class BankingService {
       account = await this.fineract.findSavingsAccount(client.id, product.id);
     }
     if (!account) {
-      const user = await this.users?.findOne({ id: userId }).select('email primaryRole').lean().exec();
-      const isLocalTestCustomer =
-        (user?.primaryRole === 'BORROWER' && user.email === LOCAL_TEST_CUSTOMER_EMAILS.borrower) ||
-        (user?.primaryRole === 'INVESTOR' && user.email === LOCAL_TEST_CUSTOMER_EMAILS.investor);
-      const initialBalance = isLocalTestCustomer ? LOCAL_TEST_OPENING_BALANCE
-        : user?.primaryRole === 'BORROWER' ? 0 : 100_000_000;
+      const initialBalance = LOCAL_TEST_OPENING_BALANCE;
       account = await this.fineract.createSavingsAccount({
         clientId: client.id,
         ...(this.config?.get<string>('integrations.fineractProvider') === 'development'

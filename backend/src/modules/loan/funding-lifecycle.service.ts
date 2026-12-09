@@ -74,8 +74,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       percentage: targetAmount != null && targetAmount > 0 && fundedAmount != null ? fundedAmount / targetAmount * 100 : null,
       investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(item.status)).map((item) => item.investorId)).size,
       status: loan.status, cancellationReason: loan.cancellationReason, refundBatchId: loan.refundBatchId ?? null,
-      canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
-      canCancel: loan.status === 'FUNDING' && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
+      canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && !!loan.fundingStartedAt && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
+      canCancel: loan.status === 'FUNDING' && !!loan.fundingStartedAt && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
       refund: batch ? {
         id: batch.id, status: batch.status, totalAmount: money(batch.totalAmount), refundedAmount: money(batch.refundedAmount),
         pendingAmount: money(batch.pendingAmount), failedAmount: money(batch.failedAmount), totalItems: batch.totalItems,
@@ -116,7 +116,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async expireDueLoans(now = new Date()) {
     const candidates = await this.loans
       .find({
-        status: 'FUNDING',
+        status: 'FUNDING', fundingStartedAt: { $ne: null },
         fundingExpiresAt: { $ne: null, $lte: now },
         $expr: {
           $and: [
@@ -182,7 +182,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     const updated = await this.loans.findOneAndUpdate(
       {
         id: loanId,
-        status: 'FUNDING',
+        status: 'FUNDING', fundingStartedAt: { $ne: null },
         fundingExpiresAt: oldExpiresAt,
         refundStartedAt: null,
         refundBatchId: null,
@@ -256,7 +256,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     const investment = await this.investments.findOne({ id: investmentId }).exec();
     if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     const loan = await this.loans.findOne({ id: investment.loanId }).exec();
-    if (!loan || !['CANCELLED', 'REJECTED'].includes(loan.status)) {
+    if (!loan || loan.status !== 'STOPPED') {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
         message: 'Investment can only be refunded after loan cancellation or rejection',
       });
@@ -297,11 +297,11 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         .exec();
       if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
-      if (loan.status === 'CANCELLED' && loan.cancellationReason === reason) {
+      if (loan.status === 'STOPPED' && loan.cancellationReason === reason) {
         const batch = await this.ensureRefundBatch(loan, reason, session);
         return { loan, batch, transitioned: false };
       }
-      if (loan.status !== 'FUNDING') {
+      if (loan.status !== 'FUNDING' || !loan.fundingStartedAt) {
         if (reason === 'FUNDING_EXPIRED' && loan.status === 'FUNDED') {
           return { loan, batch: null, transitioned: false };
         }
@@ -324,7 +324,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       const target = decimalToScaledInteger(loan.amount);
       if (funded >= target) {
         const promoted = await this.loans.findOneAndUpdate(
-          { id: loanId, status: 'FUNDING', fundedAmount: loan.fundedAmount },
+          { id: loanId, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundedAmount: loan.fundedAmount },
           { $set: { status: 'FUNDED' } },
           { returnDocument: 'after', session },
         ).exec();
@@ -334,7 +334,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       const cancelled = await this.loans.findOneAndUpdate(
         {
           id: loanId,
-          status: 'FUNDING',
+          status: 'FUNDING', fundingStartedAt: { $ne: null },
           ...(reason === 'FUNDING_EXPIRED'
             ? { fundingExpiresAt: { $lte: now } }
             : {}),
@@ -352,7 +352,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         },
         {
           $set: {
-            status: 'CANCELLED',
+            status: 'STOPPED',
             cancellationReason: reason,
             cancelledAt: now,
             cancelledBy: actorUserId,
@@ -365,7 +365,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       if (!cancelled) {
         const current = await this.loans.findOne({ id: loanId }).session(session).exec();
         if (current?.status === 'FUNDED') return { loan: current, batch: null, transitioned: false };
-        if (current?.status === 'CANCELLED' && current.cancellationReason === reason) {
+        if (current?.status === 'STOPPED' && current.cancellationReason === reason) {
           const batch = await this.ensureRefundBatch(current, reason, session);
           return { loan: current, batch, transitioned: false };
         }
@@ -810,13 +810,13 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     const threeDays = new Date(now.getTime() + 3 * DAY_MS);
     const oneDay = new Date(now.getTime() + DAY_MS);
     const urgent = await this.loans.find({
-      status: 'FUNDING',
+      status: 'FUNDING', fundingStartedAt: { $ne: null },
       fundingExpiresAt: { $gt: now, $lte: oneDay },
       fundingOneDayNoticeSentAt: null,
     }).select('id borrowerId fundingExpiresAt fundingDurationDays').limit(100).exec();
     for (const loan of urgent) {
       const claimed = await this.loans.updateOne(
-        { id: loan.id, status: 'FUNDING', fundingOneDayNoticeSentAt: null },
+        { id: loan.id, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundingOneDayNoticeSentAt: null },
         { $set: { fundingOneDayNoticeSentAt: now } },
       ).exec();
       if ((claimed.modifiedCount ?? 0) > 0) {
@@ -831,13 +831,13 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       }
     }
     const upcoming = await this.loans.find({
-      status: 'FUNDING',
+      status: 'FUNDING', fundingStartedAt: { $ne: null },
       fundingExpiresAt: { $gt: oneDay, $lte: threeDays },
       fundingThreeDayNoticeSentAt: null,
     }).select('id borrowerId fundingExpiresAt').limit(100).exec();
     for (const loan of upcoming) {
       const claimed = await this.loans.updateOne(
-        { id: loan.id, status: 'FUNDING', fundingThreeDayNoticeSentAt: null },
+        { id: loan.id, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundingThreeDayNoticeSentAt: null },
         { $set: { fundingThreeDayNoticeSentAt: now } },
       ).exec();
       if ((claimed.modifiedCount ?? 0) > 0) {

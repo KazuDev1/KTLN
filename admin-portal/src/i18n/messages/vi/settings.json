@@ -30,6 +30,7 @@
     "platformFee": "Phí nền tảng",
     "funding": "Thời hạn gọi vốn",
     "appearance": "Giao diện",
+    "font": "Phông chữ",
     "localization": "Định dạng vùng",
     "organization": "Tổ chức",
     "roles": "Vai trò & Quyền",
@@ -54,6 +55,15 @@
     "currency": "Tiền tệ mặc định"
   },
   "creditLimits": {
+    "ratings": {
+      "POOR": "Xấu",
+      "BELOW_AVERAGE": "Dưới trung bình",
+      "FAIR": "Trung bình",
+      "AVERAGE": "Khá",
+      "GOOD": "Tốt",
+      "VERY_GOOD": "Rất tốt",
+      "EXCELLENT": "Xuất sắc"
+    },
     "title": "Hạn mức vay theo hạng điểm tín dụng",
     "description": "Cấu hình hạn mức mỗi khoản, tổng dư nợ và số khoản vay đồng thời. Cấu hình mới áp dụng cho hồ sơ vay mới; khoản vay hiện tại giữ nguyên.",
     "band": "Hạng điểm",
@@ -203,6 +213,7 @@
       "systemError": "Lỗi hệ thống nghiêm trọng"
     }
   },
+  "font": { "system": "Hệ thống" },
   "appearance": {
     "title": "Cấu hình giao diện",
     "description": "Tùy chỉnh chủ đề hiển thị và mật độ hiển thị của thanh bên.",

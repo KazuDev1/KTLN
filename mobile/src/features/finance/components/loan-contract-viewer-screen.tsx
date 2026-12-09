@@ -14,7 +14,7 @@ FinanceApiError,
 type ApiLoanApplicationReview,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -47,12 +47,13 @@ async function readBundledAsset(asset: Asset): Promise<string> {
 }
 
 function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: string): string {
-  const safeViewerScript = viewerScript.replace(/<\/script/gi, '<\\/script');
-  const safeWorkerScript = JSON.stringify(workerScript);
+  const safeViewerScript = JSON.stringify(viewerScript).replace(/</g, '\\u003c');
+  const safeWorkerScript = JSON.stringify(workerScript).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:">
   <style>
     html, body { margin: 0; padding: 0; background: #f8f9ff; }
     body { font-family: sans-serif; padding: 12px 0 24px; }
@@ -88,14 +89,24 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
     const status = document.getElementById('status');
     const pages = document.getElementById('pages');
     const render = async () => {
-      if (!window.pdfjsLib) throw new Error('PDF_JS_UNAVAILABLE');
       const raw = atob(pdfBase64);
       const bytes = new Uint8Array(raw.length);
       for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const viewerUrl = URL.createObjectURL(new Blob([${safeViewerScript}], { type: 'application/javascript' }));
       const workerUrl = URL.createObjectURL(new Blob([${safeWorkerScript}], { type: 'application/javascript' }));
-      const worker = new Worker(workerUrl);
-      const pdfWorker = new window.pdfjsLib.PDFWorker({ port: worker });
-      const pdf = await window.pdfjsLib.getDocument({ data: bytes, worker: pdfWorker }).promise;
+      let pdfjs;
+      try {
+        pdfjs = await import(viewerUrl);
+        // Inline WebViews can have an opaque origin, which blocks module workers.
+        globalThis.pdfjsWorker = await import(workerUrl);
+      } finally {
+        URL.revokeObjectURL(viewerUrl);
+        URL.revokeObjectURL(workerUrl);
+      }
+      const pdf = await pdfjs.getDocument({
+        data: bytes,
+        isEvalSupported: false,
+      }).promise;
       status.remove();
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
@@ -111,14 +122,8 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
       }
     };
   </script>
-  <script>${safeViewerScript}</script>
   <script>
-    try {
-      if (!window.pdfjsLib) throw new Error('PDF_JS_UNAVAILABLE');
-      render().catch((error) => report(describeError(error)));
-    } catch (error) {
-      report(describeError(error));
-    }
+    render().catch((error) => report(describeError(error)));
   </script>
 </body>
 </html>`;
@@ -225,8 +230,10 @@ export function LoanContractViewerScreen() {
         title={t('finance.loanApplicationReview.loanContract')}
       />
       <WebView
-        allowsBackForwardNavigationGestures
-        domStorageEnabled
+        allowFileAccess={false}
+        allowFileAccessFromFileURLs={false}
+        allowUniversalAccessFromFileURLs={false}
+        domStorageEnabled={false}
         javaScriptEnabled
         onError={() => {
           setViewerError(true);
@@ -244,6 +251,7 @@ export function LoanContractViewerScreen() {
             setViewerError(true);
           }
         }}
+        onShouldStartLoadWithRequest={({ url }) => url === 'about:blank'}
         originWhitelist={['*']}
         renderLoading={() => <LoadingState label={t('common.loading')} />}
         setSupportMultipleWindows={false}

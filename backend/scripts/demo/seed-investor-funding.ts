@@ -100,8 +100,8 @@ async function main() {
         });
         const current = await investments.find({ loanId: loan.id }).session(session).exec();
         if (current.length) {
-          const serviced = plan.full && ['ACTIVE', 'OVERDUE', 'SETTLED'].includes(loan.status);
-          const allowedInvestmentStatuses = loan.status === 'SETTLED' && serviced
+          const serviced = plan.full && ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status);
+          const allowedInvestmentStatuses = loan.status === 'COMPLETED' && serviced
             ? ['COMPLETED'] : ['CONFIRMED'];
           const same = current.length === expected.length && expected.every((entry) =>
             current.some((investment) => investment.id === entry.id &&
@@ -114,7 +114,7 @@ async function main() {
           skipped += current.length;
           continue;
         }
-        if (!['SUBMITTED', 'CREDIT_ASSESSMENT'].includes(loan.status) || loan.applicationSignatureStatus !== 'SIGNED' ||
+        if (loan.status !== 'APPLICATION' || !['RECEIVED', 'REVIEW'].includes(loan.applicationStep ?? '') || loan.applicationSignatureStatus !== 'SIGNED' ||
             Number(loan.fundedAmount.toString()) !== 0 || Number(loan.reservedFundingAmount.toString()) !== 0 ||
             expected.some((entry) => entry.investorId === loan.borrowerId)) {
           throw new Error(`Demo loan ${index + 1} is not an untouched, signed application.`);
@@ -126,8 +126,8 @@ async function main() {
         })), { session });
         if (!loan.submittedAt) throw new Error('Demo application is missing its submission date.');
         const fundingStartedAt = new Date(loan.submittedAt.getTime() + 86_400_000);
-        const result = await loans.updateOne({ id: loan.id, status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] }, demoCase: BORROWER_CASE }, { $set: {
-          status, fundedAmount: toDecimal128(plan.fundedAmount), fundingStartedAt,
+        const result = await loans.updateOne({ id: loan.id, status: 'APPLICATION', applicationStep: { $in: ['RECEIVED', 'REVIEW'] }, demoCase: BORROWER_CASE }, { $set: {
+          status, applicationStep: null, fundedAmount: toDecimal128(plan.fundedAmount), fundingStartedAt,
           fundedAt: plan.full ? fundingStartedAt : null,
           // These are display fixtures. A missing deadline keeps them closed to new funding requests.
           fundingExpiresAt: null,
@@ -154,7 +154,7 @@ async function main() {
           subjectId: loan.borrowerId,
           idempotencyKey: `demo:status:APPROVED:${loan.id}`,
           occurredAt: approvedAt,
-          details: { fromStatus: 'SUBMITTED', toStatus: 'APPROVED' },
+          details: { fromStatus: 'APPLICATION', toStatus: 'FUNDING' },
         });
         await blockchain.recordWorkflowEvent({
           aggregateType: 'LOAN',

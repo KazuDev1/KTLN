@@ -35,7 +35,7 @@ export function canAccessPath(
 ): boolean {
   path = path
     .replace(/\/$/, "")
-    .replace(/^\/loans(?=\/|$)/, "/loan-applications");
+    .replace(/^\/loan-applications(?=\/|$)/, "/loans");
   if (/^\/users\/[^/]+\/ekyc$/.test(path)) path = "/ekyc-reviews";
   const flatten = (items: NavigationItem[]): NavigationItem[] =>
     items.flatMap((item) => [item, ...flatten(item.children ?? [])]);

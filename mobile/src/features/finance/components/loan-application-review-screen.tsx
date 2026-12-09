@@ -1,3 +1,5 @@
+import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,9 +22,9 @@ type ApiSmartCaSigningTransaction,
 type LoanApplicationSignatureMethod,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatSigningDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -110,13 +112,6 @@ export function LoanApplicationReviewScreen() {
       [{ onPress: () => router.replace('/(app)/(tabs)/loans'), text: t('finance.loanApplicationReview.done') }],
     );
   }, [review, router, t]);
-
-  const formatDateTime = (value: string | null | undefined) => {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
-  };
 
   const viewContract = () => {
     if (!loanId || !contract?.documentUrl) {
@@ -236,7 +231,7 @@ export function LoanApplicationReviewScreen() {
     setActionError(undefined);
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();
@@ -282,16 +277,7 @@ export function LoanApplicationReviewScreen() {
     if (!signModalVisible || signatureMethod !== 'SMART_CA') return;
 
     if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
-      const interval = setInterval(() => {
-        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
-      }, 5_000);
-      const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') void refreshSmartCaTransaction();
-      });
-      return () => {
-        clearInterval(interval);
-        subscription.remove();
-      };
+      return startForegroundPolling(() => void refreshSmartCaTransaction(), 5_000);
     }
 
     if (!smartCaTransaction) {
@@ -612,11 +598,15 @@ export function LoanApplicationReviewScreen() {
                     {document.viewUrl ? (
                       <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() =>
-                          document.viewUrl
-                            ? void WebBrowser.openBrowserAsync(document.viewUrl, { toolbarColor: theme.primary })
-                            : undefined
-                        }
+                        onPress={async () => {
+                          if (!document.viewUrl) return;
+                          try {
+                            const url = trustedBrowserUrl(document.viewUrl, 'document');
+                            await WebBrowser.openBrowserAsync(url, { toolbarColor: theme.primary });
+                          } catch {
+                            setActionError(t('finance.loanApplicationReview.documentUnavailable'));
+                          }
+                        }}
                         style={[
                           styles.docViewButton,
                           {
@@ -740,7 +730,7 @@ export function LoanApplicationReviewScreen() {
                   <CheckCircle2 color={modernBankingColors.success} size={16} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={{ color: modernBankingColors.success, fontSize: 13, fontWeight: '700' }}>
-                      {fillTemplate(t('finance.loanApplicationReview.signedAt'), formatDateTime(contract.signedAt))}
+                      {fillTemplate(t('finance.loanApplicationReview.signedAt'), formatSigningDateTime(contract.signedAt, locale))}
                     </AppText>
                     {contract.signatureMethod ? (
                       <AppText color="mutedForeground" style={{ fontSize: 13 }}>
@@ -1071,7 +1061,7 @@ export function LoanApplicationReviewScreen() {
                   </AppText>
                   {smartCaTransaction?.expiresAt ? (
                     <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                      {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatDateTime(smartCaTransaction.expiresAt)}
+                      {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatSigningDateTime(smartCaTransaction.expiresAt, locale)}
                     </AppText>
                   ) : null}
                   {smartCaTransaction?.guidance ? (

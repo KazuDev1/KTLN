@@ -1,4 +1,5 @@
 import { FineractService } from './fineract.service';
+import { DevelopmentFineractClient } from '@integrations/development-adapters.service';
 
 describe('FineractService client reconciliation', () => {
   const rawClient = {
@@ -100,5 +101,77 @@ describe('FineractService client reconciliation', () => {
     });
     await Promise.all([service.findClient('u1'), service.findClient('u1')]);
     expect(rawClient.createClient).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('FineractService development loan hydration', () => {
+  it('hydrates a seeded MongoDB loan and supports schedule lookup and repayment', async () => {
+    const devClient = new DevelopmentFineractClient();
+    const mappings = {} as any;
+    const loansFindOne = jest.fn().mockResolvedValue({
+      id: 'loan_1',
+      referenceCode: 'LNTEST001',
+      fineractLoanId: 'sim-fin-loan_1',
+      amount: '12000000',
+      termMonths: 3,
+      annualInterestRate: '18',
+      acceptedInterestRatePerPeriod: '1.5',
+      actualDisbursementDate: new Date('2025-01-01T00:00:00.000Z'),
+      status: 'OVERDUE',
+    });
+    const paymentsToArray = jest.fn().mockResolvedValue([
+      {
+        id: 'pay_1',
+        type: 'REPAYMENT',
+        status: 'COMPLETED',
+        installmentNumber: 1,
+        amount: '4180000',
+        principalAmount: '4000000',
+        interestAmount: '180000',
+        feeAmount: '0',
+        penaltyAmount: '0',
+        completedAt: new Date('2025-02-01T00:00:00.000Z'),
+        idempotencyKey: 'pay_1',
+      },
+    ]);
+    const paymentsCollection = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnValue({ toArray: paymentsToArray }),
+      }),
+    };
+    const users = {
+      db: {
+        collection: jest.fn((name: string) => {
+          if (name === 'loans') return { findOne: loansFindOne };
+          if (name === 'payments') return paymentsCollection;
+          throw new Error(`Unexpected collection ${name}`);
+        }),
+      },
+    } as any;
+    const config = {
+      get: jest.fn((key: string) =>
+        key === 'integrations.fineractProvider' ? 'development' : undefined,
+      ),
+    } as any;
+
+    const service = new FineractService(devClient, mappings, users, config);
+    const hydrated: any = await service.getLoan('sim-fin-loan_1');
+
+    expect(hydrated).not.toBeNull();
+    expect(hydrated.id).toBe('sim-fin-loan_1');
+    expect(hydrated.repaymentSchedule.periods).toHaveLength(3);
+    expect(hydrated.repaymentSchedule.periods[0].complete).toBe(true);
+    expect(hydrated.repaymentSchedule.periods[1].complete).toBe(false);
+    expect(hydrated.summary.daysInArrears).toBeGreaterThan(0);
+
+    const period2Due =
+      hydrated.repaymentSchedule.periods[1].principalDue +
+      hydrated.repaymentSchedule.periods[1].interestDue;
+    const tx = await service.repayLoan('sim-fin-loan_1', {
+      transactionDate: '2026-12-07',
+      transactionAmount: period2Due,
+      externalId: 'rep-2',
+    });
+    expect(tx.amount).toBe(period2Due);
   });
 });

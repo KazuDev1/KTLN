@@ -1,4 +1,10 @@
-import { IsString, Matches } from 'class-validator';
+import { IsString, Matches, MinLength } from 'class-validator';
+
+export class ActivateSmartOtpDto {
+  @IsString()
+  @MinLength(1)
+  currentPassword!: string;
+}
 
 export class VerifySmartOtpDto {
   @IsString()

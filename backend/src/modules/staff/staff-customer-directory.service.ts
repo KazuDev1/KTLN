@@ -46,7 +46,6 @@ const ACTIVE_LOAN_STATUSES = [
   'FUNDING',
   'FUNDED',
   'ACTIVE',
-  'RESCHEDULED',
   'OVERDUE',
 ] as const;
 const ACTIVE_INVESTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'ACTIVE'] as const;
@@ -274,7 +273,7 @@ export class StaffCustomerDirectoryService {
                 },
                 totalBorrowedAmount: {
                   $sum: {
-                    $cond: [{ $in: ['$status', ['CANCELLED']] }, 0, '$amount'],
+                    $cond: [{ $in: ['$status', ['STOPPED']] }, 0, '$amount'],
                   },
                 },
               },
@@ -658,7 +657,7 @@ export class StaffCustomerDirectoryService {
                 },
                 totalAmount: {
                   $sum: {
-                    $cond: [{ $in: ['$status', ['CANCELLED']] }, 0, '$amount'],
+                    $cond: [{ $in: ['$status', ['STOPPED']] }, 0, '$amount'],
                   },
                 },
               },

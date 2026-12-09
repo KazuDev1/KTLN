@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -92,7 +92,7 @@ export function InvestContractScreen() {
   const acceptanceId = persistedInvestment?.investorAcceptanceId ?? null;
   const accepted = Boolean(acceptedAt && acceptanceId);
   const resourceError = investmentsResource.error || marketplaceResource.error;
-  const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(
+  const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(
     currentLoan?.status ?? '',
   );
 

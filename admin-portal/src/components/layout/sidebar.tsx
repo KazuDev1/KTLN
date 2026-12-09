@@ -125,8 +125,13 @@ export function AppSidebar() {
                   const isActive =
                     item.href === "/dashboard"
                       ? pathname === "/dashboard"
-                      : pathname === item.href ||
-                        pathname.startsWith(`${item.href}/`);
+                      : item.href === "/loans"
+                        ? pathname === "/loans" ||
+                          pathname.startsWith("/loans/") ||
+                          pathname === "/loan-applications" ||
+                          pathname.startsWith("/loan-applications/")
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
                   const label = tSidebar(item.titleKey);
 
                   return (

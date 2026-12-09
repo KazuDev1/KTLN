@@ -173,7 +173,7 @@ export class InvestmentService {
             { $multiply: [{ $divide: ['$loan.fundedAmount', '$loan.amount'] }, 100] }, null,
           ] }, to: 'double', onError: null, onNull: null } },
           canRefund: { $and: [
-            { $in: ['$loan.status', ['CANCELLED', 'REJECTED']] },
+            { $eq: ['$loan.status', 'STOPPED'] },
             { $in: ['$status', ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'REFUND_PENDING', 'REFUND_RECONCILIATION']] },
           ] },
           canRetryFunding: { $and: [
@@ -1014,7 +1014,7 @@ export class InvestmentService {
       .exec();
     if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     const loan = await this.loans.findOne({ id: investment.loanId }).exec();
-    if (!loan || !['CANCELLED', 'REJECTED'].includes(loan.status)) {
+    if (!loan || loan.status !== 'STOPPED') {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
         message:
           'Investment can only be refunded after loan cancellation or rejection',
@@ -1446,7 +1446,7 @@ export class InvestmentService {
         .findOne({ id: investment.loanId })
         .session(session)
         .exec();
-      if (!loan || loan.status !== 'FUNDING') {
+      if (!loan || loan.status !== 'FUNDING' || !loan.fundingStartedAt) {
         throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN);
       }
       const fundedMinor = decimalToScaledInteger(loan.fundedAmount);
@@ -1792,6 +1792,7 @@ export class InvestmentService {
       id: loan.id,
       fundedAmount: loan.fundedAmount,
       status: 'FUNDING',
+      fundingStartedAt: { $ne: null },
     };
 
     if (reserveBefore) {

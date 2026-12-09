@@ -76,7 +76,8 @@ async function main() {
       loanIntent: 'PERSONAL',
       loanProductId: 1,
       outstandingPrincipal: toDecimal128(10_000_000),
-      status: 'SUBMITTED',
+      status: 'APPLICATION',
+      applicationStep: 'RECEIVED',
       termMonths: 12,
     });
     loanId = String(loan._id);

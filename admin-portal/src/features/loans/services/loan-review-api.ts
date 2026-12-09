@@ -1,4 +1,5 @@
 import { apiRequest } from "@/services/api-client";
+import type { LoanStatusGroup } from "../loan-status-group";
 import type {
   LoanReviewDetail,
   LoanReviewItem,
@@ -13,11 +14,41 @@ export interface LoanRiskSettings {
   maxAutoApprovalAmount?: number | null;
 }
 
+export interface LoanApprovalBatchPreview {
+  policy: {
+    autoApprovalEnabled: boolean;
+    autoApprovalThreshold: number;
+    maxAutoApprovalAmount: number | null;
+    policyVersion: string;
+  };
+  hasMore: boolean;
+  loans: Array<{
+    id: string;
+    referenceCode: string | null;
+    amount: number | null;
+    probabilityOfDefault: number;
+  }>;
+}
+
+export function previewLoanApprovalBatch(token: string) {
+  return apiRequest<LoanApprovalBatchPreview>("/api/v1/staff/loans/auto-approval-batch", {
+    accessToken: token,
+  });
+}
+
+export function approveLoanBatch(token: string, input: { loanIds: string[]; policyVersion: string }) {
+  return apiRequest<{ approvedIds: string[]; skippedIds: string[]; failedIds: string[] }>(
+    "/api/v1/staff/loans/auto-approval-batch",
+    { method: "POST", accessToken: token, body: JSON.stringify(input) },
+  );
+}
+
 export interface LoanReviewQuery {
   lifecycle?: "APPLICATION" | "PORTFOLIO";
   page?: number;
   limit?: number;
   status?: string;
+  statusGroup?: LoanStatusGroup;
   repaymentStatus?: string;
   reviewReadyOnly?: string;
   overdueOnly?: string;

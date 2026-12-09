@@ -46,22 +46,18 @@ export const INVESTMENT_TIERS = ['BASIC', 'STANDARD', 'PREMIUM'] as const;
 export type InvestmentTier = (typeof INVESTMENT_TIERS)[number];
 
 export const LOAN_STATUSES = [
-  'DRAFT',
-  'PENDING_SIGNATURE',
-  'SUBMITTED',
-  'CREDIT_ASSESSMENT',
-  'APPROVED',
+  'APPLICATION',
   'FUNDING',
   'FUNDED',
   'ACTIVE',
-  'RESCHEDULED',
   'OVERDUE',
-  'REPAID',
-  'SETTLED',
-  'REJECTED',
-  'CANCELLED',
+  'COMPLETED',
+  'STOPPED',
 ] as const;
 export type LoanStatus = (typeof LOAN_STATUSES)[number];
+
+export const LOAN_APPLICATION_STEPS = ['DRAFT', 'SIGNATURE', 'RECEIVED', 'REVIEW'] as const;
+export type LoanApplicationStep = (typeof LOAN_APPLICATION_STEPS)[number];
 
 export const INVESTMENT_STATUSES = [
   'PENDING',

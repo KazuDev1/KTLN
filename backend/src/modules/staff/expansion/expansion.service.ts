@@ -404,7 +404,7 @@ export class ExpansionService {
       throw new ConflictException('SUPPORT_VERSION_CONFLICT');
     return this.supportDetail(id);
   }
-  async notifications(actorId: string, query: ExpansionQueryDto) {
+  private async notificationSnapshot(actorId: string) {
     const queueQuery = new AnalyticsQueryDto();
     queueQuery.limit = 100;
     const [queue, support] = await Promise.all([
@@ -454,6 +454,11 @@ export class ExpansionService {
           a.priority - b.priority ||
           String(b.occurredAt).localeCompare(String(a.occurredAt)),
       );
+    return { all, truncated: queue.total > 100 || support.total > 100 };
+  }
+
+  async notifications(actorId: string, query: ExpansionQueryDto) {
+    const { all, truncated } = await this.notificationSnapshot(actorId);
     const filtered = all.filter(
       (i) =>
         query.read === 'all' ||
@@ -469,13 +474,34 @@ export class ExpansionService {
       limit: query.limit,
       unreadCount: all.filter((i) => !i.readAt).length,
       countScope: 'BOUNDED_CURRENT_ISSUES',
-      truncated: queue.total > 100 || support.total > 100,
+      truncated,
       warnings: [
         'Counts cover at most 100 Action Queue issues and 100 support tickets. Resolved issues disappear; new evidence generates a new acknowledgement key.',
       ],
       asOf: new Date().toISOString(),
     };
   }
+  async markAllNotificationsRead(actorId: string) {
+    const { all } = await this.notificationSnapshot(actorId);
+    const unread = all.filter((item) => !item.readAt);
+    if (unread.length === 0) return { marked: 0 };
+
+    const readAt = new Date();
+    const result = await this.collection('admin_notification_reads').bulkWrite(
+      unread.map(({ id: issueId }) => ({
+        updateOne: {
+          filter: { _id: fingerprint([actorId, issueId]) },
+          update: {
+            $setOnInsert: { actorId, issueId, readAt, auditAction: 'ADMIN_NOTIFICATION_READ' },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    );
+    return { marked: result.upsertedCount };
+  }
+
   async markRead(actorId: string, issueId: string) {
     const current = await this.notifications(actorId, {
       ...new ExpansionQueryDto(),

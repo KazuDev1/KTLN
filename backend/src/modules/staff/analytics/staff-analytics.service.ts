@@ -33,7 +33,8 @@ const SERVICING = { status: { $in: ['ACTIVE', 'OVERDUE'] } };
 const REVIEW = {
   $and: [
     {
-      status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+      status: 'APPLICATION',
+      applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
       applicationSignatureStatus: 'SIGNED',
     },
     {
@@ -51,8 +52,8 @@ const REVIEW = {
     },
     {
       $nor: [
-        { status: 'PENDING_SIGNATURE' },
-        { status: 'SUBMITTED', applicationSignatureStatus: { $ne: 'SIGNED' } },
+        { status: 'APPLICATION', applicationStep: 'SIGNATURE' },
+        { status: 'APPLICATION', applicationStep: 'RECEIVED', applicationSignatureStatus: { $ne: 'SIGNED' } },
       ],
     },
   ],
@@ -1018,7 +1019,8 @@ export class StaffAnalyticsService {
         'loans',
         {
           aiRiskLevel: 'HIGH',
-          status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+          status: 'APPLICATION',
+          applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
         },
         '/loan-applications?aiRiskLevel=HIGH',
       ],
@@ -1349,7 +1351,7 @@ export class StaffAnalyticsService {
     return this.aggregate('loans', [
       {
         $match: {
-          status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
+          status: { $in: ['ACTIVE', 'OVERDUE'] },
           $or: [{ overdueDays: { $gt: 0 } }, { status: 'OVERDUE' }],
         },
       },

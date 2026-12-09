@@ -27,7 +27,7 @@ WalletCards,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 ApiInvestorExitListing,
 ApiInvestorExitRequest,

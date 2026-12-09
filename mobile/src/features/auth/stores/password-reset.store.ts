@@ -3,9 +3,8 @@ import { create } from 'zustand';
 type PasswordResetState = {
   phoneNumber: string | null;
   otpCode: string | null;
-  setPhoneNumber: (phoneNumber: string) => void;
-  setOtpCode: (otpCode: string) => void;
-  setResetVerification: (phoneNumber: string, otpCode: string) => void;
+  resetRequestId: string | null;
+  setResetVerification: (phoneNumber: string, otpCode: string, resetRequestId: string) => void;
   clear: () => void;
 };
 
@@ -13,8 +12,7 @@ type PasswordResetState = {
 export const usePasswordResetStore = create<PasswordResetState>((set) => ({
   phoneNumber: null,
   otpCode: null,
-  setPhoneNumber: (phoneNumber) => set({ phoneNumber }),
-  setOtpCode: (otpCode) => set({ otpCode }),
-  setResetVerification: (phoneNumber, otpCode) => set({ phoneNumber, otpCode }),
-  clear: () => set({ phoneNumber: null, otpCode: null }),
+  resetRequestId: null,
+  setResetVerification: (phoneNumber, otpCode, resetRequestId) => set({ phoneNumber, otpCode, resetRequestId }),
+  clear: () => set({ phoneNumber: null, otpCode: null, resetRequestId: null }),
 }));

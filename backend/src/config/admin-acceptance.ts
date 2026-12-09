@@ -49,7 +49,7 @@ export function acceptanceRequestAllowed(
   if (mode !== 'test-metadata') return false;
   return (
     (method === 'POST' &&
-      /^\/api\/v1\/staff\/workspace\/(support|notifications\/[^/]+\/read)\/?$/.test(
+      /^\/api\/v1\/staff\/workspace\/(support|notifications\/(?:read-all|[^/]+\/read))\/?$/.test(
         path,
       )) ||
     (method === 'PATCH' &&

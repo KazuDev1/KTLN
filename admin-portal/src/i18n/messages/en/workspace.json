@@ -101,6 +101,7 @@
   "allStatuses": "All statuses",
   "allTypes": "All types",
   "markRead": "Mark as read",
+  "markAllRead": "Mark all as read",
   "missingImage": "No authorized eKYC image is available.",
   "confirmStatus": "Confirm this support status change? This does not execute financial transactions.",
   "readAll": "All",

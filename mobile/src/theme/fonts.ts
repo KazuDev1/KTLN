@@ -1,3 +1,4 @@
+import { loadAsync } from 'expo-font';
 import type { TextStyle } from 'react-native';
 
 export const FONT_OPTIONS = [
@@ -65,7 +66,7 @@ export const FONT_OPTIONS = [
 export type FontId = typeof FONT_OPTIONS[number]['id'];
 export type FontPreference = FontId | 'system';
 
-export const FONT_ASSETS = {
+const FONT_ASSETS = {
   Roboto_400Regular: require('../../assets/fonts/roboto/Roboto_400Regular.ttf'),
   Roboto_500Medium: require('../../assets/fonts/roboto/Roboto_500Medium.ttf'),
   Roboto_600SemiBold: require('../../assets/fonts/roboto/Roboto_600SemiBold.ttf'),
@@ -107,6 +108,16 @@ export const FONT_ASSETS = {
   JosefinSans_600SemiBold: require('../../assets/fonts/josefin-sans/JosefinSans_600SemiBold.ttf'),
   JosefinSans_700Bold: require('../../assets/fonts/josefin-sans/JosefinSans_700Bold.ttf'),
 };
+
+export function loadFontFamily(font: FontId): Promise<void[]> {
+  const weights = FONT_OPTIONS.find(option => option.id === font)!.weights;
+  return Promise.all(Object.values(weights).map(name => loadAsync(name, FONT_ASSETS[name])));
+}
+
+export function loadFontPreview(font: FontId): Promise<void> {
+  const name = FONT_OPTIONS.find(option => option.id === font)!.weights['500'];
+  return loadAsync(name, FONT_ASSETS[name]);
+}
 
 export function fontForWeight(font: FontId, weight: TextStyle['fontWeight'] = '400'): string {
   const numeric = weight === 'bold' ? 700 : weight === 'normal' ? 400 : Number(weight);

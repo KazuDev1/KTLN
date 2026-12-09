@@ -101,7 +101,7 @@ export function BorrowerDashboardScreen() {
     useCallback(async () => {
       const loans = await financeApi.borrowerLoans({ page: 1, limit: 20 });
       const activeLoans = loans.items.filter((loan) =>
-        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status),
+        ['ACTIVE', 'OVERDUE'].includes(loan.status),
       );
       const scheduleResults = await Promise.allSettled(
         activeLoans.map((loan) => financeApi.officialSchedule(loan.id)),
@@ -127,9 +127,11 @@ export function BorrowerDashboardScreen() {
   // Fetch hạn mức tín dụng
   const creditSummaryResource = useFinanceResource(
     useCallback(() => creditScoreApi.getSummary(), []),
+    { autoLoad: false },
   );
   const borrowingCapacityResource = useFinanceResource(
     useCallback(() => financeApi.checkEligibility(), []),
+    { autoLoad: false },
   );
   const notificationsResource = useFinanceResource(
     useCallback(() => financeApi.notifications(), []),
@@ -180,7 +182,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const active = items.filter((l) =>
-        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (active.length > 0) {
         return active.reduce(
@@ -197,7 +199,7 @@ export function BorrowerDashboardScreen() {
     const items = loansResource.data?.items;
     if (Array.isArray(items) && items.length > 0) {
       const filtered = items.filter((l) =>
-        ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status),
+        ['ACTIVE', 'OVERDUE'].includes(l.status),
       );
       if (filtered.length > 0) {
         return filtered.map((loan) => {

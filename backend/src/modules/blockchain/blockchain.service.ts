@@ -619,7 +619,7 @@ export class BlockchainService {
             $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }],
           },
           { $set: { status: 'PROCESSING' } },
-          { sort: { nextAttemptAt: 1, createdAt: 1 }, new: true },
+          { sort: { nextAttemptAt: 1, createdAt: 1 }, returnDocument: 'after' },
         )
         .lean()
         .exec();

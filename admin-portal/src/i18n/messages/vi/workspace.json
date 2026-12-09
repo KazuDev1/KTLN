@@ -101,6 +101,7 @@
   "allStatuses": "Tất cả trạng thái",
   "allTypes": "Tất cả loại",
   "markRead": "Đánh dấu đã đọc",
+  "markAllRead": "Đọc tất cả",
   "missingImage": "Chưa có ảnh eKYC được cấp quyền truy cập.",
   "confirmStatus": "Xác nhận thay đổi trạng thái hồ sơ hỗ trợ? Thao tác này không thực hiện giao dịch tài chính.",
   "readAll": "Tất cả",

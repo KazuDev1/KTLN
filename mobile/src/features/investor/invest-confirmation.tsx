@@ -1,3 +1,5 @@
+import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
@@ -31,7 +33,7 @@ X,
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -41,7 +43,7 @@ type ApiSmartCaCredential,
 type ApiSmartCaSigningTransaction,
 } from '@/features/finance/api/finance.api';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
-import { formatVnd } from '@/features/finance/utils/formatters';
+import { formatSigningDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
@@ -167,13 +169,6 @@ export function InvestConfirmationScreen() {
 
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
 
-  const formatDateTime = (value: string | null | undefined) => {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
-  };
-
   const loadSmartCaConnection = useCallback(async () => {
     const connection = await financeApi.smartCaConnection();
     setSmartCaConnection(connection);
@@ -286,7 +281,7 @@ export function InvestConfirmationScreen() {
     setErrorMessage(null);
     try {
       const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(authorization.authorizationUrl);
+      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();
@@ -361,16 +356,7 @@ export function InvestConfirmationScreen() {
     if (!signatureModalVisible || signatureMethod !== 'SMART_CA') return;
 
     if (smartCaTransaction && !SMART_CA_TERMINAL_STATUSES.has(smartCaTransaction.status)) {
-      const interval = setInterval(() => {
-        if (AppState.currentState === 'active') void refreshSmartCaTransaction();
-      }, 5_000);
-      const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') void refreshSmartCaTransaction();
-      });
-      return () => {
-        clearInterval(interval);
-        subscription.remove();
-      };
+      return startForegroundPolling(() => void refreshSmartCaTransaction(), 5_000);
     }
 
     if (!smartCaTransaction) {
@@ -987,7 +973,7 @@ export function InvestConfirmationScreen() {
 
                 {smartCaTransaction?.expiresAt ? (
                   <AppText color="mutedForeground" style={{ fontSize: 13 }}>
-                    {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatDateTime(smartCaTransaction.expiresAt)}
+                    {t('finance.loanApplicationReview.smartCaExpiresAt')}: {formatSigningDateTime(smartCaTransaction.expiresAt, locale)}
                   </AppText>
                 ) : null}
 

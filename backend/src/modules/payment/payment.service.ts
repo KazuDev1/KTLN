@@ -550,7 +550,7 @@ export class PaymentService {
   private async payoffResult(loanId: string, payment: Payment) {
     const loan: any = await this.loans.findOne({ id: loanId }).exec();
     return {
-      success: payment.status === 'COMPLETED' && ['REPAID', 'SETTLED'].includes(loan?.status),
+      success: payment.status === 'COMPLETED' && loan?.status === 'COMPLETED',
       allocationStatus: payment.allocationStatus,
       quoteId: payment.payoffQuoteId,
       loanId,
@@ -558,7 +558,7 @@ export class PaymentService {
       paidAmount: decimalToSafeNumber(payment.amount),
       loanStatus: loan?.status ?? null,
       paidOffAt: payment.completedAt ?? null,
-      remainingBalance: loan && ['REPAID', 'SETTLED'].includes(loan.status)
+      remainingBalance: loan && loan.status === 'COMPLETED'
         ? 0
         : decimalToSafeNumber(loan?.outstandingPrincipal ?? 0),
     };
@@ -688,8 +688,8 @@ export class PaymentService {
     const now = new Date();
     const staleBefore = new Date(now.getTime() - PAYOFF_QUOTE_TTL_MS);
     const allowedStatuses: Loan['status'][] = recoverPayoff
-      ? ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED']
-      : ['ACTIVE', 'RESCHEDULED', 'OVERDUE'];
+      ? ['ACTIVE', 'OVERDUE', 'COMPLETED']
+      : ['ACTIVE', 'OVERDUE'];
     const acquired = await this.loans
       .findOneAndUpdate(
         {

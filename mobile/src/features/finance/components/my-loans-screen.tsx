@@ -37,7 +37,7 @@ SMOOTH_SCROLL_PROPS,
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 ApiLoan,
 apiErrorMessage,
@@ -45,6 +45,7 @@ financeApi,
 } from '@/features/finance/api/finance.api';
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
+import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS, LOAN_STATUS_GROUPS } from '@/features/finance/utils/loan-status-group';
 import type { Locale, TranslationKey } from '@/i18n/types';
 
 const PAGE_SIZE = 5;
@@ -76,7 +77,11 @@ export function getVietnameseStatus(status: string) {
     case 'SERIOUS_DELINQUENT': return 'Quá hạn nghiêm trọng';
     case 'CRITICAL': return 'Quá hạn mức cao';
     case 'DEFAULTED': return 'Nợ xấu theo chính sách hệ thống';
+    case 'APPLICATION': return 'Hồ sơ vay';
+    case 'STOPPED': return 'Đã dừng';
+    case 'COMPLETED':
     case 'REPAID':
+    case 'CLOSED':
     case 'SETTLED': return 'Đã tất toán';
     default: return status;
   }
@@ -98,13 +103,17 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
     case 'DISBURSEMENT_FAILED': return t('ui.loan.statuses.DISBURSEMENT_FAILED');
     case 'RECONCILIATION_REQUIRED': return t('ui.loan.statuses.RECONCILIATION_REQUIRED');
     case 'ACTIVE': return t('ui.loan.statuses.ACTIVE');
-    case 'RESCHEDULED': return 'Đã cơ cấu';
+    case 'RESCHEDULED': return t('ui.loan.statuses.RESCHEDULED');
     case 'OVERDUE': return t('ui.loan.statuses.OVERDUE');
     case 'DELINQUENT': return t('ui.loan.statuses.DELINQUENT');
     case 'SERIOUS_DELINQUENT': return t('ui.loan.statuses.SERIOUS_DELINQUENT');
     case 'CRITICAL': return t('ui.loan.statuses.CRITICAL');
     case 'DEFAULTED': return t('ui.loan.statuses.DEFAULTED');
+    case 'APPLICATION': return t('ui.loan.statuses.APPLICATION');
+    case 'STOPPED': return t('ui.loan.statuses.STOPPED');
+    case 'COMPLETED': return t('ui.loan.statuses.COMPLETED');
     case 'REPAID': return t('ui.loan.statuses.REPAID');
+    case 'CLOSED':
     case 'SETTLED': return t('ui.loan.statuses.SETTLED');
     default: return status;
   }
@@ -112,7 +121,9 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
 
 function getStatusBadge(status: string) {
   switch (status) {
+    case 'COMPLETED':
     case 'REPAID':
+    case 'CLOSED':
     case 'SETTLED':
       return {
         bg: modernBankingColors.successBackground,
@@ -164,6 +175,7 @@ function getStatusBadge(status: string) {
     case 'SERIOUS_DELINQUENT':
     case 'CRITICAL':
     case 'DEFAULTED':
+    case 'STOPPED':
     case 'REJECTED':
     case 'CANCELLED':
       return {
@@ -172,6 +184,7 @@ function getStatusBadge(status: string) {
         color: modernBankingColors.error,
         icon: AlertCircle,
       };
+    case 'APPLICATION':
     case 'DRAFT':
     case 'PENDING_SIGNATURE':
     case 'SUBMITTED':
@@ -195,43 +208,34 @@ function getStatusBadge(status: string) {
 type SortOption = 'NEWEST' | 'AMOUNT_DESC' | 'AMOUNT_ASC' | 'RATE_DESC';
 
 
-const STATUS_PRIORITY: Record<string, number> = {
-  ACTIVE: 10,
-  RESCHEDULED: 11,
-  FUNDING: 20,
-  FUNDED: 30,
-  FINALIZING_AGREEMENT: 35,
-  DISBURSING: 40,
-  DELINQUENT: 50,
-  OVERDUE: 60,
-  SERIOUS_DELINQUENT: 70,
-  CRITICAL: 80,
-  DEFAULTED: 90,
-  SETTLED: 100,
-  REPAID: 101,
-  SUBMITTED: 110,
-  CREDIT_ASSESSMENT: 115,
-  APPROVED: 120,
-  PENDING_SIGNATURE: 125,
-  DRAFT: 130,
-  REJECTED: 140,
-  CANCELLED: 150,
-};
-
 // Đã được đầu tư: có fundedAmount > 0 hoặc trạng thái đã gọi vốn / đang trả nợ / tất toán
 function isLoanInvested(loan: ApiLoan): boolean {
   const funded = Number(loan.fundedAmount || 0);
   if (funded > 0) return true;
-  if (['FUNDED', 'ACTIVE', 'REPAID', 'SETTLED'].includes(loan.status)) return true;
+  if (['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status)) return true;
   return false;
 }
 
 function getDisplayLoanStatus(loan: ApiLoan): string {
-  if (['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
+  if (['ACTIVE', 'OVERDUE'].includes(loan.status) && loan.repaymentStatus && loan.repaymentStatus !== 'CURRENT') {
     return loan.repaymentStatus;
   }
-  if (loan.status === 'SUBMITTED' && loan.applicationSignatureStatus !== 'SIGNED') {
-    return 'PENDING_SIGNATURE';
+  if (loan.status === 'ACTIVE' && (loan.rescheduleCount ?? 0) > 0) {
+    return 'RESCHEDULED';
+  }
+  if (loan.status === 'APPLICATION') {
+    if (loan.applicationStep === 'DRAFT') return 'DRAFT';
+    if (loan.applicationStep === 'SIGNATURE' || loan.applicationSignatureStatus !== 'SIGNED') {
+      return 'PENDING_SIGNATURE';
+    }
+    if (loan.applicationStep === 'REVIEW') return 'CREDIT_ASSESSMENT';
+    return 'SUBMITTED';
+  }
+  if (loan.status === 'FUNDING' && !loan.fundingStartedAt) {
+    return 'APPROVED';
+  }
+  if (loan.status === 'STOPPED') {
+    return loan.decisionOutcome === 'REJECTED' ? 'REJECTED' : 'CANCELLED';
   }
   if (loan.status === 'FUNDED') {
     if (loan.operationalStatus) return loan.operationalStatus;
@@ -295,27 +299,22 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const statusTabs = useMemo(() => {
     const countsMap: Record<string, number> = {};
     for (const loan of items) {
-      const s = getDisplayLoanStatus(loan);
-      countsMap[s] = (countsMap[s] || 0) + 1;
+      const group = getLoanStatusGroup(loan.status);
+      if (group) countsMap[group] = (countsMap[group] || 0) + 1;
     }
 
-    const uniqueStatuses = Object.keys(countsMap).sort((a, b) => {
-      const priorityA = STATUS_PRIORITY[a] ?? 999;
-      const priorityB = STATUS_PRIORITY[b] ?? 999;
-      return priorityA - priorityB;
-    });
-
-    return uniqueStatuses.map((statusKey) => {
-      const badge = getStatusBadge(statusKey);
+    return LOAN_STATUS_GROUP_OPTIONS.filter(
+      (group) => countsMap[group] || selectedFilter === `STATUS:${group}`,
+    ).map((group) => {
+      const badge = getStatusBadge(LOAN_STATUS_GROUPS[group][0]);
       return {
-        key: `STATUS:${statusKey}`,
-        statusKey,
-        label: getLocalizedLoanStatus(statusKey, t),
-        count: countsMap[statusKey] || 0,
+        key: `STATUS:${group}`,
+        label: t(`ui.loan.statusGroups.${group}`),
+        count: countsMap[group] || 0,
         dotColor: badge.color,
       };
     });
-  }, [items, t]);
+  }, [items, selectedFilter, t]);
 
   const handleFilterChange = (filter: string) => {
     setSelectedFilter(filter);
@@ -361,14 +360,8 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     } else if (selectedFilter === 'NOT_INVESTED') {
       list = list.filter(isLoanNotInvested);
     } else if (selectedFilter.startsWith('STATUS:')) {
-      const targetStatus = selectedFilter.replace('STATUS:', '');
-      list = list.filter((loan) => {
-        const s = getDisplayLoanStatus(loan);
-        if (targetStatus === 'SETTLED' || targetStatus === 'REPAID') {
-          return s === 'SETTLED' || s === 'REPAID';
-        }
-        return s === targetStatus;
-      });
+      const targetGroup = selectedFilter.slice('STATUS:'.length);
+      list = list.filter((loan) => getLoanStatusGroup(loan.status) === targetGroup);
     }
 
     switch (sortOption) {
@@ -422,6 +415,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
     const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
     const displayStatus = getDisplayLoanStatus(loan);
+    const group = getLoanStatusGroup(displayStatus);
+    const detailLabel = getLocalizedLoanStatus(displayStatus, t);
+    const statusLabel = group ? t(`ui.loan.statusGroups.${group}`) : detailLabel;
     const statusBadge = getStatusBadge(displayStatus);
     const StatusIcon = statusBadge.icon;
 
@@ -431,7 +427,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
         onPress={() => router.push(`/loans/${loan.id}`)}
         style={[styles.card, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}
       >
-        {/* Header: Tiêu đề to rõ + Mã/Ngày tạo + Status Badge */}
         <View style={styles.heroTopRow}>
           <View style={{ flex: 1, marginRight: 10 }}>
             <AppText numberOfLines={2} style={[styles.heroTitle, { color: theme.foreground }]}>
@@ -445,10 +440,15 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
             <StatusIcon color={statusBadge.color} size={12} />
             <AppText numberOfLines={1} style={[styles.statusText, { color: statusBadge.color }]}>
-              {getLocalizedLoanStatus(displayStatus, t)}
+              {statusLabel}
             </AppText>
           </View>
         </View>
+        {statusLabel !== detailLabel && (
+          <AppText style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
+            {detailLabel}
+          </AppText>
+        )}
 
         {/* Bảng thông số khoản vay dạng bảng (2x2 Grid Table) */}
         <View

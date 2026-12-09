@@ -122,19 +122,13 @@ export interface LoanIdentifierProps {
 export function getLoanStatusTone(status?: string | null): string {
   if (!status) return "border-border bg-muted/50 text-muted-foreground";
   const s = status.toUpperCase();
-  if (s === "ACTIVE" || s === "REPAID" || s === "SETTLED" || s === "FUNDED") {
+  if (s === "ACTIVE" || s === "COMPLETED" || s === "FUNDED") {
     return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold";
   }
-  if (
-    s === "FUNDING" ||
-    s === "SUBMITTED" ||
-    s === "PENDING_SIGNATURE" ||
-    s === "CREDIT_ASSESSMENT" ||
-    s === "DISBURSING"
-  ) {
+  if (s === "APPLICATION" || s === "FUNDING" || s === "DISBURSING") {
     return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium";
   }
-  if (s === "OVERDUE" || s === "DEFAULTED" || s === "REJECTED" || s === "CANCELLED") {
+  if (s === "OVERDUE" || s === "STOPPED" || s === "DEFAULTED" || s === "REJECTED" || s === "CANCELLED") {
     return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   }
   return "border-border bg-muted text-muted-foreground";

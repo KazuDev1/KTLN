@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState, ErrorState, LoadingState } from '@/components/finance/finance-ui';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 FinanceApiError,
@@ -280,8 +280,9 @@ export function LoanPreviewScreen() {
             previewFingerprint: resource.data.previewFingerprint,
           });
           const isPendingSignature =
-            preparedLoan.status === 'PENDING_SIGNATURE' ||
-            (preparedLoan.status === 'SUBMITTED' &&
+            preparedLoan.status === 'APPLICATION' &&
+            (preparedLoan.applicationStep === 'DRAFT' ||
+              preparedLoan.applicationStep === 'SIGNATURE' ||
               preparedLoan.applicationSignatureStatus !== 'SIGNED');
           if (!isPendingSignature) {
             setSubmitError(t('finance.loanPreview.notSubmitted'));

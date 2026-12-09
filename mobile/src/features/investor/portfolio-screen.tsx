@@ -30,7 +30,7 @@ IosSpokesSpinner,
 SmoothRefreshHeader,
 SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 ApiInvestment,
 apiErrorMessage,

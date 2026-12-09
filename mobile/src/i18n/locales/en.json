@@ -1263,7 +1263,17 @@
       "viewAllLoans": "View all loans",
       "applyNow": "Apply now",
       "sortLoans": "Sort loans",
+      "statusGroups": {
+        "APPLICATION": "Loan application",
+        "FUNDRAISING": "Fundraising",
+        "AWAITING_DISBURSEMENT": "Awaiting disbursement",
+        "REPAYING": "In repayment",
+        "OVERDUE": "Overdue",
+        "COMPLETED": "Completed",
+        "STOPPED": "Stopped"
+      },
       "statuses": {
+        "APPLICATION": "Application",
         "DRAFT": "Draft",
         "PENDING_SIGNATURE": "Waiting for signature",
         "SUBMITTED": "Submitted",
@@ -1277,12 +1287,15 @@
         "DISBURSEMENT_FAILED": "Disbursement failed",
         "RECONCILIATION_REQUIRED": "Reconciliation required",
         "ACTIVE": "Active",
+        "RESCHEDULED": "Rescheduled",
         "OVERDUE": "Overdue",
         "DELINQUENT": "Delinquent",
         "SERIOUS_DELINQUENT": "Seriously delinquent",
         "CRITICAL": "Critical overdue",
         "DEFAULTED": "Internal default",
         "CANCELLED": "Cancelled",
+        "COMPLETED": "Completed",
+        "STOPPED": "Stopped",
         "REPAID": "Settled",
         "SETTLED": "Settled"
       },

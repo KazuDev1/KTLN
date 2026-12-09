@@ -547,7 +547,8 @@ describe('LoanService', () => {
         id: 'loan-1',
         borrowerId: 'user-1',
         loanProductId: 99,
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
       };
       loanModel.exec.mockResolvedValue(loan);
 
@@ -594,7 +595,7 @@ describe('LoanService', () => {
       purpose: 'PERSONAL',
       loanProductId: 99,
       product: { id: 99, name: 'Sample Fineract Product' },
-      status: 'APPROVED',
+      status: 'FUNDING',
       aiScoringStatus: 'COMPLETED',
       aiRiskScore: 600,
       aiRiskLevel: 'LOW',
@@ -663,7 +664,7 @@ describe('LoanService', () => {
         rejectedBy: 'missing-staff',
         rejectedAt,
         rejectionReason: 'Insufficient evidence',
-        status: 'REJECTED',
+        status: 'STOPPED',
       });
       staffUserModel.exec.mockResolvedValue(null);
 
@@ -814,9 +815,10 @@ describe('LoanService', () => {
         .mockResolvedValue(true);
     });
 
-    it('1. Eligible borrower + valid product/input -> valid (DRAFT returned)', async () => {
+    it('1. Eligible borrower + valid product/input -> valid (APPLICATION DRAFT returned)', async () => {
       const draft = await service.createDraft('user-1', draftInput);
-      expect(draft.status).toBe('DRAFT');
+      expect(draft.status).toBe('APPLICATION');
+      expect(draft.applicationStep).toBe('DRAFT');
       expect(draft.amount.toString()).toMatch(/15000/);
       expect(draft.termMonths).toBe(12);
       expect(draft.loanProductId).toBe(99);
@@ -852,7 +854,7 @@ describe('LoanService', () => {
       expect(mockLoanModel.countDocuments).toHaveBeenCalledWith({
         borrowerId: 'user-1',
         repaymentStatus: 'DEFAULTED',
-        status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
       });
     });
 
@@ -948,7 +950,7 @@ describe('LoanService', () => {
         ...draftInput,
         expectedDisbursementDate: new Date('1999-01-01'),
       } as any);
-      expect(draft.status).toBe('DRAFT');
+      expect(draft.status).toBe('APPLICATION');
       expect(draft.expectedDisbursementDate).not.toEqual(
         new Date('1999-01-01'),
       );
@@ -959,7 +961,7 @@ describe('LoanService', () => {
         ...draftInput,
         receivingAccountId: 'valid-acc',
       });
-      expect(draft.status).toBe('DRAFT');
+      expect(draft.status).toBe('APPLICATION');
       expect(
         fineractService.verifySavingsAccountOwnership,
       ).toHaveBeenCalledWith('1001', 'valid-acc');
@@ -1019,7 +1021,7 @@ describe('LoanService', () => {
         },
       ]);
       const draft = await service.createDraft('user-1', draftInput);
-      expect(draft.status).toBe('DRAFT');
+      expect(draft.status).toBe('APPLICATION');
     });
 
     it('19. repayment every 2 months (valid term)', async () => {
@@ -1086,7 +1088,8 @@ describe('LoanService', () => {
         previewFingerprint: 'CANONICAL_FINGERPRINT',
       });
 
-      expect(draft.status).toBe('DRAFT');
+      expect(draft.status).toBe('APPLICATION');
+      expect(draft.applicationStep).toBe('DRAFT');
       expect(mockLoanModel.create).toHaveBeenCalledTimes(1);
       expect(
         mockLoanModel.create.mock.calls[0][0].draftCreationFingerprint,
@@ -1127,7 +1130,8 @@ describe('LoanService', () => {
       const existing = {
         id: 'draft-existing',
         _id: 'storage-existing',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
       };
       mockLoanModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(existing),
@@ -1147,7 +1151,8 @@ describe('LoanService', () => {
       const existing = {
         id: 'loan-submitted',
         _id: 'storage-submitted',
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
       };
       mockLoanModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(existing),
@@ -1162,7 +1167,7 @@ describe('LoanService', () => {
       expect(mockLoanModel.create).not.toHaveBeenCalled();
     });
 
-    it.each(['REJECTED', 'CANCELLED', 'APPROVED'])(
+    it.each(['STOPPED', 'COMPLETED', 'FUNDING'])(
       'creates a new DRAFT when the existing fingerprint belongs to %s',
       async (status) => {
         prepareConfirmedPreview();
@@ -1170,7 +1175,8 @@ describe('LoanService', () => {
         const created = {
           id: 'loan-new-attempt',
           _id: 'storage-new-attempt',
-          status: 'DRAFT',
+          status: 'APPLICATION',
+          applicationStep: 'DRAFT',
         };
         mockLoanModel.findOne.mockReturnValue({
           exec: jest.fn().mockResolvedValue(existing),
@@ -1184,26 +1190,30 @@ describe('LoanService', () => {
 
         expect(result).toBe(created);
         expect(result.id).not.toBe(existing.id);
-        expect(result.status).toBe('DRAFT');
+        expect(result.status).toBe('APPLICATION');
+        expect(result.applicationStep).toBe('DRAFT');
         expect(mockLoanModel.create).toHaveBeenCalledWith(
           expect.objectContaining({
             draftCreationFingerprint: 'CANONICAL_FINGERPRINT',
-            status: 'DRAFT',
+            status: 'APPLICATION',
+            applicationStep: 'DRAFT',
           }),
         );
       },
     );
 
-    it('does not return CREDIT_ASSESSMENT as a fresh draft', async () => {
+    it('does not return REVIEW as a fresh draft', async () => {
       prepareConfirmedPreview();
       const existing = {
         id: 'loan-under-assessment',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
       };
       const created = {
         id: 'loan-new-attempt',
         _id: 'storage-new-attempt',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
       };
       mockLoanModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(existing),
@@ -1217,7 +1227,8 @@ describe('LoanService', () => {
 
       expect(result).toBe(created);
       expect(result.id).not.toBe(existing.id);
-      expect(result.status).toBe('DRAFT');
+      expect(result.status).toBe('APPLICATION');
+      expect(result.applicationStep).toBe('DRAFT');
     });
 
     it('prepares a pending-signature application without submission side effects', async () => {
@@ -1228,7 +1239,8 @@ describe('LoanService', () => {
         amount: toDecimal128(150000),
         currency: 'VND',
         loanProductId: 99,
-        status: 'PENDING_SIGNATURE',
+        status: 'APPLICATION',
+        applicationStep: 'SIGNATURE',
         termMonths: 12,
       };
       mockLoanModel.create.mockResolvedValue(prepared);
@@ -1242,7 +1254,8 @@ describe('LoanService', () => {
       expect(mockLoanModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
           applicationSignatureStatus: 'PENDING',
-          status: 'PENDING_SIGNATURE',
+          status: 'APPLICATION',
+          applicationStep: 'SIGNATURE',
           submittedAt: null,
           termsSnapshottedAt: null,
         }),
@@ -1258,7 +1271,8 @@ describe('LoanService', () => {
       prepareConfirmedPreview();
       const existing = {
         id: 'loan-prepared-existing',
-        status: 'PENDING_SIGNATURE',
+        status: 'APPLICATION',
+        applicationStep: 'SIGNATURE',
       };
       mockLoanModel.findOne.mockReturnValue({
         exec: jest.fn().mockResolvedValue(existing),
@@ -1442,7 +1456,8 @@ describe('LoanService', () => {
         _id: 'draft-1',
         id: 'draft-1',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         applicationSignatureStatus: 'SIGNED',
         currentApplicationContractId: 'application-contract-v1',
         currentApplicationContractVersion: 1,
@@ -1524,7 +1539,8 @@ describe('LoanService', () => {
         .mockReturnValue('MOCK_FINGERPRINT');
       loanModel.findOneAndUpdate.mockResolvedValue({
         _id: 'draft-1',
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
         termMonths: 6,
         loanProductId: 1,
         submittedAt: new Date(),
@@ -1537,7 +1553,8 @@ describe('LoanService', () => {
       const result = await service.submitLoan('user-1', 'draft-1', {
         previewFingerprint: 'MOCK_FINGERPRINT',
       });
-      expect(result.status).toBe('SUBMITTED');
+      expect(result.status).toBe('APPLICATION');
+      expect(result.applicationStep).toBe('RECEIVED');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalled();
       expect(currentPolicy.quote).not.toHaveBeenCalled();
       const submissionUpdate = loanModel.findOneAndUpdate.mock.calls[0][1].$set;
@@ -1575,7 +1592,8 @@ describe('LoanService', () => {
         _id: 'draft-unsigned',
         id: 'draft-unsigned',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         applicationSignatureStatus: 'PENDING',
         currentApplicationContractId: 'application-contract-v1',
         currentApplicationContractVersion: 1,
@@ -1610,7 +1628,8 @@ describe('LoanService', () => {
         _id: 'draft-1',
         id: 'draft-1',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         loanProductId: 1,
         applicationSignatureStatus: 'SIGNED',
         currentApplicationContractId: 'application-contract-v1',
@@ -1657,7 +1676,8 @@ describe('LoanService', () => {
         _id: 'draft-no-intent',
         id: 'draft-no-intent',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         applicationSignatureStatus: 'SIGNED',
         currentApplicationContractId: 'application-contract-v1',
         currentApplicationContractVersion: 1,
@@ -1729,14 +1749,16 @@ describe('LoanService', () => {
       loanModel.findOne.mockResolvedValue({
         _id: 'draft-1',
         borrowerId: 'user-1',
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
       });
 
       const result = await service.submitLoan('user-1', 'draft-1', {
         previewFingerprint: 'MOCK_FINGERPRINT',
       });
 
-      expect(result.status).toBe('SUBMITTED');
+      expect(result.status).toBe('APPLICATION');
+      expect(result.applicationStep).toBe('RECEIVED');
       expect(fineractService.findClient).not.toHaveBeenCalled();
       expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
@@ -1906,7 +1928,8 @@ describe('LoanService', () => {
         _id: 'mongo-loan-auto-approved',
         id: 'loan-public-auto-approved',
         borrowerId: 'user-1',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         amount: 10_000_000,
         annualInterestRate: 18,
         loanIntent: 'PERSONAL',
@@ -1979,7 +2002,8 @@ describe('LoanService', () => {
         2,
         {
           _id: 'mongo-loan-auto-approved',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2018,7 +2042,8 @@ describe('LoanService', () => {
         _id: 'mongo-loan-policy-failure',
         id: 'loan-public-policy-failure',
         borrowerId: 'user-1',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         amount: 10_000_000,
         annualInterestRate: 18,
         loanIntent: 'PERSONAL',
@@ -2048,7 +2073,8 @@ describe('LoanService', () => {
         2,
         {
           _id: 'mongo-loan-policy-failure',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2073,7 +2099,7 @@ describe('LoanService', () => {
       );
     });
 
-    it('applies a newly saved threshold to previously scored reviewable loans', async () => {
+    it('saves a threshold without approving previously scored loans', async () => {
       const candidate = {
         _id: 'mongo-loan-existing',
         id: 'loan-existing',
@@ -2089,7 +2115,7 @@ describe('LoanService', () => {
       });
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         ...candidate,
-        status: 'APPROVED',
+        status: 'FUNDING',
       });
       (service as any).systemSettings = {
         saveSection: jest.fn().mockResolvedValue({
@@ -2117,12 +2143,112 @@ describe('LoanService', () => {
       );
     });
 
+    describe('explicit batch approval', () => {
+      const policy = {
+        autoApprovalEnabled: true,
+        autoApprovalThreshold: 0.25,
+        assistedReviewThreshold: null,
+        maxAutoApprovalAmount: 40_000_000,
+        policyVersion: 'version-1',
+      };
+      const candidate = {
+        _id: 'storage-1',
+        id: 'loan-1',
+        referenceCode: 'LN001',
+        amount: 20_000_000,
+        aiProbabilityOfDefault: 0.03,
+      };
+
+      beforeEach(() => {
+        (service as any).systemSettings = {
+          getLoanRiskPolicy: jest.fn().mockResolvedValue(policy),
+        };
+        userModel.collection = { name: 'users' };
+        loanModel.aggregate = jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([candidate]),
+        });
+      });
+
+      it('previews signed and scored loans below the saved threshold without approving them', async () => {
+        const result = await service.previewAutoApprovalBatch();
+
+        expect(result).toEqual({
+          policy,
+          hasMore: false,
+          loans: [{
+            id: 'loan-1',
+            referenceCode: 'LN001',
+            amount: 20_000_000,
+            probabilityOfDefault: 0.03,
+          }],
+        });
+        const pipeline = loanModel.aggregate.mock.calls[0][0];
+        expect(pipeline[0].$match).toEqual({
+          status: 'APPLICATION',
+          applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
+          applicationSignatureStatus: 'SIGNED',
+          aiScoringStatus: 'COMPLETED',
+          aiProbabilityOfDefault: { $gte: 0, $lt: 0.25 },
+          decisionOutcome: { $in: ['PENDING', null] },
+          amount: { $lte: 40_000_000 },
+        });
+        expect(pipeline[1].$lookup.pipeline[0].$match).toEqual({
+          status: 'ACTIVE',
+          ekycStatus: 'APPROVED',
+          enabled: { $ne: false },
+        });
+        expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+      });
+
+      it.each(['RECEIVED', 'REVIEW'] as const)('opens funding from APPLICATION/%s only for confirmed loans and records the admin', async (applicationStep) => {
+        loanModel.findById = jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnThis(),
+          lean: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue({
+            ...candidate,
+            borrowerId: 'borrower-1',
+            status: 'APPLICATION',
+            applicationStep,
+            applicationSignatureStatus: 'SIGNED',
+          }),
+        });
+        userModel.exec.mockResolvedValue({ status: 'ACTIVE', ekycStatus: 'APPROVED' });
+        loanModel.findOneAndUpdate.mockResolvedValue({
+          status: 'FUNDING',
+          borrowerId: 'borrower-1',
+        });
+
+        const result = await service.approveBatchByPolicy(['loan-1', 'no-longer-eligible'], 'version-1', 'admin-1');
+
+        expect(result).toEqual({ approvedIds: ['loan-1'], skippedIds: ['no-longer-eligible'], failedIds: [] });
+        expect(loanModel.aggregate.mock.calls[0][0][0].$match.id)
+          .toEqual({ $in: ['loan-1', 'no-longer-eligible'] });
+        expect(loanModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+        expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
+          expect.objectContaining({ _id: 'storage-1', status: 'APPLICATION', applicationStep, aiScoringStatus: 'COMPLETED', aiProbabilityOfDefault: 0.03 }),
+          { $set: expect.objectContaining({ status: 'FUNDING', applicationStep: null, decisionOutcome: 'APPROVED' }) },
+          { returnDocument: 'after' },
+        );
+        expect(auditLogsModel.create).toHaveBeenCalledWith(
+          expect.objectContaining({ action: 'LOAN_AUTO_APPROVED', actorUserId: 'admin-1', targetId: 'loan-1' }),
+        );
+      });
+
+      it('requires a new preview when the approval policy changes', async () => {
+        await expect(service.approveBatchByPolicy(['loan-1'], 'old-version', 'admin-1'))
+          .rejects.toThrow();
+        expect(loanModel.aggregate).not.toHaveBeenCalled();
+        expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
+      });
+    });
+
     it('marks an incomplete real-data mapping retryable without calling the model', async () => {
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: 'mongo-loan-3',
         id: 'loan-public-3',
         borrowerId: 'user-1',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         amount: 10_000_000,
         annualInterestRate: 18,
         loanIntent: null,
@@ -2136,7 +2262,8 @@ describe('LoanService', () => {
         2,
         {
           _id: 'mongo-loan-3',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2167,7 +2294,8 @@ describe('LoanService', () => {
         _id: 'mongo-loan-recovery',
         id: 'loan-recovery',
         borrowerId: 'user-1',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         amount: 10_000_000,
         annualInterestRate: 18,
         loanIntent: 'PERSONAL',
@@ -2181,7 +2309,8 @@ describe('LoanService', () => {
         2,
         {
           _id: 'mongo-loan-recovery',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2239,7 +2368,8 @@ describe('LoanService', () => {
         _id: 'mongo-loan-invalid',
         id: 'loan-invalid',
         borrowerId: 'user-1',
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         amount: 10_000_000,
         annualInterestRate: 18,
         loanIntent: 'PERSONAL',
@@ -2253,7 +2383,8 @@ describe('LoanService', () => {
         2,
         {
           _id: 'mongo-loan-invalid',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2287,7 +2418,8 @@ describe('LoanService', () => {
       const legacyMock = {
         _id: 'mongo-loan-legacy',
         id: 'loan-legacy',
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
         applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'dev-mock-v1',
@@ -2295,7 +2427,7 @@ describe('LoanService', () => {
       loanModel.exec.mockResolvedValueOnce(legacyMock);
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         ...legacyMock,
-        status: 'CREDIT_ASSESSMENT',
+        applicationStep: 'REVIEW',
         aiScoringStatus: 'RUNNING',
       });
       (service as any).config = {
@@ -2335,7 +2467,8 @@ describe('LoanService', () => {
       const realResult = {
         _id: 'mongo-loan-real',
         id: 'loan-real',
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
         applicationSignatureStatus: 'SIGNED',
         aiScoringStatus: 'COMPLETED',
         aiModelVersion: 'xgboost-credit-risk-v1',
@@ -2358,14 +2491,14 @@ describe('LoanService', () => {
   });
 
   describe('Phase 08 - Review and Approval', () => {
-    it('1. getReviewableLoans returns CREDIT_ASSESSMENT loans regardless of AI state', async () => {
+    it('1. getReviewableLoans returns REVIEW loans regardless of AI state', async () => {
       loanModel.find.mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
             exec: jest
               .fn()
               .mockResolvedValue([
-                { _id: 'loan-1', status: 'CREDIT_ASSESSMENT' },
+                { _id: 'loan-1', status: 'APPLICATION', applicationStep: 'REVIEW' },
               ]),
           }),
         }),
@@ -2373,7 +2506,8 @@ describe('LoanService', () => {
 
       const res = await service.getReviewableLoans();
       expect(loanModel.find).toHaveBeenCalledWith({
-        status: 'CREDIT_ASSESSMENT',
+        status: 'APPLICATION',
+        applicationStep: 'REVIEW',
         $or: [
           { requiresHumanDecision: true },
           { requiresHumanDecision: { $exists: false } },
@@ -2403,7 +2537,8 @@ describe('LoanService', () => {
           applicationSignatureStatus: 'SIGNED',
           decisionMode: 'MANUAL',
           decisionReasons: [],
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
         }),
       });
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
@@ -2418,7 +2553,8 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
           id: 'loan-1',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           applicationSignatureStatus: 'SIGNED',
           $or: [
             { decisionOutcome: 'PENDING' },
@@ -2438,10 +2574,10 @@ describe('LoanService', () => {
       expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
 
-    it('3. rejectLoan successfully transitions status to REJECTED with reason', async () => {
+    it('3. rejectLoan successfully transitions status to STOPPED with reason', async () => {
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
         _id: 'loan-2',
-        status: 'REJECTED',
+        status: 'STOPPED',
         aiRiskLevel: 'HIGH',
         aiScoringStatus: 'RETRY_REQUIRED',
         aiScoringFailureCode: 'LOAN_AI_INPUT_INCOMPLETE',
@@ -2452,17 +2588,18 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
           id: 'loan-2',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
             { decisionOutcome: { $exists: false } },
           ],
         },
-        expect.objectContaining({ $set: expect.objectContaining({ status: 'REJECTED', rejectedBy: 'admin-1', rejectionReason: 'Too risky' }) }),
+        expect.objectContaining({ $set: expect.objectContaining({ status: 'STOPPED', rejectedBy: 'admin-1', rejectionReason: 'Too risky' }) }),
         { returnDocument: 'after' },
       );
-      expect(res.status).toBe('REJECTED');
+      expect(res.status).toBe('STOPPED');
       expect(fineractService.approveLoan).not.toHaveBeenCalled();
       expect(fineractService.disburseLoan).not.toHaveBeenCalled();
     });
@@ -2473,7 +2610,8 @@ describe('LoanService', () => {
           applicationSignatureStatus: 'SIGNED',
           decisionMode: 'MANUAL',
           decisionReasons: [],
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
         }),
       });
       loanModel.findOneAndUpdate.mockResolvedValueOnce({
@@ -2490,7 +2628,8 @@ describe('LoanService', () => {
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
           id: 'loan-high',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           applicationSignatureStatus: 'SIGNED',
           $or: [
             { decisionOutcome: 'PENDING' },
@@ -2510,7 +2649,7 @@ describe('LoanService', () => {
         aiScoringFailureCode: 'AI_SCORING_UNAVAILABLE',
         aiScoringStatus: 'RETRY_REQUIRED',
         borrowerId: 'user-1',
-        status: 'REJECTED',
+        status: 'STOPPED',
       });
 
       await expect(
@@ -2519,11 +2658,12 @@ describe('LoanService', () => {
           'admin-1',
           'Insufficient supporting documents',
         ),
-      ).resolves.toMatchObject({ status: 'REJECTED' });
+      ).resolves.toMatchObject({ status: 'STOPPED' });
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         {
           id: 'loan-unavailable',
-          status: 'CREDIT_ASSESSMENT',
+          status: 'APPLICATION',
+          applicationStep: 'REVIEW',
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -2560,29 +2700,23 @@ describe('LoanService', () => {
 
     it('6. summarizes application statuses without changing any loan state', async () => {
       const counts: Record<string, number> = {
-        PENDING_SIGNATURE: 0,
-        SUBMITTED: 3,
+        APPLICATION: 5,
         FUNDING: 4,
         FUNDED: 5,
         ACTIVE: 6,
         OVERDUE: 1,
-        REPAID: 2,
-        CANCELLED: 1,
-        DRAFT: 0,
-        CREDIT_ASSESSMENT: 2,
-        APPROVED: 7,
-        REJECTED: 1,
-        RESCHEDULED: 0,
-        SETTLED: 0,
-        CLOSED: 3,
+        COMPLETED: 5,
+        STOPPED: 2,
       };
+      const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
       loanModel.countDocuments.mockImplementation((filter: any) => ({
         exec: jest.fn().mockResolvedValue(
-          filter.status ? counts[filter.status] : 9,
+          filter.status ? counts[filter.status] : filter.$and ? 9 : total,
         ),
       }));
 
       await expect(service.getLoanReviewSummary()).resolves.toEqual({
+        total,
         needsHumanReview: 9,
         ...counts,
       });
@@ -2671,6 +2805,7 @@ describe('LoanService', () => {
           status: 'CREDIT_ASSESSMENT',
           loanProductId: 99,
           aiRiskLevel: 'LOW',
+          aiScoringStatus: 'COMPLETED',
           submittedAt: {
             $gte: new Date('2026-08-01'),
             $lt: new Date('2026-08-16'),
@@ -2712,6 +2847,14 @@ describe('LoanService', () => {
             loanProductId: 99,
             status: 'FUNDING',
           },
+          {
+            id: 'loan-assessment-retry',
+            status: 'CREDIT_ASSESSMENT',
+            aiScoringStatus: 'RETRY_REQUIRED',
+            aiRiskLevel: 'LOW',
+            aiRiskScore: 23,
+            aiProbabilityOfDefault: 0.03,
+          },
         ]),
       };
       query.select.mockReturnValue(query);
@@ -2734,7 +2877,49 @@ describe('LoanService', () => {
       expect(loanModel.find).toHaveBeenCalledWith({});
       expect(result.items).toEqual([
         expect.objectContaining({ id: 'loan-funding-1', status: 'FUNDING' }),
+        expect.objectContaining({
+          id: 'loan-assessment-retry',
+          aiScoringStatus: 'RETRY_REQUIRED',
+          aiRiskLevel: null,
+          aiRiskScore: null,
+          aiProbabilityOfDefault: null,
+        }),
       ]);
+    });
+
+    it('filters the completed group before counting and paginating staff loans', async () => {
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      loanModel.find.mockReturnValue(query);
+      loanModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(21),
+      });
+      fineractService.listLoanProducts.mockResolvedValue([]);
+
+      const result = await service.getReviewableLoans({
+        page: 2,
+        limit: 10,
+        reviewScope: 'ALL',
+        statusGroup: 'COMPLETED',
+        aiRiskLevel: 'LOW',
+      });
+
+      const filter = {
+        aiRiskLevel: 'LOW',
+        aiScoringStatus: 'COMPLETED',
+        $and: [{ status: { $in: ['COMPLETED'] } }],
+      };
+      expect(loanModel.find).toHaveBeenCalledWith(filter);
+      expect(loanModel.countDocuments).toHaveBeenCalledWith(filter);
+      expect(query.skip).toHaveBeenCalledWith(10);
+      expect(query.limit).toHaveBeenCalledWith(10);
+      expect(result).toMatchObject({ total: 21, totalPages: 3 });
     });
 
     it('keeps the needs-review scope limited to pending human decisions', async () => {
@@ -2794,7 +2979,7 @@ describe('LoanService', () => {
 
       expect(result.status).toBe('FUNDING');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
-        { id: publicLoanId, status: 'APPROVED' },
+        { id: publicLoanId, status: 'FUNDING', fundingStartedAt: null },
         { $set: expect.objectContaining({
           status: 'FUNDING',
           fundedAmount: toDecimal128(0),
@@ -2820,7 +3005,7 @@ describe('LoanService', () => {
         service.openFunding(publicLoanId, 'staff-1'),
       ).rejects.toThrow(AppException);
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
-        { id: publicLoanId, status: 'APPROVED' },
+        { id: publicLoanId, status: 'FUNDING', fundingStartedAt: null },
         expect.any(Object),
         { returnDocument: 'after' },
       );
@@ -2905,7 +3090,8 @@ describe('LoanService', () => {
       loanModel.findOne.mockResolvedValue({
         id: '682b84e8-7ca1-4313-ba05-8be42550f719',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         loanProductId: 1,
         amount: toDecimal128(10_000_000),
         annualInterestRate: toDecimal128(18),
@@ -2943,7 +3129,8 @@ describe('LoanService', () => {
       loanModel.findOne.mockResolvedValue({
         id: 'fee-preview',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         loanProductId: 1,
         amount: toDecimal128(10_000_000),
         annualInterestRate: toDecimal128(18),
@@ -3014,7 +3201,8 @@ describe('LoanService', () => {
         id: 'canonical-schedule',
         _id: 'canonical-schedule',
         borrowerId: 'user-1',
-        status: 'DRAFT',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
         applicationSignatureStatus: 'SIGNED',
         currentApplicationContractId: 'application-contract-v1',
         currentApplicationContractVersion: 1,
@@ -3076,7 +3264,8 @@ describe('LoanService', () => {
       profileModel.exec.mockResolvedValue({ ...baseProfile, creditScore: 706 });
       loanModel.findOneAndUpdate.mockResolvedValue({
         ...loan,
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
         submittedAt: new Date(),
       });
       jest.spyOn(service, 'executeAiScoring').mockResolvedValue(undefined);
@@ -3221,6 +3410,34 @@ describe('LoanService', () => {
       await service.provisionFineractLoan(loanId);
       const createPayload = fineractService.createLoan.mock.calls[0][0];
       expect(createPayload.principal).toBe(5000000);
+    });
+
+    it('provisions the signed 24-period term within the product range despite a 12-period default', async () => {
+      mockProduct.numberOfRepayments = 12;
+      mockProduct.minNumberOfRepayments = 3;
+      mockProduct.maxNumberOfRepayments = 36;
+      mockLoan.termMonths = 24;
+      mockLoan.expectedNumberOfRepayments = 24;
+
+      await expect(service.provisionFineractLoan(loanId)).resolves.toMatchObject({
+        fineractProvisioningStatus: 'PROVISIONED',
+      });
+      expect(fineractService.createLoan).toHaveBeenCalledWith(
+        expect.objectContaining({ loanTermFrequency: 24, numberOfRepayments: 24 }),
+      );
+    });
+
+    it.each([2, 37])('rejects %i signed periods outside the current product range', async (periods) => {
+      mockProduct.numberOfRepayments = 12;
+      mockProduct.minNumberOfRepayments = 3;
+      mockProduct.maxNumberOfRepayments = 36;
+      mockLoan.termMonths = periods;
+      mockLoan.expectedNumberOfRepayments = periods;
+
+      await expect(service.provisionFineractLoan(loanId)).rejects.toThrow(
+        'Core product terms have changed incompatibly',
+      );
+      expect(fineractService.createLoan).not.toHaveBeenCalled();
     });
 
     it('attaches the signed backend fee to Fineract as an exact flat disbursement charge', async () => {
@@ -3554,6 +3771,62 @@ describe('LoanService', () => {
       investorAcceptancesSnapshot: [{ acceptanceId: 'acceptance-1', amount: 50_000_000 }],
     };
 
+    it('restores the completed DEV custody transfer once using the original provider key', async () => {
+      const funding = {
+        type: 'INVESTMENT_FUNDING',
+        status: 'COMPLETED',
+        fromUserId: 'investor-1',
+        fromSavingsAccountId: 'dev-savings-before-restart',
+        toSavingsAccountId: 'dev-settlement-savings',
+        amount: toDecimal128(50_000_000),
+        currency: 'VND',
+        providerReference: 'dev-transfer-original',
+        providerExternalReference: 'funding-original',
+        fineractTransactionId: 'funding-original',
+      };
+      const query = {
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([funding]),
+      };
+      const find = jest.fn().mockReturnValue(query);
+      Object.assign(service, {
+        financialMovementModel: { find },
+        banking: {
+          getDefaultBankAccount: jest.fn().mockResolvedValue({ id: 'dev-savings-recreated' }),
+        },
+      });
+      fineractService.isDevelopmentProvider = jest.fn().mockReturnValue(true);
+      fineractService.getSettlementSavingsAccountId = jest.fn().mockReturnValue('dev-settlement-savings');
+      fineractService.getSavingsAccount = jest.fn().mockImplementation(async (id: string) => ({
+        id,
+        clientId: id === 'dev-settlement-savings' ? 'settlement-client' : 'investor-client',
+      }));
+      const transfer = { providerReference: 'dev-transfer-replayed' };
+      fineractService.findSavingsTransfer = jest.fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(transfer);
+      fineractService.transferSavingsFunds = jest.fn().mockResolvedValue(transfer);
+
+      await expect((service as any).restoreDevelopmentCustodyFunding(buildLoan())).resolves.toBe(true);
+      await expect((service as any).restoreDevelopmentCustodyFunding(buildLoan())).resolves.toBe(false);
+      expect(fineractService.transferSavingsFunds).toHaveBeenCalledTimes(1);
+      expect(fineractService.transferSavingsFunds).toHaveBeenCalledWith(expect.objectContaining({
+        amount: 50_000_000,
+        externalReference: 'funding-original',
+        fromSavingsAccountId: 'dev-savings-recreated',
+        toSavingsAccountId: 'dev-settlement-savings',
+      }));
+
+      query.exec.mockResolvedValue([funding, { type: 'BORROWER_DISBURSEMENT' }]);
+      await expect((service as any).restoreDevelopmentCustodyFunding(buildLoan())).resolves.toBe(false);
+      fineractService.isDevelopmentProvider.mockReturnValue(false);
+      find.mockClear();
+      await expect((service as any).restoreDevelopmentCustodyFunding(buildLoan())).resolves.toBe(false);
+      expect(find).not.toHaveBeenCalled();
+      expect(fineractService.transferSavingsFunds).toHaveBeenCalledTimes(1);
+    });
+
     beforeEach(() => {
       const loan = buildLoan();
       loanModel.findOne.mockReturnValue({
@@ -3836,7 +4109,7 @@ describe('LoanService', () => {
       await service.repayFineractLoan(loanId, 'borrower-1', 4000000, 'QWE');
 
       expect(mockLoan.outstandingPrincipal.toString()).toBe('0.00');
-      expect(mockLoan.status).toBe('REPAID');
+      expect(mockLoan.status).toBe('COMPLETED');
     });
 
     it('4. OVERDUE test', async () => {

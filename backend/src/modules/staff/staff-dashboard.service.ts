@@ -40,7 +40,8 @@ export class StaffDashboardService {
       this.borrowerModel.countDocuments(),
       this.investorModel.countDocuments(),
       this.loanModel.countDocuments({
-        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        status: 'APPLICATION',
+        applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
         applicationSignatureStatus: 'SIGNED',
         requiresHumanDecision: { $ne: false },
       }),
@@ -52,7 +53,8 @@ export class StaffDashboardService {
         aiRiskLevel: {
           $in: ['High', 'Very High', 'HIGH', 'VERY_HIGH', 'CRITICAL'],
         },
-        status: { $in: ['SUBMITTED', 'CREDIT_ASSESSMENT'] },
+        status: 'APPLICATION',
+        applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
       }),
       this.loanModel.aggregate<{ _id: string; count: number }>([
         { $match: { createdAt: { $gte: start, $lt: end } } },

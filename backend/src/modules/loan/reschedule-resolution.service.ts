@@ -155,11 +155,11 @@ export class RescheduleResolutionService implements OnModuleInit, OnModuleDestro
         this.assertScheduleMatches(candidate.proposedScheduleSnapshot, official);
         const updatedLoan = await this.loans.updateOne(
           { id: candidate.loanId, activeRescheduleRequestId: candidate.id },
-          { $set: { status: 'RESCHEDULED', lastRescheduledAt: now, lastRescheduleRequestId: candidate.id, activeRescheduleRequestId: null }, $inc: { rescheduleCount: 1 } },
+          { $set: { status: 'ACTIVE', lastRescheduledAt: now, lastRescheduleRequestId: candidate.id, activeRescheduleRequestId: null }, $inc: { rescheduleCount: 1 } },
         ).exec();
         if (updatedLoan.modifiedCount !== 1) {
           const alreadyApplied = await this.loans.exists({
-            id: candidate.loanId, status: 'RESCHEDULED', lastRescheduleRequestId: candidate.id,
+            id: candidate.loanId, status: 'ACTIVE', lastRescheduleRequestId: candidate.id,
           });
           if (!alreadyApplied) throw new Error('Loan reschedule lock was lost');
         }

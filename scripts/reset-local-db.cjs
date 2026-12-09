@@ -49,20 +49,17 @@ async function main() {
       .map((c) => c.name)
       .filter((name) => !name.startsWith('system.') && name !== 'roles' && name !== 'staff_role_policies');
     const startedAt = Date.now();
-    const deleted = await client.withSession((session) => session.withTransaction(async () => {
-      const admin = await staff.findOne(adminFilter, { session, projection: { _id: 1 } });
-      if (!admin) throw new Error('Active local admin missing. Run npm --prefix backend run seed:staff-admin first.');
+    const admin = await staff.findOne(adminFilter, { projection: { _id: 1 } });
+    if (!admin) throw new Error('Active local admin missing. Run npm --prefix backend run seed:staff-admin first.');
 
-      let count = 0;
-      renderProgress(0, targets.length, 'starting', 0);
-      for (let i = 0; i < targets.length; i += 1) {
-        const name = targets[i];
-        const filter = name === 'staff_users' ? { _id: { $ne: admin._id } } : {};
-        count += (await database.collection(name).deleteMany(filter, { session })).deletedCount;
-        renderProgress(i + 1, targets.length, name, count);
-      }
-      return count;
-    }));
+    let deleted = 0;
+    renderProgress(0, targets.length, 'starting', 0);
+    for (let i = 0; i < targets.length; i += 1) {
+      const name = targets[i];
+      const filter = name === 'staff_users' ? { _id: { $ne: admin._id } } : {};
+      deleted += (await database.collection(name).deleteMany(filter)).deletedCount;
+      renderProgress(i + 1, targets.length, name, deleted);
+    }
     const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(`Deleted ${deleted} documents across ${targets.length} collections from ${databaseName} in ${elapsedSec}s. Kept the admin and role configuration.`);
   } finally {

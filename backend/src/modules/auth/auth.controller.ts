@@ -18,7 +18,7 @@ import {
   SetTransactionPinDto,
   VerifyTransactionPinDto,
 } from './dto/account-security.dto';
-import { VerifySmartOtpDto } from './dto/smart-otp.dto';
+import { ActivateSmartOtpDto, VerifySmartOtpDto } from './dto/smart-otp.dto';
 import {
   BiometricEnrollDto,
   BiometricLoginDto,
@@ -131,8 +131,9 @@ export class AuthController {
 
   @Post('smart-otp/activate')
   @ApiBearerAuth()
-  activateSmartOtp(@CurrentUser() user: AuthenticatedUser) {
-    return this.authService.activateSmartOtp(user.id);
+  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-activate', limit: 5, ttlSeconds: 300 })
+  activateSmartOtp(@CurrentUser() user: AuthenticatedUser, @Body() input: ActivateSmartOtpDto) {
+    return this.authService.activateSmartOtp(user.id, input.currentPassword);
   }
 
   @Post('smart-otp/verify')

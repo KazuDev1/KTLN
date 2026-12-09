@@ -88,10 +88,23 @@ function buildService(smartOtpCredentials: Partial<Model<SmartOtpCredential>>) {
     {} as FirebaseAuthService,
     {} as KeycloakAccessTokenService,
   );
-  return { key, service, smartOtpCredentials };
+  const verifyPassword = jest
+    .spyOn(service as unknown as { requireCurrentPassword: (userId: string, password: string) => Promise<User> }, 'requireCurrentPassword')
+    .mockResolvedValue({ id: 'user-1' } as User);
+  return { key, service, smartOtpCredentials, verifyPassword };
 }
 
 describe('AuthService Smart OTP', () => {
+  it('rejects activation before reading the stored secret when password verification fails', async () => {
+    const credentials = { findOne: jest.fn() };
+    const { service, verifyPassword } = buildService(credentials);
+    verifyPassword.mockRejectedValueOnce(new Error('Invalid credentials'));
+
+    await expect(service.activateSmartOtp('user-1', 'wrong-password')).rejects.toThrow('Invalid credentials');
+    expect(verifyPassword).toHaveBeenCalledWith('user-1', 'wrong-password');
+    expect(credentials.findOne).not.toHaveBeenCalled();
+  });
+
   it('returns the same active credential on repeated activation', async () => {
     const key = randomBytes(32).toString('base64');
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
@@ -110,7 +123,7 @@ describe('AuthService Smart OTP', () => {
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.activateSmartOtp('user-1')).resolves.toEqual({
+    await expect(service.activateSmartOtp('user-1', 'current-password')).resolves.toEqual({
       status: 'ACTIVE',
       secret,
       algorithm: 'SHA1',
@@ -127,7 +140,7 @@ describe('AuthService Smart OTP', () => {
     };
     const { service, key } = buildService(smartOtpCredentials);
 
-    const result = await service.activateSmartOtp('user-1');
+    const result = await service.activateSmartOtp('user-1', 'current-password');
     const created = smartOtpCredentials.create.mock.calls[0][0];
 
     expect(result.status).toBe('ACTIVE');
@@ -158,7 +171,7 @@ describe('AuthService Smart OTP', () => {
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.activateSmartOtp('user-1')).resolves.toMatchObject({
+    await expect(service.activateSmartOtp('user-1', 'current-password')).resolves.toMatchObject({
       status: 'ACTIVE',
       secret,
     });
@@ -192,7 +205,7 @@ describe('AuthService Smart OTP', () => {
     const { service } = buildService(smartOtpCredentials);
     jest.spyOn((service as any).config, 'get').mockReturnValue(key);
 
-    await expect(service.activateSmartOtp('user-1')).resolves.toMatchObject({
+    await expect(service.activateSmartOtp('user-1', 'current-password')).resolves.toMatchObject({
       status: 'ACTIVE',
       secret,
     });

@@ -3,13 +3,13 @@ import {
   Building2,
   Clock,
   FileCheck2,
-  FileText,
   HardDrive,
   History,
   Landmark,
   LayoutDashboard,
   Settings,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   UserCog,
   Users,
@@ -61,9 +61,9 @@ export const navigationGroups: NavigationGroup[] = [
   {
     titleKey: "groups.lending",
     items: [
-      item("/loan-applications", FileText, "loanApplications"),
       item("/loans", Wallet, "loans"),
       item("/contracts", FileCheck2, "contracts"),
+      item("/ai-assessments", Sparkles, "aiAssessments"),
     ],
   },
   {
@@ -84,7 +84,10 @@ export const navigationGroups: NavigationGroup[] = [
   },
   {
     titleKey: "groups.configuration",
-    items: [item("/settings", Settings, "settings", "SYSTEM_CONFIG_MANAGE")],
+    items: [
+      item("/banking", Landmark, "banking"),
+      item("/settings", Settings, "settings", "SYSTEM_CONFIG_MANAGE"),
+    ],
   },
   {
     titleKey: "groups.staff",

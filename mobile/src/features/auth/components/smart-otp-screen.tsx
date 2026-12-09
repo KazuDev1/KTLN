@@ -14,6 +14,7 @@ import { Check, Copy, Lock, ShieldCheck, Smartphone, Zap } from 'lucide-react-na
 
 import { GradientHeader } from '@/components/navigation/app-header';
 import { AppButton } from '@/components/ui/app-button';
+import { AppInput } from '@/components/ui/app-input';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorMessage } from '@/components/ui/error-message';
 import { useToast } from '@/components/ui/toast';
@@ -25,6 +26,7 @@ type SmartOtpCredentialLocalData,
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useTheme } from '@/hooks/use-theme';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { useAppTheme } from '@/theme/theme-provider';
 
 function SmartOtpSkeleton() {
@@ -123,6 +125,7 @@ export function SmartOtpScreen() {
   const [localSecret, setLocalSecret] = useState<SmartOtpCredentialLocalData | null>(null);
   const [activationError, setActivationError] = useState<string>();
   const [isActivating, setIsActivating] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [copied, setCopied] = useState(false);
   const [currentOtp, setCurrentOtp] = useState('');
   const [remainingTime, setRemainingTime] = useState(30);
@@ -144,15 +147,7 @@ export function SmartOtpScreen() {
         return;
       }
 
-      let credential = await smartOtpStorage.getSmartOtpSecret(userId);
-      if (!credential) {
-        // The backend is idempotent: this restores the same account-owned
-        // credential instead of creating or rotating a new one.
-        const restored = await accountSecurityApi.activateSmartOtp();
-        credential = toLocalCredential(restored);
-        await smartOtpStorage.saveSmartOtpSecret(userId, credential);
-      }
-
+      const credential = await smartOtpStorage.getSmartOtpSecret(userId);
       setLocalSecret(credential);
       setStatus('ACTIVE');
       setActivationError(undefined);
@@ -194,22 +189,23 @@ export function SmartOtpScreen() {
       setRemainingTime(period - (epoch % period));
     };
 
-    updateTotp();
-    const interval = setInterval(updateTotp, 1000);
-    return () => clearInterval(interval);
+    return startForegroundPolling(updateTotp, 1000, true);
   }, [localSecret, status]);
 
   const handleActivate = async () => {
-    if (!userId || isActivating) return;
+    if (!userId || !currentPassword || isActivating) return;
+    const revision = useAuthStore.getState().sessionRevision;
     setIsActivating(true);
+    setCurrentPassword('');
     setActivationError(undefined);
     try {
-      const response = await accountSecurityApi.activateSmartOtp();
+      const response = await accountSecurityApi.activateSmartOtp(currentPassword);
+      if (useAuthStore.getState().sessionRevision !== revision) return;
       const credential = toLocalCredential(response);
       await smartOtpStorage.saveSmartOtpSecret(userId, credential);
       setLocalSecret(credential);
       setStatus('ACTIVE');
-      toast.showSuccess({ message: 'Smart OTP đã được kích hoạt thành công.' });
+      toast.showSuccess({ message: 'Smart OTP đã sẵn sàng trên thiết bị này.' });
     } catch (error) {
       setActivationError(
         error instanceof Error ? error.message : 'Lỗi khi kích hoạt Smart OTP.',
@@ -298,25 +294,32 @@ export function SmartOtpScreen() {
           <View style={[styles.divider, { borderBottomColor: theme.border }]} />
           <ErrorMessage message={activationError} />
 
-          {status === 'NOT_ACTIVATED' ? (
+          {status === 'NOT_ACTIVATED' || !localSecret ? (
             <View style={styles.notActivatedBlock}>
               <View style={[styles.largeIcon, { backgroundColor: `${theme.primary}15` }]}>
                 <ShieldCheck color={theme.primary} size={42} />
               </View>
               <AppText style={styles.heading} variant="bodyStrong">
-                Kích hoạt Smart OTP
+                {status === 'ACTIVE' ? 'Khôi phục Smart OTP trên thiết bị này' : 'Kích hoạt Smart OTP'}
               </AppText>
               <AppText color="mutedForeground" style={styles.centerDescription} variant="caption">
-                Tạo mã OTP 6 chữ số tự động để xác thực các giao dịch quan trọng.
-                Sau khi kích hoạt, bạn có thể lấy mã trực tiếp tại đây.
+                Xác nhận mật khẩu hiện tại để thiết lập Smart OTP trên thiết bị này.
               </AppText>
+              <AppInput
+                autoCapitalize="none"
+                autoComplete="current-password"
+                label="Mật khẩu hiện tại"
+                onChangeText={setCurrentPassword}
+                secureTextEntry
+                value={currentPassword}
+              />
               <AppButton
-                disabled={isActivating}
+                disabled={isActivating || !currentPassword}
                 loading={isActivating}
                 onPress={() => void handleActivate()}
                 style={styles.fullButton}
               >
-                Kích hoạt Smart OTP
+                {status === 'ACTIVE' ? 'Khôi phục Smart OTP' : 'Kích hoạt Smart OTP'}
               </AppButton>
             </View>
           ) : (

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, ChevronRight, Clock, FileText, RefreshCw, ShieldCheck, TrendingUp, UserRound, Wallet, X } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -83,7 +83,7 @@ export function InvestmentDetailScreen() {
 
   const viewFinalAgreement = () => {
     if (!investment?.loanId) return;
-    const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(
+    const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(
       investment.loan?.status ?? '',
     );
     router.push({

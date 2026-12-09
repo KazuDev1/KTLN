@@ -30,6 +30,7 @@ function isDynamicId(segment: string): boolean {
 /** Localized labels for structural (non-navigation) path segments. */
 const STATIC_SEGMENT_KEYS: Record<string, string> = {
   ekyc: "items.ekycReviews",
+  "loan-applications": "items.loans",
   new: "items.createStaff",
 };
 
@@ -55,7 +56,8 @@ export function Breadcrumbs() {
     segments.length === 2 &&
     (segments[0] === "borrowers" || segments[0] === "investors");
   const isLoanDetail =
-    segments.length === 2 && segments[0] === "loan-applications";
+    segments.length === 2 &&
+    (segments[0] === "loans" || segments[0] === "loan-applications");
 
   const items: BreadcrumbItem[] = [];
 

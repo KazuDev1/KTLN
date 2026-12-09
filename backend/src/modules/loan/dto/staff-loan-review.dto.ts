@@ -13,8 +13,9 @@ import {
 } from 'class-validator';
 import type { AiInputDiagnostic } from '../loan-ai-input';
 import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
+import { LOAN_STATUS_GROUPS, type LoanStatusGroup } from '../loan-status-group';
 
-export const STAFF_LOAN_REVIEW_STATUSES = [...LOAN_STATUSES, 'CLOSED'] as const;
+export const STAFF_LOAN_REVIEW_STATUSES = LOAN_STATUSES;
 
 export const STAFF_LOAN_REVIEW_SCOPES = [
   'ALL',
@@ -47,6 +48,10 @@ export class StaffLoanReviewQueryDto {
   @MaxLength(64)
   @IsOptional()
   status?: string;
+
+  @IsIn(Object.keys(LOAN_STATUS_GROUPS))
+  @IsOptional()
+  statusGroup?: LoanStatusGroup;
 
   @IsIn([
     'OVERDUE',
@@ -152,6 +157,9 @@ export interface StaffLoanReviewListItem {
   repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
+  applicationStep?: 'DRAFT' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW' | null;
+  rescheduleCount?: number;
+  fundingStartedAt?: Date | null;
   cancellationReason: string | null;
   applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;

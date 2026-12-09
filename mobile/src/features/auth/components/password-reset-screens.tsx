@@ -46,6 +46,7 @@ import { AuthError } from '@/features/auth/types/auth.types';
 import {
 formatPhoneInputDisplay,
 maskPhoneNumber,
+normalizePhoneNumber,
 sanitizePhoneInput,
 } from '@/features/auth/utils/normalize-phone-number';
 import { useAppTheme } from '@/theme/theme-provider';
@@ -54,7 +55,6 @@ import type { TranslationKey } from '@/i18n/types';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
-const TEST_OTP_CODE = '123456';
 
 type Translate = (key: TranslationKey, values?: Record<string, string | number>) => string;
 
@@ -169,17 +169,18 @@ export function PasswordResetRequestScreen() {
 
   const setResetVerification = usePasswordResetStore((state) => state.setResetVerification);
 
-  const [digits, setDigits] = useState(() => TEST_OTP_CODE.split(''));
+  const [digits, setDigits] = useState(() => Array.from({ length: OTP_LENGTH }, () => ''));
+  const [resetRequest, setResetRequest] = useState<{ phoneNumber: string; id: string } | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState(0);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isFocusedPhone, setIsFocusedPhone] = useState(false);
 
   const schema = useMemo(() => passwordResetStep1Schema, []);
   const form = useForm<PasswordResetStep1Values, unknown, PasswordResetStep1SubmitValues>({
     defaultValues: {
-      otpCode: TEST_OTP_CODE,
-      phoneNumber: '0900000001',
+      otpCode: '',
+      phoneNumber: '',
     },
     mode: 'onChange',
     resolver: zodResolver(schema),
@@ -199,7 +200,8 @@ export function PasswordResetRequestScreen() {
 
   const phoneNumberValue = form.watch('phoneNumber');
   const isSubmitting = form.formState.isSubmitting;
-  const isStep1Submittable = form.formState.isValid && !isSubmitting;
+  const requestedForCurrentPhone = resetRequest?.phoneNumber === normalizePhoneNumber(phoneNumberValue);
+  const isStep1Submittable = form.formState.isValid && requestedForCurrentPhone && !isSubmitting && !isSendingOtp;
 
   async function handleSendOtp() {
     if (isSendingOtp || isSubmitting) return;
@@ -211,7 +213,9 @@ export function PasswordResetRequestScreen() {
     form.clearErrors('phoneNumber');
     setIsSendingOtp(true);
     try {
-      await authService.requestPasswordReset(phoneNumberValue);
+      setResetRequest(null);
+      const { resetRequestId } = await authService.requestPasswordReset(phoneNumberValue);
+      setResetRequest({ phoneNumber: normalizePhoneNumber(phoneNumberValue), id: resetRequestId });
       setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
       setSecondsLeft(RESEND_SECONDS);
       toast.showSuccess({ message: 'Mã xác thực OTP mới đã được gửi.' });
@@ -225,8 +229,8 @@ export function PasswordResetRequestScreen() {
   async function submit(values: PasswordResetStep1SubmitValues) {
     form.clearErrors('root');
     try {
-      // Lưu số điện thoại và mã OTP đã xác thực vào store
-      setResetVerification(values.phoneNumber, values.otpCode);
+      if (!resetRequest?.id || resetRequest.phoneNumber !== values.phoneNumber) return;
+      setResetVerification(values.phoneNumber, values.otpCode, resetRequest.id);
       // Chuyển sang Bước 2 (Màn hình 2): Đặt lại mật khẩu mới
       router.push('/reset-password');
     } catch (error) {
@@ -466,6 +470,7 @@ export function PasswordResetConfirmScreen() {
 
   const phoneNumber = usePasswordResetStore((state) => state.phoneNumber);
   const otpCode = usePasswordResetStore((state) => state.otpCode);
+  const resetRequestId = usePasswordResetStore((state) => state.resetRequestId);
   const clear = usePasswordResetStore((state) => state.clear);
 
   const passwordRef = useRef<TextInput>(null);
@@ -488,7 +493,7 @@ export function PasswordResetConfirmScreen() {
   });
 
   // Guard: Nếu chưa hoàn tất Bước 1 (nhập SĐT và OTP)
-  if (!phoneNumber || !otpCode) {
+  if (!success && (!phoneNumber || !otpCode || !resetRequestId)) {
     return (
       <View style={[styles.container, { backgroundColor: theme.surface }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -520,19 +525,18 @@ export function PasswordResetConfirmScreen() {
     );
   }
 
-  const verifiedPhoneNumber = phoneNumber;
-  const verifiedOtpCode = otpCode;
-
   async function submit(values: PasswordResetStep2SubmitValues) {
+    if (!phoneNumber || !otpCode || !resetRequestId) return;
     form.clearErrors('root');
     try {
       await authService.resetPassword({
-        otpCode: verifiedOtpCode,
+        otpCode,
         password: values.password,
-        phoneNumber: verifiedPhoneNumber,
+        phoneNumber,
+        resetRequestId,
       });
-      clear();
       setSuccess(true);
+      clear();
       Animated.spring(successScale, { friction: 6, toValue: 1, useNativeDriver: true }).start();
       setTimeout(() => router.replace('/login'), 1200);
     } catch (error) {
@@ -651,7 +655,7 @@ export function PasswordResetConfirmScreen() {
                   <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
                     {t('ui.auth.otpApprovedPassword')}{' '}
                     <Text style={[styles.phoneHighlight, { color: theme.primary }]}>
-                      {maskPhoneNumber(verifiedPhoneNumber)}
+                      {maskPhoneNumber(phoneNumber ?? '')}
                     </Text>
                   </AppText>
                 </View>

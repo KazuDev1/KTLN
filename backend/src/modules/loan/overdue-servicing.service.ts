@@ -417,7 +417,7 @@ export class OverdueServicingService {
       ? { ...configuredTier, resultingStatus: 'CRITICAL' as const, allowNewLoan: true }
       : configuredTier;
     const priorStatus = loan.repaymentStatus;
-    const closed = ['REPAID', 'SETTLED'].includes(loan.status);
+    const closed = loan.status === 'COMPLETED';
     const defaultedByPolicy = config.enabled && overdueDays >= defaultAfterDays && active.length > 0;
     const repaymentStatus: OverdueRepaymentStatus | null = closed
       ? null
@@ -463,7 +463,7 @@ export class OverdueServicingService {
 
   async reconcile(loan: Loan, coreLoan: { repaymentSchedule?: { periods?: Period[] } }, asOf = new Date()) {
     const projection = await this.project(loan, coreLoan, asOf);
-    if (['REPAID', 'SETTLED'].includes(loan.status)) return projection;
+    if (loan.status === 'COMPLETED') return projection;
     const { config } = projection;
     const defaultAfterDays = Number.isSafeInteger(config.defaultAfterDays)
       ? config.defaultAfterDays

@@ -715,7 +715,7 @@ export class InvestorRepaymentAllocationService {
       currentInvestment.earlySettlementCompensationReceived = toDecimal128(Number(
         (this.vnd(currentInvestment.earlySettlementCompensationReceived) ?? 0n) + payoutCompensation));
       if (
-        ['REPAID', 'SETTLED'].includes(loan.status) &&
+        loan.status === 'COMPLETED' &&
         nextPrincipal >= maxPrincipal
       ) {
         currentInvestment.status = 'COMPLETED';

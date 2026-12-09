@@ -70,6 +70,7 @@ export function InvestorDashboardScreen() {
   // Fetch dữ liệu tài chính từ API
   const bankAccountsResource = useFinanceResource(
     useCallback(() => financeApi.bankAccounts(), []),
+    { autoLoad: false },
   );
   const summaryResource = useFinanceResource(
     useCallback(() => financeApi.investmentSummary(), []),

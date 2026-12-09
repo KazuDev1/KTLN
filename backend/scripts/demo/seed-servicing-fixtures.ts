@@ -157,7 +157,7 @@ async function seed(stage: Stage, db: Connection, session: ClientSession) {
     ownershipSnapshot: ownership, previewSnapshot: { demo: true, principal, futureInterestWaived: true },
   }], { session });
   await loans.updateOne({ id: paidLoan.id, status: 'ACTIVE' }, { $set: {
-    status: 'SETTLED', outstandingPrincipal: toDecimal128(0), nextInstallmentDueAt: null, settledAt: now,
+    status: 'COMPLETED', outstandingPrincipal: toDecimal128(0), nextInstallmentDueAt: null, settledAt: now,
   } }, { session, runValidators: true }).exec();
   for (const position of positions.filter((item) => item.loanId === paidLoan.id)) {
     await investments.updateOne({ id: position.id }, { $set: {
@@ -304,9 +304,9 @@ async function main() {
             actorRole: 'SYSTEM',
             actorId: 'SYSTEM',
             subjectId: paidLoan.borrowerId,
-            idempotencyKey: `demo:status:SETTLED:${paidLoan.id}`,
+            idempotencyKey: `demo:status:COMPLETED:${paidLoan.id}`,
             occurredAt: settledAt,
-            details: { fromStatus: 'ACTIVE', toStatus: 'SETTLED' },
+            details: { fromStatus: 'ACTIVE', toStatus: 'COMPLETED' },
           });
         }
       }

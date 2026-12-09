@@ -129,13 +129,13 @@ export function BorrowerDetailView({
     let cancelled = 0;
 
     for (const loan of recentLoans) {
-      if (["FUNDING", "FUNDED", "DRAFT", "SUBMITTED", "APPROVED"].includes(loan.status)) {
+      if (["APPLICATION", "FUNDING", "FUNDED"].includes(loan.status)) {
         funding++;
       } else if (["ACTIVE", "DISBURSING", "OVERDUE", "DEFAULTED"].includes(loan.status)) {
         inRepayment++;
-      } else if (["SETTLED", "REPAID", "CLOSED"].includes(loan.status)) {
+      } else if (loan.status === "COMPLETED") {
         settled++;
-      } else if (["CANCELLED", "REJECTED"].includes(loan.status)) {
+      } else if (loan.status === "STOPPED") {
         cancelled++;
       }
     }
@@ -150,16 +150,16 @@ export function BorrowerDetailView({
     // Filter by tab
     if (loanCategory === "funding") {
       list = list.filter((l) =>
-        ["FUNDING", "FUNDED", "DRAFT", "SUBMITTED", "APPROVED"].includes(l.status)
+        ["APPLICATION", "FUNDING", "FUNDED"].includes(l.status)
       );
     } else if (loanCategory === "inRepayment") {
       list = list.filter((l) =>
         ["ACTIVE", "DISBURSING", "OVERDUE", "DEFAULTED"].includes(l.status)
       );
     } else if (loanCategory === "settled") {
-      list = list.filter((l) => ["SETTLED", "REPAID", "CLOSED"].includes(l.status));
+      list = list.filter((l) => l.status === "COMPLETED");
     } else if (loanCategory === "cancelled") {
-      list = list.filter((l) => ["CANCELLED", "REJECTED"].includes(l.status));
+      list = list.filter((l) => l.status === "STOPPED");
     }
 
     // Filter by search
@@ -177,8 +177,8 @@ export function BorrowerDetailView({
       if (status === "OVERDUE" || status === "DEFAULTED") return 1;
       if (status === "ACTIVE" || status === "DISBURSING") return 2;
       if (status === "FUNDED") return 3;
-      if (["FUNDING", "DRAFT", "SUBMITTED", "APPROVED"].includes(status)) return 4;
-      if (["SETTLED", "REPAID", "CLOSED"].includes(status)) return 5;
+      if (["FUNDING", "APPLICATION"].includes(status)) return 4;
+      if (status === "COMPLETED") return 5;
       return 6;
     };
 
@@ -751,9 +751,9 @@ export function BorrowerDetailView({
                 </TableHeader>
                 <TableBody>
                   {filteredLoans.slice(0, 10).map((loan) => {
-                    const isSettled = ["REPAID", "SETTLED", "CLOSED"].includes(loan.status);
-                    const isFunding = ["FUNDING", "FUNDED", "DRAFT", "SUBMITTED", "APPROVED"].includes(loan.status);
-                    const isCancelled = ["CANCELLED", "REJECTED"].includes(loan.status);
+                    const isSettled = loan.status === "COMPLETED";
+                    const isFunding = ["APPLICATION", "FUNDING", "FUNDED"].includes(loan.status);
+                    const isCancelled = loan.status === "STOPPED";
 
                     const outstandingDisplay = isSettled ? (
                       <span className="font-medium text-emerald-600 dark:text-emerald-400">0 đ (Đã tất toán)</span>

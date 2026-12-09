@@ -1,4 +1,6 @@
+import { File } from 'expo-file-system';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { authenticatedRequest } from '@/services/api/authenticated-request';
 
@@ -115,21 +117,15 @@ export type ApiLoanApplicationContract = {
 export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
 
 export type ApiLoanStatus =
-  | 'DRAFT'
-  | 'PENDING_SIGNATURE'
-  | 'SUBMITTED'
-  | 'CREDIT_ASSESSMENT'
-  | 'APPROVED'
+  | 'APPLICATION'
   | 'FUNDING'
   | 'FUNDED'
   | 'ACTIVE'
-  | 'RESCHEDULED'
   | 'OVERDUE'
-  | 'REPAID'
-  | 'SETTLED'
-  | 'REJECTED'
-  | 'CANCELLED'
-  | 'CLOSED';
+  | 'COMPLETED'
+  | 'STOPPED';
+
+export type ApiLoanApplicationStep = 'DRAFT' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW';
 
 export type ApiRepaymentStatus =
   | 'CURRENT'
@@ -613,6 +609,9 @@ export type ApiLoan = {
   borrowerName?: string | null;
   loanIntent?: string | null;
   status: ApiLoanStatus;
+  applicationStep?: ApiLoanApplicationStep | null;
+  decisionOutcome?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  rescheduleCount?: number;
   repaymentStatus?: ApiRepaymentStatus | null;
   overdueType?: ApiOverdueType | null;
   overdueDays?: number;
@@ -1247,11 +1246,19 @@ export const financeApi = {
     document: Pick<LocalLoanSupportingDocument, 'uri' | 'name' | 'mimeType'>,
   ) => {
     const form = new FormData();
-    form.append('file', {
-      uri: document.uri,
-      name: document.name,
-      type: document.mimeType,
-    } as unknown as Blob);
+    if (Platform.OS === 'web') {
+      const response = await fetch(document.uri);
+      if (!response.ok) throw new Error('SUPPORTING_DOCUMENT_UNREADABLE');
+      const blob = await response.blob();
+      form.append('file', blob.slice(0, blob.size, document.mimeType), document.name);
+    } else {
+      // The picker caches native files under a generated name.
+      const file = Object.defineProperties(new File(document.uri), {
+        name: { value: document.name },
+        type: { value: document.mimeType },
+      });
+      form.append('file', file);
+    }
     return request<ApiLoanSupportingDocument>(`/api/v1/borrower/loans/${loanId}/supporting-documents`, {
       body: form,
       method: 'POST',
@@ -1478,7 +1485,10 @@ export const financeApi = {
   }),
 };
 
-export function useFinanceResource<T>(load: () => Promise<T>) {
+export function useFinanceResource<T>(
+  load: () => Promise<T>,
+  { autoLoad = true }: { autoLoad?: boolean } = {},
+) {
   const requestSequence = useRef({ value: 0 });
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -1497,14 +1507,12 @@ export function useFinanceResource<T>(load: () => Promise<T>) {
 
   useEffect(() => {
     const sequence = requestSequence.current;
-    const timeout = setTimeout(() => {
-      reload();
-    }, 0);
+    const timeout = autoLoad ? setTimeout(reload, 0) : undefined;
     return () => {
       clearTimeout(timeout);
       sequence.value++;
     };
-  }, [reload]);
+  }, [autoLoad, reload]);
   return { data, error, loading, reload };
 }
 
