@@ -118,7 +118,7 @@ export function AppActionSheet({
                 {title}
               </AppText>
               {description ? (
-                <AppText color="mutedForeground" numberOfLines={1} style={styles.description} variant="body">
+                <AppText color="mutedForeground" numberOfLines={2} style={styles.description} variant="body">
                   {description}
                 </AppText>
               ) : null}
@@ -162,12 +162,12 @@ export function AppActionSheet({
                       <AppText style={styles.actionLabel} variant="bodyStrong">
                         {action.label}
                       </AppText>
-                      <AppText color="mutedForeground" numberOfLines={1} style={styles.actionDescription} variant="body">
+                      <AppText color="mutedForeground" numberOfLines={2} style={styles.actionDescription} variant="body">
                         {action.description}
                       </AppText>
                       {action.badge ? (
                         <View style={[styles.badge, { backgroundColor: `${accent}12` }]}>
-                          <AppText numberOfLines={1} style={{ color: accent, fontSize: 11 }} variant="caption">
+                          <AppText style={{ color: accent, fontSize: 11, lineHeight: 15 }} variant="caption">
                             {action.badge}
                           </AppText>
                         </View>
@@ -189,7 +189,7 @@ export function AppActionSheet({
                 <AppText style={[styles.securityTitle, { color: theme.primary }]} variant="bodyStrong">
                   {securityNotice.title}
                 </AppText>
-                <AppText color="mutedForeground" numberOfLines={1} style={styles.securityDescription} variant="caption">
+                <AppText color="mutedForeground" numberOfLines={2} style={styles.securityDescription} variant="caption">
                   {securityNotice.description}
                 </AppText>
               </View>
@@ -213,21 +213,21 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', borderRadius: 999, height: 5, width: 48, marginBottom: 8 },
   header: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xs, marginBottom: 12 },
-  headerCopy: { flex: 1, gap: 4 },
-  title: { fontSize: 18, letterSpacing: -0.4 },
+  headerCopy: { flex: 1, gap: 4, minWidth: 0 },
+  title: { fontSize: 18, letterSpacing: -0.4, lineHeight: 24 },
   description: { fontSize: 13, lineHeight: 18 },
   closeButton: { alignItems: 'center', borderRadius: 16, borderWidth: 1, height: 32, justifyContent: 'center', width: 32 },
   actions: { gap: 8, marginBottom: 8 },
   action: { borderRadius: radii.md, borderWidth: 1, overflow: 'hidden' },
-  actionGradient: { alignItems: 'center', flexDirection: 'row', height: 106, overflow: 'hidden', paddingLeft: 16, justifyContent: 'space-between' },
-  actionCopy: { flex: 1, gap: 4, maxWidth: '60%', zIndex: 1 },
-  actionLabel: { fontSize: 16, letterSpacing: -0.2 },
+  actionGradient: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 100, overflow: 'hidden', paddingLeft: 16, paddingVertical: 12 },
+  actionCopy: { flex: 1, gap: 4, minWidth: 0, paddingRight: 8, zIndex: 1 },
+  actionLabel: { fontSize: 16, letterSpacing: -0.2, lineHeight: 22 },
   actionDescription: { fontSize: 12, lineHeight: 17 },
   badge: { alignSelf: 'flex-start', borderRadius: 999, marginTop: 3, paddingHorizontal: 9, paddingVertical: 3 },
   illustration: { height: 92, marginRight: -8, resizeMode: 'contain', width: 114 },
   securityNotice: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },
   securityIcon: { alignItems: 'center', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
-  securityCopy: { flex: 1, gap: 2 },
-  securityTitle: { fontSize: 14 },
+  securityCopy: { flex: 1, gap: 2, minWidth: 0 },
+  securityTitle: { fontSize: 14, lineHeight: 20 },
   securityDescription: { fontSize: 11, lineHeight: 16 },
 });

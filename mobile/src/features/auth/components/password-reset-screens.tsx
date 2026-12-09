@@ -3,29 +3,29 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-Check,
-CheckCircle2,
-Eye,
-EyeOff,
-LockKeyhole,
-Phone,
-ShieldAlert,
-ShieldCheck,
-X,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Phone,
+  ShieldAlert,
+  ShieldCheck,
+  X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-ActivityIndicator,
-Animated,
-KeyboardAvoidingView,
-Platform,
-Pressable,
-ScrollView,
-StyleSheet,
-Text,
-TextInput,
-View,
+  ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -256,13 +256,13 @@ export function PasswordResetRequestScreen() {
       >
         <ScrollView
           bounces={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingTop: Math.max(insets.top, 12) + 12,
-              paddingBottom: Math.max(insets.bottom, 16) + 16,
-            },
-          ]}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingTop: Math.max(insets.top, 12) + 8,
+                paddingBottom: Math.max(insets.bottom, 16) + 16,
+              },
+            ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -271,17 +271,27 @@ export function PasswordResetRequestScreen() {
             <View style={styles.formContent}>
               {/* Header: Bước 1/2 */}
               <View style={styles.header}>
-                <View style={styles.topMetaRow}>
+                <View style={styles.titleRow}>
+                  <Pressable
+                    accessibilityLabel="Quay lại"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={handleBack}
+                    style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.65 : 1 }]}
+                  >
+                    <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
+                  </Pressable>
+                  <AppText style={[styles.title, { color: theme.foreground }]}>
+                    {t('ui.auth.passwordResetTitle')}
+                  </AppText>
                   <AppText style={[styles.stepBadge, { color: theme.primary }]}>
                     {t('ui.auth.stepOneOfTwo')}
                   </AppText>
                 </View>
 
-                <View style={styles.titleRow}>
-                  <AppText style={[styles.title, { color: theme.foreground }]}>
-                    {t('ui.auth.passwordResetTitle')}
-                  </AppText>
-                </View>
+                <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
+                  {t('ui.auth.recoveryDescription')}
+                </AppText>
 
                 <View style={[styles.progressBarBackground, { backgroundColor: theme.border }]}>
                   <View
@@ -291,10 +301,6 @@ export function PasswordResetRequestScreen() {
                     ]}
                   />
                 </View>
-
-                <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-                  {t('ui.auth.recoveryDescription')}
-                </AppText>
               </View>
 
               {/* Error Banner */}
@@ -597,7 +603,7 @@ export function PasswordResetConfirmScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: Math.max(insets.top, 12) + 12,
+              paddingTop: Math.max(insets.top, 12) + 8,
               paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
           ]}
@@ -631,17 +637,30 @@ export function PasswordResetConfirmScreen() {
               <View style={styles.formContent}>
                 {/* Header: Bước 2/2 */}
                 <View style={styles.header}>
-                  <View style={styles.topMetaRow}>
+                  <View style={styles.titleRow}>
+                    <Pressable
+                      accessibilityLabel="Quay lại"
+                      accessibilityRole="button"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => (router.canGoBack() ? router.back() : router.replace('/forgot-password'))}
+                      style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.65 : 1 }]}
+                    >
+                      <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
+                    </Pressable>
+                    <AppText style={[styles.title, { color: theme.foreground }]}>
+                      {t('ui.auth.passwordResetTitle')}
+                    </AppText>
                     <AppText style={[styles.stepBadge, { color: theme.primary }]}>
                       {t('ui.auth.stepTwoOfTwo')}
                     </AppText>
                   </View>
 
-                  <View style={styles.titleRow}>
-                    <AppText style={[styles.title, { color: theme.foreground }]}>
-                      {t('ui.auth.passwordResetTitle')}
+                  <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
+                    {t('ui.auth.otpApprovedPassword')}{' '}
+                    <AppText style={[styles.phoneHighlight, { color: theme.primary }]}>
+                      {maskPhoneNumber(phoneNumber ?? '')}
                     </AppText>
-                  </View>
+                  </AppText>
 
                   <View style={[styles.progressBarBackground, { backgroundColor: theme.border }]}>
                     <View
@@ -651,13 +670,6 @@ export function PasswordResetConfirmScreen() {
                       ]}
                     />
                   </View>
-
-                  <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-                    {t('ui.auth.otpApprovedPassword')}{' '}
-                    <Text style={[styles.phoneHighlight, { color: theme.primary }]}>
-                      {maskPhoneNumber(phoneNumber ?? '')}
-                    </Text>
-                  </AppText>
                 </View>
 
                 {/* Error Banner */}
@@ -901,6 +913,14 @@ const styles = StyleSheet.create({
     color: modernBankingColors.error,
     fontSize: 14,
   },
+  backButton: {
+    alignItems: 'center',
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    marginLeft: -8,
+    width: 36,
+  },
   backIconButton: {
     alignItems: 'center',
     borderRadius: 10,
@@ -910,7 +930,7 @@ const styles = StyleSheet.create({
     width: 34,
   },
   buttonWrapper: {
-    marginTop: 8,
+    marginTop: 12,
     width: '100%',
   },
   container: {
@@ -983,22 +1003,22 @@ const styles = StyleSheet.create({
   },
   formContainer: {
     alignSelf: 'center',
-    maxWidth: 430,
+    maxWidth: 460,
     width: '100%',
   },
   formContent: {
     width: '100%',
   },
   header: {
-    marginBottom: 16,
+    marginBottom: 20,
     width: '100%',
   },
   inputWrapper: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 12,
   },
   inputWrapperError: {
@@ -1006,8 +1026,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   label: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
+    lineHeight: 20,
   },
   linkButton: {
     justifyContent: 'center',
@@ -1075,21 +1096,25 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     flexDirection: 'row',
-    height: 50,
     justifyContent: 'center',
+    minHeight: 48,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     width: '100%',
   },
   primaryButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+    flexShrink: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
+    lineHeight: 20,
+    textAlign: 'center',
   },
   progressBarBackground: {
     borderRadius: 999,
     height: 3,
-    marginBottom: 10,
+    marginTop: 12,
     overflow: 'hidden',
     width: '100%',
   },
@@ -1126,15 +1151,16 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   stepBadge: {
-    fontSize: 13,
+    flexShrink: 0,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    lineHeight: 18,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 20,
   },
   successContainer: {
@@ -1169,20 +1195,23 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     fontSize: 14,
-    height: '100%',
     marginLeft: 10,
+    minHeight: 46,
     padding: 0,
   },
   title: {
-    fontSize: 22,
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 21,
     fontWeight: '700',
-    letterSpacing: -0.3,
+    lineHeight: 28,
+    minWidth: 0,
   },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    gap: 8,
+    marginBottom: 6,
   },
   topMetaRow: {
     alignItems: 'center',

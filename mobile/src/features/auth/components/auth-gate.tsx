@@ -92,7 +92,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
 
     if (!isAuthenticated && !isAuthRoute) {
-      router.replace('/login');
+      router.replace('/welcome');
     }
 
     if (isAuthenticated && isAuthRoute) {

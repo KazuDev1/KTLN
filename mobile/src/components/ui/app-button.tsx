@@ -65,7 +65,7 @@ export function AppButton({ children, variant = 'primary', onPress, disabled, lo
         style,
       ]}>
       {loading ? <ActivityIndicator color={buttonTextColor} /> : null}
-      <AppText variant="bodyStrong" color="primaryForeground" style={[{ color: buttonTextColor, textAlign: 'center' }, textStyle]}>
+      <AppText variant="bodyStrong" color="primaryForeground" style={[{ color: buttonTextColor, flexShrink: 1, textAlign: 'center' }, textStyle]}>
         {children}
       </AppText>
     </AnimatedPressable>
@@ -81,5 +81,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 52,
     paddingHorizontal: spacing.screenHorizontal,
+    paddingVertical: 10,
   },
 });

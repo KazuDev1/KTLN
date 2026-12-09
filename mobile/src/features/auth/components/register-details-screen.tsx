@@ -1,16 +1,58 @@
-import { StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppLogo } from '@/components/common/app-logo';
-import { KeyboardAvoidingContainer } from '@/components/layouts/keyboard-avoiding-container';
-import { ScreenContainer } from '@/components/layouts/screen-container';
-import { AppText } from '@/components/ui/app-text';
 import { RegisterForm } from '@/features/auth/components/register-form';
-import { useTheme } from '@/hooks/use-theme';
-import { maxFormWidth, spacing } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/theme-provider';
 
 export function RegisterDetailsScreen() {
-  const theme = useTheme();
-  return <ScreenContainer><View style={[styles.background, { backgroundColor: theme.background }]}><KeyboardAvoidingContainer contentContainerStyle={styles.scrollContent}><View style={styles.page}><View style={styles.header}><AppLogo /><AppText color="mutedForeground" variant="body">Bước cuối cùng để tạo tài khoản của bạn.</AppText></View><View style={styles.formWrap}><RegisterForm role="BORROWER" /></View></View></KeyboardAvoidingContainer></View></ScreenContainer>;
+  const insets = useSafeAreaInsets();
+  const { theme, isDark } = useAppTheme();
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.surface }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
+        style={styles.flex}
+      >
+        <ScrollView
+          bounces={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top, 12) + 8,
+              paddingBottom: Math.max(insets.bottom, 16) + 16,
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.content}>
+            <RegisterForm role="BORROWER" />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
 }
 
-const styles = StyleSheet.create({ background: { flex: 1 }, page: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 0, paddingVertical: spacing.xl }, scrollContent: { flexGrow: 1 }, header: { gap: spacing.componentGap, marginBottom: spacing.xl }, formWrap: { alignSelf: 'center', maxWidth: maxFormWidth, width: '100%' } });
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+  },
+  content: {
+    alignSelf: 'center',
+    maxWidth: 460,
+    width: '100%',
+  },
+});

@@ -24,7 +24,6 @@ export function KeyboardAvoidingContainer({
           contentContainerStyle={[styles.content, contentContainerStyle]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          removeClippedSubviews
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
           {children}

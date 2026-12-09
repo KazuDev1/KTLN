@@ -1,10 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import {
-KeyboardAvoidingView,
-Platform,
-StyleSheet,
-View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RegisterForm } from '@/features/auth/components/register-form';
@@ -16,24 +11,31 @@ export function RegisterScreen({ role }: { role: RegistrationRole }) {
   const { theme, isDark } = useAppTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={[styles.container, { backgroundColor: theme.surface }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
         style={styles.flex}
       >
-        <View
-          style={[
-            styles.contentWrapper,
+        <ScrollView
+          bounces={false}
+          contentContainerStyle={[
+            styles.scrollContent,
             {
-              paddingTop: insets.top + 12,
-              paddingBottom: Math.max(insets.bottom, 16) + 12,
+              paddingTop: Math.max(insets.top, 12) + 8,
+              paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
           ]}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <RegisterForm role={role} />
-        </View>
+          <View style={styles.content}>
+            <RegisterForm role={role} />
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -46,9 +48,13 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  contentWrapper: {
-    flex: 1,
-    paddingHorizontal: 12,
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+  },
+  content: {
+    alignSelf: 'center',
+    maxWidth: 460,
     width: '100%',
   },
 });
