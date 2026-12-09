@@ -46,7 +46,7 @@ describe('investor exit business policy', () => {
     expect(investmentExitEligibilityError({ ...eligible, loanRepaymentStatus: 'DEFAULTED' })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
   });
 
-  it.each(['REPAID', 'SETTLED', 'CANCELLED', 'CLOSED'])('blocks a closed loan with state %s', (loanStatus) => {
+  it.each(['COMPLETED', 'STOPPED'])('blocks a closed loan with state %s', (loanStatus) => {
     expect(investmentExitEligibilityError({ ...eligible, loanStatus })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
   });
 

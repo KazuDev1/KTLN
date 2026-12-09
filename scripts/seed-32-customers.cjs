@@ -24,12 +24,13 @@ const PBKDF2_KEY_LENGTH = 32;
 const PBKDF2_DIGEST = 'sha256';
 const DEFAULT_PIN = '123456';
 const SEED_SOURCE = 'pera-demo-customers-v1';
+const CANONICAL_SEED_SOURCE = 'pera-dev-canonical-users-v1';
 
 function parseArgs(argv) {
   let dryRun = false;
   let force = false;
   let skipImages = false;
-  let password = process.env.SEED_CUSTOMER_PASSWORD || 'TestClient123@';
+  let password = process.env.SEED_CUSTOMER_PASSWORD || 'Test123@';
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -81,6 +82,39 @@ function hashPbkdf2(plainText) {
     PBKDF2_DIGEST,
   );
   return `pbkdf2:${PBKDF2_ITERATIONS}:${salt}:${derived.toString('hex')}`;
+}
+
+const BASE32_TOTP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function generateTotpSecret() {
+  const buffer = crypto.randomBytes(20);
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (let i = 0; i < buffer.length; i += 1) {
+    value = (value << 8) | buffer[i];
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_TOTP_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_TOTP_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+function encryptAes256Gcm(plaintext, keyBase64) {
+  const key = Buffer.from(keyBase64, 'base64');
+  if (key.length !== 32) {
+    throw new Error('SMART_OTP_ENCRYPTION_KEY must decode to 32 bytes (AES-256-GCM).');
+  }
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64')}:${encrypted.toString('base64')}:${tag.toString('base64')}`;
 }
 
 function hashCitizenId(citizenId) {
@@ -630,6 +664,46 @@ const CUSTOMER_TEMPLATES = [
     riskTolerance: 'CONSERVATIVE',
     investmentTier: 'BASIC',
   },
+  // ==================== 2 TÀI KHOẢN DEV CỐ ĐỊNH (0900000001 & 0900000002) ====================
+  {
+    fullName: 'Nguyễn Quang Huy',
+    gender: 'MALE',
+    dob: '1990-01-01',
+    phone: '+84900000001',
+    username: 'borrower',
+    email: 'borrower@p2p.local',
+    role: 'BORROWER',
+    ekycStatus: 'APPROVED',
+    seedSource: CANONICAL_SEED_SOURCE,
+    provinceCode: '079',
+    serial: 100001,
+    address: '123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    employmentStatus: 'EMPLOYED',
+    employerName: 'Công ty TNHH Công nghệ PERA',
+    monthlyIncome: 30_000_000,
+    homeOwnership: 'RENT',
+    employmentLengthYears: 5,
+    creditScore: 700,
+    debtGroup: 1,
+  },
+  {
+    fullName: 'Lê Mẫn Nghi',
+    gender: 'FEMALE',
+    dob: '1990-02-02',
+    phone: '+84900000002',
+    username: 'investor',
+    email: 'investor@p2p.local',
+    role: 'INVESTOR',
+    ekycStatus: 'APPROVED',
+    seedSource: CANONICAL_SEED_SOURCE,
+    provinceCode: '079',
+    serial: 100002,
+    address: '456 Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
+    bankName: 'HD Bank',
+    bankAccountSuffix: '0005',
+    riskTolerance: 'MODERATE',
+    investmentTier: 'STANDARD',
+  },
 ];
 
 function buildCustomerPayloads() {
@@ -639,14 +713,15 @@ function buildCustomerPayloads() {
   return CUSTOMER_TEMPLATES.map((item, idx) => {
     const birthYear = Number(item.dob.slice(0, 4));
     const citizenId = buildCitizenId(item.provinceCode, birthYear, item.gender, item.serial);
-    const baseSlug = slugifyVietnamese(item.fullName);
+    const baseSlug = item.username ? item.username : slugifyVietnamese(item.fullName);
     let username = baseSlug;
     if (usedUsernames.has(username)) {
       username = `${baseSlug}.${idx + 1}`;
     }
     usedUsernames.add(username);
 
-    const email = `${username}@pera.vn`;
+    const email = item.email ? item.email : `${username}@pera.vn`;
+    const seedSource = item.seedSource ?? SEED_SOURCE;
     const createdAt = new Date(baseTime + idx * 32 * 60 * 60 * 1000);
     const issueYear = Math.min(2024, Math.max(2021, birthYear + 26));
     const issueDate = new Date(`${issueYear}-06-15T00:00:00.000Z`);
@@ -655,6 +730,7 @@ function buildCustomerPayloads() {
     return {
       index: idx + 1,
       ...item,
+      seedSource,
       username,
       email,
       citizenId,
@@ -796,8 +872,15 @@ async function main() {
 
   try {
     const db = connection.db;
+    const smartOtpKey = process.env.SMART_OTP_ENCRYPTION_KEY;
+    if (!smartOtpKey) {
+      throw new Error('SMART_OTP_ENCRYPTION_KEY is required in backend/.env');
+    }
     const usersCol = db.collection('users');
     const credsCol = db.collection('development_credentials');
+    const smartOtpCol = db.collection('smart_otp_credentials');
+    const fineractClientsCol = db.collection('fineract_clients');
+    const savingsAccountsCol = db.collection('savings_accounts');
     const ekycCol = db.collection('ekyc_profiles');
     const ekycSessionsCol = db.collection('ekyc_sessions');
     const borrowerCol = db.collection('borrower_profiles');
@@ -817,7 +900,7 @@ async function main() {
       );
       if (!matches.length) continue;
       const [existing] = matches;
-      if (matches.length !== 1 || existing.seedSource !== SEED_SOURCE ||
+      if (matches.length !== 1 || existing.seedSource !== c.seedSource ||
           existing.email !== c.email || existing.phoneNumber !== c.phone || existing.username !== c.username) {
         throw new Error(`Existing account conflicts with demo customer #${c.index}; no data was written.`);
       }
@@ -867,7 +950,7 @@ async function main() {
         await usersCol.insertOne({
           id: userId,
           ...userDoc,
-          seedSource: SEED_SOURCE,
+          seedSource: c.seedSource,
           seedComplete: false,
           transactionPinHash: hashPbkdf2(DEFAULT_PIN),
           firebaseUid: null,
@@ -884,6 +967,82 @@ async function main() {
         { userId },
         {
           $setOnInsert: { userId, passwordHash: hashPbkdf2(password), updatedAt: now, createdAt: c.createdAt },
+        },
+        { upsert: true },
+      );
+
+      await smartOtpCol.updateOne(
+        { userId },
+        {
+          $setOnInsert: {
+            id: generateCanonicalId('sotp'),
+            userId,
+            secretEncrypted: encryptAes256Gcm(generateTotpSecret(), smartOtpKey),
+            digits: 6,
+            period: 30,
+            algorithm: 'SHA1',
+            status: 'ACTIVE',
+            activatedAt: c.createdAt,
+            lastVerifiedAt: null,
+            failedAttempts: 0,
+            lastUsedTimeStep: null,
+            lockedUntil: null,
+            createdAt: c.createdAt,
+            updatedAt: now,
+          },
+        },
+        { upsert: true },
+      );
+
+      const simClientId = `dev-fineract-${userId}`;
+      const simSavingsId = `dev-savings-${userId}`;
+      const accountSuffix = String(c.index).padStart(4, '0');
+      const simAccountNo = `0000${accountSuffix}`;
+
+      await fineractClientsCol.updateOne(
+        { userId },
+        {
+          $setOnInsert: {
+            id: generateCanonicalId('fcli'),
+            userId,
+            clientId: simClientId,
+            accountNo: `DEV-${userId.slice(4, 12)}`,
+            externalId: userId,
+            officeId: 1,
+            status: 'ACTIVE',
+            activatedAt: c.createdAt,
+            syncStatus: 'SYNCED',
+            lastSyncedAt: now,
+            createdAt: c.createdAt,
+            updatedAt: now,
+          },
+        },
+        { upsert: true },
+      );
+
+      await savingsAccountsCol.updateOne(
+        { userId, bankCode: 'HDB_SIM' },
+        {
+          $setOnInsert: {
+            id: generateCanonicalId('sacc'),
+            userId,
+            fineractClientId: simClientId,
+            fineractSavingsAccountId: simSavingsId,
+            fineractProductId: 'dev-hdbp-vnd',
+            savingsProductId: 'dev-hdbp-vnd',
+            accountNo: simAccountNo,
+            status: 'ACTIVE',
+            activatedAt: c.createdAt,
+            bankCode: 'HDB_SIM',
+            bankName: 'HD Bank',
+            currency: 'VND',
+            provider: 'FINERACT_SIMULATION',
+            isDefault: true,
+            linkedAt: c.createdAt,
+            lastSyncedAt: now,
+            createdAt: c.createdAt,
+            updatedAt: now,
+          },
         },
         { upsert: true },
       );
@@ -982,6 +1141,7 @@ async function main() {
                 },
               }),
             );
+            uploadedImagesCount += 1;
 
             const docFields = {
               sessionId,
@@ -1056,14 +1216,17 @@ async function main() {
           });
         }
       }
-      await usersCol.updateOne({ id: userId, seedSource: SEED_SOURCE }, { $set: { seedComplete: true } });
+      await usersCol.updateOne({ id: userId, seedSource: c.seedSource }, { $set: { seedComplete: true } });
     }
 
     console.info(
       `Seeded ${pending.length} customers into "${dbName}" (inserted: ${insertedCount}, resumed: ${updatedCount}, skipped: ${customers.length - pending.length}, ekycImages: ${uploadedImagesCount}).`,
     );
     console.info(
-      `Sample Borrower: ${customers[0].email} (${customers[0].phone}) | Sample Investor: ${customers[20].email} (${customers[20].phone})`,
+      `Canonical Dev Accounts (password: ${password}, PIN: ${DEFAULT_PIN}): Borrower 0900000001 (${customers[30].email}) | Investor 0900000002 (${customers[31].email})`,
+    );
+    console.info(
+      `Sample Demo Borrower: ${customers[0].email} (${customers[0].phone}) | Sample Demo Investor: ${customers[20].email} (${customers[20].phone})`,
     );
   } finally {
     await connection.close();

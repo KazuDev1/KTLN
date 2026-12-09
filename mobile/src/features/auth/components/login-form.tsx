@@ -1,10 +1,12 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
 ActivityIndicator,
+Platform,
 Pressable,
 StyleSheet,
 Text,
@@ -43,9 +45,20 @@ import {
 formatPhoneInputDisplay,
 sanitizePhoneInput,
 } from '@/features/auth/utils/normalize-phone-number';
+import {
+formatLockoutCountdown,
+getRemainingLockoutSeconds,
+INITIAL_LOGIN_LOCKOUT,
+LOGIN_LOCKOUT_STORAGE_KEY,
+type LoginLockoutState,
+MAX_FAILED_LOGIN_ATTEMPTS,
+parseLoginLockout,
+recordFailedLoginAttempt,
+shouldCountLoginFailure,
+} from '@/features/auth/utils/login-lockout';
 
 const DEFAULT_VALUES: LoginFormValues = {
-  password: 'TestClient123@',
+  password: 'Test123@',
   phoneNumber: '0900000001',
 };
 
@@ -59,6 +72,42 @@ function getLoginError(error: unknown, t: Translate) {
     if (error.code === 'REQUEST_TIMEOUT') return t('ui.auth.requestTimeout');
   }
   return t('ui.auth.loginFailed');
+}
+
+async function readLockoutStorage(): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') {
+      return globalThis.localStorage?.getItem(LOGIN_LOCKOUT_STORAGE_KEY) ?? null;
+    }
+    return await SecureStore.getItemAsync(LOGIN_LOCKOUT_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+async function writeLockoutStorage(state: LoginLockoutState): Promise<void> {
+  try {
+    const serialized = JSON.stringify(state);
+    if (Platform.OS === 'web') {
+      globalThis.localStorage?.setItem(LOGIN_LOCKOUT_STORAGE_KEY, serialized);
+      return;
+    }
+    await SecureStore.setItemAsync(LOGIN_LOCKOUT_STORAGE_KEY, serialized);
+  } catch {
+    // Storage persistence is best-effort for UI lockout.
+  }
+}
+
+async function clearLockoutStorage(): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      globalThis.localStorage?.removeItem(LOGIN_LOCKOUT_STORAGE_KEY);
+      return;
+    }
+    await SecureStore.deleteItemAsync(LOGIN_LOCKOUT_STORAGE_KEY);
+  } catch {
+    // Storage cleanup is best-effort for UI lockout.
+  }
 }
 
 export function LoginForm() {
@@ -75,6 +124,9 @@ export function LoginForm() {
   const [loginPressed, setLoginPressed] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [focusedField, setFocusedField] = useState<'phoneNumber' | 'password' | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [lockout, setLockout] = useState<LoginLockoutState>(INITIAL_LOGIN_LOCKOUT);
+  const [now, setNow] = useState(() => Date.now());
 
   const [biometricModalVisible, setBiometricModalVisible] = useState(false);
   const [biometricEnrolling, setBiometricEnrolling] = useState(false);
@@ -97,6 +149,36 @@ export function LoginForm() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    readLockoutStorage().then((raw) => {
+      if (!active) return;
+      const currentTime = Date.now();
+      const parsed = parseLoginLockout(raw, currentTime);
+      if (raw && parsed.failedAttempts === 0 && parsed.lockedUntil === null) {
+        void clearLockoutStorage();
+      }
+      setLockout(parsed);
+      setNow(currentTime);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (lockout.lockedUntil === null) return undefined;
+    const lockedUntil = lockout.lockedUntil;
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (lockedUntil <= current) {
+        setLockout(INITIAL_LOGIN_LOCKOUT);
+        setLoginError(null);
+        void clearLockoutStorage();
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [lockout.lockedUntil]);
 
   useFocusEffect(
     useCallback(() => {
@@ -135,24 +217,32 @@ export function LoginForm() {
   }
 
   async function loginWithBiometrics() {
-    form.clearErrors('root');
+    setLoginError(null);
     try {
       const session = await biometricAuth.login();
       if (!session) {
-        form.setError('root', { message: t('ui.auth.biometricLoginFailed') });
+        setLoginError(t('ui.auth.biometricLoginFailed'));
         return;
       }
+      setLockout(INITIAL_LOGIN_LOCKOUT);
+      await clearLockoutStorage();
       setAuthenticatedSession(session);
       router.replace('/home');
     } catch (error) {
-      form.setError('root', { message: getLoginError(error, t) });
+      setLoginError(getLoginError(error, t));
     }
   }
 
   async function submit(values: LoginSubmitValues) {
-    form.clearErrors('root');
+    if (getRemainingLockoutSeconds(lockout, Date.now()) > 0) {
+      setNow(Date.now());
+      return;
+    }
+    setLoginError(null);
     try {
       await login.mutateAsync({ ...values, rememberMe });
+      setLockout(INITIAL_LOGIN_LOCKOUT);
+      await clearLockoutStorage();
       const status = await biometricAuth.getStatus();
       if (status.available && !status.enabled) {
         setBiometricModalVisible(true);
@@ -160,17 +250,38 @@ export function LoginForm() {
         router.replace('/home');
       }
     } catch (error) {
-      form.setError('root', { message: getLoginError(error, t) });
+      const baseMessage = getLoginError(error, t);
+      const errorCode = error instanceof AuthError ? error.code : undefined;
+      if (shouldCountLoginFailure(errorCode)) {
+        const currentTime = Date.now();
+        const nextLockout = recordFailedLoginAttempt(lockout, currentTime);
+        setLockout(nextLockout);
+        setNow(currentTime);
+        await writeLockoutStorage(nextLockout);
+        if (nextLockout.lockedUntil !== null) {
+          setLoginError(null);
+        } else {
+          setLoginError(`${baseMessage} (Còn ${MAX_FAILED_LOGIN_ATTEMPTS - nextLockout.failedAttempts} lần thử)`);
+        }
+      } else {
+        setLoginError(baseMessage);
+      }
     }
   }
 
   const isSubmitting = form.formState.isSubmitting || login.isPending;
+  const remainingLockoutSeconds = getRemainingLockoutSeconds(lockout, now);
+  const isLockedOut = remainingLockoutSeconds > 0;
+  const canSubmit = form.formState.isValid && !isSubmitting && !isLockedOut;
+  const bannerMessage = isLockedOut
+    ? `Bạn đã đăng nhập sai ${MAX_FAILED_LOGIN_ATTEMPTS} lần. Vui lòng thử lại sau ${formatLockoutCountdown(remainingLockoutSeconds)}.`
+    : loginError;
 
   return (
     <View style={styles.container}>
       <View style={styles.formContent}>
 
-        {form.formState.errors.root?.message ? (
+        {bannerMessage ? (
           <View
             style={[
               styles.errorBanner,
@@ -178,7 +289,7 @@ export function LoginForm() {
             ]}
           >
             <AppText style={[styles.errorBannerText, isDark && { color: '#FCA5A5' }]}>
-              {form.formState.errors.root.message}
+              {bannerMessage}
             </AppText>
           </View>
         ) : null}
@@ -349,7 +460,7 @@ export function LoginForm() {
 
         <AnimatedPressable
           accessibilityRole="button"
-          disabled={!form.formState.isValid || isSubmitting}
+          disabled={!canSubmit}
           onPress={form.handleSubmit(submit)}
           onPressIn={() => setLoginPressed(true)}
           onPressOut={() => setLoginPressed(false)}
@@ -360,7 +471,7 @@ export function LoginForm() {
             style={[
               styles.primaryButton,
               {
-                backgroundColor: form.formState.isValid
+                backgroundColor: canSubmit
                   ? loginPressed
                     ? theme.primaryPressed
                     : theme.primaryButton
@@ -369,15 +480,17 @@ export function LoginForm() {
             ]}
           >
             {isSubmitting ? (
-              <ActivityIndicator color={form.formState.isValid ? theme.primaryForeground : theme.disabledForeground} size="small" />
+              <ActivityIndicator color={canSubmit ? theme.primaryForeground : theme.disabledForeground} size="small" />
             ) : (
               <AppText
                 style={[
                   styles.primaryButtonText,
-                  { color: form.formState.isValid ? theme.primaryForeground : theme.disabledForeground },
+                  { color: canSubmit ? theme.primaryForeground : theme.disabledForeground },
                 ]}
               >
-                {t('ui.auth.login')}
+                {isLockedOut
+                  ? `Thử lại sau ${formatLockoutCountdown(remainingLockoutSeconds)}`
+                  : t('ui.auth.login')}
               </AppText>
             )}
           </View>

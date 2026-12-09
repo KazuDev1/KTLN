@@ -244,7 +244,7 @@ describe('AutoInvestService', () => {
         appliedTopUpTransactionIds: { $ne: 'autobtx-processing' },
       }),
       expect.any(Object),
-      { new: true },
+      { returnDocument: 'after' },
     );
     expect(budgetTransactions.updateOne).toHaveBeenCalledWith(
       { id: 'autobtx-processing', status: 'PROCESSING' },

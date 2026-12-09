@@ -30,7 +30,9 @@ Wallet,
 import { AppText } from '@/components/ui/app-text';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { generateCurrentSmartOtp, generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
+import { startForegroundPolling } from '@/services/foreground-polling';
 
 function formatCurrency(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
@@ -117,15 +119,16 @@ export function AutoInvestActiveView({
   useEffect(() => {
     if (!topUpVisible || !userId) return;
     let active = true;
-    const refreshOtp = async () => {
-      const otp = await generateCurrentSmartOtp(userId);
-      if (active && otp) setTopUpOtp(otp);
-    };
-    void refreshOtp();
-    const interval = setInterval(() => void refreshOtp(), 1000);
+    let stopPolling: (() => void) | undefined;
+    void smartOtpStorage.getSmartOtpSecret(userId).then((credential) => {
+      if (!active || !credential) return;
+      stopPolling = startForegroundPolling(() => {
+        setTopUpOtp(generateSmartOtp(credential));
+      }, 1000, true);
+    });
     return () => {
       active = false;
-      clearInterval(interval);
+      stopPolling?.();
     };
   }, [topUpVisible, userId]);
 

@@ -37,7 +37,7 @@ export class AutoInvestMatchingService {
 
   async matchLoan(loanId: string) {
     const loan = await this.loans
-      .findOne({ id: loanId, status: 'FUNDING' })
+      .findOne({ id: loanId, status: 'FUNDING', fundingStartedAt: { $ne: null } })
       .exec();
     if (!loan) return [];
     const riskLevel = loan.aiRiskLevel;
@@ -215,7 +215,7 @@ export class AutoInvestMatchingService {
             reservedAmount: toDecimal128(reserved + amount),
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!claimed) return null;

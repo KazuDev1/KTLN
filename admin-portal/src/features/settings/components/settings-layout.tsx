@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
 import { AppearanceSection } from "../sections/appearance-section";
+import { FontSection } from "../sections/font-section";
 import { RolesSection } from "../sections/roles-section";
 import { StorageSection } from "../sections/storage-section";
 import { DangerZoneSection } from "../sections/danger-zone-section";
@@ -141,6 +142,8 @@ export function SettingsLayout() {
         return (
           <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />
         );
+      case "font":
+        return <FontSection />;
       case "roles":
         return <RolesSection />;
       case "storage":

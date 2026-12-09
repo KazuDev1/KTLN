@@ -120,10 +120,7 @@ export function RepaymentScheduleScreen() {
       if (!isInitial) setError(null);
 
       try {
-        const [data] = await Promise.all([
-          financeApi.officialSchedule(loanId),
-          isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
-        ]);
+        const data = await financeApi.officialSchedule(loanId);
         if (gen !== generationRef.current) return;
         setSchedule(data);
       } catch (err) {
@@ -783,7 +780,7 @@ export function RepaymentScheduleScreen() {
                           </AppText>
                         </AppText>
                         <AppText numberOfLines={1} style={[styles.installmentRowAmount, { color: amountColor }]}>
-                          {formatVnd(displayAmount, locale)}
+                          {displayAmount == null ? '—' : formatVnd(displayAmount, locale)}
                         </AppText>
                       </View>
 

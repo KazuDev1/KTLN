@@ -38,7 +38,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { ViDecimalInput, VndInput } from "@/components/ui/localized-number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -69,38 +68,16 @@ import { getPaginationPages } from "@/lib/pagination";
 import {
   getLoanReviews,
   getLoanReviewSummary,
-  getLoanRiskSettings,
-  saveLoanRiskSettings,
   retryLoanDisbursement,
   type LoanReviewQuery,
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
 import { formatProbability, formatProductName } from "../loan-formatters";
+import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS, LOAN_STATUS_GROUPS, type LoanStatusGroup } from "../loan-status-group";
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
 
-const canonicalRoute = "/loan-applications";
-const portfolioStatuses = new Set<string>([
-  "FUNDING", "FUNDED", "ACTIVE", "RESCHEDULED", "OVERDUE", "REPAID", "SETTLED", "CLOSED",
-]);
-const LOAN_STATUS_OPTIONS = [
-  "PENDING_SIGNATURE",
-  "SUBMITTED",
-  "FUNDING",
-  "FUNDED",
-  "ACTIVE",
-  "RESCHEDULED",
-  "OVERDUE",
-  "REPAID",
-  "REJECTED",
-  "CANCELLED",
-  // Legacy values remain available for old records.
-  "DRAFT",
-  "CREDIT_ASSESSMENT",
-  "APPROVED",
-  "SETTLED",
-  "CLOSED",
-] as const;
+const listRoute = "/loans";
 const REVIEW_SCOPE_OPTIONS = ["ALL", "NEEDS_REVIEW", "AUTO", "ASSISTED", "MANUAL"] as const;
 const LOAN_TABLE_COLUMNS = [
   "loan",
@@ -123,16 +100,12 @@ const dateValue = formatDate;
 function statusClass(status: string) {
   if (status === "FUNDING")
     return "border-info/30 bg-info/10 text-info font-semibold";
-  if (status === "FUNDED" || status === "ACTIVE" || status === "APPROVED")
+  if (status === "FUNDED" || status === "ACTIVE" || status === "COMPLETED")
     return "border-success/30 bg-success/10 text-success font-semibold";
-  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING")
+  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING" || status === "APPLICATION")
     return "border-warning/30 bg-warning/10 text-warning font-semibold";
-  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED")
+  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "STOPPED")
     return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  if (status === "OVERDUE" || status === "REJECTED" || status === "CANCELLED")
-    return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
-  if (status === "PENDING_SIGNATURE" || status === "CREDIT_ASSESSMENT" || status === "SUBMITTED")
-    return "border-warning/30 bg-warning/10 text-warning font-semibold";
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
 
@@ -169,8 +142,12 @@ const enumTranslationKeys: Record<string, string> = {
   ASSISTED: "values.assisted",
   MANUAL: "values.manual",
   PENDING: "values.pending",
-  PENDING_SIGNATURE: "values.pendingSignature",
-  SUBMITTED: "values.submitted",
+  APPLICATION: "status.APPLICATION",
+  DRAFT: "values.draft",
+  SIGNATURE: "values.signature",
+  RECEIVED: "values.received",
+  REVIEW: "values.underReview",
+  STOPPED: "values.stopped",
   UNDER_REVIEW: "values.underReview",
   NOT_STARTED: "values.notStarted",
   REJECTED: "values.rejected",
@@ -238,56 +215,35 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
   });
 }
 
-export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
+export function LoanReviewList() {
   const mutationLock = useRef(false);
-  const [policyLoaded, setPolicyLoaded] = useState(false);
-  const [policyAttempt, setPolicyAttempt] = useState(0);
-  const [policyError, setPolicyError] = useState("");
   const router = useRouter();
   const t = useTranslations("loan-review");
   const { accessToken, user, hasPermission } = useAuth();
   const canReview = Boolean(
     user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE")
   );
-  const canManageLoanRisk = Boolean(
-    user?.roles.includes("ADMIN") && user.permissions.includes("SYSTEM_CONFIG_MANAGE")
-  );
-
-  // This page is the complete lifecycle view; the review queue is a separate scope.
+  // Unified lifecycle view covering applications through servicing/repayment.
   const urlSearch = useSearchParams();
-  const listRoute = portfolio ? "/loans" : canonicalRoute;
-  const allStages = !portfolio && urlSearch.get("allStages") === "true";
   const query = useMemo<LoanReviewQuery>(() => {
     const result: LoanReviewQuery = { page: Math.max(1, Number(urlSearch.get("page")) || 1), limit: 10, reviewScope: "ALL" };
-    if (!allStages) result.lifecycle = portfolio ? "PORTFOLIO" : "APPLICATION";
-    for (const key of ["status", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "servicingOverdueOnly", "upcomingDueOnly", "exactStatusOnly", "fundingDeadlineDays"] as const) {
+    for (const key of ["status", "statusGroup", "reviewScope", "search", "aiRiskLevel", "creditRating", "fromDate", "toDate", "sortBy", "sortOrder", "repaymentStatus", "reviewReadyOnly", "overdueOnly", "servicingOverdueOnly", "upcomingDueOnly", "exactStatusOnly", "fundingDeadlineDays"] as const) {
       const value = urlSearch.get(key); if (value) Object.assign(result, { [key]: value });
     }
     const product = Number(urlSearch.get("loanProductId")); if (product > 0) result.loanProductId = product;
     return result;
-  }, [allStages, portfolio, urlSearch]);
-  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery), includeAllStages = allStages) => {
+  }, [urlSearch]);
+  const setQuery = useCallback((update: LoanReviewQuery | ((current: LoanReviewQuery) => LoanReviewQuery)) => {
     const next = typeof update === "function" ? update(query) : update;
     const params = new URLSearchParams(); for (const [key,value] of Object.entries(next)) if (value !== undefined && value !== "") params.set(key,String(value));
     params.delete("lifecycle");
-    if (includeAllStages) params.set("allStages", "true");
     router.replace(`${listRoute}?${params}`);
-  }, [allStages, listRoute, query, router]);
+  }, [query, router]);
   const [draftSearch, setDraftSearch] = useState("");
   const [data, setData] = useState<LoanReviewListResponse | null>(null);
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [autoApprovalThreshold, setAutoApprovalThreshold] = useState<number | null>(null);
-  const [thresholdDraft, setThresholdDraft] = useState("");
-  const [autoApprovalEnabled, setAutoApprovalEnabled] = useState(false);
-  const [assistedReviewThreshold, setAssistedReviewThreshold] = useState<number | null>(null);
-  const [maxAutoApprovalAmount, setMaxAutoApprovalAmount] = useState<number | null>(null);
-  const [enabledDraft, setEnabledDraft] = useState(true);
-  const [assistedThresholdDraft, setAssistedThresholdDraft] = useState("");
-  const [maxAmountDraft, setMaxAmountDraft] = useState("");
-  const [thresholdOpen, setThresholdOpen] = useState(false);
-  const [thresholdSaving, setThresholdSaving] = useState(false);
   const [disbursementActionId, setDisbursementActionId] = useState<string | null>(null);
   const [disbursementReason, setDisbursementReason] = useState("");
   const [disbursementConfirmation, setDisbursementConfirmation] = useState<{
@@ -306,109 +262,6 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     "status",
     "submitted",
   ]);
-
-  useEffect(() => {
-    if (!accessToken || !canManageLoanRisk) return;
-    let cancelled = false;
-    void getLoanRiskSettings(accessToken)
-      .then((response) => {
-        const percentage =
-          Math.round(Number(response.value.autoApprovalThreshold) * 1000) / 10;
-        if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) throw new Error("Dữ liệu chính sách không hợp lệ");
-        if (!cancelled && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
-          setAutoApprovalThreshold(percentage);
-          setThresholdDraft(String(percentage));
-        }
-        if (!cancelled) {
-          const enabled = response.value.autoApprovalEnabled !== false;
-          const assisted = response.value.assistedReviewThreshold;
-          const maxAmount = response.value.maxAutoApprovalAmount;
-          setPolicyLoaded(true); setPolicyError("");
-          setAutoApprovalEnabled(enabled);
-          setEnabledDraft(enabled);
-          setAssistedReviewThreshold(assisted == null ? null : Number(assisted) * 100);
-          setAssistedThresholdDraft(assisted == null ? "" : String(Math.round(Number(assisted) * 1000) / 10));
-          setMaxAutoApprovalAmount(maxAmount == null ? null : Number(maxAmount));
-          setMaxAmountDraft(maxAmount == null ? "" : String(maxAmount));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) { setPolicyLoaded(false); setPolicyError("Không tải được policy xét duyệt. Hãy thử lại trước khi lưu."); }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, canManageLoanRisk, policyAttempt]);
-
-  const openThresholdDialog = () => {
-    if (!policyLoaded) return;
-    setThresholdDraft(autoApprovalThreshold == null ? "" : String(autoApprovalThreshold));
-    setEnabledDraft(autoApprovalEnabled);
-    setAssistedThresholdDraft(
-      assistedReviewThreshold == null ? "" : String(assistedReviewThreshold),
-    );
-    setMaxAmountDraft(maxAutoApprovalAmount == null ? "" : String(maxAutoApprovalAmount));
-    setThresholdOpen(true);
-  };
-
-  const saveThreshold = async () => {
-    if (!accessToken || !canManageLoanRisk || !policyLoaded || mutationLock.current) return;
-    const percentage = Number(thresholdDraft);
-    const assistedPercentage = assistedThresholdDraft.trim() === ""
-      ? null
-      : Number(assistedThresholdDraft);
-    const maxAmount = maxAmountDraft.trim() === "" ? null : Number(maxAmountDraft);
-    if (
-      thresholdDraft.trim() === "" ||
-      !Number.isFinite(percentage) ||
-      percentage < 0 ||
-      percentage > 100 ||
-      (assistedPercentage !== null &&
-        (!Number.isFinite(assistedPercentage) ||
-          assistedPercentage < percentage ||
-          assistedPercentage > 100)) ||
-      (maxAmount !== null && (!Number.isFinite(maxAmount) || maxAmount <= 0))
-    ) {
-      appToast.error({
-        title: t("autoApproval.invalidTitle"),
-        description: t("autoApproval.invalidDescription"),
-      });
-      return;
-    }
-
-    mutationLock.current = true;
-    setThresholdSaving(true);
-    try {
-      const response = await saveLoanRiskSettings(accessToken!, {
-        autoApprovalEnabled: enabledDraft,
-        autoApprovalThreshold: percentage / 100,
-        assistedReviewThreshold:
-          assistedPercentage === null ? null : assistedPercentage / 100,
-        maxAutoApprovalAmount: maxAmount,
-      });
-      setAutoApprovalThreshold(percentage);
-      setAutoApprovalEnabled(enabledDraft);
-      setAssistedReviewThreshold(assistedPercentage);
-      setMaxAutoApprovalAmount(maxAmount);
-      setThresholdOpen(false);
-      await load();
-      appToast.success({
-        title: t("autoApproval.savedTitle"),
-        description: t("autoApproval.savedDescription", {
-          percentage,
-          count: response.autoApprovedCount ?? 0,
-        }),
-      });
-    } catch {
-      appToast.error({
-        title: t("autoApproval.saveErrorTitle"),
-        description: t("autoApproval.saveErrorDescription"),
-      });
-    } finally {
-      mutationLock.current = false;
-      setThresholdSaving(false);
-    }
-  };
 
   const requestDisbursementAction = (
     item: LoanReviewItem,
@@ -520,12 +373,22 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
             </div>
           </TableCell>
         );
-      case "status":
+      case "status": {
+        const group = getLoanStatusGroup(item.status);
+        const detailLabel = loanStatusLabel(item.status, item.cancellationReason, {
+          applicationStep: item.applicationStep,
+          decisionOutcome: item.decisionOutcome,
+          fundingStartedAt: item.fundingStartedAt,
+          rescheduleCount: item.rescheduleCount,
+        });
+        const label = group ? t(`statusGroup.${group}`) : detailLabel;
         return (
           <TableCell className="whitespace-nowrap" key={column}>
-            <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{loanStatusLabel(item.status, item.cancellationReason)}</Badge>
+            <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{label}</Badge>
+            {label !== detailLabel && <div className="mt-1 text-xs text-muted-foreground">{detailLabel}</div>}
           </TableCell>
         );
+      }
       case "submitted":
         return <TableCell className="whitespace-nowrap text-xs text-muted-foreground" key={column}>{dateValue(item.submittedAt)}</TableCell>;
     }
@@ -556,7 +419,10 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
   const updateFilter = (key: keyof LoanReviewQuery, value: string) => {
     setQuery((current) => {
       const newQuery = { ...current, [key]: value || undefined, page: 1 };
-      if (key === "status") newQuery.exactStatusOnly = undefined;
+      if (key === "statusGroup") {
+        newQuery.status = undefined;
+        newQuery.exactStatusOnly = undefined;
+      }
 
       if (key === "fromDate" || key === "toDate") {
         if (newQuery.fromDate && newQuery.toDate && newQuery.fromDate > newQuery.toDate) {
@@ -568,13 +434,15 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
     });
   };
 
-  const applySummaryFilter = (status?: string, reviewScope: LoanReviewQuery["reviewScope"] = "ALL") => {
+  const applySummaryFilter = (statusGroup?: LoanStatusGroup, reviewScope: LoanReviewQuery["reviewScope"] = "ALL") => {
     setQuery((current) => ({
       ...current,
-      status: status || undefined,
+      status: undefined,
+      statusGroup,
+      exactStatusOnly: undefined,
       reviewScope,
       page: 1,
-    }), allStages || (!portfolio && Boolean(status && portfolioStatuses.has(status))));
+    }));
   };
 
   if (!canReview) {
@@ -596,13 +464,12 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
   const summaryCards = [
     {
       key: "total" as const,
-      label: portfolio ? "Tổng khoản vay" : "Tổng hồ sơ vay",
       icon: FileText,
       cardClass: "",
       iconClass: "text-primary",
       iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
       numClass: "text-foreground",
-      onClick: () => setQuery({ page: 1, limit: query.limit ?? 10, reviewScope: "ALL" }, true),
+      onClick: () => setQuery({ page: 1, limit: query.limit ?? 10, reviewScope: "ALL" }),
     },
     {
       key: "needsHumanReview" as const,
@@ -614,31 +481,31 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
       onClick: () => applySummaryFilter(undefined, "NEEDS_REVIEW"),
     },
     {
-      key: "FUNDING" as const,
+      key: "FUNDRAISING" as const,
       icon: TrendingUp,
       cardClass: "",
       iconClass: "text-primary",
       iconBgClass: "rounded-lg border border-border/60 bg-primary/10 p-2",
       numClass: "text-foreground",
-      onClick: () => applySummaryFilter("FUNDING"),
+      onClick: () => applySummaryFilter("FUNDRAISING"),
     },
     {
-      key: "FUNDED" as const,
+      key: "AWAITING_DISBURSEMENT" as const,
       icon: CheckCircle2,
       cardClass: "",
       iconClass: "text-success",
       iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
       numClass: "text-foreground",
-      onClick: () => applySummaryFilter("FUNDED"),
+      onClick: () => applySummaryFilter("AWAITING_DISBURSEMENT"),
     },
     {
-      key: "ACTIVE" as const,
+      key: "REPAYING" as const,
       icon: Activity,
       cardClass: "",
       iconClass: "text-success",
       iconBgClass: "rounded-lg border border-border/60 bg-emerald-500/10 p-2",
       numClass: "text-foreground",
-      onClick: () => applySummaryFilter("ACTIVE"),
+      onClick: () => applySummaryFilter("REPAYING"),
     },
     {
       key: "OVERDUE" as const,
@@ -653,8 +520,8 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
-      <PageHeader title={portfolio ? "Khoản vay" : t("title")} description={t("description")} />
-      {policyError && <p role="alert">{policyError} <Button variant="outline" onClick={() => setPolicyAttempt((attempt) => attempt + 1)}>Thử lại</Button></p>}
+      <PageHeader title="Khoản vay" description={t("description")} />
+
       {query.upcomingDueOnly === "true" && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/[0.03] px-3 py-2 text-sm">
           <span className="text-foreground">Đang lọc kỳ thanh toán đến hạn trong 3 ngày tới, gồm hôm nay.</span>
@@ -668,13 +535,17 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
         </div>
       )}
       <section
-        className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5"
+        className="shrink-0 grid gap-3.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
         aria-label={t("summary.title")}
       >
-        {summaryCards.filter(({ key }) => portfolio ? key !== "needsHumanReview" : key !== "OVERDUE").map((card) => {
+        {summaryCards.map((card) => {
           const { key, icon: Icon, cardClass, iconClass, iconBgClass, numClass, onClick } = card;
-          const cardLabel = "label" in card && card.label ? card.label : t(`summary.${key}`);
-          const rawValue = key === "total" ? totalAllLoans : summary?.[key];
+          const cardLabel = key === "total" ? "Tổng khoản vay"
+            : key === "needsHumanReview" ? t("summary.needsHumanReview")
+            : t(`statusGroup.${key}`);
+          const rawValue = key === "total" ? totalAllLoans
+            : key === "needsHumanReview" ? summary?.needsHumanReview
+            : summary && LOAN_STATUS_GROUPS[key].reduce((count, status) => count + (summary[status] ?? 0), 0);
           return (
             <SummaryCard key={key} label={cardLabel} className={cardClass} onClick={onClick}>
               <div className="flex items-center justify-between">
@@ -718,15 +589,20 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
                 </Select>
               </div>
               <div className="min-w-[180px] grow sm:grow-0 shrink-0">
-                <Select value={query.status ?? "all"} onValueChange={(value) => updateFilter("status", value === "all" ? "" : value)}>
+                <Select value={query.status ? `exact:${query.status}` : query.statusGroup ?? "all"} onValueChange={(value) => {
+                  if (!value.startsWith("exact:")) updateFilter("statusGroup", value === "all" ? "" : value);
+                }}>
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder={t("filters.allStatuses")} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t("filters.allStatuses")}</SelectItem>
-                    {LOAN_STATUS_OPTIONS.filter((status) => allStages || status === "CANCELLED" || portfolioStatuses.has(status) === portfolio).map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {t(`status.${status}`)}
+                    {query.status && (
+                      <SelectItem value={`exact:${query.status}`}>{enumLabel(query.status, t)}</SelectItem>
+                    )}
+                    {LOAN_STATUS_GROUP_OPTIONS.map((group) => (
+                      <SelectItem key={group} value={group}>
+                        {t(`statusGroup.${group}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -843,21 +719,6 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {canManageLoanRisk ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  disabled={!policyLoaded || thresholdSaving}
-                  onClick={openThresholdDialog}
-                  className="gap-1.5"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  {autoApprovalThreshold == null
-                    ? t("actions.autoApprovalSettings")
-                    : t("actions.autoApprovalThreshold", { percentage: autoApprovalThreshold })}
-                </Button>
-              ) : null}
               <Button
                 size="sm"
                 variant="outline"
@@ -1092,82 +953,6 @@ export function LoanReviewList({ portfolio = false }: { portfolio?: boolean }) {
         </DialogContent>
       </Dialog>
 
-      {canManageLoanRisk ? (
-        <Dialog open={thresholdOpen} onOpenChange={setThresholdOpen}>
-          <DialogContent>
-            <div className="space-y-1">
-              <DialogTitle>{t("autoApproval.title")}</DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground">
-                {t("autoApproval.description")}
-              </DialogDescription>
-            </div>
-            <div className="space-y-2 py-4">
-              <label className="flex items-center justify-between gap-4 rounded-lg border border-border/70 p-3 text-sm font-medium" htmlFor="auto-approval-enabled">
-                <span>
-                  {t("autoApproval.enabledLabel")}
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    {t("autoApproval.enabledHelper")}
-                  </span>
-                </span>
-                <input
-                  id="auto-approval-enabled"
-                  type="checkbox"
-                  checked={enabledDraft}
-                  onChange={(event) => setEnabledDraft(event.target.checked)}
-                  className="h-4 w-4 accent-primary"
-                />
-              </label>
-              <label className="text-sm font-medium" htmlFor="auto-approval-threshold">
-                {t("autoApproval.fieldLabel")}
-              </label>
-              <div className="relative">
-                <ViDecimalInput
-                  id="auto-approval-threshold"
-                  value={thresholdDraft.trim() === "" ? null : Number(thresholdDraft)}
-                  onValueChange={(next) => setThresholdDraft(next == null ? "" : String(next))}
-                  className="pr-10"
-                  autoFocus
-                />
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-                  %
-                </span>
-              </div>
-              <label className="block space-y-2 text-sm font-medium" htmlFor="assisted-review-threshold">
-                {t("autoApproval.assistedFieldLabel")}
-                <div className="relative">
-                  <ViDecimalInput
-                    id="assisted-review-threshold"
-                    value={assistedThresholdDraft.trim() === "" ? null : Number(assistedThresholdDraft)}
-                    onValueChange={(next) => setAssistedThresholdDraft(next == null ? "" : String(next))}
-                    placeholder={t("autoApproval.optional")}
-                    className="pr-10"
-                  />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">%</span>
-                </div>
-              </label>
-              <label className="block space-y-2 text-sm font-medium" htmlFor="max-auto-approval-amount">
-                {t("autoApproval.maxAmountFieldLabel")}
-                <VndInput
-                  id="max-auto-approval-amount"
-                  value={maxAmountDraft.trim() === "" ? null : Number(maxAmountDraft)}
-                  onValueChange={(next) => setMaxAmountDraft(next == null ? "" : String(next))}
-                  placeholder={t("autoApproval.optional")}
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">{t("autoApproval.helper")}</p>
-              <p className="text-xs text-muted-foreground">{t("autoApproval.assistedHelper")}</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setThresholdOpen(false)} disabled={thresholdSaving}>
-                {t("autoApproval.cancel")}
-              </Button>
-              <Button onClick={() => void saveThreshold()} disabled={thresholdSaving}>
-                {thresholdSaving ? t("autoApproval.saving") : t("autoApproval.save")}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
     </PageContainer>
   );
 }

@@ -62,7 +62,7 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
   private async processLoans(): Promise<void> {
     const deadline = Date.now() + AUTO_INVEST_SOFT_BUDGET_MS;
     const candidates = await this.loans
-      .find({ status: 'FUNDING' })
+      .find({ status: 'FUNDING', fundingStartedAt: { $ne: null } })
       .select(
         'id amount fundedAmount reservedFundingAmount aiRiskLevel approvedAt createdAt autoInvestLastScannedAt',
       )
@@ -85,7 +85,7 @@ export class AutoInvestWorkerService implements OnModuleInit, OnModuleDestroy {
       } finally {
         await this.loans
           .updateOne(
-            { id: loan.id, status: 'FUNDING' },
+            { id: loan.id, status: 'FUNDING', fundingStartedAt: { $ne: null } },
             { $set: { autoInvestLastScannedAt: new Date() } },
           )
           .exec()

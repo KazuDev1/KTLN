@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 borrowerProfileApi,
 type BorrowerRiskProfile,

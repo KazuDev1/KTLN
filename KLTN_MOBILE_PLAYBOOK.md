@@ -76,11 +76,26 @@ Phần dọn mã và asset đã hoàn tất. Mục rà log vẫn đang mở.
 - Chạy song song các request độc lập khi giữ được xử lý lỗi theo từng phần. Khi chỉnh refetch, kiểm tra query key, hủy request và cơ chế invalidation. Giữ dữ liệu cũ trong lúc làm mới khi giao diện hỗ trợ.
 - Với polling, kiểm tra cleanup khi đổi màn hoặc xuống nền và cách đồng bộ khi quay lại. Kiểm tra quy tắc cập nhật riêng của trạng thái giao dịch trước khi chỉnh tần suất.
 
+#### Kết quả tối ưu Chặng 2
+
+- Khi khởi động, PERA nạp bốn file của họ font mặc định hoặc họ font đã lưu. Nếu chọn font hệ thống, ứng dụng bỏ qua bước nạp font tùy chỉnh. Bộ chọn nạp một độ đậm cho mỗi mẫu khi mở. Cả 40 file font vẫn nằm trong bundle để có thể chọn trên thiết bị.
+- Lần focus đầu của dashboard tải tóm tắt tín dụng và hạn mức Người vay một lần mỗi mục. Dashboard Nhà đầu tư tải danh sách tài khoản ngân hàng một lần. Các lần quay lại tab vẫn làm mới dữ liệu này.
+- Polling trạng thái SmartCA của hai luồng ký và kiểm tra bản cập nhật OTA dừng khi app xuống nền. Sau khi quay lại foreground, các luồng đang theo dõi kiểm tra một lần rồi tiếp tục theo chu kỳ.
+- Chi tiết khoản vay tải lịch trả nợ và điều kiện cơ cấu song song sau khi biết trạng thái khoản vay. Bỏ khoảng chờ cố định 350–400 ms khi kéo làm mới ở Chi tiết khoản vay, Lịch sử thanh toán, Lịch trả nợ và Tất toán.
+- Các bộ đếm Smart OTP và báo giá tất toán dùng thời gian hiện tại khi ứng dụng quay lại foreground. Hộp nạp tiền đầu tư tự động đọc secret một lần khi mở để hiển thị mã và vẫn đọc lại khi xác nhận giao dịch.
+- Bộ test vòng đời kiểm tra số lần gọi, tập font được nạp và chuyển trạng thái foreground/background. Thời gian khởi động thực tế cần đo trên thiết bị.
+
 ### Chặng 3 — Giảm trùng lặp và chia màn hình lớn
 
 - So sánh đầu vào, định dạng tiền, cách làm tròn, giá trị rỗng và xử lý lỗi trước khi gom helper.
 - Với màn lớn, ưu tiên tách style, hàm thuần và các phần trình bày nhận props. Giữ thứ tự xác thực và gửi giao dịch, điều kiện chặn gửi lặp và cách khôi phục lỗi.
 - Tìm tham chiếu theo tên export và đường dẫn trước khi di chuyển. Dùng `rg` nếu có, hoặc `Get-ChildItem` kết hợp `Select-String` trong PowerShell.
+
+#### Kết quả tái cấu trúc Chặng 3
+
+- Tách cụm tất toán thành màn lập đề nghị, màn danh sách và chi tiết của Nhà đầu tư, cùng các màn quyết định của Người vay. Dùng chung hàng thông tin, nhãn trạng thái và style giữa các màn.
+- Tách Hồ sơ và nhóm Bảo mật khỏi `account-screens.tsx`. Các màn dùng `GradientHeader` import trực tiếp từ component điều hướng. Công tắc ngôn ngữ và giao diện dùng cùng phần trình bày và giữ biểu tượng, hoạt ảnh riêng theo từng lựa chọn.
+- Dùng chung formatter ngày giờ ở luồng ký của Người vay và Nhà đầu tư. Giữ kết quả chuỗi rỗng khi ngày giờ thiếu hoặc không hợp lệ.
 
 ## Kiểm tra thay đổi
 

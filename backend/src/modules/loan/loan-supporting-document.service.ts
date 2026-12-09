@@ -305,7 +305,7 @@ export class LoanSupportingDocumentService {
   private async assertBorrowerAccess(loanId: string, borrowerId: string) {
     const loan = await this.loans
       .findOne({ id: loanId })
-      .select('id borrowerId status applicationSignatureStatus')
+      .select('id borrowerId status applicationStep applicationSignatureStatus')
       .lean()
       .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
@@ -316,10 +316,10 @@ export class LoanSupportingDocumentService {
   }
 
   private assertMutable(
-    loan: Pick<Loan, 'status' | 'applicationSignatureStatus'>,
+    loan: Pick<Loan, 'status' | 'applicationStep' | 'applicationSignatureStatus'>,
   ) {
     if (
-      !['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) ||
+      (loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')) ||
       loan.applicationSignatureStatus === 'SIGNED'
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);

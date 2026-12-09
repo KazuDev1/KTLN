@@ -470,7 +470,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private developmentOpeningBalance(): number {
     const configured = Number(
       this.config?.get<string>('integrations.devDefaultSavingsBalance') ??
-        100_000_000,
+        3_000_000_000,
     );
     return Number.isFinite(configured) && configured >= 0 ? configured : 0;
   }
@@ -753,6 +753,18 @@ export class DevelopmentFineractClient implements FineractClientApi {
       return synthesized;
     }
     return null;
+  }
+
+  hydrateLoan(loanId: string, loan: Record<string, unknown>): void {
+    for (const existing of this.loans.values()) {
+      if (String(existing.id) === loanId) return;
+    }
+    const key = String(loan.externalId ?? loanId);
+    this.loans.set(key, {
+      ...loan,
+      id: loanId,
+      loanId,
+    });
   }
 
   async approveLoan(loanId: string, input: any): Promise<any> {

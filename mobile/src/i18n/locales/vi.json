@@ -1273,7 +1273,17 @@
       "viewAllLoans": "Xem tất cả khoản vay",
       "applyNow": "Đăng ký vay ngay",
       "sortLoans": "Sắp xếp khoản vay",
+      "statusGroups": {
+        "APPLICATION": "Hồ sơ vay",
+        "FUNDRAISING": "Gọi vốn",
+        "AWAITING_DISBURSEMENT": "Chờ giải ngân",
+        "REPAYING": "Đang trả nợ",
+        "OVERDUE": "Quá hạn",
+        "COMPLETED": "Đã hoàn tất",
+        "STOPPED": "Đã dừng"
+      },
       "statuses": {
+        "APPLICATION": "Hồ sơ vay",
         "DRAFT": "Bản nháp",
         "PENDING_SIGNATURE": "Chờ ký hồ sơ",
         "SUBMITTED": "Đã nộp hồ sơ",
@@ -1287,12 +1297,15 @@
         "DISBURSEMENT_FAILED": "Giải ngân thất bại",
         "RECONCILIATION_REQUIRED": "Cần đối soát giải ngân",
         "ACTIVE": "Đang trả nợ",
+        "RESCHEDULED": "Đã cơ cấu lại",
         "OVERDUE": "Quá hạn",
         "DELINQUENT": "Chậm trả",
         "SERIOUS_DELINQUENT": "Quá hạn nghiêm trọng",
         "CRITICAL": "Quá hạn mức cao",
         "DEFAULTED": "Nợ xấu theo chính sách hệ thống",
         "CANCELLED": "Đã hủy",
+        "COMPLETED": "Đã tất toán",
+        "STOPPED": "Đã dừng",
         "REPAID": "Đã tất toán",
         "SETTLED": "Đã tất toán"
       },

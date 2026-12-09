@@ -23,6 +23,8 @@
     "investors": "Investors",
     "loanApplications": "Loan Applications",
     "loans": "Loans",
+    "aiAssessments": "Loan Approval",
+    "banking": "Banking",
     "repayments": "Repayments",
     "roles": "Roles",
     "settings": "Settings",

@@ -32,6 +32,9 @@ export interface LoanReviewItem {
   repaymentType?: "BULLET" | "INSTALLMENT";
   product: { id: number; name: string | null };
   status: string;
+  applicationStep?: "DRAFT" | "SIGNATURE" | "RECEIVED" | "REVIEW" | null;
+  fundingStartedAt?: string | null;
+  rescheduleCount?: number;
   cancellationReason: string | null;
   applicationSignatureStatus: "PENDING" | "SIGNED";
   aiScoringStatus: string | null;
@@ -96,21 +99,13 @@ export interface LoanReviewListResponse {
 export type LoanReviewSummary = {
   total?: number;
   needsHumanReview: number;
-  PENDING_SIGNATURE: number;
-  SUBMITTED: number;
+  APPLICATION: number;
   FUNDING: number;
   FUNDED: number;
   ACTIVE: number;
-  RESCHEDULED?: number;
   OVERDUE: number;
-  REPAID: number;
-  REJECTED: number;
-  CANCELLED: number;
-  DRAFT: number;
-  CREDIT_ASSESSMENT: number;
-  APPROVED: number;
-  SETTLED: number;
-  CLOSED: number;
+  COMPLETED: number;
+  STOPPED: number;
 };
 
 export interface LoanReviewDetail extends LoanReviewItem {

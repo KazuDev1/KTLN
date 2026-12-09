@@ -1,4 +1,4 @@
-import { TransactionPinScreen } from '@/features/finance/components/account-screens';
+import { TransactionPinScreen } from '@/features/finance/components/account-security-screens';
 
 export default function TransactionPinRoute() {
   return <TransactionPinScreen />;

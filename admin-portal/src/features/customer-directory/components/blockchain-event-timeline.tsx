@@ -486,7 +486,7 @@ export function BlockchainEventTimeline({
 
         {/* Event Detail Modal */}
         <Dialog open={selectedEvent !== null} onOpenChange={(open) => { if (!open) setSelectedEvent(null); }}>
-          <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">
+          <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-[62rem] translate-x-0 translate-y-0 overflow-y-auto rounded-none border-l border-border bg-background p-5 shadow-2xl focus:outline-none sm:max-w-[62rem] sm:p-6">
             <DialogTitle className="text-base font-semibold">
               {selectedEvent ? (EVENT_LABELS[selectedEvent.eventType] ?? selectedEvent.eventType) : "Chi tiết sự kiện"}
             </DialogTitle>

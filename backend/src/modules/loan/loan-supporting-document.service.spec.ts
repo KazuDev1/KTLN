@@ -22,7 +22,8 @@ describe('LoanSupportingDocumentService', () => {
   const draftLoan = {
     id: 'loan-1',
     borrowerId: 'borrower-1',
-    status: 'DRAFT',
+    status: 'APPLICATION',
+    applicationStep: 'DRAFT',
     applicationSignatureStatus: 'PENDING',
   };
   const pdf = {
@@ -95,7 +96,7 @@ describe('LoanSupportingDocumentService', () => {
 
   it('keeps supporting documents mutable while the application waits for signature', async () => {
     loans.findOne.mockReturnValueOnce(
-      query({ ...draftLoan, status: 'PENDING_SIGNATURE' }),
+      query({ ...draftLoan, status: 'APPLICATION', applicationStep: 'SIGNATURE' }),
     );
 
     await expect(
@@ -128,7 +129,8 @@ describe('LoanSupportingDocumentService', () => {
     loans.findOne.mockReturnValueOnce(
       query({
         ...draftLoan,
-        status: 'SUBMITTED',
+        status: 'APPLICATION',
+        applicationStep: 'RECEIVED',
         applicationSignatureStatus: 'SIGNED',
       }),
     );

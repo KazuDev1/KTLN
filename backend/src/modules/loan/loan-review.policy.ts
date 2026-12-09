@@ -1,5 +1,11 @@
-export const LOAN_REVIEWABLE_STATUS = 'CREDIT_ASSESSMENT' as const;
+import type { LoanApplicationStep } from '@infra/database/schemas/database.enums';
 
-export function isLoanReviewReady(loan: { status?: string | null }): boolean {
-  return loan.status === LOAN_REVIEWABLE_STATUS;
+export const LOAN_REVIEW_FILTER = { status: 'APPLICATION', applicationStep: 'REVIEW' } as const;
+export const SUBMITTED_APPLICATION_FILTER = {
+  status: 'APPLICATION',
+  applicationStep: { $in: ['RECEIVED', 'REVIEW'] as LoanApplicationStep[] },
+} as const;
+
+export function isLoanReviewReady(loan: { status?: string | null; applicationStep?: LoanApplicationStep | null }): boolean {
+  return loan.status === LOAN_REVIEW_FILTER.status && loan.applicationStep === LOAN_REVIEW_FILTER.applicationStep;
 }

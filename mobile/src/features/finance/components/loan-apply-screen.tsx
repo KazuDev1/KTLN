@@ -23,7 +23,7 @@ import {
 EmptyState,
 ErrorState,
 } from '@/components/finance/finance-ui';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,

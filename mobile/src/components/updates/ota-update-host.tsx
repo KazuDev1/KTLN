@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { getPendingOtaRequests, subscribeToOtaActivity } from '@/services/updates/ota-activity';
 import {
   createOtaController,
@@ -78,16 +79,9 @@ export function OtaUpdateHost() {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
 
   useEffect(() => {
-    const check = () => {
+    return startForegroundPolling(() => {
       void controller.check();
-    };
-    const appState = AppState.addEventListener('change', check);
-    const interval = setInterval(check, OTA_CHECK_INTERVAL_MS);
-    check();
-    return () => {
-      appState.remove();
-      clearInterval(interval);
-    };
+    }, OTA_CHECK_INTERVAL_MS, true);
   }, [controller]);
 
   useEffect(() => {

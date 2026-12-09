@@ -37,7 +37,7 @@ IosSpokesSpinner,
 SmoothRefreshHeader,
 SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -147,16 +147,14 @@ export function BorrowerLoanDetailScreen() {
     setError(null);
 
     try {
-      const [data] = await Promise.all([
-        financeApi.borrowerLoanDetail(loanId),
-        isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
+      const data = await financeApi.borrowerLoanDetail(loanId);
+      if (gen !== generationRef.current) return;
+      const canCheckEligibility = ['ACTIVE', 'OVERDUE'].includes(data.status);
+      const hasSchedule = canCheckEligibility || data.status === 'COMPLETED';
+      const [schedule, eligibility] = await Promise.all([
+        hasSchedule ? financeApi.officialSchedule(loanId).catch(() => null) : null,
+        canCheckEligibility ? financeApi.rescheduleEligibility(loanId).catch(() => null) : null,
       ]);
-      const schedule = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(data.status)
-        ? await financeApi.officialSchedule(loanId).catch(() => null)
-        : null;
-      const eligibility = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(data.status)
-        ? await financeApi.rescheduleEligibility(loanId).catch(() => null)
-        : null;
       if (gen !== generationRef.current) return;
       setLoan(data);
       setOfficialSchedule(schedule);
@@ -282,18 +280,20 @@ export function BorrowerLoanDetailScreen() {
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
   const isApplicationSigned = loan.applicationSignatureStatus === 'SIGNED';
   const isPendingSignature =
-    loan.status === 'PENDING_SIGNATURE' ||
-    (loan.status === 'SUBMITTED' && !isApplicationSigned);
-  const isActiveRepaymentStatus = ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status);
+    loan.status === 'APPLICATION' &&
+    (loan.applicationStep === 'DRAFT' ||
+      loan.applicationStep === 'SIGNATURE' ||
+      !isApplicationSigned);
+  const isActiveRepaymentStatus = ['ACTIVE', 'OVERDUE'].includes(loan.status);
   const hasBottomActions =
     isPendingSignature ||
     isActiveRepaymentStatus ||
-    ['REPAID', 'SETTLED'].includes(loan.status);
+    loan.status === 'COMPLETED';
 
   const bottomInset = Math.max(insets.bottom, 12);
   const defaultBottomPadding = !hasBottomActions
     ? 24
-    : ['REPAID', 'SETTLED'].includes(loan.status)
+    : loan.status === 'COMPLETED'
       ? 40 + 8 + bottomInset + 16
       : 44 + 8 + bottomInset + 16;
 
@@ -371,7 +371,7 @@ export function BorrowerLoanDetailScreen() {
   const hasDisbursed = Boolean(
     loan.actualDisbursementDate ||
     loan.disbursementStatus === 'COMPLETED' ||
-    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status),
+    ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status),
   );
   const platformFeeLabel = 'Phí nền tảng:';
   const netDisbursementLabel = hasDisbursed
@@ -409,21 +409,24 @@ export function BorrowerLoanDetailScreen() {
 
   const aiInfo = getAiScoringDetails(loan);
   const journey = loan.journey;
-  const repaymentJourneyDate = ['REPAID', 'SETTLED'].includes(loan.status)
+  const repaymentJourneyDate = loan.status === 'COMPLETED'
     ? journey?.settledAt ?? loan.settledAt
     : journey?.repaymentDate;
   const loanCode = loan.referenceCode || (loan.id ? `#${loan.id.slice(-4).toUpperCase()}` : '#0000');
 
-  const isRejected = loan.status === 'REJECTED';
-  const isCancelled = loan.status === 'CANCELLED';
+  const isRejected = loan.status === 'STOPPED' && loan.decisionOutcome === 'REJECTED';
+  const isCancelled = loan.status === 'STOPPED' && loan.decisionOutcome !== 'REJECTED';
   const isFundingExpired = isCancelled && loan.cancellationReason === 'FUNDING_EXPIRED';
   const isUndisbursedCancelled = isCancelled && !hasDisbursed;
   const timeRemaining = fundingTimeRemaining(loan.fundingExpiresAt);
-  const completed = ['REPAID', 'SETTLED'].includes(loan.status);
-  const stopped = isRejected || isCancelled;
+  const completed = loan.status === 'COMPLETED';
+  const stopped = loan.status === 'STOPPED';
   const stageByStatus: Partial<Record<ApiLoanDetail['status'], number>> = {
-    DRAFT: 0, PENDING_SIGNATURE: 0, SUBMITTED: 1, CREDIT_ASSESSMENT: 1,
-    APPROVED: 2, FUNDING: 2, FUNDED: 3, ACTIVE: 4, RESCHEDULED: 4, OVERDUE: 4,
+    APPLICATION: loan.applicationStep === 'DRAFT' || loan.applicationStep === 'SIGNATURE' ? 0 : 1,
+    FUNDING: 2,
+    FUNDED: 3,
+    ACTIVE: 4,
+    OVERDUE: 4,
   };
   const currentStage = isRejected ? 1
     : isFundingExpired ? 2
@@ -510,14 +513,14 @@ export function BorrowerLoanDetailScreen() {
   const hasFinalContract =
     loan.fundedContractStatus === 'ACTIVE' ||
     loan.fundedContractStatus === 'COMPLETED' ||
-    ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loan.status);
+    ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status);
   const canViewSignedContract =
     !isPendingSignature &&
-    loan.status !== 'DRAFT' &&
+    !(loan.status === 'APPLICATION' && loan.applicationStep === 'DRAFT') &&
     (isApplicationSigned ||
       hasFinalContract ||
       hasDisbursed ||
-      ['APPROVED', 'FUNDING', 'FUNDED', 'FINALIZING_AGREEMENT', 'DISBURSING'].includes(loan.status));
+      ['FUNDING', 'FUNDED'].includes(loan.status));
 
   const handleViewContract = () => {
     router.push({
@@ -993,7 +996,7 @@ export function BorrowerLoanDetailScreen() {
                   </View>
                 </View>
 
-                {['FUNDING', 'APPROVED', 'FUNDED'].includes(loan.status) || isCancelled ? (
+                {['FUNDING', 'FUNDED'].includes(loan.status) || isCancelled ? (
                   <View style={[styles.fundingSection, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.08)' : `${theme.primary}08`, borderColor: isDark ? 'rgba(245, 158, 11, 0.2)' : `${theme.primary}20` }]}>
                     <View style={styles.fundingHeaderRow}>
                       <AppText style={[styles.fundingLabel, { color: theme.foreground }]}>
@@ -1268,7 +1271,7 @@ export function BorrowerLoanDetailScreen() {
           </View>
 
           {/* Section 6: Lý do từ chối (nếu có) */}
-          {loan.status === 'REJECTED' ? (
+          {isRejected ? (
             <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: theme.border, paddingBottom: 16 }]}>
               <View style={[styles.rejectCard, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.1)' : modernBankingColors.errorBackground, borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : modernBankingColors.border }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -1284,7 +1287,7 @@ export function BorrowerLoanDetailScreen() {
             </View>
           ) : null}
           {/* Section: Thông tin hoàn tất khoản vay (nếu đã tất toán) */}
-          {['REPAID', 'SETTLED'].includes(loan.status) && loan.completion?.type === 'EARLY_SETTLEMENT' ? (
+          {loan.status === 'COMPLETED' && loan.completion?.type === 'EARLY_SETTLEMENT' ? (
             <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: theme.border }]}>
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionHeaderLeft}>
@@ -1488,7 +1491,7 @@ export function BorrowerLoanDetailScreen() {
                 </AppText>
               </TouchableOpacity>
             </View>
-          ) : loan.status === 'REPAID' || loan.status === 'SETTLED' ? (
+          ) : loan.status === 'COMPLETED' ? (
             <View style={{ gap: 8 }}>
               <View style={[styles.closedBadge, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : modernBankingColors.successBackground, borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : modernBankingColors.border }]}>
                 <CheckCircle2 color={modernBankingColors.success} size={15} />

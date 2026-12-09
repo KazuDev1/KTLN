@@ -647,7 +647,7 @@ export class ContractService {
     credentialId?: string,
   ) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
+    if ((loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     if (contractId && loan.currentApplicationContractId !== contractId) {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
@@ -907,7 +907,7 @@ export class ContractService {
       throw new AppException(ErrorCode.SMART_CA_PROVIDER_UNAVAILABLE);
     }
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
+    if ((loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     const contract = await this.findCurrentApplicationContract(loan);
     const transaction = await this.findOwnedSmartCaTransaction(
@@ -1043,7 +1043,7 @@ export class ContractService {
 
     if (!currentContract) {
       const canRecover =
-        ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status) &&
+        loan.status === 'APPLICATION' && ['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '') &&
         loan.applicationSignatureStatus !== 'SIGNED';
       if (!canRecover) {
         throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
@@ -1109,7 +1109,7 @@ export class ContractService {
     if (loan.borrowerId === investorId) {
       throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
-    if (loan.status !== 'FUNDING') {
+    if (loan.status !== 'FUNDING' || !loan.fundingStartedAt) {
       throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN);
     }
 
@@ -1635,7 +1635,7 @@ export class ContractService {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
     }
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
+    if ((loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')))
       throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
     if (loan.currentApplicationContractId !== contractId) {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
@@ -2576,7 +2576,7 @@ export class ContractService {
 
   private async loadApplicationContext(userId: string, loanId: string) {
     const loan = await this.findOwnedLoan(userId, loanId);
-    if (!['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'].includes(loan.status))
+    if ((loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')))
       throw new AppException(ErrorCode.LOAN_CONTRACT_NOT_READY);
     const [user, ekyc, products, supportingDocuments] = await Promise.all([
       this.users.findOne({ id: userId }).exec(),
@@ -2603,7 +2603,7 @@ export class ContractService {
     let preview =
       loan.draftRepaymentPreview ?? loan.acceptedRepaymentPreview ?? null;
     if (!preview || typeof preview !== 'object') {
-      if (loan.status !== 'DRAFT') {
+      if (loan.status !== 'APPLICATION' || loan.applicationStep !== 'DRAFT') {
         throw new AppException(ErrorCode.LOAN_CONTRACT_INPUT_INCOMPLETE);
       }
       try {
@@ -2619,7 +2619,8 @@ export class ContractService {
             {
               id: loan.id,
               borrowerId: userId,
-              status: { $in: ['DRAFT', 'PENDING_SIGNATURE', 'SUBMITTED'] },
+              status: 'APPLICATION',
+              applicationStep: { $in: ['DRAFT', 'SIGNATURE', 'RECEIVED'] },
             },
             {
               $set: {

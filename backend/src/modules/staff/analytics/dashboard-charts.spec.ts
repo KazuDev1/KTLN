@@ -137,7 +137,7 @@ describe('Dashboard chart data queries', () => {
     ];
     expect(collection).toBe('loans');
     expect(pipeline[0]?.$match).toEqual({
-      status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] },
+      status: { $in: ['ACTIVE', 'OVERDUE'] },
       $or: [{ overdueDays: { $gt: 0 } }, { status: 'OVERDUE' }],
     });
     expect(pipeline[0]?.$match).not.toHaveProperty('createdAt');

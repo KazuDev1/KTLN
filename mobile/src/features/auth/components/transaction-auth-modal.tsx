@@ -2,7 +2,6 @@ import { modernBankingColors } from '@/theme/tokens';
 import { useEffect, useRef, useState } from 'react';
 import {
 ActivityIndicator,
-AppState,
 Keyboard,
 KeyboardAvoidingView,
 Modal,
@@ -19,6 +18,7 @@ import { LockKeyhole, ShieldCheck, X, Zap } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { useAppTheme } from '@/theme/theme-provider';
 import {
 generateSmartOtp,
@@ -339,20 +339,13 @@ export function TransactionSmartOtpModal({
 
     void loadAndStart();
 
-    const interval = setInterval(updateTotpAndTimer, 1000);
-
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        updateTotpAndTimer();
-      }
-    });
+    const stopPolling = startForegroundPolling(updateTotpAndTimer, 1000);
 
     const t = setTimeout(() => otpInputRef.current?.focus(), 150);
 
     return () => {
       isMounted = false;
-      clearInterval(interval);
-      subscription.remove();
+      stopPolling();
       clearTimeout(t);
       setCredential(null);
       setSmartOtp('');

@@ -1,0 +1,341 @@
+@font-face {
+  font-family: "pera-barlow-condensed";
+  src: url("/fonts/barlow-condensed/BarlowCondensed_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-barlow-condensed";
+  src: url("/fonts/barlow-condensed/BarlowCondensed_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-barlow-condensed";
+  src: url("/fonts/barlow-condensed/BarlowCondensed_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-barlow-condensed";
+  src: url("/fonts/barlow-condensed/BarlowCondensed_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="barlow-condensed"] { --admin-font: "pera-barlow-condensed"; }
+
+@font-face {
+  font-family: "pera-be-vietnam-pro";
+  src: url("/fonts/be-vietnam-pro/BeVietnamPro_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-be-vietnam-pro";
+  src: url("/fonts/be-vietnam-pro/BeVietnamPro_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-be-vietnam-pro";
+  src: url("/fonts/be-vietnam-pro/BeVietnamPro_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-be-vietnam-pro";
+  src: url("/fonts/be-vietnam-pro/BeVietnamPro_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="be-vietnam-pro"] { --admin-font: "pera-be-vietnam-pro"; }
+
+@font-face {
+  font-family: "pera-inter";
+  src: url("/fonts/inter/Inter_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-inter";
+  src: url("/fonts/inter/Inter_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-inter";
+  src: url("/fonts/inter/Inter_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-inter";
+  src: url("/fonts/inter/Inter_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="inter"] { --admin-font: "pera-inter"; }
+
+@font-face {
+  font-family: "pera-josefin-sans";
+  src: url("/fonts/josefin-sans/JosefinSans_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-josefin-sans";
+  src: url("/fonts/josefin-sans/JosefinSans_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-josefin-sans";
+  src: url("/fonts/josefin-sans/JosefinSans_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-josefin-sans";
+  src: url("/fonts/josefin-sans/JosefinSans_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="josefin-sans"] { --admin-font: "pera-josefin-sans"; }
+
+@font-face {
+  font-family: "pera-lora";
+  src: url("/fonts/lora/Lora_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-lora";
+  src: url("/fonts/lora/Lora_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-lora";
+  src: url("/fonts/lora/Lora_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-lora";
+  src: url("/fonts/lora/Lora_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="lora"] { --admin-font: "pera-lora"; }
+
+@font-face {
+  font-family: "pera-merriweather";
+  src: url("/fonts/merriweather/Merriweather_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-merriweather";
+  src: url("/fonts/merriweather/Merriweather_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-merriweather";
+  src: url("/fonts/merriweather/Merriweather_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-merriweather";
+  src: url("/fonts/merriweather/Merriweather_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="merriweather"] { --admin-font: "pera-merriweather"; }
+
+@font-face {
+  font-family: "pera-noto-sans";
+  src: url("/fonts/noto-sans/NotoSans_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-noto-sans";
+  src: url("/fonts/noto-sans/NotoSans_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-noto-sans";
+  src: url("/fonts/noto-sans/NotoSans_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-noto-sans";
+  src: url("/fonts/noto-sans/NotoSans_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="noto-sans"] { --admin-font: "pera-noto-sans"; }
+
+@font-face {
+  font-family: "pera-nunito";
+  src: url("/fonts/nunito/Nunito_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-nunito";
+  src: url("/fonts/nunito/Nunito_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-nunito";
+  src: url("/fonts/nunito/Nunito_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-nunito";
+  src: url("/fonts/nunito/Nunito_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="nunito"] { --admin-font: "pera-nunito"; }
+
+@font-face {
+  font-family: "pera-playfair-display";
+  src: url("/fonts/playfair-display/PlayfairDisplay_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-playfair-display";
+  src: url("/fonts/playfair-display/PlayfairDisplay_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-playfair-display";
+  src: url("/fonts/playfair-display/PlayfairDisplay_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-playfair-display";
+  src: url("/fonts/playfair-display/PlayfairDisplay_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="playfair-display"] { --admin-font: "pera-playfair-display"; }
+
+@font-face {
+  font-family: "pera-roboto";
+  src: url("/fonts/roboto/Roboto_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-roboto";
+  src: url("/fonts/roboto/Roboto_500Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-roboto";
+  src: url("/fonts/roboto/Roboto_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "pera-roboto";
+  src: url("/fonts/roboto/Roboto_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-admin-font="roboto"] { --admin-font: "pera-roboto"; }
+
+html[data-admin-font="system"] { --admin-font: system-ui; }

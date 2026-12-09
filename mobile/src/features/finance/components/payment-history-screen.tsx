@@ -144,11 +144,8 @@ export function PaymentHistoryScreen() {
     if (!isInitial) setError(null);
 
     try {
-      const [loanDetail] = await Promise.all([
-        financeApi.borrowerLoanDetail(loanId),
-        isRefresh ? new Promise((resolve) => setTimeout(resolve, 350)) : Promise.resolve(),
-      ]);
-      const official = ['ACTIVE', 'RESCHEDULED', 'OVERDUE', 'REPAID', 'SETTLED'].includes(loanDetail.status)
+      const loanDetail = await financeApi.borrowerLoanDetail(loanId);
+      const official = ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loanDetail.status)
         ? await financeApi.officialSchedule(loanId).catch(() => null)
         : null;
 
@@ -209,7 +206,7 @@ export function PaymentHistoryScreen() {
   }, [schedule, historyList]);
 
   const totalRemainingAmount = useMemo(() => {
-    if (['REPAID', 'SETTLED'].includes(loan?.status ?? '')) {
+    if (loan?.status === 'COMPLETED') {
       return 0;
     }
     if (schedule?.remainingTotal !== undefined && schedule.remainingTotal !== null) {
@@ -250,7 +247,7 @@ export function PaymentHistoryScreen() {
   // Completion description
   const completionText = useMemo(() => {
     if (!loan) return 'Chưa hoàn tất';
-    const isSettled = ['REPAID', 'SETTLED'].includes(loan.status);
+    const isSettled = loan.status === 'COMPLETED';
     if (!isSettled) {
       return 'Chưa hoàn tất (Đang thực hiện lịch trả nợ)';
     }
@@ -347,7 +344,7 @@ export function PaymentHistoryScreen() {
     );
   }
 
-  const isSettledLoan = ['REPAID', 'SETTLED'].includes(loan.status);
+  const isSettledLoan = loan.status === 'COMPLETED';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

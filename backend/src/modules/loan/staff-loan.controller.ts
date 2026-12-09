@@ -4,6 +4,10 @@ import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
   IsInt,
   IsObject,
   IsString,
@@ -29,6 +33,7 @@ import {
   StaffLoanReviewQueryDto,
 } from './dto/staff-loan-review.dto';
 import { FundingLifecycleService } from './funding-lifecycle.service';
+import { LOAN_AUTO_APPROVAL_BATCH_LIMIT } from './loan-decision.policy';
 
 class ExtendFundingDto {
   @IsInt()
@@ -54,6 +59,22 @@ class SaveAutoApprovalSettingsDto {
   value!: Record<string, unknown>;
 }
 
+class ConfirmAutoApprovalBatchDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(LOAN_AUTO_APPROVAL_BATCH_LIMIT)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(128, { each: true })
+  loanIds!: string[];
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  policyVersion!: string;
+}
+
 @ApiBearerAuth()
 @ApiTags('Staff Loans')
 @StaffOnly()
@@ -76,6 +97,23 @@ export class StaffLoanController {
     @Body() body: SaveAutoApprovalSettingsDto,
   ) {
     return this.service.saveAutoApprovalSettings(body.value, user.id);
+  }
+
+  @Get('auto-approval-batch')
+  @Roles(Role.ADMIN)
+  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
+  previewAutoApprovalBatch() {
+    return this.service.previewAutoApprovalBatch();
+  }
+
+  @Post('auto-approval-batch')
+  @Roles(Role.ADMIN)
+  @Permissions(Permission.SYSTEM_CONFIG_MANAGE)
+  approveBatch(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: ConfirmAutoApprovalBatchDto,
+  ) {
+    return this.service.approveBatchByPolicy(body.loanIds, body.policyVersion, user.id);
   }
 
   @Get('review')

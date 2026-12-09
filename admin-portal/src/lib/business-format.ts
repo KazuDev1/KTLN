@@ -27,12 +27,37 @@ export function formatDate(value: unknown): string {
   return dateOnly ? formattedDate : `${get('hour')}:${get('minute')} ${formattedDate}`;
 }
 export const LOAN_STATUS_LABELS: Record<string, string> = {
- DRAFT: 'Bản nháp', PENDING_SIGNATURE: 'Chờ người vay ký', SUBMITTED: 'Chờ đánh giá', CREDIT_ASSESSMENT: 'Đang đánh giá',
- APPROVED: 'Đã phê duyệt (cơ chế cũ)', FUNDING: 'Đang gọi vốn', FUNDED: 'Đã đủ vốn / Chờ giải ngân', ACTIVE: 'Đang vay',
- RESCHEDULED: 'Đã cơ cấu lại', OVERDUE: 'Quá hạn', DEFAULTED: 'Nợ xấu', REPAID: 'Đã tất toán', SETTLED: 'Đã tất toán', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', CLOSED: 'Đã đóng (cơ chế cũ)', DISBURSING: 'Đang giải ngân',
+ APPLICATION: 'Hồ sơ vay', FUNDING: 'Đang gọi vốn', FUNDED: 'Đã đủ vốn / Chờ giải ngân', ACTIVE: 'Đang trả nợ',
+ OVERDUE: 'Quá hạn', COMPLETED: 'Đã tất toán', STOPPED: 'Đã dừng',
 };
-export function loanStatusLabel(status: string, reason?: string | null) {
- return status === 'CANCELLED' && reason === 'FUNDING_EXPIRED' ? 'Hết hạn gọi vốn' : LOAN_STATUS_LABELS[status] ?? status;
+export function loanStatusLabel(
+ status: string,
+ reason?: string | null,
+ options?: {
+  applicationStep?: string | null;
+  decisionOutcome?: string | null;
+  fundingStartedAt?: string | Date | null;
+  rescheduleCount?: number | null;
+ },
+) {
+ if (status === 'APPLICATION') {
+  if (options?.applicationStep === 'DRAFT') return 'Bản nháp';
+  if (options?.applicationStep === 'SIGNATURE') return 'Chờ người vay ký';
+  if (options?.applicationStep === 'RECEIVED') return 'Đã nộp';
+  if (options?.applicationStep === 'REVIEW') return 'Đang thẩm định';
+ }
+ if (status === 'FUNDING' && options && 'fundingStartedAt' in options && !options.fundingStartedAt) {
+  return 'Chờ mở gọi vốn';
+ }
+ if (status === 'ACTIVE' && (options?.rescheduleCount ?? 0) > 0) {
+  return 'Đang trả nợ (đã cơ cấu)';
+ }
+ if (status === 'STOPPED') {
+  if (reason === 'FUNDING_EXPIRED') return 'Hết hạn gọi vốn';
+  if (options?.decisionOutcome === 'REJECTED') return 'Bị từ chối';
+  return 'Đã hủy';
+ }
+ return LOAN_STATUS_LABELS[status] ?? status;
 }
 
 export function formatCents(value: unknown): string {

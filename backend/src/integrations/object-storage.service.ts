@@ -26,6 +26,22 @@ const ALLOWED_IMAGE_TYPES = new Map([
 
 const IMAGE_KEY_EXTENSIONS = new Set(['gif', 'jpeg', 'jpg', 'png', 'webp']);
 
+function toTimestamp(value: string | null): number {
+  if (!value) return Number.NEGATIVE_INFINITY;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+}
+
+function compareByLastModifiedDesc(
+  a: { key: string; lastModified: string | null },
+  b: { key: string; lastModified: string | null },
+): number {
+  const timeA = toTimestamp(a.lastModified);
+  const timeB = toTimestamp(b.lastModified);
+  if (timeA !== timeB) return timeB > timeA ? 1 : -1;
+  return a.key.localeCompare(b.key);
+}
+
 export interface StaffStorageObjectView {
   isImage: boolean;
   key: string;
@@ -114,7 +130,8 @@ export class ObjectStorageService implements OnModuleInit {
           Metadata: {
             documentid: input.documentId,
             loanid: input.loanId,
-            originalfilename: input.originalFileName,
+            // S3 sends custom metadata in HTTP headers, where Unicode can fail.
+            originalfilename: encodeURIComponent(input.originalFileName),
             sha256: input.sha256,
           },
         }),
@@ -492,25 +509,51 @@ export class ObjectStorageService implements OnModuleInit {
     bucket: string,
   ): Promise<StaffStorageBucketView> {
     try {
-      const response = await this.client.send(
-        new ListObjectsV2Command({ Bucket: bucket }),
-      );
-      const contents = response.Contents ?? [];
-      const objects: StaffStorageObjectView[] = [];
+      const entries: Array<{
+        key: string;
+        lastModified: string | null;
+        sizeBytes: number;
+      }> = [];
+      let continuationToken: string | undefined;
 
-      for (const entry of contents) {
-        if (!entry.Key) continue;
-        const extension = entry.Key.split('.').pop()?.toLowerCase() ?? '';
-        objects.push({
-          isImage: IMAGE_KEY_EXTENSIONS.has(extension),
-          key: entry.Key,
-          lastModified: entry.LastModified
-            ? entry.LastModified.toISOString()
-            : null,
-          sizeBytes: entry.Size ?? 0,
-          viewUrl: await this.createObjectReadUrl(bucket, entry.Key),
-        });
-      }
+      do {
+        const response = await this.client.send(
+          new ListObjectsV2Command({
+            Bucket: bucket,
+            ContinuationToken: continuationToken,
+          }),
+        );
+        for (const entry of response.Contents ?? []) {
+          if (!entry.Key) continue;
+          entries.push({
+            key: entry.Key,
+            lastModified: entry.LastModified
+              ? entry.LastModified.toISOString()
+              : null,
+            sizeBytes: entry.Size ?? 0,
+          });
+        }
+        const nextToken = response.IsTruncated
+          ? response.NextContinuationToken
+          : undefined;
+        continuationToken =
+          nextToken && nextToken !== continuationToken ? nextToken : undefined;
+      } while (continuationToken);
+
+      entries.sort(compareByLastModifiedDesc);
+
+      const objects: StaffStorageObjectView[] = await Promise.all(
+        entries.map(async (entry) => {
+          const extension = entry.key.split('.').pop()?.toLowerCase() ?? '';
+          return {
+            isImage: IMAGE_KEY_EXTENSIONS.has(extension),
+            key: entry.key,
+            lastModified: entry.lastModified,
+            sizeBytes: entry.sizeBytes,
+            viewUrl: await this.createObjectReadUrl(bucket, entry.key),
+          };
+        }),
+      );
 
       return {
         creationDate: null,

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/features/auth/auth-context";
 import { I18nProvider } from "@/i18n/provider";
 import "./globals.css";
+import "./admin-fonts.css";
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
@@ -25,6 +26,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning className={inter.variable}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: 'try { var font = localStorage.getItem("pera-admin-font"); if (font) document.documentElement.dataset.adminFont = font; } catch {}' }} />
+      </head>
       <body className="font-sans antialiased">
         <ThemeProvider
           attribute="class"

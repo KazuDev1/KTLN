@@ -147,7 +147,7 @@ export function NotificationBell() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [bulkUpdating, setBulkUpdating] = useState(false);
+  const [bulkUpdating, setBulkUpdating] = useState<"page" | "all" | null>(null);
   const [actionError, setActionError] = useState(false);
 
   const allowed = hasPermission("FINANCIAL_DATA_READ");
@@ -271,7 +271,7 @@ export function NotificationBell() {
     if (!accessToken || !metadataWrites || !unreadVisible.length || bulkUpdating) {
       return;
     }
-    setBulkUpdating(true);
+    setBulkUpdating("page");
     setActionError(false);
     try {
       const targetIds = unreadVisible.map((item) => item.id);
@@ -294,7 +294,22 @@ export function NotificationBell() {
     } catch {
       setActionError(true);
     } finally {
-      setBulkUpdating(false);
+      setBulkUpdating(null);
+    }
+  };
+
+  const markAllRead = async () => {
+    if (!accessToken || !metadataWrites || bulkUpdating || updatingId) return;
+    setBulkUpdating("all");
+    setActionError(false);
+    try {
+      await workspaceRequest("notifications/read-all", "POST");
+      await fetchNotifications(limit, readFilter);
+      window.dispatchEvent(new Event("admin-notifications-change"));
+    } catch {
+      setActionError(true);
+    } finally {
+      setBulkUpdating(null);
     }
   };
 
@@ -347,17 +362,29 @@ export function NotificationBell() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={bulkUpdating || loading}
+                  disabled={Boolean(bulkUpdating) || loading || updatingId !== null}
                   onClick={() => void markAllVisibleRead()}
                   className="h-7 gap-1 px-2 text-xs text-primary hover:bg-primary/10"
                   title="Đánh dấu đã đọc tất cả mục đang hiển thị"
                 >
-                  {bulkUpdating ? (
+                  {bulkUpdating === "page" ? (
                     <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <CheckCheck className="h-3.5 w-3.5" />
                   )}
                   Đọc trang này
+                </Button>
+              ) : null}
+              {metadataWrites && ((count ?? 0) > 0 || unreadVisible.length > 0) ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={Boolean(bulkUpdating) || loading || updatingId !== null}
+                  onClick={() => void markAllRead()}
+                  className="h-7 gap-1 whitespace-nowrap px-2 text-xs text-primary hover:bg-primary/10"
+                >
+                  {bulkUpdating === "all" ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
+                  {t("markAllRead")}
                 </Button>
               ) : null}
               <Button
@@ -509,7 +536,7 @@ export function NotificationBell() {
                           aria-label={t("markRead")}
                           title={t("markRead")}
                           className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                          disabled={updatingId !== null || bulkUpdating}
+                          disabled={updatingId !== null || Boolean(bulkUpdating)}
                           onClick={() => void markRead(item)}
                           size="icon"
                           variant="ghost"

@@ -981,7 +981,7 @@ async function createFundingCase(ctx: Context, baseline: Baseline, product: any,
     await ctx.funding.expireDueLoans(dateOnly(DEMO_REFERENCE_DATE));
     const finalLoan = await ctx.loans.findOne({ id: loan.id }).lean().exec();
     const finalInvestment = await ctx.investments.findOne({ id: investment.id }).lean().exec();
-    if (finalLoan?.status !== 'CANCELLED' || finalLoan.cancellationReason !== 'FUNDING_EXPIRED' || finalInvestment?.status !== 'REFUNDED') {
+    if (finalLoan?.status !== 'STOPPED' || finalLoan.cancellationReason !== 'FUNDING_EXPIRED' || finalInvestment?.status !== 'REFUNDED') {
       throw new Error('DEMO-FUNDING-EXPIRED did not complete through FundingLifecycleService');
     }
     return finalLoan;
@@ -1069,7 +1069,7 @@ function verifyJourneyOrder(label: string, loan: any): void {
     ['activatedAt', asDate(loan.activatedAt)],
     ['repaymentDate', firstRepaymentDate],
   ];
-  const requiresFullJourney = ['ACTIVE', 'OVERDUE', 'REPAID', 'SETTLED'].includes(String(loan.status));
+  const requiresFullJourney = ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(String(loan.status));
   if (requiresFullJourney && ordered.some(([, value]) => !value)) {
     const missing = ordered.filter(([, value]) => !value).map(([name]) => name).join(', ');
     throw new Error(`${label} journey is incomplete; missing ${missing}`);
@@ -1157,7 +1157,7 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
       throw new Error(`${label} investment is not unique`);
     }
   }
-  if (demoLoans.filter((loan) => matchesDemoCase(loan, 'FUNDING_EXPIRED') && loan.status === 'CANCELLED').length !== 1) throw new Error('DEMO-FUNDING-EXPIRED is not cancelled');
+  if (demoLoans.filter((loan) => matchesDemoCase(loan, 'FUNDING_EXPIRED') && loan.status === 'STOPPED').length !== 1) throw new Error('DEMO-FUNDING-EXPIRED is not stopped');
   const expired = demoLoans.find((loan) => matchesDemoCase(loan, 'FUNDING_EXPIRED'));
   if (!expired || expired.cancellationReason !== 'FUNDING_EXPIRED') throw new Error('Expired loan reason mismatch');
   const expiredInvestment = investments.find((investment) => investment.loanId === expired.id);

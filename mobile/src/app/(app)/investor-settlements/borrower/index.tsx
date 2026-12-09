@@ -1,2 +1,2 @@
-import { BorrowerSettlementListScreen } from '@/features/investor/investor-settlement-screens';
+import { BorrowerSettlementListScreen } from '@/features/investor/borrower-settlement-screens';
 export default function BorrowerSettlementListRoute() { return <BorrowerSettlementListScreen />; }

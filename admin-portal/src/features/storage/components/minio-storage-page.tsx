@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Database,
   ExternalLink,
   Eye,
@@ -33,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyableId } from "@/components/ui/copyable-id";
 import {
@@ -55,6 +58,8 @@ import { getMinioBuckets } from "../services/storage-api";
 import type { MinioStorageBucket, MinioStorageObject } from "../types";
 
 type FileTypeCategory = "all" | "image" | "pdf" | "other";
+
+const PAGE_SIZE = 24;
 
 function formatBytes(bytes: number) {
   if (bytes == null || isNaN(bytes)) return "—";
@@ -94,6 +99,22 @@ function getFileExtensionLabel(key: string): string {
   const ext = key.split(".").pop()?.toUpperCase();
   if (!ext || ext === key.toUpperCase()) return "TỆP";
   return ext;
+}
+
+function toTimestamp(value: string | null): number {
+  if (!value) return Number.NEGATIVE_INFINITY;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+}
+
+function compareByLastModifiedDesc(
+  a: MinioStorageObject,
+  b: MinioStorageObject,
+): number {
+  const timeA = toTimestamp(a.lastModified);
+  const timeB = toTimestamp(b.lastModified);
+  if (timeA !== timeB) return timeB > timeA ? 1 : -1;
+  return a.key.localeCompare(b.key);
 }
 
 interface StorageDisplayInfo {
@@ -275,10 +296,12 @@ function ObjectGridTile({
   object,
   onPreview,
   hideLongIds = true,
+  eager = false,
 }: {
   object: MinioStorageObject;
   onPreview: () => void;
   hideLongIds?: boolean;
+  eager?: boolean;
 }) {
   const isImage = getFileType(object) === "image";
   const isPdf = getFileType(object) === "pdf";
@@ -316,7 +339,8 @@ function ObjectGridTile({
             <img
               alt={displayInfo.title}
               className="max-h-full max-w-full rounded object-contain transition-transform duration-200 group-hover:scale-105"
-              loading="lazy"
+              decoding="async"
+              loading={eager ? "eager" : "lazy"}
               onError={() => setImgError(true)}
               src={object.viewUrl}
             />
@@ -344,7 +368,7 @@ function ObjectGridTile({
 
         <div className="absolute top-1.5 right-1.5">
           <Badge
-            className="border-border bg-background/85 px-1.5 py-0 font-mono text-[9px] font-normal backdrop-blur-xs"
+            className="border-border bg-background/90 px-1.5 py-0 font-mono text-[9px] font-normal"
             variant="outline"
           >
             {formatBytes(object.sizeBytes)}
@@ -409,10 +433,12 @@ function ObjectTableList({
   objects,
   onPreview,
   hideLongIds = true,
+  startIndex = 0,
 }: {
   objects: MinioStorageObject[];
   onPreview: (obj: MinioStorageObject) => void;
   hideLongIds?: boolean;
+  startIndex?: number;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border">
@@ -437,7 +463,7 @@ function ObjectTableList({
             return (
               <TableRow key={obj.key}>
                 <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
-                  {index + 1}
+                  {startIndex + index + 1}
                 </TableCell>
                 <TableCell className="max-w-[340px]">
                   <div className="flex items-center gap-2">
@@ -672,10 +698,13 @@ export function MinioStoragePage() {
 
   const [selectedBucketName, setSelectedBucketName] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [filterType, setFilterType] = useState<FileTypeCategory>("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [hideLongIds, setHideLongIds] = useState(true);
+  const [page, setPage] = useState(1);
   const [previewObject, setPreviewObject] = useState<MinioStorageObject | null>(null);
+  const listCardRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -735,12 +764,16 @@ export function MinioStoragePage() {
     return { all: selectedBucket.objects.length, image, pdf, other };
   }, [selectedBucket]);
 
-  const filteredObjects = useMemo(() => {
+  const sortedBucketObjects = useMemo(() => {
     if (!selectedBucket) return [];
-    return selectedBucket.objects.filter((obj) => {
+    return [...selectedBucket.objects].sort(compareByLastModifiedDesc);
+  }, [selectedBucket]);
+
+  const filteredObjects = useMemo(() => {
+    const query = deferredSearchTerm.trim().toLowerCase();
+    return sortedBucketObjects.filter((obj) => {
       if (filterType !== "all" && getFileType(obj) !== filterType) return false;
-      if (searchTerm.trim()) {
-        const query = searchTerm.trim().toLowerCase();
+      if (query) {
         const info = getStorageDisplayInfo(obj.key);
         return (
           obj.key.toLowerCase().includes(query) ||
@@ -751,7 +784,22 @@ export function MinioStoragePage() {
       }
       return true;
     });
-  }, [selectedBucket, filterType, searchTerm]);
+  }, [sortedBucketObjects, filterType, deferredSearchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredObjects.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startItem = filteredObjects.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(filteredObjects.length, safePage * PAGE_SIZE);
+
+  const paginatedObjects = useMemo(
+    () => filteredObjects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredObjects, safePage],
+  );
+
+  const handlePageChange = useCallback((nextPage: number) => {
+    setPage(nextPage);
+    listCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, []);
 
   return (
     <PageContainer className="space-y-4 pb-12">
@@ -861,6 +909,7 @@ export function MinioStoragePage() {
                     key={b.name}
                     onClick={() => {
                       setSelectedBucketName(b.name);
+                      setPage(1);
                     }}
                     role="tab"
                     type="button"
@@ -886,19 +935,25 @@ export function MinioStoragePage() {
           {selectedBucket ? (
             <Card className="border shadow-2xs">
               <CardHeader className="space-y-3 border-b border-border/80 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" ref={listCardRef}>
                   <div className="relative max-w-sm flex-1">
                     <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       className="h-9 pl-8 text-xs placeholder:text-muted-foreground"
-                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        setPage(1);
+                      }}
                       placeholder={t("searchPlaceholder")}
                       value={searchTerm}
                     />
                     {searchTerm ? (
                       <button
                         className="absolute top-2.5 right-2.5 text-muted-foreground hover:text-foreground"
-                        onClick={() => setSearchTerm("")}
+                        onClick={() => {
+                          setSearchTerm("");
+                          setPage(1);
+                        }}
                         type="button"
                       >
                         <X className="h-4 w-4" />
@@ -917,7 +972,10 @@ export function MinioStoragePage() {
                               : "text-muted-foreground hover:text-foreground",
                           )}
                           key={cat}
-                          onClick={() => setFilterType(cat)}
+                          onClick={() => {
+                            setFilterType(cat);
+                            setPage(1);
+                          }}
                           type="button"
                         >
                           {cat === "all" ? t("all") : cat === "image" ? t("images") : cat === "pdf" ? t("pdf") : t("otherFiles")}
@@ -976,7 +1034,18 @@ export function MinioStoragePage() {
 
                 <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
                   <span>
-                    Hiển thị <span className="font-semibold text-foreground">{filteredObjects.length}</span> / {selectedBucket.objects.length} tệp
+                    {filteredObjects.length === 0 ? (
+                      <>
+                        Hiển thị <span className="font-semibold text-foreground">0</span> / {selectedBucket.objects.length} tệp
+                      </>
+                    ) : (
+                      <>
+                        Hiển thị <span className="font-semibold text-foreground">{startItem}–{endItem}</span> / {filteredObjects.length} tệp
+                        {filteredObjects.length !== selectedBucket.objects.length ? (
+                          <> (lọc từ {selectedBucket.objects.length} tệp)</>
+                        ) : null}
+                      </>
+                    )}
                     {searchTerm ? <> khớp với &quot;<span className="font-medium text-foreground">{searchTerm}</span>&quot;</> : null}
                   </span>
                   {searchTerm || filterType !== "all" ? (
@@ -985,6 +1054,7 @@ export function MinioStoragePage() {
                       onClick={() => {
                         setSearchTerm("");
                         setFilterType("all");
+                        setPage(1);
                       }}
                       type="button"
                     >
@@ -1015,6 +1085,7 @@ export function MinioStoragePage() {
                       onClick={() => {
                         setSearchTerm("");
                         setFilterType("all");
+                        setPage(1);
                       }}
                       size="sm"
                       variant="outline"
@@ -1022,23 +1093,64 @@ export function MinioStoragePage() {
                       {t("clearFilter")}
                     </Button>
                   </div>
-                ) : viewMode === "grid" ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                    {filteredObjects.map((obj) => (
-                      <ObjectGridTile
-                        hideLongIds={hideLongIds}
-                        key={obj.key}
-                        object={obj}
-                        onPreview={() => setPreviewObject(obj)}
-                      />
-                    ))}
-                  </div>
                 ) : (
-                  <ObjectTableList
-                    hideLongIds={hideLongIds}
-                    objects={filteredObjects}
-                    onPreview={(obj) => setPreviewObject(obj)}
-                  />
+                  <>
+                    {viewMode === "grid" ? (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                        {paginatedObjects.map((obj, index) => (
+                          <ObjectGridTile
+                            eager={index < 12}
+                            hideLongIds={hideLongIds}
+                            key={obj.key}
+                            object={obj}
+                            onPreview={() => setPreviewObject(obj)}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <ObjectTableList
+                        hideLongIds={hideLongIds}
+                        objects={paginatedObjects}
+                        onPreview={(obj) => setPreviewObject(obj)}
+                        startIndex={(safePage - 1) * PAGE_SIZE}
+                      />
+                    )}
+
+                    {totalPages > 1 ? (
+                      <div className="mt-4 flex flex-col gap-2.5 border-t border-border pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                        <span>
+                          Trang <span className="font-semibold text-foreground">{safePage}</span> / {totalPages} · {startItem}–{endItem} / {filteredObjects.length} tệp
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            aria-label="Trang trước"
+                            className="h-8 px-2.5 text-xs"
+                            disabled={safePage <= 1}
+                            onClick={() => handlePageChange(safePage - 1)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            <ChevronLeft className="size-3.5" />
+                          </Button>
+                          <PaginationPageButtons
+                            onPageChange={handlePageChange}
+                            page={safePage}
+                            totalPages={totalPages}
+                          />
+                          <Button
+                            aria-label="Trang sau"
+                            className="h-8 px-2.5 text-xs"
+                            disabled={safePage >= totalPages}
+                            onClick={() => handlePageChange(safePage + 1)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            <ChevronRight className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
                 )}
               </CardContent>
             </Card>

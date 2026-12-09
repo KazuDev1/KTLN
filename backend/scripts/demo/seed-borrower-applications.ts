@@ -145,7 +145,7 @@ async function main() {
           amount: toDecimal128(item.amount), outstandingPrincipal: toDecimal128(item.amount),
           annualInterestRate: toDecimal128(annualRate), acceptedInterestRatePerPeriod: toDecimal128(monthlyRate),
           termMonths, loanProductId: productId, purpose: item.purpose, currency: 'VND',
-          status: 'SUBMITTED', submittedAt: item.signedAt, termsSnapshottedAt: item.signedAt,
+          status: 'APPLICATION', applicationStep: 'RECEIVED', submittedAt: item.signedAt, termsSnapshottedAt: item.signedAt,
           decisionMode: 'MANUAL', requiresHumanDecision: true, applicationSignatureStatus: 'SIGNED',
           currentApplicationContractId: item.contractId, currentApplicationContractVersion: 1,
           signedApplicationContractHash: item.documentHash, applicationContractSignedAt: item.signedAt,

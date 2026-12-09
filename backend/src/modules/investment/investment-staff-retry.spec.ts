@@ -14,7 +14,7 @@ describe('staff funding retry guards', () => {
     await expect(service.retryFunding('investment-1', 'staff-1')).rejects.toThrow();
     expect(requeue).not.toHaveBeenCalled(); expect(createPending).not.toHaveBeenCalled();
   });
-  it.each(['CANCELLED', 'REJECTED', 'REPAID', 'SETTLED'])('does not requeue failed funding on a %s loan', async (status) => {
+  it.each(['STOPPED', 'COMPLETED'])('does not requeue failed funding on a %s loan', async (status) => {
     const { service, requeue, createPending } = setup('FAILED', status);
     await expect(service.retryFunding('investment-1', 'staff-1')).rejects.toThrow();
     expect(requeue).not.toHaveBeenCalled(); expect(createPending).not.toHaveBeenCalled();

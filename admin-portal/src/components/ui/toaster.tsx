@@ -1,7 +1,10 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { Toaster as SonnerToaster } from "sonner";
 import { useTheme } from "next-themes";
+
+const TOAST_DURATION_MS = 4500;
 
 export function Toaster() {
   const { resolvedTheme } = useTheme();
@@ -9,9 +12,10 @@ export function Toaster() {
   return (
     <SonnerToaster
       closeButton
-      duration={4500}
+      duration={TOAST_DURATION_MS}
       position="top-right"
       richColors={false}
+      style={{ "--toast-duration": `${TOAST_DURATION_MS}ms` } as CSSProperties}
       theme={resolvedTheme === "light" ? "light" : "dark"}
       toastOptions={{
         classNames: {

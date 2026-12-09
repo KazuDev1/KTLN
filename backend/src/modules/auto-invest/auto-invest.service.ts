@@ -146,7 +146,7 @@ export class AutoInvestService {
             reservedAmount: toDecimal128(0),
           },
         },
-        { new: true, setDefaultsOnInsert: true, upsert: true },
+        { returnDocument: 'after', setDefaultsOnInsert: true, upsert: true },
       )
       .exec();
     const version = await this.configVersions.create(
@@ -309,7 +309,7 @@ export class AutoInvestService {
             ...(requiresSignature ? { mandateVersion: 1 } : {}),
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!updated) {
@@ -459,7 +459,7 @@ export class AutoInvestService {
           $addToSet: { appliedTopUpTransactionIds: transaction.id },
           $inc: { eligibleAmount: toDecimal128(amount) },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
 
@@ -502,7 +502,7 @@ export class AutoInvestService {
           },
           $inc: { configVersion: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!config)

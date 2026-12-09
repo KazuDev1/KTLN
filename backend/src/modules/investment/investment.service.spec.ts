@@ -168,7 +168,7 @@ describe('InvestmentService', () => {
       loanModel.exec.mockResolvedValueOnce({
         _id: loanId,
         borrowerId: borrowerId,
-        status: 'SUBMITTED', // Not FUNDING
+        status: 'APPLICATION', // Not FUNDING
       });
 
       await expect(
@@ -262,7 +262,7 @@ describe('InvestmentService', () => {
       await (service as any).orchestrateIfFullyFunded({
         investment: { id: 'investment-1' },
         loanId,
-        loanStatus: 'CANCELLED',
+        loanStatus: 'STOPPED',
       });
       expect(createFinalAgreement).not.toHaveBeenCalled();
       expect(orchestrateFundedLoan).not.toHaveBeenCalled();

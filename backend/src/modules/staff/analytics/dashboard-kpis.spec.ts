@@ -304,7 +304,7 @@ realDatabase(
           grossPrincipal: decimal('200'),
           currency: 'VND',
           disbursementStatus: 'COMPLETED',
-          status: 'REPAID',
+          status: 'COMPLETED',
           disbursedAt: date,
         },
         {

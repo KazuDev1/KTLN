@@ -43,11 +43,7 @@ export const metricLabels: Record<string, string> = {
 };
 
 export const lifecycleLabels: Record<string, string> = {
-  DRAFT: "Bản nháp",
-  PENDING_SIGNATURE: "Chờ ký",
-  SUBMITTED: "Chờ thẩm định",
-  CREDIT_ASSESSMENT: "Đang thẩm định",
-  APPROVED: "Đã phê duyệt",
+  APPLICATION: "Hồ sơ vay",
   PENDING: "Chờ xử lý",
   PENDING_REVIEW: "Chờ thẩm định",
   UNDER_REVIEW: "Đang thẩm định",
@@ -55,15 +51,10 @@ export const lifecycleLabels: Record<string, string> = {
   FUNDED: "Chờ giải ngân",
   DISBURSING: "Chờ giải ngân",
   ACTIVE: "Đang trả nợ",
-  RESCHEDULED: "Đang trả nợ",
   OVERDUE: "Quá hạn",
   DEFAULTED: "Nợ xấu",
-  REPAID: "Đã tất toán",
-  SETTLED: "Đã tất toán",
   COMPLETED: "Đã tất toán",
-  CLOSED: "Đã tất toán",
-  REJECTED: "Bị từ chối",
-  CANCELLED: "Đã hủy",
+  STOPPED: "Đã dừng",
   EXPIRED: "Hết hạn",
 };
 

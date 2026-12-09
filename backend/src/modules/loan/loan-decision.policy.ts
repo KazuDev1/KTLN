@@ -7,6 +7,8 @@ export type LoanDecisionOutcome = (typeof LOAN_DECISION_OUTCOMES)[number];
 export const LOAN_DECISION_SOURCES = ['SYSTEM_POLICY', 'STAFF'] as const;
 export type LoanDecisionSource = (typeof LOAN_DECISION_SOURCES)[number];
 
+export const LOAN_AUTO_APPROVAL_BATCH_LIMIT = 50;
+
 export interface LoanDecisionPolicy {
   autoApprovalEnabled: boolean;
   autoApprovalThreshold: number;

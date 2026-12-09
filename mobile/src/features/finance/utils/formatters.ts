@@ -34,6 +34,12 @@ export function formatLocaleDateTime(value: string | Date | null | undefined, lo
   });
 }
 
+export function formatSigningDateTime(value: string | null | undefined, locale: Locale): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(localeMap[locale]);
+}
+
 export function fundingPercent(funded: number, target: number) {
   return Math.min(100, Math.round((funded / target) * 100));
 }

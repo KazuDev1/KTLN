@@ -39,7 +39,7 @@ type LoanScheduleItem = {
   schedule: ApiOfficialRepaymentSchedule | null;
 };
 
-const ACTIVE_STATUSES = new Set(['ACTIVE', 'RESCHEDULED', 'OVERDUE']);
+const ACTIVE_STATUSES = new Set(['ACTIVE', 'OVERDUE']);
 
 export function ActiveRepaymentSchedulesScreen() {
   const router = useRouter();

@@ -84,7 +84,7 @@ describe('development integration adapters', () => {
     );
 
     expect(second).toEqual(first);
-    expect(updatedSource?.availableBalance).toBe(99_900_000);
+    expect(updatedSource?.availableBalance).toBe(2_999_900_000);
     expect(updatedSettlement?.availableBalance).toBe(100_000);
   });
 

@@ -52,19 +52,62 @@ function resourceHarness() {
     },
   };
   const { useFinanceResource } = loadModule('../src/features/finance/api/finance.api.ts', {
+    'expo-file-system': {},
     react,
+    'react-native': {},
     '@/services/api/authenticated-request': {},
   }, {
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
     clearTimeout(id) { timers.delete(id); },
   });
   return {
-    render(load) { cursor = 0; return useFinanceResource(load); },
+    render(load, options) { cursor = 0; return useFinanceResource(load, options); },
     effects() { while (pending.length) pending.shift()(); },
     tick() { const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach((fn) => fn()); },
     unmount() { slots.forEach((slot) => slot?.cleanup?.()); },
   };
 }
+
+test('native supporting document uploads send file bytes with the original name and MIME type', async () => {
+  const fileBytes = new TextEncoder().encode('%PDF-1.4');
+  class PickedFile {
+    constructor(uri) { this.uri = uri; }
+    get name() { return 'cached.pdf'; }
+    get type() { return 'application/octet-stream'; }
+    async bytes() { return fileBytes; }
+  }
+  class NativeFormData {
+    parts = [];
+    append(name, file) { this.parts.push([name, file]); }
+    *entries() { yield* this.parts; }
+  }
+  const { convertFormDataAsync } = loadModule('../node_modules/expo/src/winter/fetch/convertFormData.ts', {
+    '../../utils/blobUtils': {},
+  }, { Blob, TextEncoder });
+  const { financeApi } = loadModule('../src/features/finance/api/finance.api.ts', {
+    'expo-file-system': { File: PickedFile },
+    react: {},
+    'react-native': { Platform: { OS: 'android' } },
+    '@/services/api/authenticated-request': {
+      async authenticatedRequest(path, init) {
+        assert.equal(path, '/api/v1/borrower/loans/loan-test/supporting-documents');
+        assert.equal(init.method, 'POST');
+        const { body } = await convertFormDataAsync(init.body, 'test-boundary');
+        const multipart = new TextDecoder().decode(body);
+        assert.match(multipart, /name="file"; filename="Ch%E1%BB%A9ng%20t%E1%BB%AB\.pdf"/);
+        assert.match(multipart, /content-type: application\/pdf/i);
+        assert.match(multipart, /%PDF-1\.4/);
+        return new Response(JSON.stringify({ data: { id: 'document-test' } }));
+      },
+    },
+  }, { FormData: NativeFormData });
+  const result = await financeApi.uploadSupportingDocument('loan-test', {
+    uri: 'file:///cache/cached.pdf',
+    name: 'Chứng từ.pdf',
+    mimeType: 'application/pdf',
+  });
+  assert.equal(result.id, 'document-test');
+});
 
 test('latest manual refresh wins; an older cleanup cannot cancel it', async () => {
   const h = resourceHarness(), first = deferred(), second = deferred();
@@ -115,6 +158,68 @@ test('unmount before the initial timer prevents dispatch', () => {
   const h = resourceHarness(); let calls = 0;
   h.render(async () => { calls++; }); h.effects(); h.unmount(); h.tick();
   assert.equal(calls, 0);
+});
+
+test('focus-managed resources load once when mount and initial focus coincide', async () => {
+  const h = resourceHarness();
+  let calls = 0;
+  const load = async () => ++calls;
+  const resource = h.render(load, { autoLoad: false });
+  h.effects();
+  resource.reload();
+  h.tick();
+  await settle();
+  assert.equal(calls, 1);
+  assert.equal(h.render(load, { autoLoad: false }).data, 1);
+});
+
+test('foreground polling runs one check on resume and stops while backgrounded', () => {
+  const timers = new Map();
+  let listener, nextTimer = 0, checks = 0;
+  const { startForegroundPolling } = loadModule('../src/services/foreground-polling.ts', {
+    'react-native': { AppState: {
+      currentState: 'active',
+      addEventListener(_event, callback) {
+        listener = callback;
+        return { remove: () => { listener = undefined; } };
+      },
+    } },
+  }, {
+    setInterval(check) { timers.set(++nextTimer, check); return nextTimer; },
+    clearInterval(id) { timers.delete(id); },
+  });
+  const stop = startForegroundPolling(() => { checks++; }, 5_000, true);
+  assert.equal(timers.size, 1);
+  assert.equal(checks, 1);
+  listener('inactive');
+  listener('background');
+  assert.equal(timers.size, 0);
+  assert.equal(checks, 1);
+  listener('active');
+  listener('active');
+  assert.equal(timers.size, 1);
+  assert.equal(checks, 2);
+  for (const check of timers.values()) check();
+  assert.equal(checks, 3);
+  stop();
+  assert.equal(timers.size, 0);
+  assert.equal(listener, undefined);
+});
+
+test('font loading registers only the selected family or a single preview weight', async () => {
+  const loads = [];
+  const source = fs.readFileSync(new URL('../src/theme/fonts.ts', import.meta.url), 'utf8');
+  const assets = [...source.matchAll(/require\('([^']+\.ttf)'\)/g)].map(([, path]) => [path, path]);
+  const { loadFontFamily, loadFontPreview } = loadModule('../src/theme/fonts.ts', {
+    ...Object.fromEntries(assets),
+    'expo-font': { loadAsync: async (name) => { loads.push(name); } },
+  });
+  assert.equal(assets.length, 40);
+  await loadFontFamily('lora');
+  assert.deepEqual(loads, ['Lora_400Regular', 'Lora_500Medium', 'Lora_600SemiBold', 'Lora_700Bold']);
+  await loadFontPreview('inter');
+  assert.equal(loads.length, 5);
+  assert.equal(loads.at(-1), 'Inter_500Medium');
 });
 
 test('same-user session replacement and logout advance the in-memory revision', () => {

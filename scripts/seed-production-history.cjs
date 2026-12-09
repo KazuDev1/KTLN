@@ -133,6 +133,39 @@ function hashPbkdf2(plainText) {
   return `pbkdf2:${PBKDF2_ITERATIONS}:${salt}:${derived.toString('hex')}`;
 }
 
+const BASE32_TOTP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function generateTotpSecret() {
+  const buffer = crypto.randomBytes(20);
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (let i = 0; i < buffer.length; i += 1) {
+    value = (value << 8) | buffer[i];
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_TOTP_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_TOTP_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+function encryptAes256Gcm(plaintext, keyBase64) {
+  const key = Buffer.from(keyBase64, 'base64');
+  if (key.length !== 32) {
+    throw new Error('SMART_OTP_ENCRYPTION_KEY must decode to 32 bytes (AES-256-GCM).');
+  }
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64')}:${encrypted.toString('base64')}:${tag.toString('base64')}`;
+}
+
 function slugifyVietnamese(input) {
   return input
     .normalize('NFD')
@@ -186,8 +219,8 @@ async function insertManyChunked(col, docs, chunkSize = 500) {
 
 function parseArgs(argv) {
   const [flag = '--dry-run', ...extra] = argv;
-  if (!['--dry-run', '--apply', '--blockchain-backfill'].includes(flag) || extra.length) {
-    throw new Error('Usage: node scripts/seed-production-history.cjs [--dry-run|--apply|--blockchain-backfill]');
+  if (!['--dry-run', '--apply', '--blockchain-backfill', '--backfill-ai'].includes(flag) || extra.length) {
+    throw new Error('Usage: node scripts/seed-production-history.cjs [--dry-run|--apply|--blockchain-backfill|--backfill-ai]');
   }
   return { mode: flag.slice(2) };
 }
@@ -273,7 +306,13 @@ function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, e
     const monthlyIncome = role === 'BORROWER'
       ? (12 + Math.floor(rand() * 54)) * 1_000_000
       : (35 + Math.floor(rand() * 110)) * 1_000_000;
-    const creditScore = Math.min(CREDIT_SCORE_MAX, Math.max(455, 475 + Math.floor(rand() * 232)));
+    // Bias initial borrower credit scores across eligible bands [480..706] (~82% GOOD-EXCELLENT, ~18% FAIR-AVERAGE)
+    // and assign clean initial debtGroup = 1. Overdue/defaulted cohorts are downgraded later based on real loan DPD.
+    const creditScore = role === 'BORROWER'
+      ? (rand() < 0.82
+        ? Math.min(CREDIT_SCORE_MAX, 572 + Math.floor(rand() * 135))
+        : 480 + Math.floor(rand() * 92))
+      : Math.min(CREDIT_SCORE_MAX, Math.max(455, 475 + Math.floor(rand() * 232)));
 
     users.push({
       id,
@@ -294,10 +333,10 @@ function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, e
       employmentStatus: rand() < 0.72 ? 'EMPLOYED' : (rand() < 0.85 ? 'SELF_EMPLOYED' : 'BUSINESS_OWNER'),
       employerName: EMPLOYERS[Math.floor(rand() * EMPLOYERS.length)],
       monthlyIncome,
-      homeOwnership: ['OWN', 'RENT', 'MORTGAGE', 'LIVING_WITH_FAMILY'][Math.floor(rand() * 4)],
+      homeOwnership: ['OWN', 'RENT', 'MORTGAGE', 'OTHER'][Math.floor(rand() * 4)],
       employmentLengthYears: 1 + Math.floor(rand() * 12),
       creditScore,
-      debtGroup: creditScore >= 650 ? 1 : (creditScore >= 575 ? 2 : 3),
+      debtGroup: 1,
       bankName: BANKS[Math.floor(rand() * BANKS.length)],
       bankAccountSuffix: String(1000 + Math.floor(rand() * 8999)),
       riskTolerance: ['CONSERVATIVE', 'MODERATE', 'AGGRESSIVE'][Math.floor(rand() * 3)],
@@ -367,7 +406,7 @@ async function backfillBlockchainForAllUsers(db) {
     .toArray();
 
   const loanPriority = (l) => {
-    if (l.disbursementStatus === 'COMPLETED' || ['SETTLED', 'ACTIVE', 'OVERDUE', 'RESCHEDULED'].includes(l.status)) return 3;
+    if (l.disbursementStatus === 'COMPLETED' || ['COMPLETED', 'ACTIVE', 'OVERDUE'].includes(l.status)) return 3;
     if (['FUNDED', 'FUNDING'].includes(l.status)) return 2;
     return 1;
   };
@@ -585,12 +624,438 @@ async function backfillBlockchainForAllUsers(db) {
   };
 }
 
+const VALID_HOME_OWNERSHIP = new Set(['OWN', 'RENT', 'MORTGAGE', 'OTHER']);
+const VALID_LOAN_INTENTS = new Set([
+  'PERSONAL',
+  'EDUCATION',
+  'MEDICAL',
+  'VENTURE',
+  'HOMEIMPROVEMENT',
+  'DEBTCONSOLIDATION',
+]);
+const TARGET_AI_MODEL_VERSION = 'xgboost-credit-risk-v1';
+
+// Must match backend/src/modules/credit-score/policies/credit-score.policy.ts
+const P2P_CREDIT_BANDS = [
+  { minimumScore: 403, maximumScore: 454, rating: 'POOR', maxLoanAmount: 0, totalBorrowingLimit: 0, maxConcurrentLoans: 0 },
+  { minimumScore: 455, maximumScore: 479, rating: 'BELOW_AVERAGE', maxLoanAmount: 5_000_000, totalBorrowingLimit: 5_000_000, maxConcurrentLoans: 1 },
+  { minimumScore: 480, maximumScore: 544, rating: 'FAIR', maxLoanAmount: 20_000_000, totalBorrowingLimit: 20_000_000, maxConcurrentLoans: 2 },
+  { minimumScore: 545, maximumScore: 571, rating: 'AVERAGE', maxLoanAmount: 50_000_000, totalBorrowingLimit: 50_000_000, maxConcurrentLoans: 3 },
+  { minimumScore: 572, maximumScore: 605, rating: 'GOOD', maxLoanAmount: 100_000_000, totalBorrowingLimit: 100_000_000, maxConcurrentLoans: 4 },
+  { minimumScore: 606, maximumScore: 644, rating: 'VERY_GOOD', maxLoanAmount: 150_000_000, totalBorrowingLimit: 150_000_000, maxConcurrentLoans: 5 },
+  { minimumScore: 645, maximumScore: 706, rating: 'EXCELLENT', maxLoanAmount: 200_000_000, totalBorrowingLimit: 200_000_000, maxConcurrentLoans: 5 },
+];
+const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
+const OPEN_CAPACITY_STATUSES = new Set([
+  'APPLICATION',
+  'FUNDING',
+  'FUNDED',
+  'ACTIVE',
+  'OVERDUE',
+]);
+
+function getCreditBand(score) {
+  const numeric = Number.isFinite(Number(score)) ? Number(score) : 500;
+  const clamped = Math.max(CREDIT_SCORE_MIN, Math.min(CREDIT_SCORE_MAX, Math.round(numeric)));
+  return P2P_CREDIT_BANDS.find((b) => clamped >= b.minimumScore && clamped <= b.maximumScore) || P2P_CREDIT_BANDS[0];
+}
+
+function determineDebtGroup(dpd) {
+  const value = Number.isFinite(Number(dpd)) ? Number(dpd) : 0;
+  const idx = DEV_DEBT_GROUP_THRESHOLDS.findIndex((threshold) => value <= threshold);
+  return idx === -1 ? 5 : idx + 1;
+}
+
+function buildCohortPlan(approvedBorrowers, borrowerProfilesMap, existingOpenBorrowerIds, rand) {
+  const shuffleCopy = (arr) => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  const candidates = shuffleCopy(approvedBorrowers).filter((b) => {
+    const prof = borrowerProfilesMap.get(b.id);
+    const band = getCreditBand(prof?.creditScore ?? b.creditScore ?? 500);
+    return band.maxLoanAmount > 0 && band.maxConcurrentLoans > 0;
+  });
+
+  const cleanCandidates = candidates.filter((b) => !existingOpenBorrowerIds.has(b.id));
+  const twoSlotClean = cleanCandidates.filter((b) => {
+    const prof = borrowerProfilesMap.get(b.id);
+    return getCreditBand(prof?.creditScore ?? b.creditScore ?? 500).maxConcurrentLoans >= 2;
+  });
+
+  const severeDelinquencyBorrowers = twoSlotClean.slice(0, Math.min(18, Math.floor(twoSlotClean.length * 0.25)));
+  const severeIds = new Set(severeDelinquencyBorrowers.map((b) => b.id));
+
+  const mildPool = cleanCandidates.filter((b) => !severeIds.has(b.id));
+  const mildOverdueBorrowers = mildPool.slice(0, Math.min(21, Math.floor(mildPool.length * 0.28)));
+  const mildIds = new Set(mildOverdueBorrowers.map((b) => b.id));
+
+  const primeBorrowers = candidates.filter((b) => !severeIds.has(b.id) && !mildIds.has(b.id));
+  return {
+    primeBorrowers,
+    mildOverdueBorrowers,
+    severeDelinquencyBorrowers,
+    severeIds,
+    mildIds,
+  };
+}
+
+const LOAN_CATEGORY_SPEC = [
+  ['DEFAULTED', 35],
+  ['OVERDUE_LATE', 45],
+  ['REVIEW', 25],
+  ['FUNDING', 40],
+  ['FUNDED', 20],
+  ['RESCHEDULED', 20],
+  ['ACTIVE', 180],
+  ['SETTLED_NORMAL', 470],
+  ['SETTLED_EARLY', 100],
+  ['REJECTED', 40],
+  ['CANCELLED', 25],
+];
+
+function buildOrderedLoanPlan() {
+  const plan = [];
+  for (const [category, count] of LOAN_CATEGORY_SPEC) {
+    for (let k = 0; k < count; k += 1) plan.push(category);
+  }
+  return plan;
+}
+
+function assertLoanPolicyInvariants(loans, borrowerProfilesMap, cohortPlan, initialOpenExposure, initialOpenCount) {
+  const expByBorrower = new Map(initialOpenExposure);
+  const countByBorrower = new Map(initialOpenCount);
+  const { severeIds, mildIds } = cohortPlan;
+
+  for (const loan of loans) {
+    const prof = borrowerProfilesMap.get(loan.borrowerId);
+    if (!prof) throw new Error(`Policy violation: missing borrower_profile for ${loan.borrowerId}`);
+    const origScore = prof._originalCreditScore ?? prof.creditScore;
+    const band = getCreditBand(origScore);
+    const amount = toNum(loan.amount, 0);
+    const isOpen = OPEN_CAPACITY_STATUSES.has(loan.status);
+
+    if (amount <= 0) throw new Error(`Policy violation: non-positive amount on ${loan.id}`);
+    if (amount > band.maxLoanAmount) {
+      throw new Error(`Policy violation: loan ${loan.id} amount ${amount} > band maxLoanAmount ${band.maxLoanAmount} (score=${origScore})`);
+    }
+    if (severeIds.has(loan.borrowerId) && isOpen && loan.repaymentStatus !== 'DEFAULTED') {
+      throw new Error(`Policy violation: Cohort 3 borrower ${loan.borrowerId} has non-default open loan ${loan.id} (${loan.status})`);
+    }
+    if (mildIds.has(loan.borrowerId) && ['APPLICATION', 'FUNDING', 'FUNDED', 'ACTIVE'].includes(loan.status)) {
+      throw new Error(`Policy violation: Cohort 2 overdue borrower ${loan.borrowerId} has ineligible open loan ${loan.id} (${loan.status})`);
+    }
+    if (!severeIds.has(loan.borrowerId) && !mildIds.has(loan.borrowerId) && (prof.debtGroup ?? 1) >= 3 && isOpen) {
+      throw new Error(`Policy violation: debtGroup>=3 borrower ${loan.borrowerId} has open loan ${loan.id}`);
+    }
+    if (isOpen) {
+      expByBorrower.set(loan.borrowerId, (expByBorrower.get(loan.borrowerId) ?? 0) + amount);
+      countByBorrower.set(loan.borrowerId, (countByBorrower.get(loan.borrowerId) ?? 0) + 1);
+    }
+  }
+
+  for (const [borrowerId, totalExp] of expByBorrower.entries()) {
+    const prof = borrowerProfilesMap.get(borrowerId);
+    const band = getCreditBand(prof?._originalCreditScore ?? prof?.creditScore);
+    if (totalExp > band.totalBorrowingLimit) {
+      throw new Error(`Policy violation: borrower ${borrowerId} open exposure ${totalExp} > limit ${band.totalBorrowingLimit}`);
+    }
+    const cnt = countByBorrower.get(borrowerId) ?? 0;
+    if (cnt > band.maxConcurrentLoans) {
+      throw new Error(`Policy violation: borrower ${borrowerId} open count ${cnt} > maxConcurrentLoans ${band.maxConcurrentLoans}`);
+    }
+  }
+}
+
+function ageFromDobUtc(value) {
+  if (!value) return null;
+  const dob = new Date(String(value));
+  if (Number.isNaN(dob.getTime())) return null;
+  const today = new Date();
+  let age = today.getUTCFullYear() - dob.getUTCFullYear();
+  const hasBirthdayPassed =
+    today.getUTCMonth() > dob.getUTCMonth() ||
+    (today.getUTCMonth() === dob.getUTCMonth() && today.getUTCDate() >= dob.getUTCDate());
+  if (!hasBirthdayPassed) age -= 1;
+  return age >= 18 && age <= 100 ? age : null;
+}
+
+function completedUtcYears(start, end) {
+  let years = end.getUTCFullYear() - start.getUTCFullYear();
+  const anniversaryReached =
+    end.getUTCMonth() > start.getUTCMonth() ||
+    (end.getUTCMonth() === start.getUTCMonth() && end.getUTCDate() >= start.getUTCDate());
+  if (!anniversaryReached) years -= 1;
+  return Math.max(0, years);
+}
+
+async function assertCreditScoringReady(aiBaseUrl) {
+  const readyUrl = `${aiBaseUrl.replace(/\/+$/, '')}/ready`;
+  let res;
+  let body;
+  try {
+    res = await fetch(readyUrl, { signal: AbortSignal.timeout(3000) });
+    body = await res.json().catch(() => null);
+  } catch (error) {
+    throw new Error(
+      `Credit Scoring AI (credit_scoring_api) is unreachable at ${readyUrl} (${error?.message ?? error}). Start credit_scoring_api first (e.g. ".\\start-kltn.bat 2" or "uvicorn src.main:app --host 127.0.0.1 --port 8001").`,
+    );
+  }
+  if (!res.ok || !body?.ready) {
+    throw new Error(
+      `Credit Scoring AI is not ready at ${readyUrl} (HTTP ${res.status}, ready=${Boolean(body?.ready)}). Check credit_scoring_api model artifacts before seeding.`,
+    );
+  }
+}
+
+async function normalizeAiInputPrerequisites(db, now) {
+  const homeRes = await db.collection('borrower_profiles').updateMany(
+    { homeOwnership: { $nin: [...VALID_HOME_OWNERSHIP] } },
+    { $set: { homeOwnership: 'OTHER', updatedAt: now } },
+  );
+  const intentRes = await db.collection('loans').updateMany(
+    { loanIntent: { $nin: [...VALID_LOAN_INTENTS] } },
+    { $set: { loanIntent: 'PERSONAL', updatedAt: now } },
+  );
+  return {
+    fixedHomeOwnership: homeRes.modifiedCount ?? 0,
+    fixedLoanIntent: intentRes.modifiedCount ?? 0,
+  };
+}
+
+function isDraftOrSignatureLoan(loan) {
+  return loan.status === 'APPLICATION' && ['DRAFT', 'SIGNATURE'].includes(loan.applicationStep ?? '');
+}
+
+async function scoreLoansWithCreditScoringApi(db, loansList, { aiBaseUrl, apiKey, concurrency = 8 }) {
+  const eligible = loansList.filter((l) => !isDraftOrSignatureLoan(l));
+  if (eligible.length === 0) return { scored: 0, elapsedMs: 0 };
+
+  const startedAt = Date.now();
+  const borrowerIds = [...new Set(eligible.map((l) => l.borrowerId))];
+  const [userRows, profileRows, ekycRows, earliestRows] = await Promise.all([
+    db.collection('users')
+      .find({ id: { $in: borrowerIds } })
+      .project({ id: 1, dateOfBirth: 1 })
+      .toArray(),
+    db.collection('borrower_profiles')
+      .find({ userId: { $in: borrowerIds } })
+      .toArray(),
+    db.collection('ekyc_profiles')
+      .find({ userId: { $in: borrowerIds }, status: 'APPROVED' })
+      .project({ userId: 1, dateOfBirth: 1 })
+      .toArray(),
+    db.collection('loans')
+      .aggregate([
+        { $match: { borrowerId: { $in: borrowerIds }, actualDisbursementDate: { $ne: null } } },
+        { $group: { _id: '$borrowerId', minDate: { $min: '$actualDisbursementDate' } } },
+      ])
+      .toArray(),
+  ]);
+
+  const userMap = new Map(userRows.map((u) => [u.id, u]));
+  const profileMap = new Map(profileRows.map((p) => [p.userId, p]));
+  const ekycMap = new Map(ekycRows.map((e) => [e.userId, e]));
+  const earliestDisbMap = new Map(
+    earliestRows.map((r) => [r._id, r.minDate ? new Date(r.minDate) : null]),
+  );
+
+  // Also include in-memory loans not yet inserted (e.g. during --apply before insertMany)
+  for (const l of loansList) {
+    if (l.actualDisbursementDate) {
+      const d = new Date(l.actualDisbursementDate);
+      const prev = earliestDisbMap.get(l.borrowerId);
+      if (!prev || d < prev) earliestDisbMap.set(l.borrowerId, d);
+    }
+  }
+
+  const endpoint = `${aiBaseUrl.replace(/\/+$/, '')}/predict`;
+  let cursor = 0;
+  let completed = 0;
+  renderProgress('Phase AI Scoring    ', 0, eligible.length);
+
+  async function worker() {
+    while (true) {
+      const idx = cursor;
+      cursor += 1;
+      if (idx >= eligible.length) return;
+      const loan = eligible[idx];
+      const user = userMap.get(loan.borrowerId);
+      const ekyc = ekycMap.get(loan.borrowerId);
+      const profile = profileMap.get(loan.borrowerId);
+
+      const age = ageFromDobUtc(user?.dateOfBirth || ekyc?.dateOfBirth);
+      const monthlyIncome = toNum(profile?.monthlyIncome, 0);
+      const homeOwnership = VALID_HOME_OWNERSHIP.has(profile?.homeOwnership)
+        ? profile.homeOwnership
+        : 'OTHER';
+      const empLength = Number(profile?.employmentLengthYears ?? 1);
+      const loanIntent = VALID_LOAN_INTENTS.has(loan.loanIntent)
+        ? loan.loanIntent
+        : 'PERSONAL';
+      const loanAmount = toNum(loan.amount, 0);
+      const annualRate = toNum(loan.annualInterestRate, 0);
+
+      if (!age || monthlyIncome <= 0 || loanAmount <= 0 || !Number.isFinite(empLength)) {
+        throw new Error(
+          `Loan ${loan.id} (borrower ${loan.borrowerId}) has invalid AI input features: age=${age}, monthlyIncome=${monthlyIncome}, loanAmount=${loanAmount}, empLength=${empLength}`,
+        );
+      }
+
+      const rawPercent = loanAmount / (monthlyIncome * 12);
+      const loanPercentIncome = rawPercent > 1 ? 1 : rawPercent;
+      const earliestDisb = earliestDisbMap.get(loan.borrowerId);
+      const now = new Date();
+      let credHistYears = 2;
+      let credHistSource = 'MODEL_MINIMUM_FALLBACK';
+      if (earliestDisb instanceof Date && !Number.isNaN(earliestDisb.getTime()) && earliestDisb <= now) {
+        credHistYears = Math.max(completedUtcYears(earliestDisb, now), 2);
+        credHistSource = 'INTERNAL_CREDIT_HISTORY';
+      }
+
+      const payload = {
+        person_age: age,
+        person_income: monthlyIncome,
+        person_home_ownership: homeOwnership,
+        person_emp_length: empLength,
+        loan_intent: loanIntent,
+        loan_amnt: loanAmount,
+        loan_int_rate: annualRate,
+        loan_percent_income: loanPercentIncome,
+        cb_person_default_on_file: 'N',
+        cb_person_cred_hist_length: credHistYears,
+      };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiKey ? { 'X-Internal-API-Key': apiKey } : {}),
+          'X-Loan-Application-Id': String(loan.id),
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`credit_scoring_api failed for loan ${loan.id}: HTTP ${res.status} ${errText}`);
+      }
+      const pred = await res.json();
+      const scoredAt = new Date();
+      const snapshot = {
+        policyVersion: 'loan-risk-input-v2',
+        capturedAt: scoredAt,
+        features: {
+          person_age: { value: age, source: 'EKYC_VERIFIED_DOB' },
+          person_income: { value: monthlyIncome, source: 'USER_DECLARED' },
+          person_home_ownership: { value: homeOwnership, source: 'USER_DECLARED' },
+          person_emp_length: { value: empLength, source: 'USER_DECLARED' },
+          loan_intent: { value: loanIntent, source: 'LOAN_APPLICATION' },
+          loan_amnt: { value: loanAmount, source: 'LOAN_FINAL_TERMS' },
+          loan_int_rate: { value: annualRate, source: 'LOAN_FINAL_TERMS' },
+          cb_person_default_on_file: { value: 'N', source: 'SYSTEM_ASSUMPTION' },
+          cb_person_cred_hist_length: { value: credHistYears, source: credHistSource },
+          loan_percent_income: { value: loanPercentIncome, source: 'RUNTIME_DERIVED' },
+        },
+      };
+      const inputHash = sha256Hex(canonicalSerialize(snapshot));
+
+      Object.assign(loan, {
+        loanIntent,
+        aiPredictedStatus: pred.predicted_status,
+        aiProbabilityOfDefault: pred.default_probability,
+        aiRecommendation: pred.recommendation,
+        aiRiskLevel: pred.risk_level,
+        aiRiskScore: pred.credit_score,
+        aiModelVersion: pred.model_version,
+        aiScoredAt: scoredAt,
+        aiScoringStatus: 'COMPLETED',
+        aiScoringAttemptCount: 1,
+        aiScoringLastAttemptAt: scoredAt,
+        aiScoringFailureCode: null,
+        aiScoringFailureCategory: null,
+        aiScoringMissingInputs: [],
+        aiScoringNextRetryAt: null,
+        aiInputHash: inputHash,
+        aiInputSnapshot: snapshot,
+      });
+
+      completed += 1;
+      renderProgress('Phase AI Scoring    ', completed, eligible.length);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, eligible.length) }, () => worker()));
+  return { scored: completed, elapsedMs: Date.now() - startedAt };
+}
+
+async function backfillMissingAiScores(db, { aiBaseUrl, apiKey, now }) {
+  const prep = await normalizeAiInputPrerequisites(db, now);
+  const query = {
+    $nor: [
+      { status: 'APPLICATION', applicationStep: { $in: ['DRAFT', 'SIGNATURE'] } },
+    ],
+    $or: [
+      { aiScoringStatus: { $ne: 'COMPLETED' } },
+      { aiInputHash: { $in: [null, ''] } },
+      { aiInputHash: { $exists: false } },
+      { aiModelVersion: { $ne: TARGET_AI_MODEL_VERSION } },
+    ],
+  };
+  const targetLoans = await db.collection('loans').find(query).toArray();
+  const { scored, elapsedMs } = await scoreLoansWithCreditScoringApi(db, targetLoans, {
+    aiBaseUrl,
+    apiKey,
+    concurrency: 8,
+  });
+
+  if (targetLoans.length > 0) {
+    const ops = targetLoans.map((loan) => ({
+      updateOne: {
+        filter: { _id: loan._id },
+        update: {
+          $set: {
+            loanIntent: loan.loanIntent,
+            aiPredictedStatus: loan.aiPredictedStatus,
+            aiProbabilityOfDefault: loan.aiProbabilityOfDefault,
+            aiRecommendation: loan.aiRecommendation,
+            aiRiskLevel: loan.aiRiskLevel,
+            aiRiskScore: loan.aiRiskScore,
+            aiModelVersion: loan.aiModelVersion,
+            aiScoredAt: loan.aiScoredAt,
+            aiScoringStatus: loan.aiScoringStatus,
+            aiScoringAttemptCount: loan.aiScoringAttemptCount,
+            aiScoringLastAttemptAt: loan.aiScoringLastAttemptAt,
+            aiScoringFailureCode: loan.aiScoringFailureCode,
+            aiScoringFailureCategory: loan.aiScoringFailureCategory,
+            aiScoringMissingInputs: loan.aiScoringMissingInputs,
+            aiScoringNextRetryAt: loan.aiScoringNextRetryAt,
+            aiInputHash: loan.aiInputHash,
+            aiInputSnapshot: loan.aiInputSnapshot,
+          },
+        },
+      },
+    }));
+    for (let i = 0; i < ops.length; i += 500) {
+      await db.collection('loans').bulkWrite(ops.slice(i, i + 500), { ordered: false });
+    }
+  }
+  return { ...prep, scored, elapsedMs };
+}
+
 async function main() {
   const { mode } = parseArgs(process.argv.slice(2));
   const now = new Date();
   const nodeEnv = process.env.NODE_ENV || 'development';
   const uri = process.env.MONGODB_URI;
   const dbName = process.env.MONGODB_DB_NAME || 'p2p_lending';
+  const aiBaseUrl = (process.env.CREDIT_SCORING_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
+  const aiApiKey = process.env.CREDIT_SCORING_INTERNAL_API_KEY || '';
   const localMongo = /^mongodb:\/\/(?:[^/@]+@)?(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?]|$)/i;
 
   if (nodeEnv !== 'development' || !localMongo.test(uri ?? '') || !/^[a-z0-9_]+$/i.test(dbName)) {
@@ -599,12 +1064,17 @@ async function main() {
 
   if (mode === 'dry-run') {
     console.log('[DRY-RUN] seed-production-history.cjs plan:');
+    console.log('  - Require credit_scoring_api (/ready) to be up before seeding or backfilling AI');
     console.log('  - Top up customers to 200 total (~180 APPROVED eKYC, ~20 unapproved)');
     console.log('  - Backfill registration_jobs, smart_otp_credentials, auto_invest_configs');
-    console.log('  - Generate 1,200 loans from 2025-10-01 to now across SETTLED (normal + early payoff), ACTIVE, OVERDUE, DEFAULTED, RESCHEDULED, FUNDING, FUNDED, REVIEW, REJECTED/CANCELLED');
+    console.log('  - Partition borrowers into Cohort 1 (Prime debtGroup=1), Cohort 2 (Overdue debtGroup=2), Cohort 3 (Defaulted debtGroup=3/4, score 403-450) and generate 1,000 policy-compliant loans scored via real credit_scoring_api (/predict)');
     console.log('  - Generate contracts, investments, investor_acceptances, auto_invest_executions, secondary transfers/exits, reschedule requests/addenda, investor settlements, overdue_ledger, credit_score_history, platform_fee_transactions, financial_movements, payments');
-    console.log('  - Backfill Fabric workflow events for 100% of borrowers with loans and investors with investments (--blockchain-backfill runs this phase standalone)');
+    console.log('  - Backfill Fabric workflow events for 100% of borrowers with loans and investors with investments (--blockchain-backfill / --backfill-ai run standalone)');
     return;
+  }
+
+  if (mode === 'apply' || mode === 'backfill-ai') {
+    await assertCreditScoringReady(aiBaseUrl);
   }
 
   const connection = await mongoose.createConnection(uri, {
@@ -617,6 +1087,13 @@ async function main() {
     if (mode === 'blockchain-backfill') {
       const stats = await backfillBlockchainForAllUsers(db);
       console.info(`Blockchain backfill complete: borrowers=${stats.borrowersCovered}, investors=${stats.investorsCovered}, eventsSent=${stats.eventsSent}`);
+      return;
+    }
+    if (mode === 'backfill-ai') {
+      const stats = await backfillMissingAiScores(db, { aiBaseUrl, apiKey: aiApiKey, now });
+      console.info(
+        `AI scoring backfill complete in ${(stats.elapsedMs / 1000).toFixed(2)}s: scored=${stats.scored}, fixedHomeOwnership=${stats.fixedHomeOwnership}, fixedLoanIntent=${stats.fixedLoanIntent}`,
+      );
       return;
     }
     const usersCol = db.collection('users');
@@ -654,7 +1131,11 @@ async function main() {
       now,
     );
 
-    const passwordPlain = process.env.SEED_CUSTOMER_PASSWORD || 'TestClient123@';
+    const passwordPlain = process.env.SEED_CUSTOMER_PASSWORD || 'Test123@';
+    const smartOtpKey = process.env.SMART_OTP_ENCRYPTION_KEY;
+    if (!smartOtpKey) {
+      throw new Error('SMART_OTP_ENCRYPTION_KEY is required in backend/.env');
+    }
     const sharedPasswordHash = hashPbkdf2(passwordPlain);
     const sharedPinHash = hashPbkdf2('123456');
 
@@ -786,15 +1267,29 @@ async function main() {
     renderProgress('Phase 1/5 Users     ', 5, 5);
 
     const allUsers = [...existingUsers, ...userDocs];
-    const approvedBorrowers = allUsers.filter((u) => u.primaryRole === 'BORROWER' && u.ekycStatus === 'APPROVED');
-    const approvedInvestors = allUsers.filter((u) => u.primaryRole === 'INVESTOR' && u.ekycStatus === 'APPROVED');
+    const isCleanDemoUser = (u) =>
+      u.seedSource === 'pera-dev-canonical-users-v1' ||
+      ['+84900000001', '+84900000002'].includes(u.phoneNumber) ||
+      ['borrower@p2p.local', 'investor@p2p.local'].includes(u.email);
+    const approvedBorrowers = allUsers.filter(
+      (u) => u.primaryRole === 'BORROWER' && u.ekycStatus === 'APPROVED' && !isCleanDemoUser(u),
+    );
+    const approvedInvestors = allUsers.filter(
+      (u) => u.primaryRole === 'INVESTOR' && u.ekycStatus === 'APPROVED' && !isCleanDemoUser(u),
+    );
 
-    // Backfill registration_jobs & smart_otp_credentials across all 200 users
+    // Backfill registration_jobs, smart_otp_credentials, fineract_clients, savings_accounts across all 200 users
     const existingRegUserIds = new Set(
       (await db.collection('registration_jobs').find({}, { projection: { userId: 1 } }).toArray()).map((d) => d.userId),
     );
     const existingOtpUserIds = new Set(
       (await db.collection('smart_otp_credentials').find({}, { projection: { userId: 1 } }).toArray()).map((d) => d.userId),
+    );
+    const existingFineractClientUserIds = new Set(
+      (await db.collection('fineract_clients').find({}, { projection: { userId: 1 } }).toArray()).map((d) => d.userId),
+    );
+    const existingSavingsUserIds = new Set(
+      (await db.collection('savings_accounts').find({ bankCode: 'HDB_SIM' }, { projection: { userId: 1 } }).toArray()).map((d) => d.userId),
     );
     const existingAutoInvestors = new Set(
       (await db.collection('auto_invest_configs').find({}, { projection: { investorId: 1 } }).toArray()).map((d) => d.investorId),
@@ -802,9 +1297,13 @@ async function main() {
 
     const regJobDocs = [];
     const smartOtpDocs = [];
+    const fineractClientDocs = [];
+    const savingsAccountDocs = [];
     for (let i = 0; i < allUsers.length; i += 1) {
       const u = allUsers[i];
       const regAt = u.createdAt instanceof Date ? u.createdAt : new Date(u.createdAt || now);
+      const simClientId = `dev-fineract-${u.id}`;
+      const simSavingsId = `dev-savings-${u.id}`;
       if (!existingRegUserIds.has(u.id)) {
         regJobDocs.push({
           id: stableId('job', u.id),
@@ -813,8 +1312,8 @@ async function main() {
           userId: u.id,
           status: 'COMPLETED',
           keycloakUserId: u.keycloakUserId ?? null,
-          fineractClientId: null,
-          fineractSavingsAccountId: null,
+          fineractClientId: simClientId,
+          fineractSavingsAccountId: simSavingsId,
           attemptCount: 1,
           lastErrorCode: null,
           compensationRequired: false,
@@ -822,11 +1321,11 @@ async function main() {
           updatedAt: regAt,
         });
       }
-      if (!existingOtpUserIds.has(u.id) && (u.ekycStatus === 'APPROVED' || i % 3 === 0)) {
+      if (!existingOtpUserIds.has(u.id)) {
         smartOtpDocs.push({
           id: stableId('sotp', u.id),
           userId: u.id,
-          secretEncrypted: sha256Hex(`smart-otp-secret:${u.id}`),
+          secretEncrypted: encryptAes256Gcm(generateTotpSecret(), smartOtpKey),
           digits: 6,
           period: 30,
           algorithm: 'SHA1',
@@ -840,12 +1339,54 @@ async function main() {
           updatedAt: regAt,
         });
       }
+      if (!existingFineractClientUserIds.has(u.id)) {
+        fineractClientDocs.push({
+          id: stableId('fcli', u.id),
+          userId: u.id,
+          clientId: simClientId,
+          accountNo: `DEV-${u.id.slice(4, 12)}`,
+          externalId: u.id,
+          officeId: 1,
+          status: 'ACTIVE',
+          activatedAt: regAt,
+          syncStatus: 'SYNCED',
+          lastSyncedAt: now,
+          createdAt: regAt,
+          updatedAt: now,
+        });
+      }
+      if (!existingSavingsUserIds.has(u.id)) {
+        savingsAccountDocs.push({
+          id: stableId('sacc', u.id),
+          userId: u.id,
+          fineractClientId: simClientId,
+          fineractSavingsAccountId: simSavingsId,
+          fineractProductId: 'dev-hdbp-vnd',
+          savingsProductId: 'dev-hdbp-vnd',
+          accountNo: `0000${String(i + 1).padStart(4, '0')}`,
+          status: 'ACTIVE',
+          activatedAt: regAt,
+          bankCode: 'HDB_SIM',
+          bankName: 'HD Bank',
+          currency: 'VND',
+          provider: 'FINERACT_SIMULATION',
+          isDefault: true,
+          linkedAt: regAt,
+          lastSyncedAt: now,
+          createdAt: regAt,
+          updatedAt: now,
+        });
+      }
     }
-    renderProgress('Phase 2/5 Profiles  ', 0, 3);
+    renderProgress('Phase 2/5 Profiles  ', 0, 5);
     await insertManyChunked(db.collection('registration_jobs'), regJobDocs);
-    renderProgress('Phase 2/5 Profiles  ', 1, 3);
+    renderProgress('Phase 2/5 Profiles  ', 1, 5);
     await insertManyChunked(db.collection('smart_otp_credentials'), smartOtpDocs);
-    renderProgress('Phase 2/5 Profiles  ', 2, 3);
+    renderProgress('Phase 2/5 Profiles  ', 2, 5);
+    await insertManyChunked(db.collection('fineract_clients'), fineractClientDocs);
+    renderProgress('Phase 2/5 Profiles  ', 3, 5);
+    await insertManyChunked(db.collection('savings_accounts'), savingsAccountDocs);
+    renderProgress('Phase 2/5 Profiles  ', 4, 5);
 
     // Auto-invest configs for 47 approved investors
     const autoInvestConfigs = [];
@@ -888,13 +1429,13 @@ async function main() {
       });
     }
     await insertManyChunked(db.collection('auto_invest_configs'), autoInvestConfigs);
-    renderProgress('Phase 2/5 Profiles  ', 3, 3);
+    renderProgress('Phase 2/5 Profiles  ', 5, 5);
 
     const activeAutoConfigs = autoInvestConfigs.filter((c) => c.status === 'ACTIVE');
 
     // Normalize existing servicing loans so loanWatch coverage is 100% fresh
     await db.collection('loans').updateMany(
-      { status: { $in: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'] } },
+      { status: { $in: ['ACTIVE', 'OVERDUE'] } },
       [
         {
           $set: {
@@ -906,20 +1447,54 @@ async function main() {
       ],
     );
 
-    // Build 1,200 loans over 1 year (2025-10-01 -> now)
-    // Spec distribution:
-    // 0..404 (405): SETTLED (normal)
-    // 405..479 (75): SETTLED (early payoff)
-    // 480..869 (390): ACTIVE (35 dueSoon, 355 current)
-    // 870..979 (110): OVERDUE (late)
-    // 980..1024 (45): OVERDUE (DEFAULTED)
-    // 1025..1059 (35): RESCHEDULED
-    // 1060..1114 (55): FUNDING (12 expiring in 3 days)
-    // 1115..1139 (25): FUNDED (awaiting disbursement)
-    // 1140..1169 (30): SUBMITTED / CREDIT_ASSESSMENT (review queue)
-    // 1170..1187 (18): REJECTED
-    // 1188..1199 (12): CANCELLED
-    const TOTAL_LOANS = 1200;
+    // Build 1,000 policy-compliant loans over 1 year (2025-10-01 -> now) partitioned by borrower cohort:
+    //   Cohort 3 (severeDelinquencyBorrowers): 35 DEFAULTED (dpd 95..240 -> debtGroup 3..4, downgraded to POOR 403..450) + early SETTLED + REJECTED
+    //   Cohort 2 (mildOverdueBorrowers):       45 OVERDUE_LATE (dpd 10..85 -> debtGroup 2) + SETTLED/REJECTED/CANCELLED
+    //   Cohort 1 (primeBorrowers, debtGroup 1): 25 REVIEW + 40 FUNDING + 20 FUNDED + 20 RESCHEDULED + 180 ACTIVE + SETTLED/REJECTED/CANCELLED
+    const borrowerProfilesMap = new Map(
+      (await db.collection('borrower_profiles').find({}).toArray()).map((p) => {
+        const clone = { ...p, _originalCreditScore: p.creditScore };
+        return [p.userId, clone];
+      }),
+    );
+
+    const existingOpenLoans = await db.collection('loans')
+      .find({ status: { $in: [...OPEN_CAPACITY_STATUSES] } })
+      .project({ id: 1, borrowerId: 1, status: 1, applicationStep: 1, amount: 1, outstandingPrincipal: 1 })
+      .toArray();
+    const initialOpenExposure = new Map();
+    const initialOpenCount = new Map();
+    const existingOpenBorrowerIds = new Set();
+    for (const l of existingOpenLoans) {
+      if (isDraftOrSignatureLoan(l)) continue;
+      existingOpenBorrowerIds.add(l.borrowerId);
+      const amt = ['ACTIVE', 'OVERDUE'].includes(l.status)
+        ? toNum(l.outstandingPrincipal ?? l.amount, 0)
+        : toNum(l.amount, 0);
+      initialOpenExposure.set(l.borrowerId, (initialOpenExposure.get(l.borrowerId) ?? 0) + amt);
+      initialOpenCount.set(l.borrowerId, (initialOpenCount.get(l.borrowerId) ?? 0) + 1);
+    }
+
+    const openExposureByBorrower = new Map(initialOpenExposure);
+    const openCountByBorrower = new Map(initialOpenCount);
+    const cohortPlan = buildCohortPlan(approvedBorrowers, borrowerProfilesMap, existingOpenBorrowerIds, rand);
+    const { primeBorrowers, mildOverdueBorrowers, severeDelinquencyBorrowers, severeIds, mildIds } = cohortPlan;
+
+    // Ensure Cohort 1 & 2 start clean (debtGroup=1 before overdue assignment)
+    const cleanInitIds = [...primeBorrowers, ...mildOverdueBorrowers].map((b) => b.id);
+    if (cleanInitIds.length > 0) {
+      await db.collection('borrower_profiles').updateMany(
+        { userId: { $in: cleanInitIds } },
+        { $set: { debtGroup: 1, hasPriorDefault: false, updatedAt: now } },
+      );
+      for (const bid of cleanInitIds) {
+        const p = borrowerProfilesMap.get(bid);
+        if (p) { p.debtGroup = 1; p.hasPriorDefault = false; }
+      }
+    }
+
+    const loanPlan = buildOrderedLoanPlan();
+    const TOTAL_LOANS = loanPlan.length;
     const loans = [];
     const contracts = [];
     const investments = [];
@@ -936,9 +1511,42 @@ async function main() {
     const transfers = [];
     const buyerInvestments = [];
     const settlementRequests = [];
-    const defaultedBorrowerIds = new Set();
+    const cohort3MaxDpd = new Map();
+    const cohort2MaxDpd = new Map();
+    const earliestDefaultCreatedAtByBorrower = new Map();
     const blockchainSampleContexts = [];
     const pickedSampleCats = new Set();
+    const catCounters = Object.create(null);
+
+    const pickBorrowerWithCapacity = (pool, isOpenLoan) => {
+      if (!isOpenLoan) {
+        return pool[Math.floor(rand() * pool.length)];
+      }
+      const getEligible = (minRemaining) => pool.filter((b) => {
+        const prof = borrowerProfilesMap.get(b.id);
+        const band = getCreditBand(prof?._originalCreditScore ?? b.creditScore);
+        const usedExp = openExposureByBorrower.get(b.id) ?? 0;
+        const usedCnt = openCountByBorrower.get(b.id) ?? 0;
+        return usedCnt < band.maxConcurrentLoans && (band.totalBorrowingLimit - usedExp) >= minRemaining;
+      });
+      let eligible = getEligible(5_000_000);
+      if (eligible.length === 0) eligible = getEligible(1_000_000);
+      if (eligible.length === 0) {
+        throw new Error(`No eligible borrower left with open capacity in pool of ${pool.length}`);
+      }
+      // Prefer candidates with more remaining concurrent slots + random jitter so capacity spreads evenly
+      eligible.sort((a, b) => {
+        const pa = borrowerProfilesMap.get(a.id);
+        const pb = borrowerProfilesMap.get(b.id);
+        const ba = getCreditBand(pa?._originalCreditScore ?? a.creditScore);
+        const bb = getCreditBand(pb?._originalCreditScore ?? b.creditScore);
+        const sa = (ba.maxConcurrentLoans - (openCountByBorrower.get(a.id) ?? 0)) + rand() * 1.5;
+        const sb = (bb.maxConcurrentLoans - (openCountByBorrower.get(b.id) ?? 0)) + rand() * 1.5;
+        return sb - sa;
+      });
+      const topSlice = eligible.slice(0, Math.min(8, eligible.length));
+      return topSlice[Math.floor(rand() * topSlice.length)];
+    };
 
     const fullSpanMs = now.getTime() - HISTORY_START.getTime();
     let investorCursor = 0;
@@ -949,46 +1557,81 @@ async function main() {
       if ((i + 1) % 100 === 0 || i + 1 === TOTAL_LOANS) {
         renderProgress('Phase 3/5 Loans Gen ', i + 1, TOTAL_LOANS);
       }
-      const borrower = approvedBorrowers[Math.floor(rand() * approvedBorrowers.length)];
+      const category = loanPlan[i];
+      const catIndex = catCounters[category] ?? 0;
+      catCounters[category] = catIndex + 1;
+
+      const isOpenCategory = ['DEFAULTED', 'OVERDUE_LATE', 'REVIEW', 'FUNDING', 'FUNDED', 'RESCHEDULED', 'ACTIVE'].includes(category);
+      let pool;
+      if (category === 'DEFAULTED') {
+        pool = severeDelinquencyBorrowers;
+      } else if (category === 'OVERDUE_LATE') {
+        pool = mildOverdueBorrowers;
+      } else if (isOpenCategory) {
+        pool = primeBorrowers;
+      } else if (category === 'SETTLED_NORMAL' || category === 'REJECTED') {
+        // Closed historical loans can come from any cohort (Cohort 3 settled loans dated before their earliest default)
+        pool = approvedBorrowers.filter((b) => {
+          const prof = borrowerProfilesMap.get(b.id);
+          return getCreditBand(prof?._originalCreditScore ?? b.creditScore).maxLoanAmount > 0;
+        });
+      } else {
+        pool = [...primeBorrowers, ...mildOverdueBorrowers];
+      }
+
+      const borrower = pickBorrowerWithCapacity(pool, isOpenCategory);
       const loanId = stableId('loan', `hist-loan-${i}`);
       const refCode = stableRefCode('LN', loanId);
 
-      let category;
-      if (i < 405) category = 'SETTLED_NORMAL';
-      else if (i < 480) category = 'SETTLED_EARLY';
-      else if (i < 870) category = 'ACTIVE';
-      else if (i < 980) category = 'OVERDUE_LATE';
-      else if (i < 1025) category = 'DEFAULTED';
-      else if (i < 1060) category = 'RESCHEDULED';
-      else if (i < 1115) category = 'FUNDING';
-      else if (i < 1140) category = 'FUNDED';
-      else if (i < 1170) category = 'REVIEW';
-      else if (i < 1188) category = 'REJECTED';
-      else category = 'CANCELLED';
-
       const termMonths = [3, 6, 9, 12, 18, 24][Math.floor(rand() * 6)];
-      const amount = (10 + Math.floor(rand() * 111)) * 1_000_000; // 10M - 120M VND multiples of 1M
+      const borrowerProfile = borrowerProfilesMap.get(borrower.id);
+      const borrowerOrigScore = borrowerProfile?._originalCreditScore ?? borrower.creditScore ?? 550;
+      const borrowerBand = getCreditBand(borrowerOrigScore);
+      const borrowerMonthlyIncome = toNum(borrowerProfile?.monthlyIncome, 0);
+      const maxAnnualLoanCap = borrowerMonthlyIncome > 0
+        ? Math.max(1_000_000, Math.floor((borrowerMonthlyIncome * 12 * 0.95) / 1_000_000) * 1_000_000)
+        : 120_000_000;
+
+      const usedExp = openExposureByBorrower.get(borrower.id) ?? 0;
+      const usedCnt = openCountByBorrower.get(borrower.id) ?? 0;
+      const remainingCap = Math.max(0, borrowerBand.totalBorrowingLimit - usedExp);
+      const hardCap = Math.min(
+        borrowerBand.maxLoanAmount,
+        maxAnnualLoanCap,
+        120_000_000,
+        isOpenCategory ? remainingCap : borrowerBand.maxLoanAmount,
+      );
+      const slotsLeft = Math.max(1, borrowerBand.maxConcurrentLoans - usedCnt);
+      let softCap = hardCap;
+      if (isOpenCategory && slotsLeft > 1 && rand() < 0.8) {
+        const fairShare = Math.floor((remainingCap / slotsLeft) * 1.35 / 1_000_000) * 1_000_000;
+        softCap = Math.max(Math.min(hardCap, 15_000_000), Math.min(hardCap, fairShare));
+      }
+      const minLoanAmt = Math.min(5_000_000, softCap);
+      const minM = Math.max(1, Math.floor(minLoanAmt / 1_000_000));
+      const maxM = Math.max(minM, Math.floor(softCap / 1_000_000));
+      const amount = (minM + Math.floor(rand() * (maxM - minM + 1))) * 1_000_000;
+
+      if (isOpenCategory) {
+        openExposureByBorrower.set(borrower.id, usedExp + amount);
+        openCountByBorrower.set(borrower.id, usedCnt + 1);
+      }
+
       const annualInterestRate = Number((10.8 + Math.floor(rand() * 19) * 0.45).toFixed(2));
       const monthlyRate = annualInterestRate / 12;
       const loanProductId = termMonths <= 6 ? 1 : 2;
       const repaymentType = termMonths === 3 && rand() < 0.25 ? 'BULLET' : 'INSTALLMENT';
       const purposeObj = PURPOSES[Math.floor(rand() * PURPOSES.length)];
-      const riskRoll = rand();
-      const aiRiskLevel = category === 'DEFAULTED' || category === 'OVERDUE_LATE'
-        ? (riskRoll < 0.45 ? 'HIGH' : 'MEDIUM')
-        : (riskRoll < 0.58 ? 'LOW' : (riskRoll < 0.88 ? 'MEDIUM' : 'HIGH'));
-      const aiRiskScore = aiRiskLevel === 'LOW'
-        ? Math.round(720 + rand() * 110)
-        : (aiRiskLevel === 'MEDIUM' ? Math.round(580 + rand() * 120) : Math.round(410 + rand() * 140));
 
       // Assign realistic dates according to lifecycle category
       let createdAt;
       if (category === 'SETTLED_NORMAL' || category === 'SETTLED_EARLY') {
-        // Mostly originated between Oct 2025 and Sep 2026 so they had time to settle
-        const maxOrigin = new Date(now.getTime() - 45 * DAY_MS);
-        const minOrigin = Math.max(HISTORY_START.getTime(), new Date(borrower.createdAt || HISTORY_START).getTime());
-        const originSpan = Math.max(DAY_MS, maxOrigin.getTime() - minOrigin);
-        createdAt = new Date(minOrigin + Math.floor(rand() * originSpan));
+        // For Cohort 3, ensure historical SETTLED loan finished strictly before earliest default
+        const earliestDef = earliestDefaultCreatedAtByBorrower.get(borrower.id);
+        const defaultCutoff = earliestDef ? earliestDef.getTime() - 40 * DAY_MS : now.getTime() - 45 * DAY_MS;
+        const minOrigin = Math.min(defaultCutoff - 30 * DAY_MS, Math.max(HISTORY_START.getTime(), new Date(borrower.createdAt || HISTORY_START).getTime()));
+        const maxOrigin = Math.max(minOrigin + DAY_MS, defaultCutoff - 35 * DAY_MS);
+        createdAt = new Date(minOrigin + Math.floor(rand() * Math.max(DAY_MS, maxOrigin - minOrigin)));
       } else if (category === 'FUNDING' || category === 'FUNDED' || category === 'REVIEW') {
         // Originated recently (last 18 days)
         createdAt = addDays(now, -(1 + Math.floor(rand() * 17)));
@@ -996,6 +1639,13 @@ async function main() {
         const minOrigin = Math.max(HISTORY_START.getTime(), new Date(borrower.createdAt || HISTORY_START).getTime());
         const maxOrigin = now.getTime() - 140 * DAY_MS;
         createdAt = new Date(minOrigin + Math.floor(rand() * Math.max(DAY_MS, maxOrigin - minOrigin)));
+        const prevDef = earliestDefaultCreatedAtByBorrower.get(borrower.id);
+        if (!prevDef || createdAt < prevDef) earliestDefaultCreatedAtByBorrower.set(borrower.id, createdAt);
+      } else if (category === 'REJECTED' && severeIds.has(borrower.id) && earliestDefaultCreatedAtByBorrower.has(borrower.id)) {
+        // Post-default rejected attempt
+        const minOrigin = earliestDefaultCreatedAtByBorrower.get(borrower.id).getTime() + 95 * DAY_MS;
+        const maxOrigin = now.getTime() - DAY_MS;
+        createdAt = new Date(Math.min(maxOrigin, minOrigin) + Math.floor(rand() * Math.max(DAY_MS, maxOrigin - Math.min(maxOrigin, minOrigin))));
       } else {
         // ACTIVE, OVERDUE_LATE, RESCHEDULED, REJECTED, CANCELLED spread across the full 1-year window with higher weight recently
         const minOrigin = Math.max(HISTORY_START.getTime(), new Date(borrower.createdAt || HISTORY_START).getTime());
@@ -1017,8 +1667,9 @@ async function main() {
       const feeAmount = Math.round(amount * 0.015);
       const netDisbursement = amount - feeAmount;
 
-      // Determine status, repayment & outstanding principal
+      // Determine status, applicationStep, repayment & outstanding principal
       let status;
+      let applicationStep = null;
       let repaymentStatus = null;
       let overdueType = null;
       let overdueDays = 0;
@@ -1030,34 +1681,35 @@ async function main() {
       let cancellationReason = null;
 
       if (category === 'SETTLED_NORMAL' || category === 'SETTLED_EARLY') {
-        status = 'SETTLED';
+        status = 'COMPLETED';
         repaymentStatus = 'SETTLED';
         const minSettle = addDays(disbursedAt, 32);
-        const maxSettle = now.getTime() - DAY_MS;
-        settledAt = new Date(minSettle.getTime() + Math.floor(rand() * Math.max(DAY_MS, maxSettle - minSettle.getTime())));
+        const earliestDef = severeIds.has(borrower.id) ? earliestDefaultCreatedAtByBorrower.get(borrower.id) : null;
+        const maxSettle = earliestDef ? Math.min(now.getTime() - DAY_MS, earliestDef.getTime() - DAY_MS) : now.getTime() - DAY_MS;
+        settledAt = new Date(Math.min(maxSettle, minSettle.getTime()) + Math.floor(rand() * Math.max(DAY_MS, maxSettle - minSettle.getTime())));
       } else if (category === 'ACTIVE') {
         status = 'ACTIVE';
         repaymentStatus = 'CURRENT';
-        const activeIdx = i - 480;
-        nextInstallmentDueAt = activeIdx < 35
-          ? addDays(now, 1 + (activeIdx % 2)) // 35 loans due soon within 1-2 days!
+        nextInstallmentDueAt = catIndex < 35
+          ? addDays(now, 1 + (catIndex % 2)) // 35 loans due soon within 1-2 days!
           : addDays(now, 5 + Math.floor(rand() * 24));
       } else if (category === 'OVERDUE_LATE') {
         status = 'OVERDUE';
         repaymentStatus = 'OVERDUE';
         overdueType = 'INSTALLMENT_OVERDUE';
-        overdueDays = 5 + Math.floor(rand() * 85);
+        overdueDays = 10 + Math.floor(rand() * 76); // 10..85 days -> strictly debtGroup = 2
         nextInstallmentDueAt = addDays(now, -overdueDays);
+        cohort2MaxDpd.set(borrower.id, Math.max(cohort2MaxDpd.get(borrower.id) ?? 0, overdueDays));
       } else if (category === 'DEFAULTED') {
         status = 'OVERDUE';
         repaymentStatus = 'DEFAULTED';
         overdueType = 'DEFAULTED';
-        overdueDays = 95 + Math.floor(rand() * 145);
+        overdueDays = 95 + Math.floor(rand() * 145); // 95..239 days -> debtGroup 3..4
         defaultedAt = addDays(now, -Math.max(5, overdueDays - 90));
         nextInstallmentDueAt = addDays(now, -overdueDays);
-        defaultedBorrowerIds.add(borrower.id);
+        cohort3MaxDpd.set(borrower.id, Math.max(cohort3MaxDpd.get(borrower.id) ?? 0, overdueDays));
       } else if (category === 'RESCHEDULED') {
-        status = 'RESCHEDULED';
+        status = 'ACTIVE';
         repaymentStatus = 'CURRENT';
         rescheduleCount = rand() < 0.8 ? 1 : 2;
         nextInstallmentDueAt = addDays(now, 10 + Math.floor(rand() * 25));
@@ -1066,13 +1718,14 @@ async function main() {
       } else if (category === 'FUNDED') {
         status = 'FUNDED';
       } else if (category === 'REVIEW') {
-        status = rand() < 0.55 ? 'SUBMITTED' : 'CREDIT_ASSESSMENT';
+        status = 'APPLICATION';
+        applicationStep = rand() < 0.55 ? 'RECEIVED' : 'REVIEW';
         decisionOutcome = 'PENDING';
       } else if (category === 'REJECTED') {
-        status = 'REJECTED';
+        status = 'STOPPED';
         decisionOutcome = 'REJECTED';
       } else {
-        status = 'CANCELLED';
+        status = 'STOPPED';
         cancellationReason = rand() < 0.7 ? 'FUNDING_EXPIRED' : 'ADMIN_CANCELLED';
       }
 
@@ -1098,7 +1751,7 @@ async function main() {
           const invId = stableId('inv', `${loanId}-${s}`);
           const acceptId = stableId('accept', invId);
           const invCreatedAt = addDays(fundingStartedAt || createdAt, 0.2 + s * 0.15);
-          const invStatus = status === 'SETTLED'
+          const invStatus = status === 'COMPLETED'
             ? 'COMPLETED'
             : (isDisbursed || status === 'FUNDED' ? 'ACTIVE' : 'CONFIRMED');
 
@@ -1309,7 +1962,7 @@ async function main() {
       }
 
       const fundingExp = category === 'FUNDING'
-        ? ((i - 1060) < 12 ? addDays(now, 1 + ((i - 1060) % 2)) : addDays(now, 5 + Math.floor(rand() * 10)))
+        ? (catIndex < 12 ? addDays(now, 1 + (catIndex % 2)) : addDays(now, 5 + Math.floor(rand() * 10)))
         : null;
 
       const loanDoc = {
@@ -1333,6 +1986,7 @@ async function main() {
         loanIntent: purposeObj.intent,
         currency: 'VND',
         status,
+        applicationStep,
         repaymentStatus,
         overdueType,
         overdueDays,
@@ -1347,12 +2001,15 @@ async function main() {
         disbursementStatus: isDisbursed ? 'COMPLETED' : 'PENDING',
         fundedOrchestrationStatus: isDisbursed ? 'COMPLETED' : 'PENDING',
         blockchainStatus: isDisbursed ? 'CONFIRMED' : 'NOT_RECORDED',
-        aiRiskLevel,
-        aiRiskScore,
-        aiProbabilityOfDefault: Number((aiRiskLevel === 'HIGH' ? 0.28 : (aiRiskLevel === 'MEDIUM' ? 0.11 : 0.03)).toFixed(4)),
-        fineractLoanId: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(status) ? `sim-fin-${loanId}` : null,
-        servicingScheduleAvailable: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(status),
-        servicingScheduleSyncedAt: ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(status) ? now : null,
+        aiRiskLevel: null,
+        aiRiskScore: null,
+        aiProbabilityOfDefault: null,
+        aiScoringStatus: 'PENDING',
+        aiScoringAttemptCount: 0,
+        aiScoringMissingInputs: [],
+        fineractLoanId: ['ACTIVE', 'OVERDUE'].includes(status) ? `sim-fin-${loanId}` : null,
+        servicingScheduleAvailable: ['ACTIVE', 'OVERDUE'].includes(status),
+        servicingScheduleSyncedAt: ['ACTIVE', 'OVERDUE'].includes(status) ? now : null,
         nextInstallmentDueAt,
         fundingDurationDays: 14,
         fundingStartedAt,
@@ -1454,17 +2111,17 @@ async function main() {
         });
 
         const tierId = overdueDays >= 90 ? 'TIER_90_PLUS' : (overdueDays >= 30 ? 'TIER_30_89' : 'TIER_1_29');
-        const delta = overdueDays >= 90 ? -65 : (overdueDays >= 30 ? -35 : -15);
+        const delta = overdueDays >= 90 ? -(borrowerOrigScore - (403 + Math.floor(rand() * 48))) : (overdueDays >= 30 ? -35 : -15);
         creditHistory.push({
           id: stableId('csh', `${loanId}-${tierId}`),
           borrowerId: borrower.id,
           loanId,
           tierId,
           reason: 'OVERDUE_TIER_CROSSED',
-          previousScore: 680,
+          previousScore: borrowerOrigScore,
           delta,
           requestedDelta: delta,
-          newScore: Math.max(CREDIT_SCORE_MIN, Math.min(CREDIT_SCORE_MAX, 680 + delta)),
+          newScore: Math.max(CREDIT_SCORE_MIN, Math.min(CREDIT_SCORE_MAX, borrowerOrigScore + delta)),
           appliedAt: addDays(now, -Math.max(1, overdueDays - 10)),
           createdAt: now,
           updatedAt: now,
@@ -1472,9 +2129,9 @@ async function main() {
       }
 
       // Reschedule requests & addenda for RESCHEDULED loans + open votes on ACTIVE loans
-      if (category === 'RESCHEDULED' || (category === 'ACTIVE' && (i - 480) >= 50 && (i - 480) < 62)) {
+      if (category === 'RESCHEDULED' || (category === 'ACTIVE' && catIndex >= 50 && catIndex < 62)) {
         const isApplied = category === 'RESCHEDULED';
-        const reqIdx = isApplied ? (i - 1025) : (i - 530);
+        const reqIdx = isApplied ? catIndex : (catIndex - 50);
         const reqStatus = isApplied
           ? 'APPLIED'
           : (reqIdx < 5 ? 'PENDING_VOTE' : (reqIdx < 8 ? 'APPROVED' : 'REJECTED'));
@@ -1562,8 +2219,8 @@ async function main() {
       }
 
       // Secondary transfers / exits on 45 ACTIVE loans
-      if (category === 'ACTIVE' && loanInvestments.length > 0 && (i - 480) >= 80 && (i - 480) < 125) {
-        const exitIdx = (i - 480) - 80;
+      if (category === 'ACTIVE' && loanInvestments.length > 0 && catIndex >= 80 && catIndex < 125) {
+        const exitIdx = catIndex - 80;
         const sellerInv = loanInvestments[0].doc;
         const sellerAmt = loanInvestments[0].amountNum;
         const exitId = stableId('exit', sellerInv.id);
@@ -1673,13 +2330,22 @@ async function main() {
       }
 
       // Investor early settlement requests on 25 ACTIVE loans
-      if (category === 'ACTIVE' && loanInvestments.length > 0 && (i - 480) >= 140 && (i - 480) < 165) {
-        const isrIdx = (i - 480) - 140;
+      if (category === 'ACTIVE' && loanInvestments.length > 0 && catIndex >= 140 && catIndex < 165) {
+        const isrIdx = catIndex - 140;
         const initInv = loanInvestments[0].doc;
         const isrStatus = isrIdx < 12
           ? 'COMPLETED'
           : (isrIdx < 17 ? 'WAITING_BORROWER' : (isrIdx < 21 ? 'INVESTOR_VOTING' : (isrIdx < 23 ? 'BORROWER_REJECTED' : 'EXPIRED')));
         const isrCreated = addDays(now, -(2 + Math.floor(rand() * 18)));
+        const totalPrincipal = loanInvestments.reduce((sum, li) => sum + li.amountNum, 0);
+        const uniqueInvestors = [...new Set(loanInvestments.map((li) => li.doc.investorId))];
+        const voters = isrStatus === 'INVESTOR_VOTING'
+          ? [{ investorId: initInv.investorId, decision: 'APPROVED', votedAt: isrCreated }]
+          : uniqueInvestors.map((investorId) => ({
+              investorId,
+              decision: 'APPROVED',
+              votedAt: addDays(isrCreated, 1),
+            }));
         settlementRequests.push({
           id: stableId('isr', loanId),
           loanId,
@@ -1690,14 +2356,30 @@ async function main() {
           status: isrStatus,
           platformFeeTotal: 150_000,
           expiresAt: addDays(isrCreated, 7),
+          timeWindowSnapshot: null,
           completedAt: isrStatus === 'COMPLETED' ? addDays(isrCreated, 2) : null,
           ownershipSnapshot: loanInvestments.map((li) => ({
-            investorId: li.doc.investorId,
             investmentId: li.doc.id,
-            amount: li.amountNum,
+            investorId: li.doc.investorId,
+            status: 'CONFIRMED',
+            outstandingOwnershipCents: String(Math.round(li.amountNum * 100)),
           })),
-          voters: [],
+          voters,
           platformFeeAllocations: [],
+          previewSnapshot: {
+            remainingPrincipal: totalPrincipal,
+            estimatedSettlementAmount: totalPrincipal,
+            totalBorrowerPayable: totalPrincipal,
+            futureInterestWaived: true,
+          },
+          quoteSnapshot: null,
+          quoteToken: null,
+          quoteHash: null,
+          borrowerDecision: null,
+          agreementEvidence: null,
+          paymentId: null,
+          failureCode: null,
+          failureMessageSafe: null,
           createdAt: isrCreated,
           updatedAt: now,
         });
@@ -1723,13 +2405,39 @@ async function main() {
       }
     }
 
-    // Downgrade borrower_profiles for defaulted borrowers
-    if (defaultedBorrowerIds.size > 0) {
-      await db.collection('borrower_profiles').updateMany(
-        { userId: { $in: [...defaultedBorrowerIds] } },
-        { $set: { debtGroup: 5, hasPriorDefault: true, updatedAt: now } },
+    // Verify 100% of credit-score band, slot, and debt-group policies before writing to MongoDB
+    assertLoanPolicyInvariants(loans, borrowerProfilesMap, cohortPlan, initialOpenExposure, initialOpenCount);
+
+    // Update Cohort 2 (debtGroup = 2) and downgrade Cohort 3 (debtGroup 3/4, POOR 403..450)
+    for (const [bid, maxDpd] of cohort2MaxDpd.entries()) {
+      const dg = determineDebtGroup(maxDpd);
+      await db.collection('borrower_profiles').updateOne(
+        { userId: bid },
+        { $set: { debtGroup: dg, hasPriorDefault: false, updatedAt: now } },
       );
     }
+    for (const [bid, maxDpd] of cohort3MaxDpd.entries()) {
+      const dg = determineDebtGroup(maxDpd);
+      const downgradedScore = 403 + Math.floor(rand() * 48); // POOR (403..450)
+      await db.collection('borrower_profiles').updateOne(
+        { userId: bid },
+        {
+          $set: {
+            debtGroup: dg,
+            hasPriorDefault: true,
+            creditScore: downgradedScore,
+            creditScoreUpdatedAt: now,
+            updatedAt: now,
+          },
+        },
+      );
+    }
+
+    const aiGenStats = await scoreLoansWithCreditScoringApi(db, loans, {
+      aiBaseUrl,
+      apiKey: aiApiKey,
+      concurrency: 8,
+    });
 
     const batches = [
       ['loans', loans],
@@ -1755,11 +2463,17 @@ async function main() {
       renderProgress('Phase 4/5 MongoDB   ', b + 1, batches.length);
     }
 
+    const aiBackfillStats = await backfillMissingAiScores(db, {
+      aiBaseUrl,
+      apiKey: aiApiKey,
+      now,
+    });
     const blockchainStats = await backfillBlockchainForAllUsers(db);
 
     console.info(`Production history seeded into "${dbName}":`);
     console.info(`  users added: ${userDocs.length} (total customers: ${allUsers.length})`);
     console.info(`  loans added: ${loans.length} | contracts: ${contracts.length}`);
+    console.info(`  AI scored via credit_scoring_api: new=${aiGenStats.scored} (${(aiGenStats.elapsedMs / 1000).toFixed(2)}s), backfill=${aiBackfillStats.scored} (${(aiBackfillStats.elapsedMs / 1000).toFixed(2)}s)`);
     console.info(`  investments: ${investments.length + buyerInvestments.length} | payments: ${payments.length}`);
     console.info(`  reschedules: ${rescheduleRequests.length} | exits/transfers: ${exitRequests.length}/${transfers.length}`);
     console.info(`  auto-invest configs/execs: ${autoInvestConfigs.length}/${autoExecs.length} | smart-otp: ${smartOtpDocs.length}`);
@@ -1769,7 +2483,22 @@ async function main() {
   }
 }
 
-void main().catch((error) => {
-  console.error(error instanceof Error ? error.stack || error.message : String(error));
-  process.exitCode = 1;
-});
+module.exports = {
+  P2P_CREDIT_BANDS,
+  OPEN_CAPACITY_STATUSES,
+  LOAN_CATEGORY_SPEC,
+  getCreditBand,
+  determineDebtGroup,
+  buildCohortPlan,
+  buildOrderedLoanPlan,
+  assertLoanPolicyInvariants,
+  buildNewUsers,
+  createPrng,
+};
+
+if (require.main === module) {
+  void main().catch((error) => {
+    console.error(error instanceof Error ? error.stack || error.message : String(error));
+    process.exitCode = 1;
+  });
+}

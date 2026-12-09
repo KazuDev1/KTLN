@@ -6,11 +6,10 @@ export const UPCOMING_DUE_WINDOW_DAYS = 3;
 
 export const LOAN_SERVICING_STATUSES = [
   'ACTIVE',
-  'RESCHEDULED',
   'OVERDUE',
 ] as const;
 
-export const LOAN_DUE_SERVICING_STATUSES = ['ACTIVE', 'RESCHEDULED'] as const;
+export const LOAN_DUE_SERVICING_STATUSES = ['ACTIVE'] as const;
 
 export function servicingSnapshotFreshnessCutoff(now = new Date()) {
   const configuredInterval = Number(

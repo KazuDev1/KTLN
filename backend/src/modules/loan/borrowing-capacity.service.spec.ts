@@ -53,12 +53,12 @@ describe('BorrowingCapacityService', () => {
     expect(result.availableBorrowingLimit).toBe(30_000_000);
   });
 
-  it('6. does not classify REJECTED as a reservation', () => {
-    expect(splitBorrowingCapacityLoans([{ status: 'REJECTED' }]).reserved).toHaveLength(0);
+  it('6. does not classify STOPPED as a reservation', () => {
+    expect(splitBorrowingCapacityLoans([{ status: 'STOPPED' }]).reserved).toHaveLength(0);
   });
 
-  it('7. does not classify CANCELLED as a reservation', () => {
-    expect(splitBorrowingCapacityLoans([{ status: 'CANCELLED' }]).reserved).toHaveLength(0);
+  it('7. does not classify COMPLETED as a reservation', () => {
+    expect(splitBorrowingCapacityLoans([{ status: 'COMPLETED' }]).reserved).toHaveLength(0);
   });
 
   it('releasing a cancelled loan reservation twice does not increase capacity twice', async () => {
@@ -235,18 +235,25 @@ describe('BorrowingCapacityService', () => {
     const parts = splitBorrowingCapacityLoans([
       { status: 'OVERDUE' },
       { status: 'ACTIVE' },
-      { status: 'RESCHEDULED' },
     ]);
-    expect(parts.outstanding).toHaveLength(3);
+    expect(parts.outstanding).toHaveLength(2);
   });
 
-  it('22. reserves every submitted lifecycle state', () => {
-    const statuses = ['SUBMITTED', 'CREDIT_ASSESSMENT', 'APPROVED', 'FUNDING', 'FUNDED'];
-    expect(splitBorrowingCapacityLoans(statuses.map((status) => ({ status }))).reserved).toHaveLength(5);
+  it('22. reserves submitted application steps, FUNDING, and FUNDED', () => {
+    const reserved = [
+      { status: 'APPLICATION', applicationStep: 'RECEIVED' },
+      { status: 'APPLICATION', applicationStep: 'REVIEW' },
+      { status: 'FUNDING' },
+      { status: 'FUNDED' },
+    ];
+    expect(splitBorrowingCapacityLoans(reserved).reserved).toHaveLength(4);
   });
 
-  it('23. PENDING_SIGNATURE and DRAFT do not take a slot before submission', () => {
-    const result = splitBorrowingCapacityLoans([{ status: 'DRAFT' }, { status: 'PENDING_SIGNATURE' }]);
+  it('23. APPLICATION DRAFT and SIGNATURE do not take a slot before submission', () => {
+    const result = splitBorrowingCapacityLoans([
+      { status: 'APPLICATION', applicationStep: 'DRAFT' },
+      { status: 'APPLICATION', applicationStep: 'SIGNATURE' },
+    ]);
     expect(result.outstanding).toHaveLength(0);
     expect(result.reserved).toHaveLength(0);
   });
@@ -359,5 +366,95 @@ describe('BorrowingCapacityService', () => {
     expect(after.availableBorrowingLimit).toBe(30_000_000);
     expect(canReserveBorrowingCapacity(after, 30_000_000)).toBe(true);
     expect(fineractService.getLoan).toHaveBeenCalledTimes(4);
+  });
+
+  it('27. reconcileReservations prunes orphan and completed reservations while keeping FUNDING and DRAFT', async () => {
+    const reservations = [
+      { loanId: 'loan-orphan', principal: 52_000_000 },
+      { loanId: 'loan-completed', principal: 31_000_000 },
+      { loanId: 'loan-funding', principal: 20_000_000 },
+      { loanId: 'loan-draft', principal: 10_000_000 },
+    ];
+    const existingLoans = [
+      { id: 'loan-funding', status: 'FUNDING', amount: 20_000_000 },
+      { id: 'loan-draft', status: 'APPLICATION', applicationStep: 'DRAFT', amount: 10_000_000 },
+      { id: 'loan-completed', status: 'COMPLETED', amount: 31_000_000 },
+    ];
+    const loanModel: any = {
+      find: jest.fn((filter: any) => ({
+        session() { return this; },
+        select() { return this; },
+        lean() { return this; },
+        exec: async () => {
+          if (filter?.status?.$in) {
+            return existingLoans.filter((loan) =>
+              filter.status.$in.includes(loan.status),
+            );
+          }
+          if (filter?.id?.$in) {
+            return existingLoans.filter((loan) =>
+              filter.id.$in.includes(loan.id),
+            );
+          }
+          return [];
+        },
+      })),
+    };
+    const exposureModel: any = {
+      updateOne: jest.fn(async (_filter: any, update: any) => {
+        if (update?.$addToSet?.reservations) {
+          const item = update.$addToSet.reservations;
+          if (!reservations.some((r) => r.loanId === item.loanId)) {
+            reservations.push(item);
+          }
+          return { modifiedCount: 1 };
+        }
+        const pullIds = update?.$pull?.reservations?.loanId?.$in;
+        if (Array.isArray(pullIds)) {
+          for (let i = reservations.length - 1; i >= 0; i -= 1) {
+            if (pullIds.includes(reservations[i].loanId)) {
+              reservations.splice(i, 1);
+            }
+          }
+          return { modifiedCount: pullIds.length };
+        }
+        return { modifiedCount: 0 };
+      }),
+      findOne: jest.fn(() => ({
+        session() { return this; },
+        select() { return this; },
+        lean() { return this; },
+        exec: async () => ({ reservations: [...reservations] }),
+      })),
+    };
+    const service = new BorrowingCapacityService(
+      loanModel,
+      exposureModel,
+      {
+        getCreditProfile: jest.fn().mockResolvedValue({
+          score: 700,
+          maxLoanAmount: 200_000_000,
+          band: {
+            rating: 'EXCELLENT',
+            totalBorrowingLimit: 200_000_000,
+            maxConcurrentLoans: 5,
+          },
+          hasDefaultedLoan: false,
+          riskDataAvailable: true,
+          debtGroup: 1,
+        }),
+      } as any,
+      {} as any,
+    );
+
+    const capacityResult = await service.getBorrowingCapacity('borrower-1');
+
+    expect(reservations.map((r) => r.loanId)).toEqual([
+      'loan-funding',
+      'loan-draft',
+    ]);
+    expect(capacityResult.reservedExposure).toBe(30_000_000);
+    expect(capacityResult.availableBorrowingLimit).toBe(170_000_000);
+    expect(capacityResult.activeLoanCount).toBe(2);
   });
 });

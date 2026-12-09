@@ -50,6 +50,10 @@ export function CreditScoreLimitsSection({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const t = useTranslations("settings");
+  const ratingName = (band: CreditScoreBand) => {
+    const key = `creditLimits.ratings.${band.rating}`;
+    return t.has(key) ? t(key) : band.ratingLabel;
+  };
   const { accessToken } = useAuth();
   const saveLock = useRef(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -202,21 +206,13 @@ export function CreditScoreLimitsSection({
                 {value.bands.map((band, index) => (
                   <TableRow key={band.rating}>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className={semanticBadgeClass(band.rating)}
-                        >
-                          {band.rating}
-                        </Badge>
-                        <span className="text-sm font-medium text-foreground">
-                          {band.ratingLabel}
-                        </span>
-                      </div>
+                      <Badge variant="outline" className={semanticBadgeClass(band.rating)}>
+                        {ratingName(band)}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <Input
-                        aria-label={`${band.rating} ${t("creditLimits.minimumScore")}`}
+                        aria-label={`${ratingName(band)} ${t("creditLimits.minimumScore")}`}
                         type="number"
                         min={0}
                         max={1000}
@@ -235,7 +231,7 @@ export function CreditScoreLimitsSection({
                     </TableCell>
                     <TableCell>
                       <Input
-                        aria-label={`${band.rating} ${t("creditLimits.maximumScore")}`}
+                        aria-label={`${ratingName(band)} ${t("creditLimits.maximumScore")}`}
                         type="number"
                         min={0}
                         max={1000}
@@ -255,7 +251,7 @@ export function CreditScoreLimitsSection({
                     <TableCell>
                       <InputGroupSuffix suffix="VND" className="max-w-[190px]">
                         <VndInput
-                          aria-label={`${band.rating} ${t("creditLimits.perLoan")}`}
+                          aria-label={`${ratingName(band)} ${t("creditLimits.perLoan")}`}
                           className="text-right tabular-nums"
                           disabled={isSaving}
                           value={band.maxLoanAmount}
@@ -268,7 +264,7 @@ export function CreditScoreLimitsSection({
                     <TableCell>
                       <InputGroupSuffix suffix="VND" className="max-w-[190px]">
                         <VndInput
-                          aria-label={`${band.rating} ${t("creditLimits.total")}`}
+                          aria-label={`${ratingName(band)} ${t("creditLimits.total")}`}
                           className="text-right tabular-nums"
                           disabled={isSaving}
                           value={band.totalBorrowingLimit}
@@ -285,7 +281,7 @@ export function CreditScoreLimitsSection({
                     <TableCell>
                       <InputGroupSuffix suffix="khoản" className="max-w-[130px]">
                         <Input
-                          aria-label={`${band.rating} ${t("creditLimits.concurrent")}`}
+                          aria-label={`${ratingName(band)} ${t("creditLimits.concurrent")}`}
                           type="number"
                           min={0}
                           step={1}

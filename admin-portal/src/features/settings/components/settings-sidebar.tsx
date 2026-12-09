@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Timer,
+  Type,
   Users,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils";
 
 export type SectionId =
   | "appearance"
+  | "font"
   | "roles"
   | "storage"
   | "dangerZone"
@@ -207,6 +209,13 @@ export function SettingsSidebar({
               "chủ đề",
               "ngôn ngữ",
             ],
+          },
+          {
+            kind: "section",
+            id: "font",
+            label: t("navigation.font"),
+            icon: Type,
+            keywords: ["font", "typography", "phông chữ", "kiểu chữ"],
           },
           {
             kind: "section",

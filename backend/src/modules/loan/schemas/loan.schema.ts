@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { LOAN_STATUSES } from '@infra/database/schemas/database.enums';
+import { LOAN_APPLICATION_STEPS, LOAN_STATUSES, type LoanApplicationStep } from '@infra/database/schemas/database.enums';
 import type { LoanStatus } from '@infra/database/schemas/database.enums';
 import type { OverdueConfiguration, OverdueRepaymentStatus } from '@modules/system-settings/overdue-policy.types';
 import {
@@ -35,15 +35,10 @@ import {
 
 /** Statuses for which a final application fingerprint remains idempotent. */
 export const LOAN_ACTIVE_APPLICATION_STATUSES = [
-  'DRAFT',
-  'PENDING_SIGNATURE',
-  'SUBMITTED',
-  'CREDIT_ASSESSMENT',
-  'APPROVED',
+  'APPLICATION',
   'FUNDING',
   'FUNDED',
   'ACTIVE',
-  'RESCHEDULED',
   'OVERDUE',
 ] as const;
 
@@ -172,18 +167,21 @@ export class Loan extends PublicDocument {
   loanIntent!: AiLoanIntent | null;
 
   @Prop({
-    default: 'DRAFT',
+    default: 'APPLICATION',
     enum: LOAN_STATUSES,
     index: true,
     type: String,
   })
   status!: LoanStatus;
 
+  @Prop({ default: null, enum: LOAN_APPLICATION_STEPS, type: String })
+  applicationStep!: LoanApplicationStep | null;
+
   /** Open reschedule workflow, cleared after rejection/cancellation/application. */
   @Prop({ default: null, index: true, type: String })
   activeRescheduleRequestId!: string | null;
 
-  /** Durable marker used to preserve RESCHEDULED through later servicing syncs. */
+  /** Count of applied repayment reschedules. */
   @Prop({ default: 0, min: 0, type: Number })
   rescheduleCount!: number;
 

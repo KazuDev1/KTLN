@@ -521,7 +521,7 @@ export class LoanRescheduleService {
   private async loadContext(loanId: string, borrowerId: string, requestedAt: Date) {
     const loan = await this.loans.findOne({ id: loanId, borrowerId }).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    if (!['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(loan.status)) throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
+    if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) throw new AppException(ErrorCode.LOAN_NOT_ACTIVE);
     const schedule: any = await this.loanService.getOfficialRepaymentSchedule(loanId, borrowerId);
     const installments = (schedule.installments ?? []) as OfficialInstallment[];
     const unpaid = installments.filter((item) => item.status !== 'PAID' && item.remainingTotal > 0);

@@ -30,6 +30,7 @@
     "platformFee": "Platform fees",
     "funding": "Funding deadline",
     "appearance": "Appearance",
+    "font": "Font",
     "localization": "Localization",
     "organization": "Organization",
     "roles": "Roles & Permissions",
@@ -54,6 +55,15 @@
     "currency": "Default Currency"
   },
   "creditLimits": {
+    "ratings": {
+      "POOR": "Poor",
+      "BELOW_AVERAGE": "Below average",
+      "FAIR": "Fair",
+      "AVERAGE": "Average",
+      "GOOD": "Good",
+      "VERY_GOOD": "Very good",
+      "EXCELLENT": "Excellent"
+    },
     "title": "Borrower credit limits by score band",
     "description": "Configure the per-loan cap, total exposure, and concurrent loan count. New values apply to future applications; existing loans remain unchanged.",
     "band": "Score band",
@@ -203,6 +213,7 @@
       "systemError": "Critical System Error"
     }
   },
+  "font": { "system": "System" },
   "appearance": {
     "title": "Appearance Settings",
     "description": "Customize interface themes and density configurations.",

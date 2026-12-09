@@ -14,7 +14,7 @@ FinanceApiError,
 type ApiLoanApplicationReview,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 

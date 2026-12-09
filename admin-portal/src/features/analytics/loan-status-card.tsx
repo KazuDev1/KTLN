@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Cell, Pie, PieChart } from "recharts";
 import { AlertTriangle, FileSearch2 } from "lucide-react";
 import {
@@ -18,18 +19,15 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { loanStatusLabel } from "@/lib/business-format";
+import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS } from "@/features/loans/loan-status-group";
 import { analyticsChartColors } from "./analytics-chart";
 import type { Overview } from "./analytics-api";
 
 type StatusRow = Overview["lifecycle"][number];
 
-function statusHref(status: string) {
-  const params = new URLSearchParams({ status, reviewScope: "ALL" });
-  // The list normally groups unsigned SUBMITTED applications with this state.
-  // A chart drilldown needs to retain the exact status represented by its slice.
-  if (status === "PENDING_SIGNATURE") params.set("exactStatusOnly", "true");
-  params.set("allStages", "true");
-  return `/loan-applications?${params.toString()}`;
+function statusHref(group: string) {
+  const params = new URLSearchParams({ statusGroup: group, reviewScope: "ALL" });
+  return `/loans?${params.toString()}`;
 }
 
 export function LoanStatusCard({
@@ -39,21 +37,27 @@ export function LoanStatusCard({
   rows: StatusRow[];
   unavailable?: boolean;
 }) {
+  const t = useTranslations("loan-review");
   const total = rows.reduce((sum, row) => sum + Number(row.count || 0), 0);
 
-  const chartRows = useMemo(
-    () =>
-      rows
-        .map((row, index) => ({
-          key: `status_${index}`,
-          rawStatus: row._id,
-          label: loanStatusLabel(row._id),
-          value: Number(row.count || 0),
-          color: analyticsChartColors[index % analyticsChartColors.length],
-        }))
-        .filter((row) => row.value > 0),
-    [rows],
-  );
+  const chartRows = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const key = getLoanStatusGroup(row._id) ?? row._id;
+      counts.set(key, (counts.get(key) ?? 0) + Number(row.count || 0));
+    }
+    const keys = new Set<string>([...LOAN_STATUS_GROUP_OPTIONS, ...counts.keys()]);
+    return [...keys].map((key, index) => {
+      const localizedGroup = t.has(`statusGroup.${key}`);
+      return {
+        key,
+        label: localizedGroup ? t(`statusGroup.${key}`) : loanStatusLabel(key),
+        href: localizedGroup ? statusHref(key) : "/loans",
+        value: counts.get(key) ?? 0,
+        color: analyticsChartColors[index % analyticsChartColors.length],
+      };
+    }).filter((row) => row.value > 0);
+  }, [rows, t]);
 
   const chartConfig = useMemo<ChartConfig>(() => {
     const config: ChartConfig = {};
@@ -165,27 +169,26 @@ export function LoanStatusCard({
             </div>
 
             <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
-              {rows.map((row, index) => {
-                const count = Number(row.count || 0);
+              {chartRows.map((row) => {
+                const count = row.value;
                 const percentage = total > 0 ? (count / total) * 100 : 0;
                 return (
-                  <li key={row._id}>
+                  <li key={row.key}>
                     <Link
-                      href={statusHref(row._id)}
+                      href={row.href}
                       className="group flex items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`${loanStatusLabel(row._id)}: ${count} hồ sơ, ${percentage.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} phần trăm. Mở danh sách hồ sơ.`}
+                      aria-label={`${row.label}: ${count} hồ sơ, ${percentage.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} phần trăm. Mở danh sách hồ sơ.`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span
                           aria-hidden="true"
                           className="size-2.5 shrink-0 rounded-full"
                           style={{
-                            backgroundColor:
-                              analyticsChartColors[index % analyticsChartColors.length],
+                            backgroundColor: row.color,
                           }}
                         />
                         <span className="truncate text-foreground group-hover:text-primary">
-                          {loanStatusLabel(row._id)}
+                          {row.label}
                         </span>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">

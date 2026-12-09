@@ -1,3 +1,4 @@
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
 import React,{ useEffect, useRef, useState } from 'react';
 import {
@@ -223,16 +224,12 @@ export function AutoInvestConfirmationScreen() {
 
   // OTP Timer countdown
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (otpModalVisible) {
-      const updateRemainingTime = () => {
-        const epochSeconds = Math.floor(Date.now() / 1000);
-        setOtpTimer(30 - (epochSeconds % 30));
-      };
-      updateRemainingTime();
-      interval = setInterval(updateRemainingTime, 1000);
-    }
-    return () => clearInterval(interval);
+    if (!otpModalVisible) return;
+    const updateRemainingTime = () => {
+      const epochSeconds = Math.floor(Date.now() / 1000);
+      setOtpTimer(30 - (epochSeconds % 30));
+    };
+    return startForegroundPolling(updateRemainingTime, 1000, true);
   }, [otpModalVisible]);
 
   useEffect(() => {

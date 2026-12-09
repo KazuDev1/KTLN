@@ -10,7 +10,7 @@ if (!['--dry-run', '--apply'].includes(flag) || extra.length) {
 
 // The customer seed generates its own eKYC images and uploads them to storage.
 const steps = [
-  ['seed-30-customers.cjs'],
+  ['seed-32-customers.cjs'],
   ['seed-borrower-applications.cjs', '--apply'],
   ['seed-investor-funding.cjs', '--apply'],
   ['seed-final-agreements.cjs', '--apply'],
@@ -54,6 +54,20 @@ function renderBar(done, total, width = 24) {
 
 async function run() {
   const startedAt = Date.now();
+  const aiBaseUrl = (process.env.CREDIT_SCORING_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
+  const aiReadyUrl = `${aiBaseUrl}/ready`;
+  try {
+    const res = await fetch(aiReadyUrl, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    if (!body?.ready) throw new Error('Model is not ready');
+  } catch (error) {
+    console.error(
+      `Credit Scoring AI (credit_scoring_api) is unreachable or not ready at ${aiReadyUrl} (${error?.message ?? error}). Start credit_scoring_api first (e.g. ".\\start-kltn.bat 2" or "uvicorn src.main:app --host 127.0.0.1 --port 8001") before running seed-all.`,
+    );
+    process.exit(1);
+  }
+
   if (process.env.BLOCKCHAIN_ENABLED === 'true') {
     const healthUrl = `${process.env.BLOCKCHAIN_GATEWAY_URL.replace(/\/+$/, '')}/health`;
     try {

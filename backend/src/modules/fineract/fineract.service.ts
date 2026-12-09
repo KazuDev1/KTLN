@@ -25,6 +25,7 @@ export class FineractService {
   ) {}
 
   private readonly clientResolutionInFlight = new Map<string, Promise<any>>();
+  private readonly loanHydrationInFlight = new Map<string, Promise<any>>();
 
   findClient(userId: string) {
     const existing = this.clientResolutionInFlight.get(userId);
@@ -232,6 +233,283 @@ export class FineractService {
   }
 
   async getLoan(loanId: string) {
+    await this.ensureDevelopmentLoanHydrated(loanId);
+    return this.client.getLoan(loanId);
+  }
+
+  private ensureDevelopmentLoanHydrated(loanId: string) {
+    if (
+      !this.isDevelopmentProvider() ||
+      typeof (this.client as { hydrateLoan?: unknown }).hydrateLoan !== 'function'
+    ) {
+      return Promise.resolve(null);
+    }
+    const existing = this.loanHydrationInFlight.get(loanId);
+    if (existing) return existing;
+    const resolution = this.hydrateDevelopmentLoan(loanId).finally(() =>
+      this.loanHydrationInFlight.delete(loanId),
+    );
+    this.loanHydrationInFlight.set(loanId, resolution);
+    return resolution;
+  }
+
+  private async hydrateDevelopmentLoan(loanId: string) {
+    const existing = await this.client.getLoan(loanId);
+    if (existing) return existing;
+
+    const db = this.users?.db;
+    if (!db) return null;
+
+    const loanDoc = await db
+      .collection('loans')
+      .findOne({ fineractLoanId: loanId });
+    if (!loanDoc) return null;
+
+    const principal = Math.max(
+      0,
+      Math.round(Number(loanDoc.amount?.toString() ?? 0)),
+    );
+    const termMonths = Math.max(1, Math.trunc(Number(loanDoc.termMonths ?? 12)));
+    const annualRate = Number(loanDoc.annualInterestRate?.toString() ?? 15);
+    const monthlyRate = Number(
+      loanDoc.acceptedInterestRatePerPeriod?.toString() ?? annualRate / 12,
+    );
+    const rawDisbursedAt = loanDoc.actualDisbursementDate
+      ? new Date(loanDoc.actualDisbursementDate)
+      : new Date(loanDoc.createdAt ?? Date.now());
+    const disbursedAt = Number.isNaN(rawDisbursedAt.getTime())
+      ? new Date()
+      : rawDisbursedAt;
+    const disbursedDateStr = disbursedAt.toISOString().slice(0, 10);
+
+    const baseSchedule = await this.client.calculateLoanSchedule({
+      principal,
+      numberOfRepayments: termMonths,
+      repaymentEvery: 1,
+      interestRatePerPeriod: monthlyRate,
+      expectedDisbursementDate: disbursedDateStr,
+    });
+
+    const rawPeriods = Array.isArray(baseSchedule?.periods)
+      ? baseSchedule.periods
+      : [];
+    let allocatedPrincipal = 0;
+    const periods = rawPeriods.map((period: any, index: number) => {
+      const isLast = index === rawPeriods.length - 1;
+      const principalDue = isLast
+        ? Math.max(0, principal - allocatedPrincipal)
+        : Math.max(0, Math.round(Number(period.principalDue ?? 0)));
+      allocatedPrincipal += principalDue;
+      const interestDue = Math.max(0, Math.round(Number(period.interestDue ?? 0)));
+      const feeChargesDue = Math.max(
+        0,
+        Math.round(Number(period.feeChargesDue ?? 0)),
+      );
+      const penaltyChargesDue = Math.max(
+        0,
+        Math.round(Number(period.penaltyChargesDue ?? 0)),
+      );
+      return {
+        ...period,
+        principalDue,
+        interestDue,
+        feeChargesDue,
+        penaltyChargesDue,
+        principalPaid: 0,
+        interestPaid: 0,
+        feeChargesPaid: 0,
+        penaltyChargesPaid: 0,
+        totalDueForPeriod:
+          principalDue + interestDue + feeChargesDue + penaltyChargesDue,
+        complete: false,
+      };
+    });
+
+    const completedPayments = await db
+      .collection('payments')
+      .find({
+        loanId: loanDoc.id,
+        status: 'COMPLETED',
+        type: { $in: ['REPAYMENT', 'EARLY_SETTLEMENT'] },
+      })
+      .sort({ installmentNumber: 1, completedAt: 1 })
+      .toArray();
+
+    const settledInDb = ['SETTLED', 'REPAID', 'CLOSED'].includes(
+      String(loanDoc.status ?? ''),
+    );
+    const hasEarlySettlement = completedPayments.some(
+      (p) => p.type === 'EARLY_SETTLEMENT',
+    );
+
+    if (settledInDb || hasEarlySettlement) {
+      for (const period of periods) {
+        period.principalPaid = period.principalDue;
+        period.interestPaid = period.interestDue;
+        period.feeChargesPaid = period.feeChargesDue;
+        period.penaltyChargesPaid = period.penaltyChargesDue;
+        period.complete = true;
+      }
+    } else {
+      for (const payment of completedPayments) {
+        const instNum = Number(payment.installmentNumber);
+        const period = Number.isInteger(instNum) && instNum > 0
+          ? periods.find((item: any) => Number(item.period) === instNum)
+          : periods.find((item: any) => !item.complete);
+        if (!period) continue;
+        const paidPrincipal = Math.round(
+          Number(payment.principalAmount?.toString() ?? period.principalDue),
+        );
+        const paidInterest = Math.round(
+          Number(payment.interestAmount?.toString() ?? period.interestDue),
+        );
+        const paidFee = Math.round(
+          Number(payment.feeAmount?.toString() ?? period.feeChargesDue),
+        );
+        period.principalPaid = Math.min(
+          period.principalDue,
+          period.principalPaid + Math.max(0, paidPrincipal),
+        );
+        period.interestPaid = Math.min(
+          period.interestDue,
+          period.interestPaid + Math.max(0, paidInterest),
+        );
+        period.feeChargesPaid = Math.min(
+          period.feeChargesDue,
+          period.feeChargesPaid + Math.max(0, paidFee),
+        );
+        period.complete =
+          period.principalPaid >= period.principalDue &&
+          period.interestPaid >= period.interestDue;
+      }
+    }
+
+    const principalOutstanding = Math.max(
+      0,
+      periods.reduce(
+        (sum: number, p: any) =>
+          sum + Math.max(0, p.principalDue - p.principalPaid),
+        0,
+      ),
+    );
+    const interestOutstanding = Math.max(
+      0,
+      periods.reduce(
+        (sum: number, p: any) =>
+          sum + Math.max(0, p.interestDue - p.interestPaid),
+        0,
+      ),
+    );
+    const totalOutstanding = principalOutstanding + interestOutstanding;
+
+    const now = new Date();
+    const todayUtc = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+    );
+    let daysInArrears = 0;
+    const earliestUnpaid = periods.find((p: any) => !p.complete);
+    if (earliestUnpaid && Array.isArray(earliestUnpaid.dueDate)) {
+      const [y, m, d] = earliestUnpaid.dueDate.map(Number);
+      const dueUtc = Date.UTC(y, m - 1, d);
+      if (dueUtc < todayUtc) {
+        daysInArrears = Math.floor((todayUtc - dueUtc) / 86_400_000);
+      }
+    }
+
+    const transactions = completedPayments.map((payment: any, idx: number) => {
+      const completedDate = payment.completedAt
+        ? new Date(payment.completedAt)
+        : new Date(payment.createdAt ?? disbursedAt);
+      return {
+        id: idx + 1,
+        loanId,
+        amount: Math.round(Number(payment.amount?.toString() ?? 0)),
+        principalPortion: Math.round(
+          Number(payment.principalAmount?.toString() ?? 0),
+        ),
+        interestPortion: Math.round(
+          Number(payment.interestAmount?.toString() ?? 0),
+        ),
+        feeChargesPortion: Math.round(
+          Number(payment.feeAmount?.toString() ?? 0),
+        ),
+        penaltyChargesPortion: Math.round(
+          Number(payment.penaltyAmount?.toString() ?? 0),
+        ),
+        externalId: payment.idempotencyKey ?? payment.id,
+        transactionDate: Number.isNaN(completedDate.getTime())
+          ? disbursedDateStr
+          : completedDate.toISOString().slice(0, 10),
+        type:
+          payment.type === 'EARLY_SETTLEMENT' ? 'foreclosure' : 'repayment',
+      };
+    });
+
+    const isClosed = settledInDb || hasEarlySettlement || principalOutstanding <= 0;
+    const totalInterestCharged = periods.reduce(
+      (sum: number, p: any) => sum + p.interestDue,
+      0,
+    );
+    const totalFeeChargesCharged = periods.reduce(
+      (sum: number, p: any) => sum + p.feeChargesDue,
+      0,
+    );
+
+    const hydratedLoan = {
+      id: loanId,
+      loanId,
+      accountNo: loanDoc.referenceCode ?? loanId,
+      loanAccountNo: loanDoc.referenceCode ?? loanId,
+      externalId: loanDoc.id,
+      principal,
+      interestRatePerPeriod: monthlyRate,
+      disbursementDate: disbursedDateStr,
+      timeline: {
+        actualDisbursementDate: [
+          disbursedAt.getUTCFullYear(),
+          disbursedAt.getUTCMonth() + 1,
+          disbursedAt.getUTCDate(),
+        ],
+      },
+      summary: {
+        daysInArrears,
+        principalOutstanding,
+        interestOutstanding,
+        totalOutstanding,
+      },
+      repaymentSchedule: {
+        ...baseSchedule,
+        totalPrincipalExpected: principal,
+        totalInterestCharged,
+        totalFeeChargesCharged,
+        totalFeeChargesDue: totalFeeChargesCharged,
+        totalRepaymentExpected:
+          principal + totalInterestCharged + totalFeeChargesCharged,
+        periods,
+      },
+      loanCharges: [],
+      transactions,
+      status: isClosed
+        ? {
+            id: 600,
+            code: 'loanStatusType.closed.obligations.met',
+            value: 'Closed (obligations met)',
+          }
+        : {
+            id: 300,
+            code: 'loanStatusType.active',
+            value: 'Active',
+          },
+    };
+
+    (
+      this.client as unknown as {
+        hydrateLoan: (id: string, data: Record<string, unknown>) => void;
+      }
+    ).hydrateLoan(loanId, hydratedLoan);
+
     return this.client.getLoan(loanId);
   }
 
@@ -264,29 +542,37 @@ export class FineractService {
   }
 
   async repayLoan(loanId: string, input: any) {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.repayLoan(loanId, input);
   }
 
-  getLoanForeclosureTemplate(loanId: string, input: { transactionDate: string }) {
+  async getLoanForeclosureTemplate(
+    loanId: string,
+    input: { transactionDate: string },
+  ) {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.getLoanForeclosureTemplate(loanId, input);
   }
 
-  forecloseLoan(
+  async forecloseLoan(
     loanId: string,
     input: { transactionDate: string; externalId?: string },
   ) {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.forecloseLoan(loanId, input);
   }
 
-  listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
+  async listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.listLoanTransactions(loanId);
   }
 
-  listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {
+  async listLoanCharges(loanId: string): Promise<FineractLoanCharge[]> {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.listLoanCharges(loanId);
   }
 
-  createLoanCharge(
+  async createLoanCharge(
     loanId: string,
     input: {
       chargeId: string;
@@ -296,6 +582,7 @@ export class FineractService {
       expectedInstallmentNumber?: number;
     },
   ): Promise<FineractLoanCharge> {
+    await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.createLoanCharge(loanId, input);
   }
 

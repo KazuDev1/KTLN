@@ -6,7 +6,10 @@ import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import { FineractService } from '@modules/fineract/fineract.service';
-import { mapStaffSavingsAccount } from './dto/staff-financial.dto';
+import {
+  mapStaffLoanProduct,
+  mapStaffSavingsAccount,
+} from './dto/staff-financial.dto';
 import {
   paginateFinancialItems,
   StaffFinancialQueryDto,
@@ -29,4 +32,11 @@ export class StaffFinancialController {
     );
   }
 
+  @Get(['loan-products', 'fineract/loan-products'])
+  async listLoanProducts(@Query() query: StaffFinancialQueryDto) {
+    return paginateFinancialItems(
+      (await this.fineract.listLoanProducts()).map(mapStaffLoanProduct),
+      query,
+    );
+  }
 }

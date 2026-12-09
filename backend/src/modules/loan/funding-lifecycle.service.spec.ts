@@ -27,6 +27,7 @@ function createHarness(inputInvestments: any[] = []) {
     amount: toDecimal128(100_000_000),
     fundedAmount: toDecimal128(70_000_000),
     reservedFundingAmount: toDecimal128(0),
+    fundingStartedAt: new Date(Date.now() - 10 * oneDay),
     fundingExpiresAt: new Date(Date.now() - oneDay),
     fundingDurationDays: 30,
     currency: 'VND',
@@ -176,12 +177,11 @@ describe('FundingLifecycleService', () => {
     const harness = createHarness();
     harness.loanModel.find.mockReturnValueOnce(query([{ id: 'loan-1' }]));
     await harness.service.expireDueLoans(new Date());
-    expect(harness.loan.status).toBe('CANCELLED');
+    expect(harness.loan.status).toBe('STOPPED');
     expect(harness.loan.cancellationReason).toBe('FUNDING_EXPIRED');
     expect(harness.batchModel).toHaveBeenCalledWith(expect.objectContaining({ loanId: 'loan-1', reason: 'FUNDING_EXPIRED' }));
     expect(harness.capacity.releaseApplication).toHaveBeenCalledTimes(1);
     expect(harness.capacity.releaseApplication).toHaveBeenCalledWith('loan-1', { session: expect.any(Object) });
-    expect(harness.loan.fundingStartedAt).toBeUndefined();
   });
 
   it('does not cancel a loan whose funding target was already reached', async () => {
@@ -273,7 +273,7 @@ describe('FundingLifecycleService', () => {
   it('manual cancellation creates a required refund batch and returns custody principal to zero', async () => {
     const harness = createHarness([{ id: 'investment-1', amount: 70_000_000 }]);
     const batch = await harness.service.cancelFunding('loan-1', 'staff-1', 'manual test cancellation');
-    expect(harness.loan.status).toBe('CANCELLED');
+    expect(harness.loan.status).toBe('STOPPED');
     expect(batch.reason).toBe('ADMIN_CANCELLED');
     expect(batch.status).toBe('COMPLETED');
     expect(Number(batch.totalAmount.toString())).toBe(70_000_000);
@@ -325,9 +325,10 @@ describe('FundingLifecycleService', () => {
   it('extends only the expiry timestamp and audits the staff reason', async () => {
     const harness = createHarness();
     const oldExpiresAt = new Date(harness.loan.fundingExpiresAt);
+    const initialFundingStartedAt = harness.loan.fundingStartedAt;
     await harness.service.extendFunding('loan-1', 7, 'Investor commitments pending', 'staff-1');
     expect(harness.loan.fundingExpiresAt.getTime()).toBe(oldExpiresAt.getTime() + 7 * oneDay);
-    expect(harness.loan.fundingStartedAt).toBeUndefined();
+    expect(harness.loan.fundingStartedAt).toEqual(initialFundingStartedAt);
     expect(harness.loan.fundingExtensionHistory[0]).toMatchObject({
       oldExpiresAt,
       additionalDays: 7,

@@ -26,6 +26,7 @@ type SmartOtpCredentialLocalData,
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useTheme } from '@/hooks/use-theme';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { useAppTheme } from '@/theme/theme-provider';
 
 function SmartOtpSkeleton() {
@@ -188,9 +189,7 @@ export function SmartOtpScreen() {
       setRemainingTime(period - (epoch % period));
     };
 
-    updateTotp();
-    const interval = setInterval(updateTotp, 1000);
-    return () => clearInterval(interval);
+    return startForegroundPolling(updateTotp, 1000, true);
   }, [localSecret, status]);
 
   const handleActivate = async () => {

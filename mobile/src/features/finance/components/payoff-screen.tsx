@@ -1,3 +1,4 @@
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
 import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -32,7 +33,7 @@ IosSpokesSpinner,
 SmoothRefreshHeader,
 SMOOTH_SCROLL_PROPS,
 } from '@/components/ui/smooth-refresh-header';
-import { GradientHeader } from '@/features/finance/components/account-screens';
+import { GradientHeader } from '@/components/navigation/app-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -124,7 +125,7 @@ export function PayoffScreen() {
       let targetLoanId = loanId;
       if (!targetLoanId) {
         const loansRes = await financeApi.borrowerLoans({ limit: 10 });
-        const activeLoan = loansRes.items?.find((l) => ['ACTIVE', 'RESCHEDULED', 'OVERDUE'].includes(l.status));
+        const activeLoan = loansRes.items?.find((l) => ['ACTIVE', 'OVERDUE'].includes(l.status));
         if (activeLoan) {
           targetLoanId = activeLoan.id;
           setLoanId(activeLoan.id);
@@ -139,7 +140,6 @@ export function PayoffScreen() {
       const [quoteData, detailData] = await Promise.all([
         financeApi.payoffQuote(targetLoanId),
         financeApi.borrowerLoanDetail(targetLoanId).catch(() => null),
-        isRefresh ? new Promise((resolve) => setTimeout(resolve, 400)) : Promise.resolve(),
       ]);
 
       setQuote(quoteData);
@@ -177,9 +177,7 @@ export function PayoffScreen() {
   useEffect(() => {
     if (!quote) return;
     const update = () => setQuoteExpired(isPayoffQuoteExpired(quote.validUntil, Date.now()));
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
+    return startForegroundPolling(update, 1000, true);
   }, [quote]);
 
   const closePinModal = () => {
