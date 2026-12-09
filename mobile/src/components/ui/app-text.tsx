@@ -14,17 +14,29 @@ type AppTextProps = TextProps & {
   color?: ThemeColor;
 };
 
-export const AppText = memo(function AppText({ children, variant = 'body', color = 'foreground', style, textBreakStrategy, ...props }: AppTextProps) {
+export const AppText = memo(function AppText({ children, variant = 'body', color = 'foreground', style, textBreakStrategy, maxFontSizeMultiplier, ...props }: AppTextProps) {
   const theme = useTheme();
   const { activeFont } = useAppTheme();
   const override = StyleSheet.flatten(style);
+  const baseStyle = styles[variant];
+  const resolvedFontSize = override?.fontSize ?? baseStyle.fontSize;
+  const minSafeLineHeight = typeof resolvedFontSize === 'number' ? Math.ceil(resolvedFontSize * 1.35) : undefined;
+  const needsLineHeightFix =
+    !override?.lineHeight &&
+    minSafeLineHeight !== undefined &&
+    (!baseStyle.lineHeight ||
+      (override?.fontSize !== undefined && baseStyle.fontSize !== undefined && override.fontSize > baseStyle.fontSize) ||
+      override?.includeFontPadding === false) &&
+    minSafeLineHeight > (baseStyle.lineHeight ?? 0);
+  const lineHeightGuard = needsLineHeightFix ? { lineHeight: minSafeLineHeight } : undefined;
   const font = activeFont && !override?.fontFamily
-    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight ?? styles[variant].fontWeight), fontWeight: 'normal' as const }
+    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight ?? baseStyle.fontWeight), fontWeight: 'normal' as const }
     : undefined;
 
   return (
     <Text
-      style={[{ color: theme[color] }, !font ? styles.base : undefined, styles[variant], style, font]}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? 1.15}
+      style={[{ color: theme[color] }, !font ? styles.base : undefined, baseStyle, style, lineHeightGuard, font]}
       textBreakStrategy={textBreakStrategy ?? (Platform.OS === 'android' ? 'simple' : undefined)}
       {...props}
     >

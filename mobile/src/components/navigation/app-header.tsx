@@ -102,14 +102,14 @@ export function AppHeader({
           <View style={styles.titleColumn}>
             {showBrand ? (
               <View style={styles.brandRow}>
-                <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5 }}>
+                <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5, lineHeight: 24 }}>
                   PERA
                 </AppText>
               </View>
             ) : null}
 
             <AppText
-              numberOfLines={1}
+              numberOfLines={2}
               style={[styles.subtitleText, { color: theme.foreground }, !showBrand && { fontWeight: '700' }]}
             >
               {subtitle || title || ''}
@@ -145,8 +145,7 @@ export const GradientHeader = AppHeader;
 
 const styles = StyleSheet.create({
   headerBlur: {
-    overflow: 'hidden',
-    paddingBottom: 8,
+    paddingBottom: 10,
     paddingHorizontal: 12,
     width: '100%',
   },
@@ -170,14 +169,17 @@ const styles = StyleSheet.create({
   },
   titleColumn: {
     flex: 1,
+    minWidth: 0,
   },
   brandRow: {
     alignItems: 'center',
     flexDirection: 'row',
   },
   subtitleText: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '500',
+    lineHeight: 21,
     marginTop: 2,
   },
   iconBtn: {

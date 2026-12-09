@@ -1,23 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import {
-Image,
-KeyboardAvoidingView,
-Platform,
-ScrollView,
-StyleSheet,
-View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppTheme } from '@/theme/theme-provider';
 import { LoginForm } from '@/features/auth/components/login-form';
+import { useAppTheme } from '@/theme/theme-provider';
 
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={[styles.container, { backgroundColor: theme.surface }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
@@ -29,23 +22,16 @@ export function LoginScreen() {
           bounces={false}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: Math.max(insets.bottom, 12) },
+            {
+              paddingTop: Math.max(insets.top, 12) + 8,
+              paddingBottom: Math.max(insets.bottom, 16) + 16,
+            },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.content}>
-            <View style={styles.brand}>
-              <Image
-                accessibilityLabel="PERA P2P Lending"
-                source={require('../../../../assets/branding/pera-login-logo.png')}
-                resizeMode="contain"
-                style={styles.brandLogo}
-              />
-            </View>
-            <View style={[styles.sheetCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <LoginForm />
-            </View>
+            <LoginForm />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -62,15 +48,11 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 20,
   },
-  content: { alignSelf: 'center', gap: 12, maxWidth: 430, width: '100%' },
-  brand: { alignItems: 'center', gap: 4, marginBottom: 4 },
-  brandLogo: { width: '100%', maxWidth: 300, height: 112 },
-  sheetCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
+  content: {
+    alignSelf: 'center',
+    maxWidth: 460,
     width: '100%',
   },
 });

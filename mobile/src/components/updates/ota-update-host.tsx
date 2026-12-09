@@ -218,12 +218,7 @@ export function OtaUpdateHost() {
                   onPress={dismiss}
                   style={[styles.actionButton, styles.secondaryAction, { borderColor: dividerColor }]}
                 >
-                  <AppText
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                    numberOfLines={1}
-                    style={[styles.secondaryActionText, { color: theme.foreground }]}
-                  >
+                  <AppText style={[styles.secondaryActionText, { color: theme.foreground }]}>
                     Để sau
                   </AppText>
                 </TouchableOpacity>
@@ -240,12 +235,7 @@ export function OtaUpdateHost() {
                 {busy ? (
                   <ActivityIndicator color={modernBankingColors.white} size="small" />
                 ) : (
-                  <AppText
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                    numberOfLines={1}
-                    style={styles.primaryActionText}
-                  >
+                  <AppText style={styles.primaryActionText}>
                     {snapshot.status === 'error' ? 'Thử lại' : 'Cập nhật'}
                   </AppText>
                 )}
@@ -341,20 +331,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   secondaryAction: {
     borderWidth: StyleSheet.hairlineWidth,
   },
   secondaryActionText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
-    includeFontPadding: false,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   primaryAction: {},
   primaryActionText: {
     color: modernBankingColors.white,
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
-    includeFontPadding: false,
+    lineHeight: 20,
+    textAlign: 'center',
   },
 });

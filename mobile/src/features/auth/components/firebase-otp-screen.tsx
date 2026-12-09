@@ -4,16 +4,15 @@ import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, Clock, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
-ActivityIndicator,
-Animated,
-KeyboardAvoidingView,
-Platform,
-Pressable,
-ScrollView,
-StyleSheet,
-Text,
-TextInput,
-View,
+  ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -338,9 +337,9 @@ export function FirebaseOtpScreen() {
 
                   <AppText style={styles.subtitle}>
                     {t('ui.auth.otpSentSms')}{' '}
-                    <Text style={[styles.phoneHighlight, { color: theme.primaryDark }]}>
+                    <AppText style={[styles.phoneHighlight, { color: theme.primaryDark }]}>
                       {formatPhoneInputDisplay(verifiedPhoneNumber)}
-                    </Text>
+                    </AppText>
                   </AppText>
                 </View>
 
@@ -487,9 +486,9 @@ export function FirebaseOtpScreen() {
                 <AppText style={styles.versionText}>{t('ui.common.version')}</AppText>
                 <AppText style={styles.creditsText}>
                   {t('ui.auth.designedBy')}{' '}
-                  <Text style={[styles.creditsBrand, { color: theme.primaryDark }]}>
+                  <AppText style={[styles.creditsBrand, { color: theme.primaryDark }]}>
                     Pera
-                  </Text>
+                  </AppText>
                 </AppText>
               </View>
             </View>
@@ -780,17 +779,21 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: 9,
+    borderRadius: 10,
     flexDirection: 'row',
-    height: 44,
     justifyContent: 'center',
+    minHeight: 48,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     width: '100%',
   },
   primaryButtonText: {
     color: modernBankingColors.white,
+    flexShrink: 1,
     fontSize: 14.5,
     fontWeight: '700',
+    lineHeight: 20,
+    textAlign: 'center',
   },
   backRow: {
     alignItems: 'center',

@@ -449,7 +449,7 @@ export function ProfileScreen() {
     try {
       const logout = authService.logout();
       clearSession();
-      router.replace('/login');
+      router.replace('/welcome');
       await logout;
     } finally {
       setIsLoggingOut(false);

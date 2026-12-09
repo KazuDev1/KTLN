@@ -30,7 +30,6 @@ export function AppScreen({ children, title, subtitle, backHref, right }: { chil
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        removeClippedSubviews
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
@@ -60,8 +59,8 @@ export function AppScreen({ children, title, subtitle, backHref, right }: { chil
 export function SectionHeader({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
-      <AppText variant="title">{title}</AppText>
-      {actionLabel ? <Pressable onPress={onAction}><AppText color="primary" variant="link">{actionLabel}</AppText></Pressable> : null}
+      <AppText style={styles.sectionTitle} variant="title">{title}</AppText>
+      {actionLabel ? <Pressable onPress={onAction} style={styles.sectionAction}><AppText color="primary" variant="link">{actionLabel}</AppText></Pressable> : null}
     </View>
   );
 }
@@ -140,7 +139,9 @@ export function RiskNotice() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 }, content: { alignSelf: 'center', gap: spacing.componentGap, maxWidth: 760, paddingBottom: spacing.xxxl, paddingTop: spacing.screenHorizontal, width: '100%' },
   header: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, justifyContent: 'space-between', minHeight: 48 }, headerLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.componentGap }, headerCopy: { flex: 1, gap: 2 }, back: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
-  sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sectionGap },
+  sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', marginTop: spacing.sectionGap },
+  sectionTitle: { flex: 1, minWidth: 0 },
+  sectionAction: { flexShrink: 0 },
   card: { borderRadius: radii.md, borderWidth: 1, gap: spacing.componentGap, padding: spacing.cardPadding }, badge: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs },
   progressTrack: { borderRadius: 99, height: 8, overflow: 'hidden', width: '100%' }, progressFill: { borderRadius: 99, height: '100%' },
   statCard: { flex: 1, minWidth: 145 }, statTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, iconWrap: { alignItems: 'center', borderRadius: radii.sm, height: 34, justifyContent: 'center', width: 34 },

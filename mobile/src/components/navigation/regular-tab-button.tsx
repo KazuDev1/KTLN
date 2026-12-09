@@ -59,8 +59,7 @@ export function RegularTabButton({
             {icon({ color: iconColor, focused: isFocused, size: 22 })}
           </View>
           <AppText
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
+            ellipsizeMode="tail"
             numberOfLines={1}
             style={[
               styles.tabLabel,
@@ -109,8 +108,10 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   tabLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
+    lineHeight: 16,
+    paddingHorizontal: 2,
     textAlign: 'center',
     width: '100%',
   },

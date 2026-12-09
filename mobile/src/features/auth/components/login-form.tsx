@@ -5,22 +5,22 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-ActivityIndicator,
-Platform,
-Pressable,
-StyleSheet,
-Text,
-TextInput,
-View,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
 } from 'react-native';
 import {
-Check,
-CheckCircle2,
-Eye,
-EyeOff,
-Fingerprint,
-Lock,
-Phone,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  Lock,
+  Phone,
 } from 'lucide-react-native';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -277,9 +277,34 @@ export function LoginForm() {
     ? `Bạn đã đăng nhập sai ${MAX_FAILED_LOGIN_ATTEMPTS} lần. Vui lòng thử lại sau ${formatLockoutCountdown(remainingLockoutSeconds)}.`
     : loginError;
 
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/welcome');
+    }
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.formContent}>
+        <View style={styles.headerRow}>
+          <Pressable
+            accessibilityLabel="Quay lại"
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={handleBack}
+            style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.65 : 1 }]}
+          >
+            <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
+          </Pressable>
+          <AppText style={[styles.title, { color: theme.foreground }]}>
+            {t('ui.auth.login')}
+          </AppText>
+        </View>
+        <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
+          {t('ui.auth.welcomeBack')}
+        </AppText>
 
         {bannerMessage ? (
           <View
@@ -537,31 +562,20 @@ export function LoginForm() {
         ) : null}
 
         <View style={styles.registerRow}>
-          <AppText style={styles.registerText}>
-            <AppText style={[styles.registerPrompt, { color: theme.mutedForeground }]}>
-              {t('ui.auth.noAccount')}
-            </AppText>
-            <AppText
-              accessibilityRole="link"
-              onPress={() => setRegistrationRoleModalVisible(true)}
-              style={[styles.registerLink, { color: theme.primary }]}
-            >
+          <AppText style={[styles.registerPrompt, { color: theme.mutedForeground }]}>
+            {t('ui.auth.noAccount')}{' '}
+          </AppText>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => setRegistrationRoleModalVisible(true)}
+            style={styles.linkButton}
+          >
+            <AppText style={[styles.registerLink, { color: theme.primary }]}>
               {t('ui.auth.registerNow')}
             </AppText>
-          </AppText>
+          </Pressable>
         </View>
-      </View>
-
-      <View style={styles.appFooter}>
-        <AppText style={[styles.versionText, { color: theme.mutedForeground }]}>
-          {t('ui.common.version')}
-        </AppText>
-        <AppText style={[styles.creditsText, { color: theme.mutedForeground }]}>
-          {t('ui.auth.designedBy')}{' '}
-          <Text style={[styles.creditsBrand, { color: theme.primary }]}>
-            Pera
-          </Text>
-        </AppText>
       </View>
 
       <BiometricPromptModal
@@ -572,7 +586,6 @@ export function LoginForm() {
       />
 
       <RegistrationRoleModal
-        showBusinessRoles={false}
         onClose={() => setRegistrationRoleModalVisible(false)}
         onSelectRole={(selectedRole, customerType) => {
           setRegistrationRoleModalVisible(false);
@@ -592,53 +605,67 @@ const styles = StyleSheet.create({
   formContent: {
     width: '100%',
   },
-  header: {
-    marginBottom: 12,
+  headerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 6,
+  },
+  backButton: {
+    alignItems: 'center',
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    marginLeft: -8,
+    width: 36,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 21,
+    fontWeight: '700',
     lineHeight: 28,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 20,
-    marginTop: 4,
+    marginBottom: 24,
   },
   errorBanner: {
     backgroundColor: modernBankingColors.errorBackground,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 12,
+    marginBottom: 14,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   errorBannerText: {
     color: modernBankingColors.error,
     fontSize: 13,
     fontWeight: '500',
+    lineHeight: 18,
   },
   fields: {
-    gap: 8,
+    gap: 16,
   },
   fieldGroup: {
-    gap: 4,
+    gap: 6,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 13.5,
+    fontWeight: '600',
+    lineHeight: 20,
   },
   asterisk: {
     color: modernBankingColors.error,
   },
   inputWrapper: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
-    minHeight: 50,
+    minHeight: 48,
     paddingHorizontal: 12,
   },
   inputWrapperError: {
@@ -648,7 +675,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '400',
-    height: '100%',
+    minHeight: 46,
     paddingHorizontal: 10,
     paddingVertical: 0,
   },
@@ -662,124 +689,111 @@ const styles = StyleSheet.create({
   fieldError: {
     color: modernBankingColors.error,
     fontSize: 12,
+    lineHeight: 17,
     marginTop: 1,
   },
   optionsRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    marginTop: 8,
+    marginBottom: 20,
+    marginTop: 12,
   },
   checkboxRow: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: 8,
-    minHeight: 44,
+    minHeight: 36,
   },
   checkbox: {
     alignItems: 'center',
-    borderRadius: 6,
+    borderRadius: 5,
     borderWidth: 1.5,
     height: 19,
     justifyContent: 'center',
     width: 19,
   },
   checkboxLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '500',
+    lineHeight: 20,
   },
   linkButton: {
     justifyContent: 'center',
-    minHeight: 40,
+    minHeight: 36,
   },
   forgotPasswordText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
+    lineHeight: 20,
   },
   buttonWrapper: {
     width: '100%',
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: 12,
-    minHeight: 52,
+    borderRadius: 10,
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     width: '100%',
   },
   primaryButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+    flexShrink: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
     letterSpacing: 0,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   dividerRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
-    marginVertical: 12,
+    gap: 10,
+    marginVertical: 14,
   },
   dividerLine: {
     flex: 1,
-    height: 1,
+    height: StyleSheet.hairlineWidth,
   },
   dividerText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
+    lineHeight: 18,
   },
   biometricButton: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 8,
-    height: 48,
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     width: '100%',
   },
   biometricButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  registerRow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-    width: '100%',
-  },
-  registerText: {
-    textAlign: 'center',
-  },
-  registerPrompt: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  registerLink: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
-  appFooter: {
+  registerRow: {
     alignItems: 'center',
+    flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 24,
-    paddingBottom: 4,
+    marginTop: 18,
     width: '100%',
   },
-  versionText: {
-    fontSize: 11,
-    fontWeight: '500',
-    letterSpacing: 0.3,
+  registerPrompt: {
+    fontSize: 13.5,
+    lineHeight: 20,
   },
-  creditsText: {
-    fontSize: 11,
-    fontWeight: '400',
-    marginTop: 3,
-    textAlign: 'center',
-  },
-  creditsBrand: {
-    fontSize: 11,
+  registerLink: {
+    fontSize: 13.5,
     fontWeight: '700',
+    lineHeight: 20,
   },
 });
