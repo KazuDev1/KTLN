@@ -1,5 +1,5 @@
 import { modernBankingColors } from '@/theme/tokens';
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import {
 FlatList,
 Modal,
@@ -11,7 +11,7 @@ TouchableOpacity,
 View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
 Activity,
 AlertCircle,
@@ -37,6 +37,7 @@ SMOOTH_SCROLL_PROPS,
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
+import { startForegroundPolling } from '@/services/foreground-polling';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
 ApiLoan,
@@ -282,6 +283,8 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const [selectedFilter, setSelectedFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const generationRef = useRef(0);
+  const hasLoaded = useRef(false);
+  const requestInFlight = useRef(false);
 
   const counts = useMemo(() => {
     let invested = 0;
@@ -321,31 +324,42 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     setCurrentPage(1);
   };
 
-  const loadLoans = useCallback(async (isRefresh = false, isInitial = false) => {
+  const loadLoans = useCallback(async (isRefresh = false) => {
     const gen = ++generationRef.current;
-    if (!isRefresh && !isInitial) setLoading(true);
-    if (!isInitial) setError(null);
+    requestInFlight.current = true;
+    if (!isRefresh) setLoading(true);
+    setError(null);
 
     try {
       const response = await financeApi.borrowerLoans({ page: 1, limit: 50 });
       if (gen !== generationRef.current) return;
       setItems(response.items || []);
+      hasLoaded.current = true;
     } catch (err) {
       if (gen === generationRef.current && !isRefresh) setError(err);
     } finally {
       if (gen === generationRef.current) {
+        requestInFlight.current = false;
         setLoading(false);
         setRefreshing(false);
       }
     }
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const timer = setTimeout(() => {
-      void loadLoans(false, true);
+      void loadLoans(hasLoaded.current);
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadLoans]);
+  }, [loadLoans]));
+
+  const hasPendingFunding = items.some((loan) => loan.status === 'FUNDING' || loan.status === 'FUNDED');
+  useFocusEffect(useCallback(() => {
+    if (!hasPendingFunding) return;
+    return startForegroundPolling(() => {
+      if (!requestInFlight.current) void loadLoans(true);
+    }, 10_000);
+  }, [hasPendingFunding, loadLoans]));
 
   const refresh = useCallback(() => {
     setRefreshing(true);

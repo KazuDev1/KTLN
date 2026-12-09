@@ -22,11 +22,42 @@ const ALLOWED_TYPES = new Map([
   ['application/pdf', 'pdf'],
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
+  ['image/webp', 'webp'],
 ]);
 
 function normalizeMimeType(mimeType: string | undefined): string {
   const normalized = String(mimeType ?? '').trim().toLowerCase().split(';')[0] ?? '';
   return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
+}
+
+function detectMimeTypeFromMagicBytes(buffer: Buffer): string | null {
+  if (buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
+    return 'application/pdf';
+  }
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return 'image/jpeg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return 'image/png';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
 }
 
 export interface LoanSupportingDocumentView {
@@ -79,7 +110,7 @@ export class LoanSupportingDocumentService {
       .replace(/^data:[^;]+;base64,/, '');
     const buffer = stripped ? Buffer.from(stripped, 'base64') : Buffer.alloc(0);
     if (!buffer.length) {
-      this.logUploadEvent(loanId, 'none', 'validation', 'failure');
+      this.logUploadEvent(loanId, 'none', 'validation', 'failure', 'EMPTY_BASE64');
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
     }
     const pseudoFile = {
@@ -102,7 +133,7 @@ export class LoanSupportingDocumentService {
       this.assertMutable(loan);
       this.validateFile(file);
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'validation', 'failure');
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
       throw error;
     }
 
@@ -121,7 +152,7 @@ export class LoanSupportingDocumentService {
       const error = new AppException(
         ErrorCode.LOAN_SUPPORTING_DOCUMENT_LIMIT_EXCEEDED,
       );
-      this.logUploadEvent(loanId, documentId, 'validation', 'failure');
+      this.logUploadEvent(loanId, documentId, 'validation', 'failure', error);
       throw error;
     }
 
@@ -141,7 +172,7 @@ export class LoanSupportingDocumentService {
       });
       this.logUploadEvent(loanId, documentId, 'storage', 'success');
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'storage', 'failure');
+      this.logUploadEvent(loanId, documentId, 'storage', 'failure', error);
       throw error;
     }
 
@@ -163,7 +194,7 @@ export class LoanSupportingDocumentService {
         deletedAt: null,
       });
     } catch (error) {
-      this.logUploadEvent(loanId, documentId, 'database', 'failure');
+      this.logUploadEvent(loanId, documentId, 'database', 'failure', error);
       const compensated =
         await this.storage.deleteLoanSupportingDocument(objectKey);
       if (!compensated) {
@@ -172,6 +203,7 @@ export class LoanSupportingDocumentService {
           documentId,
           'compensation',
           'failure',
+          'STORAGE_CLEANUP_FAILED',
         );
       }
       if (
@@ -216,10 +248,19 @@ export class LoanSupportingDocumentService {
     _loanId: string,
     _documentId: string,
     _stage: 'validation' | 'storage' | 'database' | 'compensation',
-    status: 'success' | 'failure'
+    status: 'success' | 'failure',
+    reason?: unknown,
   ) {
     if (status === 'failure') {
-      this.logger.warn({ event: 'loan_document.failed', stage: _stage });
+      const detail =
+        reason instanceof AppException
+          ? reason.code
+          : reason instanceof Error
+            ? reason.message
+            : reason
+              ? String(reason)
+              : 'UNKNOWN';
+      this.logger.warn({ event: 'loan_document.failed', stage: _stage, reason: detail });
     }
   }
 
@@ -356,36 +397,20 @@ export class LoanSupportingDocumentService {
   private validateFile(
     file: Express.Multer.File | undefined,
   ): asserts file is Express.Multer.File {
-    const normalizedType = normalizeMimeType(file?.mimetype);
-    if (!file?.buffer?.length || !ALLOWED_TYPES.has(normalizedType)) {
+    if (!file?.buffer?.length) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
     }
-    file.mimetype = normalizedType;
     if (
       file.buffer.length > this.maxSizeBytes ||
       file.size > this.maxSizeBytes
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
     }
-    const type = normalizedType;
-    const buffer = file.buffer;
-    const validMagic =
-      (type === 'application/pdf' &&
-        buffer.subarray(0, 5).toString('ascii') === '%PDF-') ||
-      (type === 'image/jpeg' &&
-        buffer.length >= 3 &&
-        buffer[0] === 0xff &&
-        buffer[1] === 0xd8 &&
-        buffer[2] === 0xff) ||
-      (type === 'image/png' &&
-        buffer.length >= 8 &&
-        buffer
-          .subarray(0, 8)
-          .equals(
-            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-          ));
-    if (!validMagic)
+    const detectedMime = detectMimeTypeFromMagicBytes(file.buffer);
+    if (!detectedMime || !ALLOWED_TYPES.has(detectedMime)) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
+    }
+    file.mimetype = detectedMime;
   }
 
   private async findUploaded(

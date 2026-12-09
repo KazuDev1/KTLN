@@ -161,7 +161,7 @@ const DEFAULTED_LOAN_STEPS = [
 
 const MAX_SUPPORTING_DOCUMENTS = 5;
 const MAX_SUPPORTING_DOCUMENT_SIZE = 10 * 1024 * 1024;
-const SUPPORTED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+const SUPPORTED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 function inferDocumentMime(name: string, mimeType?: string | null) {
   if (mimeType && SUPPORTED_DOCUMENT_TYPES.includes(mimeType)) return mimeType;
@@ -169,6 +169,7 @@ function inferDocumentMime(name: string, mimeType?: string | null) {
   if (extension === 'pdf') return 'application/pdf';
   if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
   if (extension === 'png') return 'image/png';
+  if (extension === 'webp') return 'image/webp';
   return null;
 }
 

@@ -131,13 +131,20 @@ export function LoanPreviewScreen() {
   const [showMore, setShowMore] = useState(false);
   const [isScheduleExpanded, setIsScheduleExpanded] = useState(false);
   const submitLockRef = useRef(false);
+  const lastUploadErrorRef = useRef<string | undefined>(undefined);
 
   const supportingDocumentErrorMessage = (reason: unknown) => {
+    const detail =
+      reason instanceof FinanceApiError
+        ? `${reason.code || `HTTP_${reason.status}`} (${reason.status})`
+        : reason instanceof Error
+          ? reason.message
+          : String(reason ?? '');
     if (!(reason instanceof FinanceApiError)) {
-      return t('finance.loanPreview.supportingDocumentsNetworkFailed');
+      return `${t('finance.loanPreview.supportingDocumentsNetworkFailed')}${detail ? ` [${detail}]` : ''}`;
     }
     if (reason.status === 0) {
-      return t('finance.loanPreview.supportingDocumentsNetworkFailed');
+      return `${t('finance.loanPreview.supportingDocumentsNetworkFailed')} [${detail}]`;
     }
     if (
       reason.code === 'LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE' ||
@@ -145,12 +152,12 @@ export function LoanPreviewScreen() {
       reason.code === 'LIMIT_FILE_SIZE' ||
       reason.status === 413
     ) {
-      return t('finance.loanApply.form.supportingDocumentsInvalid');
+      return `${t('finance.loanApply.form.supportingDocumentsInvalid')} [${detail}]`;
     }
     if (reason.code === 'LOAN_DOCUMENT_UNAVAILABLE' || reason.status >= 500) {
-      return t('finance.loanPreview.supportingDocumentsStorageFailed');
+      return `${t('finance.loanPreview.supportingDocumentsStorageFailed')} [${detail}]`;
     }
-    return t('finance.loanPreview.supportingDocumentsUploadFailed');
+    return `${t('finance.loanPreview.supportingDocumentsUploadFailed')} [${detail}]`;
   };
 
   const uploadSingleSupportingDocument = async (loanId: string, localId: string): Promise<boolean> => {
@@ -166,10 +173,12 @@ export function LoanPreviewScreen() {
       );
       return true;
     } catch (reason) {
+      const errorMessage = supportingDocumentErrorMessage(reason);
+      lastUploadErrorRef.current = errorMessage;
       setSupportingDocuments((current) =>
         current.map((item) =>
           item.localId === localId
-            ? { ...item, status: 'FAILED', error: supportingDocumentErrorMessage(reason) }
+            ? { ...item, status: 'FAILED', error: errorMessage }
             : item,
         )
       );
@@ -180,6 +189,7 @@ export function LoanPreviewScreen() {
   const uploadSupportingDocuments = async (loanId: string): Promise<boolean> => {
     const pending = supportingDocuments.filter((document) => document.status !== 'UPLOADED');
     if (!pending.length) return true;
+    lastUploadErrorRef.current = undefined;
     let success = true;
     for (const document of pending) {
       if (!(await uploadSingleSupportingDocument(loanId, document.localId))) success = false;
@@ -202,7 +212,7 @@ export function LoanPreviewScreen() {
     setSubmitError(undefined);
     try {
       if (!(await uploadSupportingDocuments(preparedLoanId))) {
-        setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
+        setSubmitError(lastUploadErrorRef.current ?? t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
       await finalizePreparedLoan(preparedLoanId);
@@ -219,9 +229,10 @@ export function LoanPreviewScreen() {
     submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(undefined);
+    lastUploadErrorRef.current = undefined;
     try {
       if (!(await uploadSingleSupportingDocument(preparedLoanId, localId))) {
-        setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
+        setSubmitError(lastUploadErrorRef.current ?? t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
       const otherPending = supportingDocuments.some(
@@ -293,7 +304,7 @@ export function LoanPreviewScreen() {
         setPreparedLoanId(loanId);
       }
       if (!(await uploadSupportingDocuments(loanId))) {
-        setSubmitError(t('finance.loanPreview.supportingDocumentsUploadFailed'));
+        setSubmitError(lastUploadErrorRef.current ?? t('finance.loanPreview.supportingDocumentsUploadFailed'));
         return;
       }
       await finalizePreparedLoan(loanId);

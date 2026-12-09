@@ -41,6 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -137,6 +138,9 @@ const enumTranslationKeys: Record<string, string> = {
   PROCESSING: "values.processing",
   COMPLETED: "values.completed",
   FAILED: "values.failed",
+  DISBURSEMENT_FAILED: "status.DISBURSEMENT_FAILED",
+  DISBURSING: "status.DISBURSING",
+  FINALIZING_AGREEMENT: "status.FINALIZING_AGREEMENT",
   RECONCILIATION_REQUIRED: "values.reconciliationRequired",
   AUTO: "values.auto",
   ASSISTED: "values.assisted",
@@ -375,17 +379,56 @@ export function LoanReviewList() {
         );
       case "status": {
         const group = getLoanStatusGroup(item.status);
-        const detailLabel = loanStatusLabel(item.status, item.cancellationReason, {
+        const disbursement = item.disbursement;
+        const operation = disbursement?.operationalStatus;
+        const displayOperation = item.status === "FUNDED" && operation && operation !== "FUNDED" ? operation : null;
+        const showFailure = displayOperation === "DISBURSEMENT_FAILED" || displayOperation === "RECONCILIATION_REQUIRED";
+        const failureCode = disbursement?.failureCode ?? disbursement?.orchestrationFailureCode;
+        const detailLabel = displayOperation ? t("detail.fullyFunded") : loanStatusLabel(item.status, item.cancellationReason, {
           applicationStep: item.applicationStep,
           decisionOutcome: item.decisionOutcome,
           fundingStartedAt: item.fundingStartedAt,
           rescheduleCount: item.rescheduleCount,
         });
-        const label = group ? t(`statusGroup.${group}`) : detailLabel;
+        const label = displayOperation ? enumLabel(displayOperation, t) : group ? t(`statusGroup.${group}`) : detailLabel;
         return (
           <TableCell className="whitespace-nowrap" key={column}>
-            <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{label}</Badge>
+            <Badge className={cn(statusClass(displayOperation ?? item.status), "whitespace-nowrap")} variant="outline">{label}</Badge>
             {label !== detailLabel && <div className="mt-1 text-xs text-muted-foreground">{detailLabel}</div>}
+            {showFailure && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1 h-auto p-0 text-xs text-primary hover:bg-transparent hover:underline"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {t("disbursementError.view")}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-80 space-y-2 text-sm"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <p className="font-semibold">{label}</p>
+                  <p className="text-muted-foreground">
+                    {financialActionErrorMessage({ code: failureCode }, t("disbursementError.unknown"))}
+                  </p>
+                  {disbursement?.failureStage && (
+                    <p>{t("disbursementError.stage", { step: t(`disbursementError.stages.${disbursement.failureStage}`) })}</p>
+                  )}
+                  {disbursement?.lastAttemptAt && (
+                    <p>{t("disbursementError.at", { time: formatDate(disbursement.lastAttemptAt) })}</p>
+                  )}
+                  {failureCode && (
+                    <p className="break-all font-mono text-xs text-muted-foreground">{failureCode}</p>
+                  )}
+                </PopoverContent>
+              </Popover>
+            )}
           </TableCell>
         );
       }

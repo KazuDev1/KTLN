@@ -438,7 +438,7 @@ export function BorrowerLoanDetailScreen() {
     { title: vi ? 'Ký và nộp hồ sơ' : 'Sign and submit', date: journey?.submittedAt || loan.submittedAt },
     { title: vi ? 'Thẩm định hồ sơ' : 'Application review', date: aiInfo.assessedAt || journey?.assessedAt },
     { title: vi ? 'Gọi vốn' : 'Funding', date: journey?.fundingStartedAt || loan.fundingStartedAt },
-    { title: vi ? 'Giải ngân' : 'Disbursement', date: journey?.disbursedAt || loan.actualDisbursementDate },
+    { title: vi ? 'Giải ngân' : 'Disbursement', date: journey ? journey.disbursedAt : loan.actualDisbursementDate },
     { title: vi ? 'Trả nợ và tất toán' : 'Repayment and settlement', date: repaymentJourneyDate },
   ];
   const stageHint = isRejected ? (vi ? 'Hồ sơ bị từ chối' : 'Application rejected')

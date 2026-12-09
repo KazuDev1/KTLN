@@ -35,6 +35,17 @@
     "apply": "Lọc",
     "reset": "Đặt lại"
   },
+  "disbursementError": {
+    "view": "Xem lỗi",
+    "unknown": "Hệ thống chưa ghi nhận nguyên nhân cụ thể.",
+    "stage": "Bước xử lý {step}",
+    "at": "Lần xử lý gần nhất {time}",
+    "stages": {
+      "CORE_PROVISIONING": "Ghi nhận khoản vay trên Core Banking",
+      "CORE_DISBURSEMENT": "Giải ngân trên Core Banking",
+      "PAYOUT": "Chuyển tiền cho người vay"
+    }
+  },
   "statusGroup": {
     "APPLICATION": "Hồ sơ vay",
     "FUNDRAISING": "Gọi vốn",
@@ -45,6 +56,9 @@
     "STOPPED": "Đã dừng"
   },
   "status": {
+    "DISBURSEMENT_FAILED": "Giải ngân thất bại",
+    "DISBURSING": "Đang giải ngân",
+    "FINALIZING_AGREEMENT": "Đang chốt hợp đồng",
     "APPLICATION": "Hồ sơ vay",
     "DUE": "Đến hạn",
     "UPCOMING": "Chưa đến hạn",
