@@ -149,6 +149,28 @@ describe('development integration adapters', () => {
     );
   });
 
+  it('records the requested approval and disbursement dates in the development timeline', async () => {
+    const fineract = new DevelopmentFineractClient();
+    const created = await fineract.createLoan({
+      externalId: 'loan-with-disbursement-date',
+      principal: 1_000_000,
+      numberOfRepayments: 1,
+      repaymentEvery: 1,
+      interestRatePerPeriod: 1,
+      expectedDisbursementDate: '2026-12-09',
+    });
+    const loanId = String(created.loanId);
+    await fineract.approveLoan(loanId, { approvedOnDate: '8 December 2026' });
+    await fineract.disburseLoan(loanId, {
+      actualDisbursementDate: '9 December 2026',
+      transactionAmount: 1_000_000,
+    });
+    expect((await fineract.getLoan(loanId))?.timeline).toMatchObject({
+      approvedOnDate: [2026, 12, 8],
+      actualDisbursementDate: [2026, 12, 9],
+    });
+  });
+
   it('includes a confirmed overdue provider charge in the foreclosure penalty portion', async () => {
     const fineract = new DevelopmentFineractClient();
     const created = await fineract.createLoan({

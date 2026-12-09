@@ -207,6 +207,8 @@ export interface StaffLoanDisbursementSummary {
   startedAt: Date | null;
   disbursedAt: Date | null;
   failureCode: string | null;
+  lastAttemptAt: Date | null;
+  failureStage: 'PAYOUT' | 'CORE_DISBURSEMENT' | 'CORE_PROVISIONING' | null;
   orchestrationStatus: string | null;
   orchestrationStep: string | null;
   orchestrationAttemptAt: Date | null;

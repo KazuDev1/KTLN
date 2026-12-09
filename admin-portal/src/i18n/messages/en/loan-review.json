@@ -35,6 +35,17 @@
     "apply": "Apply filters",
     "reset": "Reset"
   },
+  "disbursementError": {
+    "view": "View error",
+    "unknown": "The system has no specific reason on record.",
+    "stage": "Processing step {step}",
+    "at": "Last attempt {time}",
+    "stages": {
+      "CORE_PROVISIONING": "Registering the loan in Core Banking",
+      "CORE_DISBURSEMENT": "Disbursing in Core Banking",
+      "PAYOUT": "Transferring funds to the borrower"
+    }
+  },
   "statusGroup": {
     "APPLICATION": "Loan application",
     "FUNDRAISING": "Fundraising",
@@ -45,6 +56,9 @@
     "STOPPED": "Stopped"
   },
   "status": {
+    "DISBURSEMENT_FAILED": "Disbursement failed",
+    "DISBURSING": "Disbursing",
+    "FINALIZING_AGREEMENT": "Finalizing agreement",
     "APPLICATION": "Application",
     "DUE": "Due today",
     "UPCOMING": "Upcoming",

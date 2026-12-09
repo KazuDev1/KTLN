@@ -775,7 +775,10 @@ export class DevelopmentFineractClient implements FineractClientApi {
           code: 'loanStatusType.approved',
           value: 'Approved',
         };
-        loan.timeline = { ...loan.timeline, approvedOnDate: [2026, 8, 10] };
+        loan.timeline = {
+          ...loan.timeline,
+          approvedOnDate: this.toTimelineDate(input.approvedOnDate),
+        };
         this.loans.set(key, loan);
         return loan;
       }
@@ -809,7 +812,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
     };
     target.timeline = {
       ...target.timeline,
-      actualDisbursementDate: [2026, 8, 10],
+      actualDisbursementDate: this.toTimelineDate(input.actualDisbursementDate),
     };
     return { loanId, resourceId: loanId };
   }
@@ -1117,6 +1120,12 @@ export class DevelopmentFineractClient implements FineractClientApi {
     if (!match) return new Date();
     const month = new Date(`${match[2]} 1, ${match[3]}`).getMonth();
     return new Date(Number(match[3]), month, Number(match[1]));
+  }
+
+  private toTimelineDate(value: string): number[] {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').map(Number);
+    const date = this.parseFineractDate(value);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
   }
 
   async listLoanTransactions(

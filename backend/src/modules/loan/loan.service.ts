@@ -3539,6 +3539,16 @@ export class LoanService {
       startedAt: loan.disbursementStartedAt ?? null,
       disbursedAt: loan.disbursedAt ?? null,
       failureCode: loan.disbursementFailureCode ?? null,
+      lastAttemptAt: loan.disbursementLastAttemptAt ?? null,
+      failureStage: status === 'FAILED' || status === 'RECONCILIATION_REQUIRED'
+        ? ['PROCESSING', 'FAILED', 'RECONCILIATION_REQUIRED'].includes(loan.fineractPayoutStatus)
+          ? 'PAYOUT'
+          : ['DISBURSING', 'FAILED', 'RECONCILIATION_REQUIRED'].includes(loan.fineractDisbursementStatus)
+            ? 'CORE_DISBURSEMENT'
+            : !loan.fineractLoanId && ['PROVISIONING', 'FAILED'].includes(loan.fineractProvisioningStatus)
+              ? 'CORE_PROVISIONING'
+              : null
+        : null,
       orchestrationStatus: loan.fundedOrchestrationStatus ?? null,
       orchestrationStep: loan.fundedOrchestrationStep ?? null,
       orchestrationAttemptAt: loan.fundedOrchestrationAttemptAt ?? null,
@@ -4967,16 +4977,24 @@ export class LoanService {
     const firstRepaymentDate =
       (publicLoan.acceptedRepaymentPreview as any)?.installments?.[0]?.dueDate ??
       null;
+    const fundingStartedAt = publicLoan.fundingStartedAt ?? publicLoan.approvedAt ?? null;
+    let disbursedAt = publicLoan.disbursedAt ?? publicLoan.actualDisbursementDate ?? null;
+    const fundingDay = fundingStartedAt ? new Date(fundingStartedAt).toISOString().slice(0, 10) : null;
+    if (fundingDay && disbursedAt && new Date(disbursedAt).toISOString().slice(0, 10) < fundingDay) {
+      const payout = await this.financialMovementModel?.findOne({
+        loanId: String(publicLoan.id),
+        type: 'BORROWER_DISBURSEMENT',
+        status: 'COMPLETED',
+        completedAt: { $gte: fundingStartedAt },
+      }).select('completedAt -_id').lean().exec();
+      disbursedAt = payout?.completedAt ?? null;
+    }
     const journey = {
       submittedAt: publicLoan.submittedAt ?? publicLoan.createdAt ?? null,
       assessedAt: publicLoan.aiScoredAt ?? publicLoan.decisionEvaluatedAt ?? null,
-      fundingStartedAt: publicLoan.fundingStartedAt ?? publicLoan.approvedAt ?? null,
+      fundingStartedAt,
       fundedAt: publicLoan.fundedAt ?? fundedContract?.signedAt ?? null,
-      disbursedAt:
-        publicLoan.disbursedAt ??
-        publicLoan.actualDisbursementDate ??
-        publicLoan.expectedDisbursementDate ??
-        null,
+      disbursedAt,
       activatedAt:
         publicLoan.activatedAt ??
         publicLoan.actualDisbursementDate ??
@@ -6702,7 +6720,7 @@ export class LoanService {
           ],
         })
         .select(
-          'borrowerId amount termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'borrowerId amount termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
         )
         .lean()
         .exec();
@@ -6850,7 +6868,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
         .select(
-          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
         );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
