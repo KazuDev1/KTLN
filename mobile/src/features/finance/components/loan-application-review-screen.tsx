@@ -1,6 +1,7 @@
 import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
+import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, CheckCircle2, CircleAlert, ExternalLink, FileText, Paperclip, ShieldCheck, UserRound, X } from 'lucide-react-native';
@@ -230,8 +231,12 @@ export function LoanApplicationReviewScreen() {
     setActionInProgress(true);
     setActionError(undefined);
     try {
-      const authorization = await financeApi.startSmartCaAuthorization();
-      await WebBrowser.openBrowserAsync(trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'));
+      const redirectTarget = Linking.createURL('smart-ca-callback');
+      const authorization = await financeApi.startSmartCaAuthorization(redirectTarget);
+      await WebBrowser.openAuthSessionAsync(
+        trustedBrowserUrl(authorization.authorizationUrl, 'smart-ca'),
+        redirectTarget,
+      );
 
       // Retry loading connection up to 4 times (800ms intervals) in case backend is finalizing OAuth token exchange
       let connection = await loadSmartCaConnection();

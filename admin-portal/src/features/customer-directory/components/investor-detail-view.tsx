@@ -75,17 +75,11 @@ function formatFaceMatch(score: number | null | undefined) {
 }
 
 const INVESTMENT_STATUS_MAP: Record<string, string> = {
-  PENDING: "Đang chờ xử lý",
-  CONFIRMED: "Đã xác nhận",
+  CONFIRMED: "Chờ giải ngân",
   ACTIVE: "Đang hoạt động",
-  COMPLETED: "Đã hoàn tất",
-  CANCELLED: "Đã hủy",
-  FAILED: "Thất bại",
+  COMPLETED: "Hoàn tất",
   TRANSFERRED: "Đã chuyển nhượng",
-  REFUND_PENDING: "Chờ hoàn tiền",
-  REFUNDED: "Đã hoàn tiền",
-  REPAID: "Đã tất toán",
-  SETTLED: "Đã tất toán",
+  CANCELLED: "Đã hủy / Hoàn tiền",
 };
 
 export function InvestorDetailView({
@@ -112,13 +106,11 @@ export function InvestorDetailView({
     let completed = 0;
     let cancelled = 0;
     for (const inv of recentInvestments) {
-      if (["ACTIVE", "CONFIRMED", "PENDING"].includes(inv.status)) {
+      if (["ACTIVE", "CONFIRMED"].includes(inv.status)) {
         active++;
-      } else if (["COMPLETED", "REPAID", "SETTLED"].includes(inv.status)) {
+      } else if (inv.status === "COMPLETED") {
         completed++;
-      } else if (
-        ["CANCELLED", "FAILED", "TRANSFERRED", "REFUNDED"].includes(inv.status)
-      ) {
+      } else if (["CANCELLED", "TRANSFERRED"].includes(inv.status)) {
         cancelled++;
       }
     }
@@ -131,16 +123,12 @@ export function InvestorDetailView({
     let list = [...recentInvestments];
 
     if (investmentCategory === "active") {
-      list = list.filter((inv) =>
-        ["ACTIVE", "CONFIRMED", "PENDING"].includes(inv.status),
-      );
+      list = list.filter((inv) => ["ACTIVE", "CONFIRMED"].includes(inv.status));
     } else if (investmentCategory === "completed") {
-      list = list.filter((inv) =>
-        ["COMPLETED", "REPAID", "SETTLED"].includes(inv.status),
-      );
+      list = list.filter((inv) => inv.status === "COMPLETED");
     } else if (investmentCategory === "cancelled") {
       list = list.filter((inv) =>
-        ["CANCELLED", "FAILED", "TRANSFERRED", "REFUNDED"].includes(inv.status),
+        ["CANCELLED", "TRANSFERRED"].includes(inv.status),
       );
     }
 
@@ -154,10 +142,11 @@ export function InvestorDetailView({
     }
 
     const priority = (status: string) => {
-      if (status === "ACTIVE" || status === "CONFIRMED") return 1;
-      if (status === "PENDING") return 2;
-      if (["COMPLETED", "REPAID", "SETTLED"].includes(status)) return 3;
-      return 4;
+      if (status === "ACTIVE") return 1;
+      if (status === "CONFIRMED") return 2;
+      if (status === "COMPLETED") return 3;
+      if (status === "TRANSFERRED") return 4;
+      return 5;
     };
 
     list.sort((a, b) => {

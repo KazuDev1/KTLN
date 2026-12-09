@@ -29,6 +29,8 @@
     "creditScoreLimits": "Hạn mức tín dụng người vay",
     "platformFee": "Phí nền tảng",
     "funding": "Thời hạn gọi vốn",
+    "aiAssistant": "Trợ lý AI (Gemini)",
+    "aiPrompt": "Prompt & Quy tắc AI",
     "appearance": "Giao diện",
     "font": "Phông chữ",
     "localization": "Định dạng vùng",
@@ -319,5 +321,19 @@
     "databaseResetSuccess": "Đặt lại cơ sở dữ liệu cục bộ thành công",
     "databaseResetSuccessDescription": "Đã xóa {count} bản ghi nghiệp vụ. Trang sẽ tải lại.",
     "databaseResetError": "Không thể đặt lại cơ sở dữ liệu cục bộ."
+  },
+  "aiAssistant": {
+    "title": "Trợ lý AI (Google Gemini)",
+    "description": "Cấu hình nhiều Google Gemini API Key để tự động tổng hợp khuyến nghị thẩm định và tự chuyển key khi gặp giới hạn quota.",
+    "loadError": "Không tải được cấu hình Trợ lý AI.",
+    "saved": "Đã lưu cấu hình Trợ lý AI.",
+    "saveError": "Không lưu được cấu hình Trợ lý AI."
+  },
+  "aiPrompt": {
+    "title": "System Prompt & Tham số ràng buộc",
+    "description": "Tùy chỉnh chỉ dẫn vai trò, độ dài tối đa và mức độ chặt chẽ khi Gemini AI phân tích hồ sơ vay.",
+    "loadError": "Không tải được cấu hình Prompt & Quy tắc AI.",
+    "saved": "Đã lưu cấu hình Prompt & Quy tắc AI.",
+    "saveError": "Không lưu được cấu hình Prompt & Quy tắc AI."
   }
 }

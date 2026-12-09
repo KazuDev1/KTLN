@@ -23,14 +23,14 @@ export class SmartCaConnection extends PublicDocument {
   @Prop({ required: true, select: false, type: String })
   accessTokenEncrypted!: string;
 
-  @Prop({ required: true, select: false, type: String })
-  refreshTokenEncrypted!: string;
+  @Prop({ default: null, select: false, type: String })
+  refreshTokenEncrypted!: string | null;
 
   @Prop({ index: true, required: true, type: Date })
   accessTokenExpiresAt!: Date;
 
-  @Prop({ index: true, required: true, type: Date })
-  refreshTokenExpiresAt!: Date;
+  @Prop({ default: null, index: true, type: Date })
+  refreshTokenExpiresAt!: Date | null;
 
   @Prop({ default: '', type: String })
   scope!: string;

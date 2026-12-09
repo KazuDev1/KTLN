@@ -20,7 +20,7 @@ export function canOpenSellerExitAuth(input: {
 
 
 export function isHistoricalInvestment(status: string) {
-  return ['COMPLETED', 'REPAID', 'SETTLED', 'REFUNDED', 'TRANSFERRED'].includes(status.toUpperCase());
+  return ['COMPLETED', 'TRANSFERRED', 'CANCELLED'].includes(status.toUpperCase());
 }
 
 export const TRANSFERRED_INVESTMENT_LABEL = 'Đã chuyển nhượng';

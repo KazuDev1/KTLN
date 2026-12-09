@@ -29,6 +29,8 @@
     "creditScoreLimits": "Borrower credit limits",
     "platformFee": "Platform fees",
     "funding": "Funding deadline",
+    "aiAssistant": "AI Assistant (Gemini)",
+    "aiPrompt": "AI Prompt & Rules",
     "appearance": "Appearance",
     "font": "Font",
     "localization": "Localization",
@@ -319,5 +321,19 @@
     "databaseResetSuccess": "Local database reset successfully",
     "databaseResetSuccessDescription": "Deleted {count} application records. The page will reload.",
     "databaseResetError": "Could not reset the local database."
+  },
+  "aiAssistant": {
+    "title": "AI Assistant (Google Gemini)",
+    "description": "Configure multiple Google Gemini API keys for loan underwriting recommendations with automatic failover when quota is exceeded.",
+    "loadError": "Could not load AI Assistant settings.",
+    "saved": "AI Assistant settings saved.",
+    "saveError": "Could not save AI Assistant settings."
+  },
+  "aiPrompt": {
+    "title": "System Prompt & Generation Rules",
+    "description": "Customize the underwriting role instructions, output length limits, and temperature constraints for Gemini AI.",
+    "loadError": "Could not load AI prompt settings.",
+    "saved": "AI prompt settings saved.",
+    "saveError": "Could not save AI prompt settings."
   }
 }

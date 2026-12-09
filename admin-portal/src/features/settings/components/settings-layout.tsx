@@ -17,6 +17,8 @@ import { CreditScoreLimitsSection } from "../sections/credit-score-limits-sectio
 import { PlatformFeeSection } from "../sections/platform-fee-section";
 import { EarlySettlementSection } from "../sections/early-settlement-section";
 import { FundingSection } from "../sections/funding-section";
+import { AiAssistantSection } from "../sections/ai-assistant-section";
+import { AiPromptSection } from "../sections/ai-prompt-section";
 import {
   Dialog,
   DialogClose,
@@ -33,6 +35,31 @@ export function SettingsLayout() {
 
   const [activeSection, setActiveSection] =
     useState<SectionId>("earlySettlement");
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get(
+      "section",
+    ) as SectionId | null;
+    if (
+      requested &&
+      [
+        "appearance",
+        "font",
+        "roles",
+        "storage",
+        "dangerZone",
+        "overdue",
+        "creditScoreLimits",
+        "earlySettlement",
+        "platformFee",
+        "funding",
+        "aiAssistant",
+        "aiPrompt",
+      ].includes(requested)
+    ) {
+      setActiveSection(requested);
+    }
+  }, []);
   const [dirtySections, setDirtySections] = useState<Set<SectionId>>(
     new Set(),
   );
@@ -94,6 +121,14 @@ export function SettingsLayout() {
     (isDirty: boolean) => handleDirtyChange("funding", isDirty),
     [handleDirtyChange],
   );
+  const handleAiAssistantDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("aiAssistant", isDirty),
+    [handleDirtyChange],
+  );
+  const handleAiPromptDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("aiPrompt", isDirty),
+    [handleDirtyChange],
+  );
 
   const handleSectionClick = (id: SectionId) => {
     if (id === activeSection) return;
@@ -138,6 +173,12 @@ export function SettingsLayout() {
         );
       case "funding":
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
+      case "aiAssistant":
+        return (
+          <AiAssistantSection onDirtyChange={handleAiAssistantDirtyChange} />
+        );
+      case "aiPrompt":
+        return <AiPromptSection onDirtyChange={handleAiPromptDirtyChange} />;
       case "appearance":
         return (
           <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />

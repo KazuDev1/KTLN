@@ -126,6 +126,10 @@ import {
 } from './platform-fee-policy';
 import { PlatformFeePolicyService } from './platform-fee-policy.service';
 import { PlatformFeeSettlementService } from './platform-fee-settlement.service';
+import {
+  AiRecommendationService,
+  type AiRecommendationContext,
+} from './ai-recommendation.service';
 
 const DEV_DEBT_GROUP_THRESHOLDS = [9, 90, 180, 360];
 const AUTO_APPROVAL_ACTOR_ID = 'system:auto-approval';
@@ -339,6 +343,7 @@ export class LoanService {
     @Optional() private readonly platformFeePolicy?: PlatformFeePolicyService,
     @Optional() private readonly platformFeeSettlement?: PlatformFeeSettlementService,
     @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
+    @Optional() private readonly aiRecommendation?: AiRecommendationService,
   ) {}
 
   /**
@@ -1866,10 +1871,48 @@ export class LoanService {
         input,
       );
 
+      let recommendationText = aiResponse.recommendation;
+      if (
+        this.aiRecommendation &&
+        (await this.aiRecommendation.hasConfiguredKeys())
+      ) {
+        const [docs, bands] = await Promise.all([
+          this.supportingDocuments
+            ?.listForStaff(loanPublicId)
+            .catch(() => []),
+          typeof this.creditScore?.getActiveBands === 'function'
+            ? this.creditScore.getActiveBands().catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const internalCreditScore = this.toReviewNumber(profile?.creditScore);
+        const generated = await this.aiRecommendation.generateRecommendation({
+          probabilityOfDefault: aiResponse.probabilityOfDefault,
+          riskLevel: aiResponse.riskLevel,
+          modelScore: aiResponse.score,
+          loanAmountVnd: input.loanAmountVnd,
+          termMonths: Number(loan.termMonths ?? 12),
+          annualInterestRate: input.loanAnnualInterestRate,
+          purpose: loan.purpose ?? null,
+          monthlyIncomeVnd: input.personIncomeMonthlyVnd,
+          loanPercentIncome: input.loanPercentIncome,
+          age: input.personAge,
+          employmentLengthYears: input.personEmploymentLengthYears,
+          homeOwnership: input.personHomeOwnership,
+          creditHistoryLengthYears: input.creditHistoryLengthYears,
+          internalCreditScore,
+          creditRating: this.reviewRating(internalCreditScore, bands),
+          debtGroup: profile?.debtGroup ?? null,
+          supportingDocumentCount: Array.isArray(docs) ? docs.length : 0,
+        });
+        if (generated.text) {
+          recommendationText = generated.text;
+        }
+      }
+
       const aiResultUpdate: Record<string, unknown> = {
         aiPredictedStatus: aiResponse.predictedStatus,
         aiProbabilityOfDefault: aiResponse.probabilityOfDefault,
-        aiRecommendation: aiResponse.recommendation,
+        aiRecommendation: recommendationText,
         aiRiskLevel: aiResponse.riskLevel,
         aiRiskScore: aiResponse.score,
         aiModelVersion: aiResponse.modelVersion,
@@ -7716,6 +7759,238 @@ export class LoanService {
       throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     }
     return this.creditScore.getCreditSummary(loan.borrowerId);
+  }
+
+  private async buildRecommendationContextForLoan(
+    loan: any,
+  ): Promise<AiRecommendationContext> {
+    const loanPublicId = String(loan.id ?? loan._id);
+    const [profile, borrower, docs, bands] = await Promise.all([
+      this.borrowerProfiles
+        .findOne({ userId: loan.borrowerId })
+        .select('monthlyIncome employmentLengthYears homeOwnership creditScore debtGroup')
+        .lean()
+        .exec(),
+      this.users
+        .findOne({ id: loan.borrowerId })
+        .select('dateOfBirth')
+        .lean()
+        .exec(),
+      this.supportingDocuments
+        ? this.supportingDocuments.listForStaff(loanPublicId).catch(() => [])
+        : Promise.resolve([]),
+      typeof this.creditScore?.getActiveBands === 'function'
+        ? this.creditScore.getActiveBands().catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    const internalCreditScore = this.toReviewNumber(profile?.creditScore);
+
+    const features = loan.aiInputSnapshot?.features ?? {};
+    const featNum = (key: string): number | null => {
+      const val = Number(features?.[key]?.value);
+      return Number.isFinite(val) ? val : null;
+    };
+    const featStr = (key: string): string | null => {
+      const val = features?.[key]?.value;
+      return typeof val === 'string' && val.trim() ? val.trim() : null;
+    };
+
+    const loanAmountVnd =
+      featNum('loan_amnt') ?? this.toReviewNumber(loan.amount) ?? 0;
+    const monthlyIncomeVnd =
+      featNum('person_income') ?? this.toReviewNumber(profile?.monthlyIncome) ?? 0;
+    const annualRate =
+      featNum('loan_int_rate') ?? this.toReviewNumber(loan.annualInterestRate);
+    const derivedPercentIncome =
+      monthlyIncomeVnd > 0 ? loanAmountVnd / (monthlyIncomeVnd * 12) : 0;
+
+    return {
+      probabilityOfDefault: Number(loan.aiProbabilityOfDefault ?? 0),
+      riskLevel: (loan.aiRiskLevel ?? 'MEDIUM') as 'LOW' | 'MEDIUM' | 'HIGH',
+      modelScore: loan.aiRiskScore ?? null,
+      loanAmountVnd,
+      termMonths: Number(loan.termMonths ?? 12),
+      annualInterestRate: annualRate,
+      purpose: loan.purpose ?? null,
+      monthlyIncomeVnd,
+      loanPercentIncome: featNum('loan_percent_income') ?? derivedPercentIncome,
+      age:
+        featNum('person_age') ??
+        this.ageFromDateOfBirth(borrower?.dateOfBirth) ??
+        25,
+      employmentLengthYears:
+        featNum('person_emp_length') ??
+        Number(profile?.employmentLengthYears ?? 0),
+      homeOwnership:
+        featStr('person_home_ownership') ??
+        String(profile?.homeOwnership ?? 'OTHER'),
+      creditHistoryLengthYears: featNum('cb_person_cred_hist_length') ?? 0,
+      internalCreditScore,
+      creditRating: this.reviewRating(internalCreditScore, bands),
+      debtGroup: profile?.debtGroup ?? null,
+      supportingDocumentCount: Array.isArray(docs) ? docs.length : 0,
+    };
+  }
+
+  async regenerateAiRecommendation(loanId: string, staffId: string) {
+    const loan = await this.loans.findOne({ id: loanId }).lean().exec();
+    if (!loan) {
+      throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    }
+    if (
+      loan.aiScoringStatus !== 'COMPLETED' ||
+      loan.aiProbabilityOfDefault == null ||
+      !loan.aiRiskLevel
+    ) {
+      throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
+        message: 'Hồ sơ chưa hoàn tất chấm điểm AI định lượng.',
+      });
+    }
+    if (
+      !this.aiRecommendation ||
+      !(await this.aiRecommendation.hasConfiguredKeys())
+    ) {
+      return {
+        loanId: loan.id,
+        aiRecommendation: loan.aiRecommendation ?? null,
+        source: 'fallback' as const,
+        configured: false,
+        reason: 'NOT_CONFIGURED' as const,
+      };
+    }
+
+    const ctx = await this.buildRecommendationContextForLoan(loan);
+    const generated = await this.aiRecommendation.generateRecommendation(ctx);
+
+    if (generated.text) {
+      await this.loans.updateOne(
+        { id: loan.id },
+        { $set: { aiRecommendation: generated.text } },
+      );
+      await this.auditLogs.create({
+        action: 'AI_RECOMMENDATION_GENERATED',
+        actorUserId: staffId,
+        result: 'SUCCESS',
+        targetId: String(loan._id ?? loan.id),
+        targetType: 'LOAN',
+        correlationId: loan.id,
+        metadata: {
+          source: 'gemini',
+          probabilityOfDefault: loan.aiProbabilityOfDefault,
+          riskLevel: loan.aiRiskLevel,
+        },
+      });
+    }
+
+    return {
+      loanId: loan.id,
+      aiRecommendation: generated.text ?? loan.aiRecommendation ?? null,
+      source: generated.source,
+      configured: true,
+      reason: generated.reason ?? null,
+    };
+  }
+
+  async refreshPendingAiRecommendations(
+    staffId: string,
+    options?: { limit?: number; force?: boolean },
+  ) {
+    const maxCount = Math.min(20, Math.max(1, Number(options?.limit ?? 10)));
+    if (
+      !this.aiRecommendation ||
+      !(await this.aiRecommendation.hasConfiguredKeys())
+    ) {
+      return {
+        configured: false,
+        processed: 0,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        quotaExceeded: false,
+      };
+    }
+
+    const candidates = await this.loans
+      .find({
+        status: 'APPLICATION',
+        applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
+        aiScoringStatus: 'COMPLETED',
+        aiProbabilityOfDefault: { $ne: null },
+        aiRiskLevel: { $ne: null },
+      })
+      .sort({ submittedAt: -1, createdAt: -1 })
+      .limit(50)
+      .lean()
+      .exec();
+
+    const force = Boolean(options?.force);
+    const eligible: typeof candidates = [];
+    let skipped = 0;
+
+    for (const loan of candidates) {
+      if (
+        !force &&
+        !this.aiRecommendation.isDefaultTemplateRecommendation(
+          loan.aiRecommendation,
+        )
+      ) {
+        skipped += 1;
+        continue;
+      }
+      if (eligible.length < maxCount) {
+        eligible.push(loan);
+      }
+    }
+
+    let processed = 0;
+    let updated = 0;
+    let failed = 0;
+    let quotaExceeded = false;
+
+    for (let i = 0; i < eligible.length; i += 1) {
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
+      const loan = eligible[i];
+      processed += 1;
+      const ctx = await this.buildRecommendationContextForLoan(loan);
+      const generated = await this.aiRecommendation.generateRecommendation(ctx);
+
+      if (generated.text) {
+        await this.loans.updateOne(
+          { id: loan.id },
+          { $set: { aiRecommendation: generated.text } },
+        );
+        await this.auditLogs.create({
+          action: 'AI_RECOMMENDATION_GENERATED',
+          actorUserId: staffId,
+          result: 'SUCCESS',
+          targetId: String(loan._id ?? loan.id),
+          targetType: 'LOAN',
+          correlationId: loan.id,
+          metadata: {
+            source: 'gemini',
+            batch: true,
+          },
+        });
+        updated += 1;
+      } else {
+        failed += 1;
+        if (generated.reason === 'QUOTA_EXCEEDED') {
+          quotaExceeded = true;
+          break;
+        }
+      }
+    }
+
+    return {
+      configured: true,
+      processed,
+      updated,
+      skipped,
+      failed,
+      quotaExceeded,
+    };
   }
 
 }

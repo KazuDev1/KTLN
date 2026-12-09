@@ -57,7 +57,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async staffSummary(loan: Loan) {
     const [policy, positions, batch] = await Promise.all([
       this.settings.getFundingPolicy(),
-      this.investments.find({ loanId: loan.id }).select('id investorId amount status').lean().exec(),
+      this.investments.find({ loanId: loan.id }).select('id investorId amount status refundState refundBatchId').lean().exec(),
       loan.refundBatchId ? this.batches.findOne({ id: loan.refundBatchId }).lean().exec() : Promise.resolve(null),
     ]);
     const money = (value: unknown) => {
@@ -72,7 +72,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       targetAmount, fundedAmount,
       remainingAmount: targetAmount != null && fundedAmount != null ? Math.max(0, targetAmount - fundedAmount) : null,
       percentage: targetAmount != null && targetAmount > 0 && fundedAmount != null ? fundedAmount / targetAmount * 100 : null,
-      investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED', 'REFUND_PENDING', 'REFUND_RECONCILIATION', 'REFUNDED'].includes(item.status)).map((item) => item.investorId)).size,
+      investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'].includes(item.status) || (item.status === 'CANCELLED' && Boolean(item.refundBatchId || (item.refundState && item.refundState !== 'NONE')))).map((item) => item.investorId)).size,
       status: loan.status, cancellationReason: loan.cancellationReason, refundBatchId: loan.refundBatchId ?? null,
       canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && !!loan.fundingStartedAt && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
       canCancel: loan.status === 'FUNDING' && !!loan.fundingStartedAt && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
@@ -261,11 +261,11 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         message: 'Investment can only be refunded after loan cancellation or rejection',
       });
     }
-    if (investment.status === 'REFUNDED') return investment;
+    if (investment.status === 'CANCELLED' && investment.refundState === 'REFUNDED') return investment;
     const reason: RefundReason = loan.cancellationReason ?? 'ADMIN_CANCELLED';
     const batch = await this.transactions.runInTransaction(async (session) => {
       const current = await this.loans.findOne({ id: loan.id }).session(session).exec();
-      if (!current || !['CANCELLED', 'REJECTED'].includes(current.status)) {
+      if (!current || current.status !== 'STOPPED') {
         throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
       }
       const refundBatch = await this.ensureRefundBatch(current, reason, session);
@@ -444,7 +444,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         investment.refundMovementId = previousMovement.id;
         investment.refundedAmount = investment.amount;
         investment.refundedAt = previousMovement.completedAt ?? new Date();
-        investment.status = 'REFUNDED';
+        investment.status = 'CANCELLED';
+        investment.refundState = 'REFUNDED';
         investment.refundBatchId = batch.id;
         investment.refundReason = reason;
         await investment.save({ session });
@@ -477,7 +478,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         },
         { upsert: true, session },
       ).exec();
-      investment.status = 'REFUND_PENDING';
+      investment.status = 'CANCELLED';
+      investment.refundState = 'PENDING';
       investment.refundBatchId = batch.id;
       investment.refundReason = reason;
       await investment.save({ session });
@@ -570,8 +572,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         },
       ).exec();
       await this.investments.updateOne(
-        { id: item.investmentId, status: { $ne: 'REFUNDED' } },
-        { $set: { status: 'REFUND_RECONCILIATION' } },
+        { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
+        { $set: { status: 'CANCELLED', refundState: 'RECONCILIATION_REQUIRED' } },
       ).exec();
       await this.notifications.createOnce(
         `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
@@ -622,8 +624,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         ).exec();
         if (reconciliation) {
           await this.investments.updateOne(
-            { id: item.investmentId, status: { $ne: 'REFUNDED' } },
-            { $set: { status: 'REFUND_RECONCILIATION' } },
+            { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
+            { $set: { status: 'CANCELLED', refundState: 'RECONCILIATION_REQUIRED' } },
           ).exec();
           await this.notifications.createOnce(
             `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
@@ -662,7 +664,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       if (!item) return;
       const investment = await this.investments.findOne({ id: item.investmentId }).session(session).exec();
       if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
-      if (investment.status !== 'REFUNDED') {
+      if (investment.refundState !== 'REFUNDED') {
         const refunded = decimalToScaledInteger(investment.refundedAmount ?? toDecimal128(0));
         const amount = decimalToScaledInteger(item.amount);
         investment.refundedAmount = scaledIntegerToDecimal(refunded + amount);
@@ -672,7 +674,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         const batch = await this.batches.findOne({ id: item.batchId }).session(session).exec();
         investment.refundReason = batch?.reason ?? 'FUNDING_EXPIRED';
         if (decimalToScaledInteger(investment.refundedAmount) >= decimalToScaledInteger(investment.amount)) {
-          investment.status = 'REFUNDED';
+          investment.status = 'CANCELLED';
+          investment.refundState = 'REFUNDED';
         }
         await investment.save({ session });
         const loan = await this.loans.findOne({ id: item.loanId }).session(session).exec();
@@ -777,7 +780,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       ).catch(() => undefined);
     }
     const investors = await this.investments
-      .find({ loanId: loan.id, status: { $in: [...COMMITTED, 'REFUNDED'] } })
+      .find({ loanId: loan.id, status: { $in: [...COMMITTED, 'CANCELLED'] } })
       .distinct('investorId')
       .exec();
     await Promise.all(investors.map((investorId: string) =>

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -23,6 +24,7 @@ import { SmartCaAccountService } from './smart-ca-account.service';
 import {
   SmartCaOAuthCallbackDto,
   SmartCaOAuthLaunchDto,
+  SmartCaStartAuthorizationDto,
 } from './dto/smart-ca-oauth-callback.dto';
 
 @ApiBearerAuth()
@@ -42,8 +44,22 @@ export class SmartCaController {
     limit: 5,
     ttlSeconds: 300,
   })
-  startAuthorization(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.startAuthorization(user.id);
+  startAuthorization(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Body() input?: SmartCaStartAuthorizationDto,
+  ) {
+    const forwardedProto = request.headers['x-forwarded-proto'];
+    const proto = Array.isArray(forwardedProto)
+      ? forwardedProto[0]
+      : forwardedProto?.split(',')[0]?.trim() || request.protocol || 'http';
+    const host = request.get('host');
+    const requestOrigin = host ? `${proto}://${host}` : undefined;
+    return this.service.startAuthorization(
+      user.id,
+      requestOrigin,
+      input?.redirectTarget,
+    );
   }
 
   @Get('connection')
@@ -130,11 +146,19 @@ export class SmartCaOAuthController {
         request.headers.accept?.includes('application/json') &&
         !request.headers.accept?.includes('text/html')
       ) {
-        return response.json(result);
+        return response.json({ connected: true });
       }
 
+      const appReturnUrl = this.buildAppReturnUrl(
+        result.redirectTarget,
+        'success',
+      );
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.setHeader('Cache-Control', 'no-store');
+      response.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+      );
       return response.send(`<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -189,7 +213,18 @@ export class SmartCaOAuthController {
       font-size: 14px;
       color: #64748B;
       line-height: 1.6;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 12px;
+      background: #1D4ED8;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
     }
   </style>
 </head>
@@ -202,8 +237,10 @@ export class SmartCaOAuthController {
     </div>
     <h1>Liên kết SmartCA thành công</h1>
     <p>Tài khoản VNPT SmartCA của bạn đã được kết nối với LendMate thành công.</p>
-    <p>Bạn có thể đóng trang này và mở ứng dụng VNPT SmartCA để thực hiện ký số.</p>
+    <p>Đang tự động quay lại ứng dụng PERA...</p>
+    <a class="btn" href="${this.escapeHtmlAttr(appReturnUrl)}">Quay lại ứng dụng PERA</a>
   </div>
+  <script>setTimeout(function(){window.location.replace(${JSON.stringify(appReturnUrl).replace(/</g, '\\u003c')});},400);</script>
 </body>
 </html>`);
     } catch (error) {
@@ -213,9 +250,17 @@ export class SmartCaOAuthController {
       ) {
         throw error;
       }
+      const redirectTarget = await this.service
+        .findRedirectTargetForState(input?.state)
+        .catch(() => null);
+      const appReturnUrl = this.buildAppReturnUrl(redirectTarget, 'error');
       response.status(400);
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.setHeader('Cache-Control', 'no-store');
+      response.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'",
+      );
       const identityMismatch =
         error instanceof AppException &&
         error.code === ErrorCode.SMART_CA_IDENTITY_NOT_MATCHED;
@@ -278,6 +323,17 @@ export class SmartCaOAuthController {
       line-height: 1.6;
       margin-bottom: 24px;
     }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 12px;
+      background: #1D4ED8;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
@@ -290,9 +346,37 @@ export class SmartCaOAuthController {
     </div>
     <h1>Liên kết không thành công</h1>
     <p>${failureMessage}</p>
+    <a class="btn" href="${this.escapeHtmlAttr(appReturnUrl)}">Quay lại ứng dụng PERA</a>
   </div>
 </body>
 </html>`);
     }
+  }
+
+  private buildAppReturnUrl(
+    redirectTarget: string | null | undefined,
+    status: 'success' | 'error',
+  ): string {
+    try {
+      const url = new URL(redirectTarget || 'p2plending://smart-ca-callback');
+      url.searchParams.set('status', status);
+      return url.toString();
+    } catch {
+      return `p2plending://smart-ca-callback?status=${status}`;
+    }
+  }
+
+  private escapeHtmlAttr(value: string): string {
+    return value.replace(
+      /[&"'<>]/g,
+      (char) =>
+        ({
+          '&': '&amp;',
+          '"': '&quot;',
+          "'": '&#39;',
+          '<': '&lt;',
+          '>': '&gt;',
+        })[char]!,
+    );
   }
 }

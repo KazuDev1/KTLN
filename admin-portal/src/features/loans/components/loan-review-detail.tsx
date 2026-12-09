@@ -65,6 +65,7 @@ import {
   approveLoanReview,
   getLoanReviewDetail,
   openLoanFunding,
+  regenerateLoanAiRecommendation,
   rejectLoanReview,
   requestLoanRiskAssessment,
   retryLoanDisbursement,
@@ -72,6 +73,7 @@ import {
 import type { LoanReviewDetail as LoanReviewDetailData } from "../types";
 import { formatProbability, formatProductName } from "../loan-formatters";
 import { getBlockchainEvidenceView } from "../blockchain-evidence";
+import { detail as englishLoanReviewDetail } from "@/i18n/messages/en/loan-review.json";
 
 type DisbursementAction = "retry";
 type Translate = ReturnType<typeof useTranslations>;
@@ -197,9 +199,18 @@ function notifyAiAssessmentResult(detail: LoanReviewDetailData, t: Translate) {
   }
 }
 
+function isDefaultAiRecommendation(value: string | null | undefined): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed) return true;
+  if (["APPROVE", "REVIEW", "REJECT", "MANUAL_REVIEW"].includes(trimmed.toUpperCase())) {
+    return true;
+  }
+  return Object.values(englishLoanReviewDetail.aiRecommendations).includes(trimmed);
+}
+
 function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment"], t: Translate) {
   const { recommendation, riskLevel } = aiAssessment;
-  if (riskLevel && ["LOW", "MEDIUM", "HIGH"].includes(riskLevel)) {
+  if (isDefaultAiRecommendation(recommendation) && riskLevel && ["LOW", "MEDIUM", "HIGH"].includes(riskLevel)) {
     try {
       const key = `detail.aiRecommendations.${riskLevel}`;
       const translated = t(key);
@@ -208,7 +219,7 @@ function formatAiRecommendation(aiAssessment: LoanReviewDetailData["aiAssessment
       // ignore
     }
   }
-  return recommendation ?? t("detail.notAvailable");
+  return recommendation?.trim() || t("detail.notAvailable");
 }
 
 function Metric({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
@@ -327,6 +338,7 @@ export function LoanReviewDetail() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [aiPending, setAiPending] = useState(false);
+  const [aiNotePending, setAiNotePending] = useState(false);
   const [activeTab, setActiveTab] = useState<LoanTab>("overview");
 
   // Modals
@@ -422,6 +434,33 @@ export function LoanReviewDetail() {
     } finally {
       mutationLock.current = false;
       setAiPending(false);
+    }
+  };
+
+  const regenerateAiNote = async () => {
+    if (!accessToken || aiNotePending || mutationLock.current) return;
+    mutationLock.current = true;
+    setAiNotePending(true);
+    try {
+      const res = await regenerateLoanAiRecommendation(accessToken, id);
+      if (!res.configured) {
+        appToast.info({
+          title:
+            "Chưa có Gemini API Key. Hãy vào Cài đặt → Trợ lý AI (Gemini) để thêm key.",
+        });
+      } else if (res.source === "gemini" && res.aiRecommendation) {
+        appToast.success({ title: "Đã tạo khuyến nghị bằng Gemini AI." });
+        await load();
+      } else if (res.reason === "QUOTA_EXCEEDED") {
+        appToast.error({ title: "Đã chạm giới hạn miễn phí Gemini (429), vui lòng thử lại sau." });
+      } else {
+        appToast.error({ title: "Không thể gọi Gemini AI lúc này, vẫn giữ khuyến nghị hiện tại." });
+      }
+    } catch {
+      appToast.error({ title: "Không thể tạo khuyến nghị Gemini AI." });
+    } finally {
+      mutationLock.current = false;
+      setAiNotePending(false);
     }
   };
 
@@ -1041,15 +1080,28 @@ export function LoanReviewDetail() {
                   <BrainCircuit className="h-4 w-4 text-primary" />
                   Mô hình Trí tuệ Nhân tạo chấm điểm
                 </CardTitle>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2.5 text-xs"
-                  disabled={aiPending}
-                  onClick={() => void requestAiAssessment()}
-                >
-                  {aiActionLabel(detail, t)}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {detail.aiAssessment.scoringStatus === "COMPLETED" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2.5 text-xs"
+                      disabled={aiNotePending || aiPending}
+                      onClick={() => void regenerateAiNote()}
+                    >
+                      {aiNotePending ? "Đang tạo khuyến nghị..." : "Tạo lại khuyến nghị AI"}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs"
+                    disabled={aiPending}
+                    onClick={() => void requestAiAssessment()}
+                  >
+                    {aiActionLabel(detail, t)}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4 p-4">
                 {detail.aiAssessment.scoringStatus === "COMPLETED" ? (
@@ -1072,7 +1124,9 @@ export function LoanReviewDetail() {
                             </p>
                           </>
                         )}
-                      <p className="text-muted-foreground">Kết quả hiện tại chưa cho biết yếu tố nào đóng góp nhiều nhất vào dự báo của hồ sơ này.</p>
+                      {isDefaultAiRecommendation(detail.aiAssessment.recommendation) ? (
+                        <p className="text-muted-foreground">Kết quả hiện tại chưa cho biết yếu tố nào đóng góp nhiều nhất vào dự báo của hồ sơ này.</p>
+                      ) : null}
                       <p className="font-semibold text-foreground">Gợi ý kiểm tra hồ sơ</p>
                       <p className="text-muted-foreground leading-relaxed">
                         {formatAiRecommendation(detail.aiAssessment, t)}

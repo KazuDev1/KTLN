@@ -89,12 +89,11 @@
     "CRITICAL": "Critical"
   },
   "investmentStatus": {
-    "PENDING": "Pending",
-    "CONFIRMED": "Confirmed",
+    "CONFIRMED": "Awaiting disbursement",
     "ACTIVE": "Active",
     "COMPLETED": "Completed",
-    "CANCELLED": "Cancelled",
-    "FAILED": "Failed"
+    "TRANSFERRED": "Transferred",
+    "CANCELLED": "Cancelled / Refunded"
   },
   "table": {
     "activeCount": "{count} active"

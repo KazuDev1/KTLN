@@ -545,7 +545,8 @@ describe('InvestmentService', () => {
         loanId,
         fundingIdempotencyKey: 'funding-final-key',
         amount: toDecimal128(200_000),
-        status: 'PENDING',
+        status: 'CONFIRMED',
+        fundingState: 'PENDING',
         save: jest.fn().mockResolvedValue(true),
       };
       investmentModel.findOne.mockReturnValueOnce({
@@ -577,6 +578,7 @@ describe('InvestmentService', () => {
 
       expect(result.loanStatus).toBe('FUNDED');
       expect(reservedInvestment.status).toBe('CONFIRMED');
+      expect(reservedInvestment.fundingState).toBe('CONFIRMED');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ id: loanId, status: 'FUNDING' }),
         { $set: expect.objectContaining({ status: 'FUNDED', reservedFundingAmount: toDecimal128(0) }) },

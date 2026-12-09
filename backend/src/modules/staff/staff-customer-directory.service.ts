@@ -48,7 +48,7 @@ const ACTIVE_LOAN_STATUSES = [
   'ACTIVE',
   'OVERDUE',
 ] as const;
-const ACTIVE_INVESTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'ACTIVE'] as const;
+const ACTIVE_INVESTMENT_STATUSES = ['CONFIRMED', 'ACTIVE'] as const;
 
 type CustomerKind = 'borrower' | 'investor';
 

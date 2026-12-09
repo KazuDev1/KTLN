@@ -11,12 +11,14 @@ import {
   HardDrive,
   History,
   Landmark,
+  MessageSquareText,
   Palette,
   Percent,
   Receipt,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Timer,
   Type,
   Users,
@@ -37,7 +39,9 @@ export type SectionId =
   | "creditScoreLimits"
   | "earlySettlement"
   | "platformFee"
-  | "funding";
+  | "funding"
+  | "aiAssistant"
+  | "aiPrompt";
 
 type NavItem =
   | {
@@ -216,6 +220,37 @@ export function SettingsSidebar({
             label: t("navigation.font"),
             icon: Type,
             keywords: ["font", "typography", "phông chữ", "kiểu chữ"],
+          },
+          {
+            kind: "section",
+            id: "aiAssistant",
+            label: t("navigation.aiAssistant"),
+            icon: Sparkles,
+            keywords: [
+              "ai",
+              "gemini",
+              "api key",
+              "chatbot",
+              "khuyến nghị",
+              "trợ lý",
+              "llm",
+            ],
+          },
+          {
+            kind: "section",
+            id: "aiPrompt",
+            label: t("navigation.aiPrompt"),
+            icon: MessageSquareText,
+            keywords: [
+              "prompt",
+              "system prompt",
+              "temperature",
+              "token",
+              "quy tắc",
+              "ràng buộc",
+              "ai",
+              "gemini",
+            ],
           },
           {
             kind: "section",

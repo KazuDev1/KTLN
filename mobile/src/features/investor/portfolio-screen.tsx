@@ -64,53 +64,25 @@ function getStatusDisplay(status: string, t: Translate) {
         bg: modernBankingColors.primaryLight,
         border: modernBankingColors.border,
         color: modernBankingColors.primary,
-        icon: CheckCircle2,
-      };
-    case 'COMMITTED':
-    case 'PENDING':
-    case 'FUNDING':
-      return {
-        label: t('ui.investor.fundingInvestments'),
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.warning,
         icon: Clock,
-      };
-    case 'REFUND_PENDING':
-      return {
-        label: t('ui.investor.refundPending'),
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.warning,
-        icon: Clock,
-      };
-    case 'REFUND_RECONCILIATION':
-      return {
-        label: t('ui.investor.refundReconciliation'),
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.warning,
-        icon: Clock,
-      };
-    case 'REFUNDED':
-      return {
-        label: t('ui.investor.refunded'),
-        bg: modernBankingColors.successBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.success,
-        icon: CheckCircle2,
       };
     case 'TRANSFERRED':
       return { label: TRANSFERRED_INVESTMENT_LABEL, bg: modernBankingColors.primaryLight, border: modernBankingColors.border, color: modernBankingColors.primary, icon: FileCheck };
     case 'COMPLETED':
-    case 'REPAID':
-    case 'SETTLED':
       return {
         label: t('ui.investor.settledInvestments'),
-        bg: modernBankingColors.primaryLight,
+        bg: modernBankingColors.successBackground,
         border: modernBankingColors.border,
-        color: modernBankingColors.primary,
+        color: modernBankingColors.success,
         icon: FileCheck,
+      };
+    case 'CANCELLED':
+      return {
+        label: t('ui.investor.cancelled') || 'Đã hủy / Hoàn tiền',
+        bg: modernBankingColors.errorBackground,
+        border: modernBankingColors.border,
+        color: modernBankingColors.error,
+        icon: X,
       };
     default:
       return {
@@ -154,13 +126,13 @@ export function PortfolioScreen() {
       const rate = Number(item.loan?.annualInterestRate) || 0;
       const normStatus = (item.status || '').toUpperCase();
 
-      if (!['FAILED', 'CANCELLED', 'REFUNDED'].includes(normStatus)) {
+      if (normStatus !== 'CANCELLED') {
         totalInvested += amt;
         weightedRateSum += rate * amt;
       }
       totalInterestEarned += Number(item.interestReceived) || 0;
 
-      if (normStatus === 'ACTIVE' || normStatus === 'CONFIRMED' || normStatus === 'COMMITTED') {
+      if (normStatus === 'ACTIVE' || normStatus === 'CONFIRMED') {
         activeContracts++;
       }
     }
@@ -181,9 +153,9 @@ export function PortfolioScreen() {
       const normStatus = (item.status || '').toUpperCase();
 
       if (activeTab === 'ACTIVE') {
-        if (normStatus !== 'ACTIVE' && normStatus !== 'CONFIRMED') return false;
+        if (normStatus !== 'ACTIVE') return false;
       } else if (activeTab === 'FUNDING') {
-        if (!['COMMITTED', 'PENDING', 'FUNDING', 'REFUND_PENDING', 'REFUND_RECONCILIATION'].includes(normStatus)) return false;
+        if (normStatus !== 'CONFIRMED') return false;
       } else if (activeTab === 'COMPLETED') {
         if (!isHistoricalInvestment(normStatus)) return false;
       }
@@ -214,8 +186,8 @@ export function PortfolioScreen() {
 
     for (const item of rawInvestments) {
       const s = (item.status || '').toUpperCase();
-      if (s === 'ACTIVE' || s === 'CONFIRMED') active++;
-      else if (s === 'COMMITTED' || s === 'PENDING' || s === 'FUNDING') funding++;
+      if (s === 'ACTIVE') active++;
+      else if (s === 'CONFIRMED') funding++;
       else if (isHistoricalInvestment(s)) completed++;
     }
 

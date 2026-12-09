@@ -32,16 +32,11 @@
       "allStatuses": "Tất cả trạng thái"
     },
     "status": {
-      "PENDING": "Chờ xác nhận",
-      "CONFIRMED": "Đã xác nhận",
+      "CONFIRMED": "Chờ giải ngân",
       "ACTIVE": "Đang hoạt động",
       "COMPLETED": "Hoàn tất",
-      "CANCELLED": "Đã hủy",
-      "FAILED": "Thất bại",
       "TRANSFERRED": "Đã chuyển nhượng",
-      "REFUND_PENDING": "Đang hoàn tiền",
-      "REFUND_RECONCILIATION": "Cần đối soát hoàn tiền",
-      "REFUNDED": "Đã hoàn tiền"
+      "CANCELLED": "Đã hủy / Hoàn tiền"
     }
   },
   "contracts": {

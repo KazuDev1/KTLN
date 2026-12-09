@@ -7,6 +7,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  Repeat,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -70,6 +71,7 @@ export const navigationGroups: NavigationGroup[] = [
     titleKey: "groups.investment",
     items: [
       item("/investments", Banknote, "investments"),
+      item("/auto-invest", Repeat, "autoInvest"),
       item("/investor-settlements", Building2, "investorSettlements"),
       item("/payments", Clock, "repayments"),
     ],

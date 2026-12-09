@@ -57,17 +57,14 @@ export function customerStatusBadgeClass(
     return semanticBadgeClass(value, "neutral");
   }
   if (kind === "investment") {
-    if (["ACTIVE", "CONFIRMED", "COMPLETED", "REPAID", "SETTLED"].includes(value ?? "")) {
+    if (["ACTIVE", "COMPLETED"].includes(value ?? "")) {
       return semanticBadgeClass(value, "success");
     }
-    if (value === "PENDING" || value === "PROCESSING") {
-      return semanticBadgeClass(value, "warning");
-    }
-    if (value === "CANCELLED" || value === "FAILED") {
-      return semanticBadgeClass(value, "danger");
-    }
-    if (["TRANSFERRED", "REFUNDED", "REFUND_PENDING"].includes(value ?? "")) {
+    if (["CONFIRMED", "TRANSFERRED"].includes(value ?? "")) {
       return semanticBadgeClass(value, "info");
+    }
+    if (value === "CANCELLED") {
+      return semanticBadgeClass(value, "danger");
     }
     return semanticBadgeClass(value, "neutral");
   }

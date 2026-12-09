@@ -149,21 +149,25 @@ export class EkycService {
   ) {
     const path = `documents.${side}`;
     const now = new Date();
-    const result = await this.sessions.updateOne({ id: sessionId }, [{
-      $set: {
-        [path]: {
-          id: { $ifNull: [`$${path}.id`, generateCanonicalId('edoc')] },
-          sessionId,
-          side,
-          storageReference: { $literal: stored.objectKey },
-          checksum: { $literal: stored.checksum },
-          contentType: { $literal: stored.contentType },
-          fileSize: stored.fileSize,
-          createdAt: { $ifNull: [`$${path}.createdAt`, now] },
-          updatedAt: now,
+    const result = await this.sessions.updateOne(
+      { id: sessionId },
+      [{
+        $set: {
+          [path]: {
+            id: { $ifNull: [`$${path}.id`, generateCanonicalId('edoc')] },
+            sessionId,
+            side,
+            storageReference: { $literal: stored.objectKey },
+            checksum: { $literal: stored.checksum },
+            contentType: { $literal: stored.contentType },
+            fileSize: stored.fileSize,
+            createdAt: { $ifNull: [`$${path}.createdAt`, now] },
+            updatedAt: now,
+          },
         },
-      },
-    }]);
+      }],
+      { updatePipeline: true },
+    );
     if (!result.matchedCount) throw this.sessionNotFound();
   }
 

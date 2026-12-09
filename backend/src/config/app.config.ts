@@ -54,6 +54,9 @@ export const integrationsConfig = registerAs('integrations', () => ({
   creditScoringProvider:
     process.env.CREDIT_SCORING_PROVIDER ??
     (process.env.CREDIT_SCORING_API_URL ? 'http' : 'development'),
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
+  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
+  geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS ?? 12_000),
   ekycProvider: process.env.EKYC_PROVIDER ?? 'remote',
   ekycWebhookSecret: process.env.EKYC_WEBHOOK_SECRET,
   fineractProvider: process.env.FINERACT_PROVIDER ?? 'development',

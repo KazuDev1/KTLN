@@ -52,6 +52,9 @@ export interface EnvironmentVariables {
   CREDIT_SCORING_API_URL?: string;
   CREDIT_SCORING_API_TIMEOUT_MS?: string;
   CREDIT_SCORING_INTERNAL_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_TIMEOUT_MS?: string;
   SMART_CA_PROVIDER?: string;
   SMART_CA_ENVIRONMENT?: string;
   SMART_CA_CLIENT_ID?: string;
@@ -169,6 +172,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const creditScoringInternalApiKey = readOptionalString(
     config.CREDIT_SCORING_INTERNAL_API_KEY,
   );
+  const geminiApiKey = readOptionalString(config.GEMINI_API_KEY);
+  const geminiModel = readOptionalString(config.GEMINI_MODEL);
+  const geminiTimeoutMs = readOptionalString(config.GEMINI_TIMEOUT_MS);
   const smartCaProvider =
     readOptionalString(config.SMART_CA_PROVIDER) ?? 'mock';
   const smartCaEnvironment =
@@ -716,6 +722,9 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     CREDIT_SCORING_API_URL: creditScoringApiUrl,
     CREDIT_SCORING_API_TIMEOUT_MS: creditScoringApiTimeoutMs,
     CREDIT_SCORING_INTERNAL_API_KEY: creditScoringInternalApiKey,
+    GEMINI_API_KEY: geminiApiKey,
+    GEMINI_MODEL: geminiModel,
+    GEMINI_TIMEOUT_MS: geminiTimeoutMs,
     SMART_CA_PROVIDER: smartCaProvider,
     SMART_CA_ENVIRONMENT: smartCaEnvironment,
     SMART_CA_CLIENT_ID: smartCaClientId,

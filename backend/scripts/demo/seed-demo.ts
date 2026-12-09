@@ -981,7 +981,7 @@ async function createFundingCase(ctx: Context, baseline: Baseline, product: any,
     await ctx.funding.expireDueLoans(dateOnly(DEMO_REFERENCE_DATE));
     const finalLoan = await ctx.loans.findOne({ id: loan.id }).lean().exec();
     const finalInvestment = await ctx.investments.findOne({ id: investment.id }).lean().exec();
-    if (finalLoan?.status !== 'STOPPED' || finalLoan.cancellationReason !== 'FUNDING_EXPIRED' || finalInvestment?.status !== 'REFUNDED') {
+    if (finalLoan?.status !== 'STOPPED' || finalLoan.cancellationReason !== 'FUNDING_EXPIRED' || finalInvestment?.status !== 'CANCELLED' || finalInvestment?.refundState !== 'REFUNDED') {
       throw new Error('DEMO-FUNDING-EXPIRED did not complete through FundingLifecycleService');
     }
     return finalLoan;
@@ -1161,7 +1161,7 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
   const expired = demoLoans.find((loan) => matchesDemoCase(loan, 'FUNDING_EXPIRED'));
   if (!expired || expired.cancellationReason !== 'FUNDING_EXPIRED') throw new Error('Expired loan reason mismatch');
   const expiredInvestment = investments.find((investment) => investment.loanId === expired.id);
-  if (!expiredInvestment || expiredInvestment.status !== 'REFUNDED') throw new Error('Expired investment is not REFUNDED');
+  if (!expiredInvestment || expiredInvestment.status !== 'CANCELLED' || expiredInvestment.refundState !== 'REFUNDED') throw new Error('Expired investment is not REFUNDED');
   const batch = await ctx.batches.findOne({ loanId: expired.id, reason: 'FUNDING_EXPIRED' }).lean().exec();
   const itemCount = batch ? await ctx.items.countDocuments({ batchId: batch.id, status: 'COMPLETED' }).exec() : 0;
   if (!batch || batch.status !== 'COMPLETED' || itemCount !== 1) throw new Error('Funding refund batch is not completed');
