@@ -346,6 +346,11 @@ describe('AiRecommendationService', () => {
       status: 200,
       json: async () => ({
         candidates: [{ content: { parts: [{ text: longText }] } }],
+        usageMetadata: {
+          promptTokenCount: 180,
+          candidatesTokenCount: 42,
+          totalTokenCount: 222,
+        },
       }),
     });
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -360,7 +365,43 @@ describe('AiRecommendationService', () => {
       temperature: 0.1,
       maxOutputTokens: 256,
     });
+    expect(aiSettings.recordSuccess).toHaveBeenCalledWith('k1', {
+      promptTokens: 180,
+      candidatesTokens: 42,
+      totalTokens: 222,
+    });
     expect(result.source).toBe('gemini');
     expect(result.text?.length).toBeLessThanOrEqual(110);
+  });
+
+  it('formats enriched PERA financial metrics (EMI, DTI, existing debt, history, eKYC) in buildDataPrompt without PII', () => {
+    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const service = new AiRecommendationService(config);
+
+    const dataPrompt = service.buildDataPrompt({
+      ...baseContext,
+      estimatedMonthlyPaymentVnd: 2_730_000,
+      monthlyDtiPercent: 15.2,
+      activeLoanCount: 1,
+      existingOutstandingPrincipalVnd: 15_000_000,
+      completedLoanCount: 2,
+      overdueOrDefaultedLoanCount: 0,
+      rejectedLoanCount: 1,
+      completedRepaymentCount: 14,
+      maxPerLoanLimitVnd: 60_000_000,
+      totalBorrowingLimitVnd: 120_000_000,
+      ekycVerified: true,
+      supportingDocumentSummary: '2 tài liệu PDF',
+    });
+
+    expect(dataPrompt).toContain('2.73 triệu VND/tháng');
+    expect(dataPrompt).toContain('Tỷ lệ trả nợ trên thu nhập tháng: 15.2%');
+    expect(dataPrompt).toContain('trần/khoản 60 triệu, tổng hạn mức 120 triệu');
+    expect(dataPrompt).toContain('đang mở/gọi vốn 1 khoản (dư nợ hiện tại 15.0 triệu)');
+    expect(dataPrompt).toContain('đã tất toán 2 khoản');
+    expect(dataPrompt).toContain('từng bị từ chối 1 lần');
+    expect(dataPrompt).toContain('đã thanh toán 14 kỳ nợ');
+    expect(dataPrompt).toContain('Xác thực danh tính (eKYC): Đã xác thực');
+    expect(dataPrompt).toContain('Tài liệu chứng minh đã nộp: 2 tệp (2 tài liệu PDF)');
   });
 });

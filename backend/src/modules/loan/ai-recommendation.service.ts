@@ -7,6 +7,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_SYSTEM_PROMPT,
   DEFAULT_GEMINI_TEMPERATURE,
+  extractGeminiUsage,
   resolveGeminiCandidateUrls,
   sanitizeGeminiRecommendationText,
   type RuntimeAiAssistantConfig,
@@ -30,6 +31,18 @@ export interface AiRecommendationContext {
   creditRating?: string | null;
   debtGroup?: number | null;
   supportingDocumentCount: number;
+  supportingDocumentSummary?: string | null;
+  estimatedMonthlyPaymentVnd?: number | null;
+  monthlyDtiPercent?: number | null;
+  activeLoanCount?: number | null;
+  existingOutstandingPrincipalVnd?: number | null;
+  completedLoanCount?: number | null;
+  overdueOrDefaultedLoanCount?: number | null;
+  rejectedLoanCount?: number | null;
+  completedRepaymentCount?: number | null;
+  totalBorrowingLimitVnd?: number | null;
+  maxPerLoanLimitVnd?: number | null;
+  ekycVerified?: boolean | null;
 }
 
 export interface AiRecommendationGenerationResult {
@@ -264,7 +277,9 @@ export class AiRecommendationService {
             candidates?: Array<{
               content?: { parts?: Array<{ text?: string }> };
             }>;
+            usageMetadata?: unknown;
           };
+          const usage = extractGeminiUsage(payload);
           const rawText =
             payload.candidates?.[0]?.content?.parts
               ?.map((part) => part.text ?? '')
@@ -283,7 +298,7 @@ export class AiRecommendationService {
             break;
           }
 
-          this.aiSettings?.recordSuccess(key.id);
+          this.aiSettings?.recordSuccess(key.id, usage);
           return {
             text: cleaned,
             source: 'gemini',
@@ -332,7 +347,7 @@ export class AiRecommendationService {
     return fromConfig || fromEnv || undefined;
   }
 
-  private buildDataPrompt(ctx: AiRecommendationContext): string {
+  buildDataPrompt(ctx: AiRecommendationContext): string {
     const pdPercent = (ctx.probabilityOfDefault * 100).toFixed(1);
     const ratioPercent = (ctx.loanPercentIncome * 100).toFixed(1);
     const amountMillion = (ctx.loanAmountVnd / 1_000_000).toFixed(1);
@@ -348,14 +363,88 @@ export class AiRecommendationService {
       ? (RATING_LABELS[ctx.creditRating] ?? ctx.creditRating)
       : 'Chưa xếp hạng';
 
-    return [
+    const lines = [
       'Dữ liệu hồ sơ (ẩn danh):',
-      `- Xác suất vỡ nợ XGBoost (PD): ${pdPercent}% | Mức rủi ro: ${riskVi}`,
+      `- Xác suất vỡ nợ dự báo: ${pdPercent}% | Mức rủi ro: ${riskVi}`,
       `- Khoản vay: ${amountMillion} triệu VND | Kỳ hạn: ${ctx.termMonths} tháng | Lãi suất: ${ctx.annualInterestRate ?? 'N/A'}%/năm | Mục đích: ${ctx.purpose ?? 'Không rõ'}`,
-      `- Thu nhập tháng: ${incomeMillion} triệu VND | Tỷ lệ khoản vay / thu nhập năm: ${ratioPercent}%`,
+      `- Thu nhập tháng: ${incomeMillion} triệu VND | Tỷ lệ khoản vay trên thu nhập năm: ${ratioPercent}%`,
+    ];
+
+    if (
+      ctx.estimatedMonthlyPaymentVnd != null &&
+      Number.isFinite(ctx.estimatedMonthlyPaymentVnd)
+    ) {
+      const emiMillion = (ctx.estimatedMonthlyPaymentVnd / 1_000_000).toFixed(2);
+      const dtiPart =
+        ctx.monthlyDtiPercent != null && Number.isFinite(ctx.monthlyDtiPercent)
+          ? ` | Tỷ lệ trả nợ trên thu nhập tháng: ${ctx.monthlyDtiPercent.toFixed(1)}%`
+          : '';
+      lines.push(
+        `- Nghĩa vụ trả nợ ước tính khoản này: ${emiMillion} triệu VND/tháng${dtiPart}`,
+      );
+    }
+
+    lines.push(
       `- Tuổi: ${ctx.age} | Thâm niên làm việc: ${ctx.employmentLengthYears} năm | Nhà ở: ${homeVi} | Lịch sử tín dụng: ${ctx.creditHistoryLengthYears} năm`,
-      `- Điểm tín dụng nội bộ: ${ctx.internalCreditScore ?? 'Chưa có'} (${ratingVi}) | Nhóm nợ: ${ctx.debtGroup ?? 1}`,
-      `- Số tài liệu chứng minh đã nộp: ${ctx.supportingDocumentCount} tệp`,
-    ].join('\n');
+    );
+
+    const creditLimitParts: string[] = [];
+    if (ctx.maxPerLoanLimitVnd != null) {
+      creditLimitParts.push(
+        `trần/khoản ${(ctx.maxPerLoanLimitVnd / 1_000_000).toFixed(0)} triệu`,
+      );
+    }
+    if (ctx.totalBorrowingLimitVnd != null) {
+      creditLimitParts.push(
+        `tổng hạn mức ${(ctx.totalBorrowingLimitVnd / 1_000_000).toFixed(0)} triệu`,
+      );
+    }
+    const creditLimitSuffix =
+      creditLimitParts.length > 0
+        ? ` | Hạn mức theo hạng: ${creditLimitParts.join(', ')}`
+        : '';
+    lines.push(
+      `- Điểm tín dụng nội bộ: ${ctx.internalCreditScore ?? 'Chưa có'} (${ratingVi}) | Nhóm nợ: ${ctx.debtGroup ?? 1}${creditLimitSuffix}`,
+    );
+
+    const historyParts: string[] = [];
+    if (ctx.activeLoanCount != null) {
+      const debtMillion = (
+        Number(ctx.existingOutstandingPrincipalVnd ?? 0) / 1_000_000
+      ).toFixed(1);
+      historyParts.push(
+        `đang mở/gọi vốn ${ctx.activeLoanCount} khoản (dư nợ hiện tại ${debtMillion} triệu)`,
+      );
+    }
+    if (ctx.completedLoanCount != null) {
+      historyParts.push(`đã tất toán ${ctx.completedLoanCount} khoản`);
+    }
+    if ((ctx.overdueOrDefaultedLoanCount ?? 0) > 0) {
+      historyParts.push(
+        `từng quá hạn/nợ xấu ${ctx.overdueOrDefaultedLoanCount} khoản`,
+      );
+    }
+    if ((ctx.rejectedLoanCount ?? 0) > 0) {
+      historyParts.push(`từng bị từ chối ${ctx.rejectedLoanCount} lần`);
+    }
+    if (ctx.completedRepaymentCount != null) {
+      historyParts.push(`đã thanh toán ${ctx.completedRepaymentCount} kỳ nợ`);
+    }
+    if (historyParts.length > 0) {
+      lines.push(`- Lịch sử vay trên PERA: ${historyParts.join('; ')}`);
+    }
+
+    const ekycPart =
+      ctx.ekycVerified == null
+        ? ''
+        : `Xác thực danh tính (eKYC): ${ctx.ekycVerified ? 'Đã xác thực' : 'Chưa xác thực'} | `;
+    const docSummaryPart = ctx.supportingDocumentSummary
+      ? ` (${ctx.supportingDocumentSummary})`
+      : '';
+    lines.push(
+      `- Xác minh hồ sơ: ${ekycPart}Tài liệu chứng minh đã nộp: ${ctx.supportingDocumentCount} tệp${docSummaryPart}`,
+    );
+
+    return lines.join('\n');
   }
 }

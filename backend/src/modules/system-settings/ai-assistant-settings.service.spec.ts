@@ -34,9 +34,22 @@ describe('AiAssistantSettingsService', () => {
         return query(storedRecord);
       });
 
+    const updateOne = jest.fn().mockImplementation((_filter, update) => {
+      const apiKeys = (storedRecord?.value as any)?.apiKeys;
+      if (Array.isArray(apiKeys) && apiKeys[0] && update?.$set) {
+        apiKeys[0].usageDate = update.$set['value.apiKeys.$.usageDate'];
+        apiKeys[0].todayRequests = update.$set['value.apiKeys.$.todayRequests'];
+        apiKeys[0].todayTokens = update.$set['value.apiKeys.$.todayTokens'];
+        apiKeys[0].totalRequests = update.$set['value.apiKeys.$.totalRequests'];
+        apiKeys[0].totalTokens = update.$set['value.apiKeys.$.totalTokens'];
+      }
+      return query({ modifiedCount: 1 });
+    });
+
     const settings = {
       findOne,
       findOneAndUpdate,
+      updateOne,
     } as unknown as Model<SystemSetting>;
 
     const createAuditLog = jest.fn().mockResolvedValue({});
@@ -57,6 +70,7 @@ describe('AiAssistantSettingsService', () => {
       service: new AiAssistantSettingsService(settings, auditLogs, config),
       findOne,
       findOneAndUpdate,
+      updateOne,
       createAuditLog,
       getStoredValue: () => (storedRecord?.value as Record<string, unknown>) ?? null,
     };
@@ -475,5 +489,73 @@ describe('AiAssistantSettingsService', () => {
       temperature: 0.15,
       maxOutputTokens: 256,
     });
+  });
+
+  it('tracks daily and cumulative token usage per key and persists counters across saves', async () => {
+    const { service, updateOne } = buildService();
+    await service.saveSettings(
+      {
+        enabled: true,
+        model: 'gemini-3.5-flash-lite',
+        timeoutMs: 12000,
+        apiKeys: [
+          { id: 'k1', label: 'Key Gemini 1', apiKey: 'AQ.Ab8RN6UsageKey11111', enabled: true },
+        ],
+      },
+      'admin-1',
+    );
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'OK' }] } }],
+        usageMetadata: {
+          promptTokenCount: 12,
+          candidatesTokenCount: 3,
+          totalTokenCount: 15,
+        },
+      }),
+    }) as unknown as typeof fetch;
+
+    const testRes = await service.testApiKey({ keyId: 'k1' });
+    expect(testRes.usage).toEqual({
+      promptTokens: 12,
+      candidatesTokens: 3,
+      totalTokens: 15,
+    });
+
+    service.recordSuccess('k1', { promptTokens: 200, candidatesTokens: 45, totalTokens: 245 });
+    expect(updateOne).toHaveBeenCalledTimes(2);
+
+    const fetched = await service.getPublicSettings();
+    expect(fetched.value.apiKeys[0]).toMatchObject({
+      todayRequests: 2,
+      todayTokens: 260,
+      totalRequests: 2,
+      totalTokens: 260,
+    });
+
+    const afterSave = await service.saveSettings(
+      {
+        apiKeys: [{ id: 'k1', label: 'Key Gemini 1 Renamed', enabled: true }],
+      },
+      'admin-1',
+    );
+    expect(afterSave.value.apiKeys[0]).toMatchObject({
+      todayRequests: 2,
+      todayTokens: 260,
+      totalRequests: 2,
+      totalTokens: 260,
+    });
+  });
+
+  it('uses upgraded default maxOutputChars (420) and auto-migrates legacy v1/v2 default prompts to plain Vietnamese', async () => {
+    const { service } = buildService();
+    const fresh = await service.getPublicSettings();
+    expect(fresh.value.maxOutputChars).toBe(420);
+    expect(fresh.value.systemPrompt).toContain('chuyên viên thẩm định tín dụng cao cấp');
+    expect(fresh.value.systemPrompt).toContain('xác suất vỡ nợ');
+    expect(fresh.value.systemPrompt).toContain('tỷ lệ trả nợ trên thu nhập');
   });
 });

@@ -18,14 +18,40 @@ export const ALLOWED_GEMINI_MODELS = [
 export const DEFAULT_GEMINI_TIMEOUT_MS = 12_000;
 export const MAX_GEMINI_API_KEYS = 20;
 export const DEFAULT_GEMINI_TEMPERATURE = 0.3;
-export const DEFAULT_GEMINI_MAX_OUTPUT_CHARS = 360;
+export const DEFAULT_GEMINI_MAX_OUTPUT_CHARS = 420;
 export const DEFAULT_GEMINI_MAX_OUTPUT_TOKENS = 512;
+const LEGACY_DEFAULT_GEMINI_SYSTEM_PROMPTS = new Set([
+  [
+    'Bạn là chuyên viên phân tích rủi ro tín dụng P2P của nền tảng PERA.',
+    'Hãy viết đúng 1 đến 2 câu khuyến nghị thẩm định bằng tiếng Việt tự nhiên, súc tích (tối đa 260 ký tự) cho cán bộ phê duyệt.',
+    'Quy tắc bắt buộc:',
+    '- Chỉ dùng đúng các số liệu cung cấp bên dưới, không tự bịa số liệu mới.',
+    '- Nêu 1-2 yếu tố nổi bật nhất (tích cực hoặc rủi ro) và gợi ý hành động thẩm định cụ thể (duyệt chuẩn, rà soát thu nhập/tài liệu, hay cân nhắc từ chối).',
+    '- Chỉ trả về văn bản thuần, không markdown, không dấu *, không gạch đầu dòng, không mở đầu bằng "Khuyến nghị:".',
+  ].join('\n'),
+  [
+    'Bạn là chuyên viên thẩm định tín dụng cao cấp của nền tảng cho vay P2P PERA.',
+    'Hãy viết khuyến nghị thẩm định bằng tiếng Việt sắc sảo, tự nhiên, đúng 2 câu ngắn gọn (tối đa 320 ký tự) theo cấu trúc:',
+    '- Câu 1: Nêu thẳng nhận định rủi ro và chỉ ra điểm nổi bật hoặc mâu thuẫn cốt lõi nhất giữa các chỉ số (PD, tỷ lệ trả nợ/thu nhập DTI, dư nợ/lịch sử trả nợ PERA, nhóm nợ, điểm tín dụng, chứng từ).',
+    '- Câu 2: Đưa ra kết luận hành động dứt khoát (Duyệt chuẩn / Duyệt có điều kiện / Yêu cầu bổ sung hồ sơ / Cân nhắc từ chối) kèm đúng 1–2 việc cụ thể cán bộ cần xác minh.',
+    'Quy tắc bắt buộc:',
+    '- Chỉ dùng đúng số liệu được cung cấp, tuyệt đối không bịa thêm số liệu.',
+    '- Viết số gọn kiểu Việt Nam: dùng ký hiệu "%" (ví dụ 56,8%, không viết chữ "phần trăm"), dùng "triệu/tháng" hoặc "triệu".',
+    '- Tránh lặp cấu trúc sáo rỗng "Hồ sơ có... cần rà soát...".',
+    '- Chỉ trả về văn bản thuần, không markdown, không dấu *, không gạch đầu dòng, không mở đầu bằng "Khuyến nghị:".',
+  ].join('\n'),
+]);
+
 export const DEFAULT_GEMINI_SYSTEM_PROMPT = [
-  'Bạn là chuyên viên phân tích rủi ro tín dụng P2P của nền tảng PERA.',
-  'Hãy viết đúng 1 đến 2 câu khuyến nghị thẩm định bằng tiếng Việt tự nhiên, súc tích (tối đa 260 ký tự) cho cán bộ phê duyệt.',
+  'Bạn là chuyên viên thẩm định tín dụng cao cấp của nền tảng cho vay P2P PERA.',
+  'Hãy viết khuyến nghị thẩm định bằng tiếng Việt sắc sảo, tự nhiên, dễ hiểu, đúng 2 câu ngắn gọn (tối đa 320 ký tự) theo cấu trúc:',
+  '- Câu 1: Nêu thẳng nhận định rủi ro và chỉ ra điểm nổi bật hoặc mâu thuẫn cốt lõi nhất giữa các chỉ số (xác suất vỡ nợ, tỷ lệ trả nợ trên thu nhập, dư nợ hoặc lịch sử trả nợ PERA, nhóm nợ, điểm tín dụng, chứng từ).',
+  '- Câu 2: Đưa ra kết luận hành động dứt khoát (Duyệt chuẩn / Duyệt có điều kiện / Yêu cầu bổ sung hồ sơ / Cân nhắc từ chối) kèm đúng 1–2 việc cụ thể cán bộ cần xác minh.',
   'Quy tắc bắt buộc:',
-  '- Chỉ dùng đúng các số liệu cung cấp bên dưới, không tự bịa số liệu mới.',
-  '- Nêu 1-2 yếu tố nổi bật nhất (tích cực hoặc rủi ro) và gợi ý hành động thẩm định cụ thể (duyệt chuẩn, rà soát thu nhập/tài liệu, hay cân nhắc từ chối).',
+  '- Dùng hoàn toàn tiếng Việt dễ hiểu; tuyệt đối không dùng từ viết tắt tiếng Anh như "PD", "DTI", "XGBoost" — hãy viết rõ "xác suất vỡ nợ", "tỷ lệ trả nợ trên thu nhập", "xác thực danh tính".',
+  '- Chỉ dùng đúng số liệu được cung cấp, tuyệt đối không bịa thêm số liệu.',
+  '- Viết số gọn kiểu Việt Nam: dùng ký hiệu "%" (ví dụ 56,8%, không viết chữ "phần trăm"), dùng "triệu/tháng" hoặc "triệu".',
+  '- Tránh lặp cấu trúc sáo rỗng "Hồ sơ có... cần rà soát...".',
   '- Chỉ trả về văn bản thuần, không markdown, không dấu *, không gạch đầu dòng, không mở đầu bằng "Khuyến nghị:".',
 ].join('\n');
 
@@ -65,6 +91,55 @@ export type GeminiKeyFailureReason = Exclude<
   'IDLE' | 'OK'
 >;
 
+export interface GeminiTokenUsage {
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+}
+
+export function extractGeminiUsage(payload: unknown): GeminiTokenUsage {
+  const meta =
+    payload && typeof payload === 'object'
+      ? (payload as {
+          usageMetadata?: {
+            promptTokenCount?: unknown;
+            candidatesTokenCount?: unknown;
+            totalTokenCount?: unknown;
+          };
+        }).usageMetadata
+      : undefined;
+
+  const promptTokens =
+    typeof meta?.promptTokenCount === 'number' &&
+    Number.isFinite(meta.promptTokenCount) &&
+    meta.promptTokenCount >= 0
+      ? Math.round(meta.promptTokenCount)
+      : 0;
+  const candidatesTokens =
+    typeof meta?.candidatesTokenCount === 'number' &&
+    Number.isFinite(meta.candidatesTokenCount) &&
+    meta.candidatesTokenCount >= 0
+      ? Math.round(meta.candidatesTokenCount)
+      : 0;
+  const rawTotal =
+    typeof meta?.totalTokenCount === 'number' &&
+    Number.isFinite(meta.totalTokenCount) &&
+    meta.totalTokenCount >= 0
+      ? Math.round(meta.totalTokenCount)
+      : 0;
+  const totalTokens = rawTotal > 0 ? rawTotal : promptTokens + candidatesTokens;
+  return { promptTokens, candidatesTokens, totalTokens };
+}
+
+function getUsageDateKey(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
 export interface StoredGeminiKey {
   id: string;
   label: string;
@@ -72,6 +147,11 @@ export interface StoredGeminiKey {
   maskedKey: string;
   enabled: boolean;
   createdAt: string;
+  usageDate?: string;
+  todayRequests?: number;
+  todayTokens?: number;
+  totalRequests?: number;
+  totalTokens?: number;
 }
 
 export interface StoredAiAssistantSettings {
@@ -95,6 +175,10 @@ export interface PublicGeminiKeyItem {
   lastError: string | null;
   lastUsedAt: string | null;
   cooldownUntil: string | null;
+  todayRequests: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalTokens: number;
 }
 
 export interface PublicAiAssistantSettingsValue {
@@ -144,6 +228,7 @@ export interface PreviewGeminiPromptResult {
   keyLabel?: string;
   latencyMs: number;
   message: string;
+  usage?: GeminiTokenUsage;
 }
 
 export interface ExportedGeminiKeyItem {
@@ -176,6 +261,7 @@ export interface TestGeminiKeyResult {
   message: string;
   httpStatus?: number;
   availableModels?: string[];
+  usage?: GeminiTokenUsage;
 }
 
 interface KeyHealthEntry {
@@ -183,6 +269,14 @@ interface KeyHealthEntry {
   lastError: string | null;
   lastUsedAt: string | null;
   cooldownUntil: number | null;
+}
+
+interface KeyUsageEntry {
+  usageDate: string;
+  todayRequests: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalTokens: number;
 }
 
 const GEMINI_MODEL_PATTERN = /^[a-zA-Z0-9._-]{3,80}$/;
@@ -246,6 +340,7 @@ function extractGoogleErrorMessage(bodyText: string): string | null {
 export class AiAssistantSettingsService {
   private readonly logger = new Logger(AiAssistantSettingsService.name);
   private readonly runtimeHealth = new Map<string, KeyHealthEntry>();
+  private readonly usageStats = new Map<string, KeyUsageEntry>();
 
   constructor(
     @InjectModel(SystemSetting.name)
@@ -425,10 +520,13 @@ export class AiAssistantSettingsService {
         ? rawTimeout
         : defaultTimeout;
 
-    const rawPrompt =
+    const rawPromptRaw =
       typeof value.systemPrompt === 'string' && value.systemPrompt.trim().length >= 10
         ? value.systemPrompt.trim().slice(0, 3000)
         : DEFAULT_GEMINI_SYSTEM_PROMPT;
+    const rawPrompt = LEGACY_DEFAULT_GEMINI_SYSTEM_PROMPTS.has(rawPromptRaw)
+      ? DEFAULT_GEMINI_SYSTEM_PROMPT
+      : rawPromptRaw;
     const rawTemperature = Number(value.temperature);
     const temperature =
       Number.isFinite(rawTemperature) && rawTemperature >= 0 && rawTemperature <= 1
@@ -455,23 +553,81 @@ export class AiAssistantSettingsService {
               typeof (item as Record<string, unknown>).encryptedKey ===
                 'string',
           )
-          .map((item, index) => ({
-            id: String(item.id).trim(),
-            label:
-              typeof item.label === 'string' && item.label.trim()
-                ? item.label.trim()
-                : `Key #${index + 1}`,
-            encryptedKey: String(item.encryptedKey),
-            maskedKey:
-              typeof item.maskedKey === 'string' && item.maskedKey.trim()
-                ? item.maskedKey.trim()
-                : '****',
-            enabled: this.parseBoolean(item.enabled, true),
-            createdAt:
-              typeof item.createdAt === 'string' && item.createdAt.trim()
-                ? item.createdAt
-                : new Date().toISOString(),
-          }))
+          .map((item, index) => {
+            const id = String(item.id).trim();
+            const today = getUsageDateKey();
+            const storedDate =
+              typeof item.usageDate === 'string' && item.usageDate.trim()
+                ? item.usageDate.trim()
+                : today;
+            const dbTodayRequests =
+              storedDate === today &&
+              typeof item.todayRequests === 'number' &&
+              Number.isFinite(item.todayRequests)
+                ? Math.max(0, Math.round(item.todayRequests))
+                : 0;
+            const dbTodayTokens =
+              storedDate === today &&
+              typeof item.todayTokens === 'number' &&
+              Number.isFinite(item.todayTokens)
+                ? Math.max(0, Math.round(item.todayTokens))
+                : 0;
+            const dbTotalRequests =
+              typeof item.totalRequests === 'number' &&
+              Number.isFinite(item.totalRequests)
+                ? Math.max(0, Math.round(item.totalRequests))
+                : 0;
+            const dbTotalTokens =
+              typeof item.totalTokens === 'number' &&
+              Number.isFinite(item.totalTokens)
+                ? Math.max(0, Math.round(item.totalTokens))
+                : 0;
+
+            const existingMem = this.usageStats.get(id);
+            const useDb =
+              !existingMem || dbTotalRequests > existingMem.totalRequests;
+            const resolvedUsage: KeyUsageEntry = useDb
+              ? {
+                  usageDate: today,
+                  todayRequests: dbTodayRequests,
+                  todayTokens: dbTodayTokens,
+                  totalRequests: dbTotalRequests,
+                  totalTokens: dbTotalTokens,
+                }
+              : existingMem.usageDate === today
+                ? existingMem
+                : {
+                    usageDate: today,
+                    todayRequests: 0,
+                    todayTokens: 0,
+                    totalRequests: existingMem.totalRequests,
+                    totalTokens: existingMem.totalTokens,
+                  };
+            this.usageStats.set(id, resolvedUsage);
+
+            return {
+              id,
+              label:
+                typeof item.label === 'string' && item.label.trim()
+                  ? item.label.trim()
+                  : `Key #${index + 1}`,
+              encryptedKey: String(item.encryptedKey),
+              maskedKey:
+                typeof item.maskedKey === 'string' && item.maskedKey.trim()
+                  ? item.maskedKey.trim()
+                  : '****',
+              enabled: this.parseBoolean(item.enabled, true),
+              createdAt:
+                typeof item.createdAt === 'string' && item.createdAt.trim()
+                  ? item.createdAt
+                  : new Date().toISOString(),
+              usageDate: resolvedUsage.usageDate,
+              todayRequests: resolvedUsage.todayRequests,
+              todayTokens: resolvedUsage.todayTokens,
+              totalRequests: resolvedUsage.totalRequests,
+              totalTokens: resolvedUsage.totalTokens,
+            };
+          })
       : [];
 
     return {
@@ -493,6 +649,9 @@ export class AiAssistantSettingsService {
       health?.cooldownUntil && health.cooldownUntil > now
         ? new Date(health.cooldownUntil).toISOString()
         : null;
+    const today = getUsageDateKey();
+    const memUsage = this.usageStats.get(item.id);
+    const sameDay = (memUsage?.usageDate ?? item.usageDate) === today;
 
     return {
       id: item.id,
@@ -504,6 +663,10 @@ export class AiAssistantSettingsService {
       lastError: health?.lastError ?? null,
       lastUsedAt: health?.lastUsedAt ?? null,
       cooldownUntil: activeCooldownUntil,
+      todayRequests: sameDay ? (memUsage?.todayRequests ?? item.todayRequests ?? 0) : 0,
+      todayTokens: sameDay ? (memUsage?.todayTokens ?? item.todayTokens ?? 0) : 0,
+      totalRequests: memUsage?.totalRequests ?? item.totalRequests ?? 0,
+      totalTokens: memUsage?.totalTokens ?? item.totalTokens ?? 0,
     };
   }
 
@@ -644,6 +807,7 @@ export class AiAssistantSettingsService {
             ensureEncryptionKey(),
           );
           this.runtimeHealth.delete(requestedId);
+          this.usageStats.delete(requestedId);
           return {
             id: requestedId,
             label,
@@ -651,6 +815,11 @@ export class AiAssistantSettingsService {
             maskedKey: this.maskApiKey(rawPlaintextKey),
             enabled: itemEnabled,
             createdAt: previous?.createdAt ?? new Date().toISOString(),
+            usageDate: getUsageDateKey(),
+            todayRequests: 0,
+            todayTokens: 0,
+            totalRequests: 0,
+            totalTokens: 0,
           };
         }
 
@@ -671,6 +840,11 @@ export class AiAssistantSettingsService {
           maskedKey: previous.maskedKey,
           enabled: itemEnabled,
           createdAt: previous.createdAt,
+          usageDate: previous.usageDate,
+          todayRequests: previous.todayRequests,
+          todayTokens: previous.todayTokens,
+          totalRequests: previous.totalRequests,
+          totalTokens: previous.totalTokens,
         };
       },
     )
@@ -680,6 +854,11 @@ export class AiAssistantSettingsService {
     for (const trackedId of Array.from(this.runtimeHealth.keys())) {
       if (trackedId !== 'env-fallback' && !activeIds.has(trackedId)) {
         this.runtimeHealth.delete(trackedId);
+      }
+    }
+    for (const trackedId of Array.from(this.usageStats.keys())) {
+      if (trackedId !== 'env-fallback' && !activeIds.has(trackedId)) {
+        this.usageStats.delete(trackedId);
       }
     }
 
@@ -876,13 +1055,58 @@ export class AiAssistantSettingsService {
     return this.runtimeHealth.get(keyId)?.status ?? 'IDLE';
   }
 
-  recordSuccess(keyId: string): void {
+  recordSuccess(
+    keyId: string,
+    usage?: Partial<GeminiTokenUsage>,
+  ): void {
     this.runtimeHealth.set(keyId, {
       status: 'OK',
       lastError: null,
       lastUsedAt: new Date().toISOString(),
       cooldownUntil: null,
     });
+
+    const today = getUsageDateKey();
+    const prev = this.usageStats.get(keyId);
+    const sameDay = prev?.usageDate === today;
+    const tokensAdded = Math.max(
+      0,
+      Math.round(
+        Number(usage?.totalTokens) ||
+          Number(usage?.promptTokens ?? 0) +
+            Number(usage?.candidatesTokens ?? 0),
+      ),
+    );
+
+    const nextUsage: KeyUsageEntry = {
+      usageDate: today,
+      todayRequests: (sameDay ? prev!.todayRequests : 0) + 1,
+      todayTokens: (sameDay ? prev!.todayTokens : 0) + tokensAdded,
+      totalRequests: (prev?.totalRequests ?? 0) + 1,
+      totalTokens: (prev?.totalTokens ?? 0) + tokensAdded,
+    };
+    this.usageStats.set(keyId, nextUsage);
+
+    if (
+      keyId !== 'env-fallback' &&
+      typeof (this.settings as { updateOne?: unknown }).updateOne === 'function'
+    ) {
+      const updateOp = this.settings.updateOne(
+        { section: 'ai-assistant', 'value.apiKeys.id': keyId },
+        {
+          $set: {
+            'value.apiKeys.$.usageDate': nextUsage.usageDate,
+            'value.apiKeys.$.todayRequests': nextUsage.todayRequests,
+            'value.apiKeys.$.todayTokens': nextUsage.todayTokens,
+            'value.apiKeys.$.totalRequests': nextUsage.totalRequests,
+            'value.apiKeys.$.totalTokens': nextUsage.totalTokens,
+          },
+        },
+      );
+      if (updateOp && typeof updateOp.exec === 'function') {
+        void updateOp.exec().catch(() => undefined);
+      }
+    }
   }
 
   recordFailure(
@@ -1061,8 +1285,13 @@ export class AiAssistantSettingsService {
         const latencyMs = Math.max(1, Date.now() - startedAt);
 
         if (response.ok) {
+          const payload =
+            typeof response.json === 'function'
+              ? await response.json().catch(() => null)
+              : null;
+          const usage = extractGeminiUsage(payload);
           if (requestedKeyId) {
-            this.recordSuccess(requestedKeyId);
+            this.recordSuccess(requestedKeyId, usage);
           }
           return {
             ok: true,
@@ -1070,7 +1299,8 @@ export class AiAssistantSettingsService {
             httpStatus: response.status,
             latencyMs,
             model,
-            message: `Kết nối Gemini (${model}) thành công trong ${latencyMs}ms.`,
+            usage,
+            message: `Kết nối Gemini (${model}) thành công trong ${latencyMs}ms${usage.totalTokens > 0 ? ` (${usage.totalTokens} token)` : ''}.`,
           };
         }
 
@@ -1251,12 +1481,14 @@ export class AiAssistantSettingsService {
 
     const sampleUserPrompt = [
       'Dữ liệu hồ sơ mẫu (ẩn danh):',
-      '- Xác suất vỡ nợ XGBoost (PD): 14.2% | Mức rủi ro: Trung bình',
+      '- Xác suất vỡ nợ dự báo: 14.2% | Mức rủi ro: Trung bình',
       '- Khoản vay: 30.0 triệu VND | Kỳ hạn: 12 tháng | Lãi suất: 16.5%/năm | Mục đích: Mở rộng kinh doanh',
-      '- Thu nhập tháng: 18.0 triệu VND | Tỷ lệ khoản vay / thu nhập năm: 13.9%',
+      '- Thu nhập tháng: 18.0 triệu VND | Tỷ lệ khoản vay trên thu nhập năm: 13.9%',
+      '- Nghĩa vụ trả nợ ước tính khoản này: 2.73 triệu VND/tháng | Tỷ lệ trả nợ trên thu nhập tháng: 15.2%',
       '- Tuổi: 31 | Thâm niên làm việc: 4 năm | Nhà ở: Thuê nhà | Lịch sử tín dụng: 5 năm',
-      '- Điểm tín dụng nội bộ: 645 (Tốt) | Nhóm nợ: 1',
-      '- Số tài liệu chứng minh đã nộp: 2 tệp',
+      '- Điểm tín dụng nội bộ: 645 (Tốt) | Nhóm nợ: 1 | Hạn mức theo hạng: trần mỗi khoản 60 triệu, tổng hạn mức 120 triệu',
+      '- Lịch sử vay trên PERA: đang mở/gọi vốn 0 khoản (dư nợ hiện tại 0.0 triệu); đã tất toán 1 khoản; đã thanh toán 6 kỳ nợ',
+      '- Xác minh hồ sơ: Xác thực danh tính (eKYC): Đã xác thực | Tài liệu chứng minh đã nộp: 2 tệp (2 tài liệu PDF)',
     ].join('\n');
 
     const startedAt = Date.now();
@@ -1319,7 +1551,9 @@ export class AiAssistantSettingsService {
             candidates?: Array<{
               content?: { parts?: Array<{ text?: string }> };
             }>;
+            usageMetadata?: unknown;
           };
+          const usage = extractGeminiUsage(payload);
           const rawText =
             payload.candidates?.[0]?.content?.parts
               ?.map((part) => part.text ?? '')
@@ -1333,13 +1567,14 @@ export class AiAssistantSettingsService {
             break;
           }
 
-          this.recordSuccess(key.id);
+          this.recordSuccess(key.id, usage);
           return {
             ok: true,
             text: cleaned,
             model,
             keyLabel: key.label,
             latencyMs: Math.max(1, Date.now() - startedAt),
+            usage,
             message: 'Tạo khuyến nghị mẫu thành công.',
           };
         } catch (error) {

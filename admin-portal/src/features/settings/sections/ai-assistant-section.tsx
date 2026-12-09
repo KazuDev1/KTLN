@@ -294,6 +294,17 @@ export function AiAssistantSection({
     return null;
   }, [value]);
 
+  const totalTodayUsage = useMemo(() => {
+    if (!value) return { requests: 0, tokens: 0 };
+    return value.apiKeys.reduce(
+      (acc, item) => ({
+        requests: acc.requests + (item.todayRequests ?? 0),
+        tokens: acc.tokens + (item.todayTokens ?? 0),
+      }),
+      { requests: 0, tokens: 0 },
+    );
+  }, [value]);
+
   const activeKeyCount = useMemo(() => {
     if (!value) return 0;
     return value.apiKeys.filter((item) => item.enabled).length;
@@ -332,6 +343,10 @@ export function AiAssistantSection({
             lastError: null,
             lastUsedAt: null,
             cooldownUntil: null,
+            todayRequests: 0,
+            todayTokens: 0,
+            totalRequests: 0,
+            totalTokens: 0,
             pendingApiKey: trimmedKey,
           },
         ],
@@ -392,6 +407,7 @@ export function AiAssistantSection({
       }
       setValue((current) => {
         if (!current) return current;
+        const addedTokens = result.ok ? (result.usage?.totalTokens ?? 0) : 0;
         return {
           ...current,
           apiKeys: current.apiKeys.map((entry) =>
@@ -401,6 +417,18 @@ export function AiAssistantSection({
                   runtimeStatus: result.status,
                   lastError: result.ok ? null : result.message,
                   lastUsedAt: new Date().toISOString(),
+                  todayRequests: result.ok
+                    ? (entry.todayRequests ?? 0) + 1
+                    : entry.todayRequests,
+                  todayTokens: result.ok
+                    ? (entry.todayTokens ?? 0) + addedTokens
+                    : entry.todayTokens,
+                  totalRequests: result.ok
+                    ? (entry.totalRequests ?? 0) + 1
+                    : entry.totalRequests,
+                  totalTokens: result.ok
+                    ? (entry.totalTokens ?? 0) + addedTokens
+                    : entry.totalTokens,
                 }
               : entry,
           ),
@@ -640,6 +668,10 @@ export function AiAssistantSection({
           lastError: null,
           lastUsedAt: null,
           cooldownUntil: null,
+          todayRequests: 0,
+          todayTokens: 0,
+          totalRequests: 0,
+          totalTokens: 0,
           pendingApiKey: rawKey,
         });
         addedCount += 1;
@@ -796,6 +828,14 @@ export function AiAssistantSection({
       <SettingsSection
         title="Danh sách Google Gemini API Key"
         description="Ưu tiên gọi từ #1 trở xuống; tự động chuyển key khi hết quota (429), sai key hoặc timeout."
+        badge={
+          totalTodayUsage.requests > 0 ? (
+            <Badge variant="outline" className="text-[11px] font-normal tabular-nums">
+              Hôm nay: {totalTodayUsage.requests.toLocaleString("vi-VN")} lượt ·{" "}
+              {totalTodayUsage.tokens.toLocaleString("vi-VN")} token
+            </Badge>
+          ) : undefined
+        }
         contentClassName="pt-4 pb-4"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -955,6 +995,15 @@ export function AiAssistantSection({
                           item.enabled,
                           isUnsaved,
                         )}
+                        {(item.totalRequests ?? 0) > 0 ? (
+                          <span
+                            className="text-xs text-muted-foreground tabular-nums"
+                            title={`Tích lũy: ${(item.totalRequests ?? 0).toLocaleString("vi-VN")} lượt · ${(item.totalTokens ?? 0).toLocaleString("vi-VN")} token`}
+                          >
+                            {(item.todayRequests ?? 0).toLocaleString("vi-VN")} lượt ·{" "}
+                            {(item.todayTokens ?? 0).toLocaleString("vi-VN")} token hôm nay
+                          </span>
+                        ) : null}
                       </div>
 
                       {item.lastError ? (
