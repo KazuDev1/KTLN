@@ -87,6 +87,30 @@ export const WORKFLOW_EVENT_POLICY: Readonly<
   },
 };
 
+const FABRIC_COMPATIBLE_LOAN_STATUS: Record<string, string> = {
+  APPLICATION: 'SUBMITTED',
+  STOPPED: 'CANCELLED',
+};
+
+function normalizeWorkflowDetails(
+  eventType: string,
+  rawDetails: Record<string, string | number | boolean>,
+): Record<string, string> {
+  const normalized = Object.fromEntries(
+    Object.entries(rawDetails).map(([key, value]) => [key, String(value)]),
+  );
+  if (String(eventType).trim().toUpperCase() !== 'LOAN_STATUS_CHANGED') {
+    return normalized;
+  }
+  for (const key of ['fromStatus', 'toStatus'] as const) {
+    const rawStatus = normalized[key];
+    if (!rawStatus) continue;
+    const upper = rawStatus.trim().toUpperCase();
+    normalized[key] = FABRIC_COMPATIBLE_LOAN_STATUS[upper] ?? upper;
+  }
+  return normalized;
+}
+
 export function resolveWorkflowSubjectId(input: {
   eventType: string;
   actorRole: WorkflowActorRole;
@@ -388,9 +412,7 @@ export class BlockchainService {
     });
     if (!this.enabled) return { status: 'SKIPPED', eventId };
 
-    const details = Object.fromEntries(
-      Object.entries(input.details).map(([key, value]) => [key, String(value)]),
-    );
+    const details = normalizeWorkflowDetails(eventType, input.details);
     const occurredAt = new Date(input.occurredAt ?? new Date()).toISOString();
 
     if (this.outbox) {
@@ -451,7 +473,8 @@ export class BlockchainService {
     attempts: number;
     maxAttempts: number;
   }): Promise<WorkflowEventResult> {
-    const detailsJson = canonicalSerialize(entry.details);
+    const normalizedDetails = normalizeWorkflowDetails(entry.eventType, entry.details);
+    const detailsJson = canonicalSerialize(normalizedDetails);
     const actorRef = createHash('sha256').update(`actor:${entry.actorId}`).digest('hex');
     const subjectRef = createHash('sha256').update(`actor:${entry.subjectId}`).digest('hex');
     const detailsHash = createHash('sha256').update(detailsJson).digest('hex');

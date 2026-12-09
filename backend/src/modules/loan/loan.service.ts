@@ -4500,7 +4500,7 @@ export class LoanService {
         status: { $in: LOAN_ACTIVE_APPLICATION_STATUSES },
       })
       .sort({ createdAt: -1, _id: -1 })
-      .select('id status applicationSignatureStatus currentApplicationContractId')
+      .select('id status applicationStep applicationSignatureStatus currentApplicationContractId')
       .lean()
       .exec();
 
@@ -4508,6 +4508,7 @@ export class LoanService {
 
     return {
       applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
+      applicationStep: loan.applicationStep ?? null,
       currentApplicationContractId: loan.currentApplicationContractId ?? null,
       id: loan.id,
       status: loan.status,
@@ -6701,7 +6702,7 @@ export class LoanService {
           ],
         })
         .select(
-          'borrowerId amount termMonths purpose loanProductId status aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'borrowerId amount termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         )
         .lean()
         .exec();
@@ -6849,7 +6850,7 @@ export class LoanService {
     const reviewQuery: any = this.loans
       .find(filter)
         .select(
-          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
+          'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode',
         );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });
@@ -7425,6 +7426,7 @@ export class LoanService {
       {
         $set: {
           status: 'FUNDING',
+          applicationStep: null,
           approvedBy: reviewerId,
           approvedAt: decidedAt,
           decisionMode:

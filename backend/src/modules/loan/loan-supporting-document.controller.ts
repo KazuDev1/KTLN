@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -9,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permission } from '@common/constants/permission.constant';
@@ -19,6 +21,22 @@ import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
+
+class UploadLoanSupportingDocumentBase64Dto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  fileName!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  mimeType!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  contentBase64!: string;
+}
 
 @ApiBearerAuth()
 @ApiTags('Loan supporting documents')
@@ -41,6 +59,16 @@ export class LoanSupportingDocumentController {
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.service.upload(loanId, user.id, file);
+  }
+
+  @Post('base64')
+  @Roles(P2pRole.BORROWER)
+  uploadBase64(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+    @Body() body: UploadLoanSupportingDocumentBase64Dto,
+  ) {
+    return this.service.uploadBase64(loanId, user.id, body);
   }
 
   @Get()

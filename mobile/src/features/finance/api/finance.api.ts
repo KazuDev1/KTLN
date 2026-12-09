@@ -1245,6 +1245,34 @@ export const financeApi = {
     loanId: string,
     document: Pick<LocalLoanSupportingDocument, 'uri' | 'name' | 'mimeType'>,
   ) => {
+    if (Platform.OS !== 'web') {
+      let localReadFailed = false;
+      let contentBase64 = '';
+      try {
+        contentBase64 = await new File(document.uri).base64();
+      } catch {
+        localReadFailed = true;
+      }
+      if (!localReadFailed && contentBase64) {
+        try {
+          return await request<ApiLoanSupportingDocument>(
+            `/api/v1/borrower/loans/${loanId}/supporting-documents/base64`,
+            {
+              body: JSON.stringify({
+                fileName: document.name,
+                mimeType: document.mimeType,
+                contentBase64,
+              }),
+              method: 'POST',
+            },
+          );
+        } catch (error) {
+          if (!(error instanceof FinanceApiError) || error.status !== 404) {
+            throw error;
+          }
+        }
+      }
+    }
     const form = new FormData();
     if (Platform.OS === 'web') {
       const response = await fetch(document.uri);
@@ -1252,12 +1280,11 @@ export const financeApi = {
       const blob = await response.blob();
       form.append('file', blob.slice(0, blob.size, document.mimeType), document.name);
     } else {
-      // The picker caches native files under a generated name.
-      const file = Object.defineProperties(new File(document.uri), {
-        name: { value: document.name },
-        type: { value: document.mimeType },
-      });
-      form.append('file', file);
+      form.append('file', {
+        uri: document.uri,
+        name: document.name,
+        type: document.mimeType,
+      } as never);
     }
     return request<ApiLoanSupportingDocument>(`/api/v1/borrower/loans/${loanId}/supporting-documents`, {
       body: form,

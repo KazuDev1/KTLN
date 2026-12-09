@@ -192,17 +192,74 @@ function clampDate(date, maxDate) {
   return date.getTime() > maxDate.getTime() ? new Date(maxDate.getTime()) : date;
 }
 
-function renderProgress(label, current, total, width = 20) {
+const SCRIPT_STARTED_AT = Number(process.env.SEED_ALL_STARTED_AT) || Date.now();
+const LOCAL_STARTED_AT = Date.now();
+
+function formatClock(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  const exactSec = (ms / 1000).toFixed(1);
+  if (hours > 0) {
+    return `${hours}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s (${exactSec}s)`;
+  }
+  return `${mins}m ${String(secs).padStart(2, '0')}s (${exactSec}s)`;
+}
+
+const USE_LIVE_PROGRESS = Boolean(process.stdout.isTTY || process.env.FORCE_PROGRESS_TTY === '1');
+let activeProgress = null;
+let progressTicker = null;
+
+function clearProgressTicker() {
+  if (progressTicker) {
+    clearInterval(progressTicker);
+    progressTicker = null;
+  }
+  activeProgress = null;
+}
+
+function drawProgressLine({ label, current, total, width }) {
   const safeTotal = Math.max(1, total);
   const clamped = Math.min(safeTotal, Math.max(0, current));
   const ratio = clamped / safeTotal;
   const filled = Math.round(ratio * width);
   const pct = String(Math.round(ratio * 100)).padStart(3, ' ');
-  const line = `  ${label}: [${'█'.repeat(filled)}${'░'.repeat(width - filled)}] ${pct}% (${clamped}/${safeTotal})`;
-  if (process.stdout.isTTY) {
-    process.stdout.write(`\r${line}${clamped === safeTotal ? '\n' : ''}`);
+  const elapsedClock = formatClock(Date.now() - SCRIPT_STARTED_AT);
+  const line = `  ${label}: [${'█'.repeat(filled)}${'░'.repeat(width - filled)}] ${pct}% (${clamped}/${safeTotal}) | Elapsed ${elapsedClock}`;
+  if (USE_LIVE_PROGRESS) {
+    process.stdout.write(`\r${line}\x1b[K${clamped === safeTotal ? '\n' : ''}`);
   } else if (clamped === safeTotal || clamped === 0 || clamped % 50 === 0) {
     console.info(line);
+  }
+}
+
+function renderProgress(label, current, total, width = 20) {
+  const safeTotal = Math.max(1, total);
+  const clamped = Math.min(safeTotal, Math.max(0, current));
+  drawProgressLine({ label, current: clamped, total: safeTotal, width });
+  if (!USE_LIVE_PROGRESS) return;
+  if (clamped >= safeTotal) {
+    clearProgressTicker();
+    return;
+  }
+  activeProgress = { label, current: clamped, total: safeTotal, width };
+  if (!progressTicker) {
+    progressTicker = setInterval(() => {
+      if (activeProgress) drawProgressLine(activeProgress);
+    }, 1000);
+    if (typeof progressTicker.unref === 'function') progressTicker.unref();
   }
 }
 
@@ -271,11 +328,11 @@ function buildNewUsers(rand, countBorrowers, countInvestors, unapprovedTarget, e
     usedPhones.add(phone);
 
     const baseSlug = slugifyVietnamese(fullName);
-    let email = `${baseSlug}.${i + 31}@pera.vn`;
+    let email = `${baseSlug}.${i + 31}@gmail.com`;
     let emailSuffix = i + 31;
     while (usedEmails.has(email)) {
       emailSuffix += 1;
-      email = `${baseSlug}.${emailSuffix}@pera.vn`;
+      email = `${baseSlug}.${emailSuffix}@gmail.com`;
     }
     usedEmails.add(email);
 
@@ -354,7 +411,7 @@ function toNum(val, fallback = 0) {
 
 async function postWorkflowEventWithRetry(gatewayUrl, token, payload) {
   const body = JSON.stringify(payload);
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       const res = await fetch(`${gatewayUrl}/api/v1/workflow-events`, {
         method: 'POST',
@@ -367,11 +424,11 @@ async function postWorkflowEventWithRetry(gatewayUrl, token, payload) {
       });
       if (res.ok) return;
       const errText = await res.text().catch(() => '');
-      if (res.status < 500 || attempt === 2) {
+      if (res.status < 500 || attempt === 3) {
         throw new Error(`Blockchain write failed (${res.status}) [${payload.eventType} ${payload.aggregateId}]: ${errText}`);
       }
     } catch (err) {
-      if (attempt === 2) {
+      if (attempt === 3) {
         const cause = err?.cause?.code || err?.cause?.message || '';
         throw new Error(`${err?.message || err}${cause ? ` (${cause})` : ''}`);
       }
@@ -600,7 +657,7 @@ async function backfillBlockchainForAllUsers(db) {
     return { borrowersCovered: 0, investorsCovered: 0, eventsSent: 0 };
   }
 
-  const CONCURRENCY = 2;
+  const CONCURRENCY = Math.min(20, Math.max(1, Number(process.env.SEED_BLOCKCHAIN_CONCURRENCY) || 10));
   let cursor = 0;
   let sent = 0;
   renderProgress('Phase 5/5 Blockchain', 0, payloads.length);
@@ -1719,7 +1776,7 @@ async function main() {
         status = 'FUNDED';
       } else if (category === 'REVIEW') {
         status = 'APPLICATION';
-        applicationStep = rand() < 0.55 ? 'RECEIVED' : 'REVIEW';
+        applicationStep = 'REVIEW';
         decisionOutcome = 'PENDING';
       } else if (category === 'REJECTED') {
         status = 'STOPPED';
@@ -2478,7 +2535,9 @@ async function main() {
     console.info(`  reschedules: ${rescheduleRequests.length} | exits/transfers: ${exitRequests.length}/${transfers.length}`);
     console.info(`  auto-invest configs/execs: ${autoInvestConfigs.length}/${autoExecs.length} | smart-otp: ${smartOtpDocs.length}`);
     console.info(`  blockchain workflow events sent: ${blockchainStats.eventsSent} (borrowers: ${blockchainStats.borrowersCovered}, investors: ${blockchainStats.investorsCovered})`);
+    console.info(`  total elapsed: script=${formatDuration(Date.now() - LOCAL_STARTED_AT)} | end-to-end=${formatDuration(Date.now() - SCRIPT_STARTED_AT)}`);
   } finally {
+    clearProgressTicker();
     await connection.close();
   }
 }
