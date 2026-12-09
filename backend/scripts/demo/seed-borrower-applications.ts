@@ -154,86 +154,93 @@ async function main() {
       console.info(`Created demo application ${index + 1}/6.`);
     }
     if (blockchain) {
-      for (const [index, user] of users.entries()) {
-        const filter = { id: stableId('loan', user.id), demoCase, borrowerId: user.id };
-        const loan = await loans.findOne(filter).exec();
-        const input = buildLoanApplicationEvidenceInput(loan);
-        if (!input) throw new Error(`Missing evidence input for demo application ${index + 1}.`);
+      await Promise.all(
+        users.map(async (user, index) => {
+          const filter = { id: stableId('loan', user.id), demoCase, borrowerId: user.id };
+          const loan = await loans.findOne(filter).exec();
+          const input = buildLoanApplicationEvidenceInput(loan);
+          if (!input) throw new Error(`Missing evidence input for demo application ${index + 1}.`);
 
-        const evidence = await blockchain.recordLoanApplicationSubmitted(input);
-        if (evidence.status !== 'CONFIRMED' || !evidence.transactionId || !evidence.recordedAt) {
-          throw new Error(`Fabric evidence was not confirmed for demo application ${index + 1}.`);
-        }
-        const update = await loans.updateOne(filter, { $set: {
-          blockchainStatus: evidence.status,
-          blockchainEventId: evidence.eventId,
-          blockchainTxId: evidence.transactionId,
-          blockchainRecordedAt: new Date(evidence.recordedAt),
-          blockchainLastError: null,
-          ...(evidence.blockNumber ? { blockchainBlockNumber: evidence.blockNumber } : {}),
-        } }, { runValidators: true }).exec();
-        if (update.matchedCount !== 1) throw new Error('Demo loan disappeared before evidence could be saved.');
-        const contract = loan!.currentApplicationContractId
-          ? await contracts.findOne({ id: loan!.currentApplicationContractId }).lean().exec()
-          : null;
-        const itemAmount = String(Math.round(Number(loan!.amount.toString())));
-        const currency = String(loan!.currency ?? 'VND');
-        await blockchain.recordWorkflowEvent({
-          aggregateType: 'LOAN',
-          aggregateId: loan!.id,
-          eventType: 'LOAN_DRAFT_CREATED',
-          actorRole: 'BORROWER',
-          actorId: user.id,
-          subjectId: user.id,
-          idempotencyKey: 'draft-created',
-          occurredAt: loan!.createdAt ?? loan!.submittedAt ?? user.createdAt,
-          details: {
-            amount: itemAmount,
-            currency,
-            termMonths: String(loan!.termMonths),
-            annualInterestRate: String(loan!.annualInterestRate?.toString() ?? annualRate),
-          },
-        });
-        await blockchain.recordWorkflowEvent({
-          aggregateType: 'LOAN',
-          aggregateId: loan!.id,
-          eventType: 'LOAN_APPLICATION_SUBMITTED',
-          actorRole: 'BORROWER',
-          actorId: user.id,
-          subjectId: user.id,
-          idempotencyKey: 'application-submitted',
-          occurredAt: input.submittedAt,
-          details: {
-            amount: input.principalAmount,
-            currency: input.currency,
-            termMonths: String(input.termMonths),
-            annualInterestRate: String(loan!.annualInterestRate?.toString() ?? annualRate),
-            applicationHash: input.applicationHash,
-          },
-        });
-        const contractHash = contract?.signedContractHash ?? contract?.documentHash ?? loan!.signedApplicationContractHash;
-        if (contractHash) {
-          const contractIdVal = contract?.id ?? loan!.currentApplicationContractId ?? stableId('ctr', user.id);
-          const contractVersion = String(contract?.version ?? loan!.currentApplicationContractVersion ?? 1);
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: loan!.id,
-            eventType: 'CONTRACT_SIGNED',
-            actorRole: 'BORROWER',
-            actorId: user.id,
-            subjectId: user.id,
-            idempotencyKey: `contract-signed:${contractIdVal}:${contractVersion}`,
-            occurredAt: contract?.signedAt ?? loan!.applicationContractSignedAt ?? input.submittedAt,
-            details: {
-              contractHash,
-              ...(contract?.signatureHash ? { signatureHash: contract.signatureHash } : {}),
-              signatureMethod: 'HANDWRITTEN',
-              version: contractVersion,
-            },
-          });
-        }
-        console.info(`Fabric confirmed demo application ${index + 1}/6: ${evidence.transactionId}`);
-      }
+          const evidence = await blockchain.recordLoanApplicationSubmitted(input);
+          if (evidence.status !== 'CONFIRMED' || !evidence.transactionId || !evidence.recordedAt) {
+            throw new Error(`Fabric evidence was not confirmed for demo application ${index + 1}.`);
+          }
+          const update = await loans.updateOne(filter, { $set: {
+            blockchainStatus: evidence.status,
+            blockchainEventId: evidence.eventId,
+            blockchainTxId: evidence.transactionId,
+            blockchainRecordedAt: new Date(evidence.recordedAt),
+            blockchainLastError: null,
+            ...(evidence.blockNumber ? { blockchainBlockNumber: evidence.blockNumber } : {}),
+          } }, { runValidators: true }).exec();
+          if (update.matchedCount !== 1) throw new Error('Demo loan disappeared before evidence could be saved.');
+          const contract = loan!.currentApplicationContractId
+            ? await contracts.findOne({ id: loan!.currentApplicationContractId }).lean().exec()
+            : null;
+          const itemAmount = String(Math.round(Number(loan!.amount.toString())));
+          const currency = String(loan!.currency ?? 'VND');
+          const contractHash = contract?.signedContractHash ?? contract?.documentHash ?? loan!.signedApplicationContractHash;
+          const workflowCalls: Array<Promise<unknown>> = [
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: loan!.id,
+              eventType: 'LOAN_DRAFT_CREATED',
+              actorRole: 'BORROWER',
+              actorId: user.id,
+              subjectId: user.id,
+              idempotencyKey: 'draft-created',
+              occurredAt: loan!.createdAt ?? loan!.submittedAt ?? user.createdAt,
+              details: {
+                amount: itemAmount,
+                currency,
+                termMonths: String(loan!.termMonths),
+                annualInterestRate: String(loan!.annualInterestRate?.toString() ?? annualRate),
+              },
+            }),
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: loan!.id,
+              eventType: 'LOAN_APPLICATION_SUBMITTED',
+              actorRole: 'BORROWER',
+              actorId: user.id,
+              subjectId: user.id,
+              idempotencyKey: 'application-submitted',
+              occurredAt: input.submittedAt,
+              details: {
+                amount: input.principalAmount,
+                currency: input.currency,
+                termMonths: String(input.termMonths),
+                annualInterestRate: String(loan!.annualInterestRate?.toString() ?? annualRate),
+                applicationHash: input.applicationHash,
+              },
+            }),
+          ];
+          if (contractHash) {
+            const contractIdVal = contract?.id ?? loan!.currentApplicationContractId ?? stableId('ctr', user.id);
+            const contractVersion = String(contract?.version ?? loan!.currentApplicationContractVersion ?? 1);
+            workflowCalls.push(
+              blockchain.recordWorkflowEvent({
+                aggregateType: 'LOAN',
+                aggregateId: loan!.id,
+                eventType: 'CONTRACT_SIGNED',
+                actorRole: 'BORROWER',
+                actorId: user.id,
+                subjectId: user.id,
+                idempotencyKey: `contract-signed:${contractIdVal}:${contractVersion}`,
+                occurredAt: contract?.signedAt ?? loan!.applicationContractSignedAt ?? input.submittedAt,
+                details: {
+                  contractHash,
+                  ...(contract?.signatureHash ? { signatureHash: contract.signatureHash } : {}),
+                  signatureMethod: 'HANDWRITTEN',
+                  version: contractVersion,
+                },
+              }),
+            );
+          }
+          await Promise.all(workflowCalls);
+          console.info(`Fabric confirmed demo application ${index + 1}/6: ${evidence.transactionId}`);
+        }),
+      );
     }
     console.info('Six demo applications are ready. No payments or funded loans were created.');
   } finally {

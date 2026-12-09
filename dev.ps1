@@ -305,28 +305,51 @@ function Invoke-StopFlow {
     }
 }
 
+function Format-ElapsedTime {
+    param([TimeSpan]$Elapsed)
+    $totalSeconds = [Math]::Max(0, [int][Math]::Floor($Elapsed.TotalSeconds))
+    $hours = [Math]::Floor($totalSeconds / 3600)
+    $mins = [Math]::Floor(($totalSeconds % 3600) / 60)
+    $secs = $totalSeconds % 60
+    if ($hours -gt 0) {
+        return ('{0}h {1:D2}m {2:D2}s ({3:F1}s)' -f $hours, $mins, $secs, $Elapsed.TotalSeconds)
+    }
+    return ('{0}m {1:D2}s ({2:F1}s)' -f $mins, $secs, $Elapsed.TotalSeconds)
+}
+
 function Invoke-ResetAndSeed {
     $confirm = Read-Host 'CANH BAO: Thao tac nay se xoa & seed lai toan bo DB p2p_lending. Tiep tuc? (y/N)'
     if ($confirm.Trim().ToLower() -ne 'y') {
         Write-Host 'Da huy Reset & Seed DB.' -ForegroundColor Yellow
         return
     }
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $prevSeedStartedAt = $env:SEED_ALL_STARTED_AT
+    $env:SEED_ALL_STARTED_AT = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
     Push-Location $Root
     try {
         Write-Host '[1/2] Dang reset DB local...' -ForegroundColor Cyan
         & node (Join-Path $Root 'scripts\reset-local-db.cjs') '--confirm=p2p_lending'
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "[ERR] reset-local-db.cjs that bai (exit $LASTEXITCODE)." -ForegroundColor Red
+            $stopwatch.Stop()
+            Write-Host ("[ERR] reset-local-db.cjs that bai (exit {0}) | Thoi gian da chay: {1}" -f $LASTEXITCODE, (Format-ElapsedTime $stopwatch.Elapsed)) -ForegroundColor Red
             return
         }
         Write-Host '[2/2] Dang seed toan bo du lieu...' -ForegroundColor Cyan
         & node (Join-Path $Root 'scripts\seed-all.cjs') '--apply'
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "[ERR] seed-all.cjs that bai (exit $LASTEXITCODE)." -ForegroundColor Red
+            $stopwatch.Stop()
+            Write-Host ("[ERR] seed-all.cjs that bai (exit {0}) | Thoi gian da chay: {1}" -f $LASTEXITCODE, (Format-ElapsedTime $stopwatch.Elapsed)) -ForegroundColor Red
             return
         }
-        Write-Host '[OK] Hoan tat Reset & Seed DB.' -ForegroundColor Green
+        $stopwatch.Stop()
+        Write-Host ("[OK] Hoan tat Reset & Seed DB | Tong thoi gian thuc te: {0}" -f (Format-ElapsedTime $stopwatch.Elapsed)) -ForegroundColor Green
     } finally {
+        if ($null -eq $prevSeedStartedAt) {
+            Remove-Item Env:\SEED_ALL_STARTED_AT -ErrorAction SilentlyContinue
+        } else {
+            $env:SEED_ALL_STARTED_AT = $prevSeedStartedAt
+        }
         Pop-Location
     }
 }

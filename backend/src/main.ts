@@ -38,7 +38,7 @@ async function bootstrap() {
   // Mobile selfie fallback sends three compact Base64 JPEGs as JSON.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const mode = acceptanceMode();
-  app.use(json({ limit: '10mb' }));
+  app.use(json({ limit: '16mb' }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);

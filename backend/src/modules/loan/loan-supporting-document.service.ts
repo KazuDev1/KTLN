@@ -24,6 +24,11 @@ const ALLOWED_TYPES = new Map([
   ['image/png', 'png'],
 ]);
 
+function normalizeMimeType(mimeType: string | undefined): string {
+  const normalized = String(mimeType ?? '').trim().toLowerCase().split(';')[0] ?? '';
+  return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
+}
+
 export interface LoanSupportingDocumentView {
   id: string;
   loanId: string;
@@ -62,6 +67,28 @@ export class LoanSupportingDocumentService {
     this.bucket =
       this.config.get<string>('storage.supportingDocumentBucket') ??
       'loan-document-private';
+  }
+
+  async uploadBase64(
+    loanId: string,
+    borrowerId: string,
+    input: { fileName: string; mimeType: string; contentBase64: string },
+  ): Promise<LoanSupportingDocumentView> {
+    const stripped = String(input.contentBase64 ?? '')
+      .trim()
+      .replace(/^data:[^;]+;base64,/, '');
+    const buffer = stripped ? Buffer.from(stripped, 'base64') : Buffer.alloc(0);
+    if (!buffer.length) {
+      this.logUploadEvent(loanId, 'none', 'validation', 'failure');
+      throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
+    }
+    const pseudoFile = {
+      buffer,
+      mimetype: normalizeMimeType(input.mimeType),
+      originalname: input.fileName || 'document',
+      size: buffer.length,
+    } as Express.Multer.File;
+    return this.upload(loanId, borrowerId, pseudoFile);
   }
 
   async upload(
@@ -329,16 +356,18 @@ export class LoanSupportingDocumentService {
   private validateFile(
     file: Express.Multer.File | undefined,
   ): asserts file is Express.Multer.File {
-    if (!file?.buffer?.length || !ALLOWED_TYPES.has(file.mimetype)) {
+    const normalizedType = normalizeMimeType(file?.mimetype);
+    if (!file?.buffer?.length || !ALLOWED_TYPES.has(normalizedType)) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
     }
+    file.mimetype = normalizedType;
     if (
       file.buffer.length > this.maxSizeBytes ||
       file.size > this.maxSizeBytes
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_TOO_LARGE);
     }
-    const type = file.mimetype;
+    const type = normalizedType;
     const buffer = file.buffer;
     const validMagic =
       (type === 'application/pdf' &&

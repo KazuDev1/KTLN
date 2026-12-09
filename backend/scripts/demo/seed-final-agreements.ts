@@ -158,26 +158,28 @@ async function main() {
         .lean()
         .exec();
       const loanById = new Map(funded.map((loan) => [loan.id, loan]));
-      for (const contract of fundedContracts) {
-        if (!contract.loanId || !contract.documentHash) continue;
-        const loan = loanById.get(contract.loanId);
-        if (!loan) continue;
-        await blockchain.recordWorkflowEvent({
-          aggregateType: 'LOAN',
-          aggregateId: loan.id,
-          eventType: 'CONTRACT_SIGNED',
-          actorRole: 'BORROWER',
-          actorId: loan.borrowerId,
-          subjectId: loan.borrowerId,
-          idempotencyKey: `final-contract-signed:${contract.id}:${contract.version}`,
-          occurredAt: contract.finalizedAt ?? loan.fundedAt ?? new Date(),
-          details: {
-            contractHash: contract.documentHash,
-            signatureMethod: 'HANDWRITTEN',
-            version: String(contract.version),
-          },
-        });
-      }
+      await Promise.all(
+        fundedContracts.map(async (contract) => {
+          if (!contract.loanId || !contract.documentHash) return;
+          const loan = loanById.get(contract.loanId);
+          if (!loan) return;
+          await blockchain.recordWorkflowEvent({
+            aggregateType: 'LOAN',
+            aggregateId: loan.id,
+            eventType: 'CONTRACT_SIGNED',
+            actorRole: 'BORROWER',
+            actorId: loan.borrowerId,
+            subjectId: loan.borrowerId,
+            idempotencyKey: `final-contract-signed:${contract.id}:${contract.version}`,
+            occurredAt: contract.finalizedAt ?? loan.fundedAt ?? new Date(),
+            details: {
+              contractHash: contract.documentHash,
+              signatureMethod: 'HANDWRITTEN',
+              version: String(contract.version),
+            },
+          });
+        }),
+      );
       console.info(`Fabric confirmed ${fundedContracts.length} funded contract events.`);
     }
   } finally {

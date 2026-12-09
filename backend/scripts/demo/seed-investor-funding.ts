@@ -141,73 +141,68 @@ async function main() {
     if (process.env.BLOCKCHAIN_ENABLED === 'true') {
       const blockchain = new BlockchainService();
       const demoLoans = await loans.find({ demoCase: BORROWER_CASE }).sort({ submittedAt: 1, id: 1 }).exec();
-      for (const loan of demoLoans) {
-        const principal = Math.round(Number(loan.amount.toString()));
-        const approvedAt = loan.submittedAt ? new Date(loan.submittedAt.getTime() + 3_600_000) : new Date();
-        const fundingAt = loan.fundingStartedAt ?? new Date(approvedAt.getTime() + 3_600_000);
-        await blockchain.recordWorkflowEvent({
-          aggregateType: 'LOAN',
-          aggregateId: loan.id,
-          eventType: 'LOAN_STATUS_CHANGED',
-          actorRole: 'ADMIN',
-          actorId: 'DEMO_STAFF',
-          subjectId: loan.borrowerId,
-          idempotencyKey: `demo:status:APPROVED:${loan.id}`,
-          occurredAt: approvedAt,
-          details: { fromStatus: 'APPLICATION', toStatus: 'FUNDING' },
-        });
-        await blockchain.recordWorkflowEvent({
-          aggregateType: 'LOAN',
-          aggregateId: loan.id,
-          eventType: 'LOAN_STATUS_CHANGED',
-          actorRole: 'ADMIN',
-          actorId: 'DEMO_STAFF',
-          subjectId: loan.borrowerId,
-          idempotencyKey: `demo:status:FUNDING:${loan.id}`,
-          occurredAt: fundingAt,
-          details: { fromStatus: 'APPROVED', toStatus: 'FUNDING' },
-        });
-        const loanInvestments = await investments.find({ loanId: loan.id }).sort({ id: 1 }).exec();
-        for (const inv of loanInvestments) {
-          const invAmount = Math.round(Number(inv.amount.toString()));
-          const ownershipBps = Math.max(1, Math.min(10000, Math.round((invAmount / principal) * 10000)));
-          const event = await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: loan.id,
-            eventType: 'INVESTMENT_COMMITTED',
-            actorRole: 'INVESTOR',
-            actorId: inv.investorId,
-            subjectId: loan.borrowerId,
-            idempotencyKey: `investment-committed:${inv.id}`,
-            occurredAt: inv.acceptedAt ?? inv.createdAt ?? fundingAt,
-            details: {
-              investmentId: inv.id,
-              loanId: loan.id,
-              amount: String(invAmount),
-              currency: String(loan.currency ?? 'VND'),
-              ownershipBps: String(ownershipBps),
-              signatureMethod: 'HANDWRITTEN',
-              ...(loan.signedApplicationContractHash ? { contractHash: loan.signedApplicationContractHash } : {}),
-            },
-          });
-          if (event.transactionId && !inv.blockchainTxId) {
-            await investments.updateOne({ id: inv.id }, { $set: { blockchainTxId: event.transactionId } }).exec();
+      await Promise.all(
+        demoLoans.map(async (loan) => {
+          const principal = Math.round(Number(loan.amount.toString()));
+          const fundingAt = loan.fundingStartedAt ?? (loan.submittedAt ? new Date(loan.submittedAt.getTime() + 7_200_000) : new Date());
+          const loanInvestments = await investments.find({ loanId: loan.id }).sort({ id: 1 }).exec();
+          const tasks: Array<Promise<unknown>> = [
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: loan.id,
+              eventType: 'LOAN_STATUS_CHANGED',
+              actorRole: 'ADMIN',
+              actorId: 'DEMO_STAFF',
+              subjectId: loan.borrowerId,
+              idempotencyKey: `demo:status:APPLICATION_TO_FUNDING:${loan.id}`,
+              occurredAt: fundingAt,
+              details: { fromStatus: 'APPLICATION', toStatus: 'FUNDING' },
+            }),
+            ...loanInvestments.map(async (inv) => {
+              const invAmount = Math.round(Number(inv.amount.toString()));
+              const ownershipBps = Math.max(1, Math.min(10000, Math.round((invAmount / principal) * 10000)));
+              const event = await blockchain.recordWorkflowEvent({
+                aggregateType: 'LOAN',
+                aggregateId: loan.id,
+                eventType: 'INVESTMENT_COMMITTED',
+                actorRole: 'INVESTOR',
+                actorId: inv.investorId,
+                subjectId: loan.borrowerId,
+                idempotencyKey: `investment-committed:${inv.id}`,
+                occurredAt: inv.acceptedAt ?? inv.createdAt ?? fundingAt,
+                details: {
+                  investmentId: inv.id,
+                  loanId: loan.id,
+                  amount: String(invAmount),
+                  currency: String(loan.currency ?? 'VND'),
+                  ownershipBps: String(ownershipBps),
+                  signatureMethod: 'HANDWRITTEN',
+                  ...(loan.signedApplicationContractHash ? { contractHash: loan.signedApplicationContractHash } : {}),
+                },
+              });
+              if (event.transactionId && !inv.blockchainTxId) {
+                await investments.updateOne({ id: inv.id }, { $set: { blockchainTxId: event.transactionId } }).exec();
+              }
+            }),
+          ];
+          if (loan.fundedAt) {
+            tasks.push(
+              blockchain.recordWorkflowEvent({
+                aggregateType: 'LOAN',
+                aggregateId: loan.id,
+                eventType: 'LOAN_STATUS_CHANGED',
+                actorRole: 'SYSTEM',
+                actorId: 'SYSTEM',
+                subjectId: loan.borrowerId,
+                idempotencyKey: `demo:status:FUNDED:${loan.id}`,
+                occurredAt: loan.fundedAt,
+                details: { fromStatus: 'FUNDING', toStatus: 'FUNDED' },
+              }),
+            );
           }
-        }
-        if (loan.fundedAt) {
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: loan.id,
-            eventType: 'LOAN_STATUS_CHANGED',
-            actorRole: 'SYSTEM',
-            actorId: 'SYSTEM',
-            subjectId: loan.borrowerId,
-            idempotencyKey: `demo:status:FUNDED:${loan.id}`,
-            occurredAt: loan.fundedAt,
-            details: { fromStatus: 'FUNDING', toStatus: 'FUNDED' },
-          });
-        }
-      }
+          await Promise.all(tasks);
+        }),
+      );
       console.info(`Fabric confirmed demo funding workflow events for ${demoLoans.length} loans.`);
     }
   } finally {

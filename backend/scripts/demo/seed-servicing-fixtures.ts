@@ -192,122 +192,131 @@ async function main() {
         .sort({ submittedAt: 1, id: 1 }).lean().exec();
       const [paidLoan, lateLoan] = funded;
       if (scenario === 'repayment' && paidLoan && lateLoan) {
-        for (const targetLoan of [paidLoan, lateLoan]) {
+        const tasks: Array<Promise<unknown>> = [paidLoan, lateLoan].flatMap((targetLoan) => {
           const disbursedAt = targetLoan.disbursedAt ?? new Date(targetLoan.fundedAt!.getTime() + DAY);
           const principal = String(Math.round(Number(targetLoan.amount.toString())));
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: targetLoan.id,
-            eventType: 'LOAN_DISBURSED',
-            actorRole: 'ADMIN',
-            actorId: 'DEMO_STAFF',
-            subjectId: targetLoan.borrowerId,
-            idempotencyKey: `loan-disbursed:${targetLoan.id}`,
-            occurredAt: disbursedAt,
-            details: {
-              amount: principal,
-              currency: String(targetLoan.currency ?? 'VND'),
-              disbursementHash: sha256Canonical({
-                actualDisbursementDate: disbursedAt.toISOString(),
-                loanId: targetLoan.id,
+          return [
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: targetLoan.id,
+              eventType: 'LOAN_DISBURSED',
+              actorRole: 'ADMIN',
+              actorId: 'DEMO_STAFF',
+              subjectId: targetLoan.borrowerId,
+              idempotencyKey: `loan-disbursed:${targetLoan.id}`,
+              occurredAt: disbursedAt,
+              details: {
                 amount: principal,
-              }),
-            },
-          });
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: targetLoan.id,
-            eventType: 'LOAN_STATUS_CHANGED',
-            actorRole: 'SYSTEM',
-            actorId: 'SYSTEM',
-            subjectId: targetLoan.borrowerId,
-            idempotencyKey: `demo:status:${targetLoan === paidLoan ? 'ACTIVE' : 'OVERDUE'}:${targetLoan.id}`,
-            occurredAt: disbursedAt,
-            details: { fromStatus: 'FUNDED', toStatus: targetLoan === paidLoan ? 'ACTIVE' : 'OVERDUE' },
-          });
-        }
+                currency: String(targetLoan.currency ?? 'VND'),
+                disbursementHash: sha256Canonical({
+                  actualDisbursementDate: disbursedAt.toISOString(),
+                  loanId: targetLoan.id,
+                  amount: principal,
+                }),
+              },
+            }),
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: targetLoan.id,
+              eventType: 'LOAN_STATUS_CHANGED',
+              actorRole: 'SYSTEM',
+              actorId: 'SYSTEM',
+              subjectId: targetLoan.borrowerId,
+              idempotencyKey: `demo:status:${targetLoan === paidLoan ? 'ACTIVE' : 'OVERDUE'}:${targetLoan.id}`,
+              occurredAt: disbursedAt,
+              details: { fromStatus: 'FUNDED', toStatus: targetLoan === paidLoan ? 'ACTIVE' : 'OVERDUE' },
+            }),
+          ];
+        });
         const installmentId = seedId('pay', `installment:${paidLoan.id}`);
         const installment = await payments.findOne({ id: installmentId }).lean().exec();
         if (installment) {
           const amount = String(Math.round(Number(installment.amount.toString())));
           const installmentAt = installment.completedAt ?? installment.createdAt ?? new Date();
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: paidLoan.id,
-            eventType: 'LOAN_REPAYMENT_RECORDED',
-            actorRole: 'BORROWER',
-            actorId: paidLoan.borrowerId,
-            subjectId: paidLoan.borrowerId,
-            idempotencyKey: `repayment:${installment.id}`,
-            occurredAt: installmentAt,
-            details: {
-              repaymentId: installment.id,
-              amount,
-              currency: String(paidLoan.currency ?? 'VND'),
-              repaymentMode: 'INSTALLMENT',
-              paymentHash: createHash('sha256').update(`${installment.id}:${amount}:DEMO`).digest('hex'),
-            },
-          });
+          tasks.push(
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: paidLoan.id,
+              eventType: 'LOAN_REPAYMENT_RECORDED',
+              actorRole: 'BORROWER',
+              actorId: paidLoan.borrowerId,
+              subjectId: paidLoan.borrowerId,
+              idempotencyKey: `repayment:${installment.id}`,
+              occurredAt: installmentAt,
+              details: {
+                repaymentId: installment.id,
+                amount,
+                currency: String(paidLoan.currency ?? 'VND'),
+                repaymentMode: 'INSTALLMENT',
+                paymentHash: createHash('sha256').update(`${installment.id}:${amount}:DEMO`).digest('hex'),
+              },
+            }),
+          );
           const positions = await investments.find({ loanId: paidLoan.id }).sort({ id: 1 }).lean().exec();
           const pTotal = Number(installment.principalAmount?.toString() ?? 0);
           const iTotal = Number(installment.interestAmount?.toString() ?? 0);
           const loanAmt = Number(paidLoan.amount.toString());
           for (const pos of positions) {
             const ratio = Number(pos.amount.toString()) / loanAmt;
-            await blockchain.recordWorkflowEvent({
-              aggregateType: 'LOAN',
-              aggregateId: paidLoan.id,
-              eventType: 'INVESTOR_REPAYMENT_ALLOCATED',
-              actorRole: 'INVESTOR',
-              actorId: pos.investorId,
-              subjectId: paidLoan.borrowerId,
-              idempotencyKey: `repayment-allocation:${installment.id}:${pos.id}`,
-              occurredAt: installmentAt,
-              details: {
-                investmentId: pos.id,
-                repaymentId: installment.id,
-                principalAmount: String(Math.round(pTotal * ratio)),
-                interestAmount: String(Math.round(iTotal * ratio)),
-                compensationAmount: '0',
-                currency: String(paidLoan.currency ?? 'VND'),
-              },
-            });
+            tasks.push(
+              blockchain.recordWorkflowEvent({
+                aggregateType: 'LOAN',
+                aggregateId: paidLoan.id,
+                eventType: 'INVESTOR_REPAYMENT_ALLOCATED',
+                actorRole: 'INVESTOR',
+                actorId: pos.investorId,
+                subjectId: paidLoan.borrowerId,
+                idempotencyKey: `repayment-allocation:${installment.id}:${pos.id}`,
+                occurredAt: installmentAt,
+                details: {
+                  investmentId: pos.id,
+                  repaymentId: installment.id,
+                  principalAmount: String(Math.round(pTotal * ratio)),
+                  interestAmount: String(Math.round(iTotal * ratio)),
+                  compensationAmount: '0',
+                  currency: String(paidLoan.currency ?? 'VND'),
+                },
+              }),
+            );
           }
         }
+        await Promise.all(tasks);
       } else if (scenario === 'payoff' && paidLoan) {
         const payoffId = seedId('pay', `payoff:${paidLoan.id}`);
         const payoff = await payments.findOne({ id: payoffId }).lean().exec();
         if (payoff) {
           const amount = String(Math.round(Number(payoff.amount.toString())));
           const settledAt = payoff.completedAt ?? paidLoan.settledAt ?? new Date();
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: paidLoan.id,
-            eventType: 'LOAN_REPAYMENT_RECORDED',
-            actorRole: 'BORROWER',
-            actorId: paidLoan.borrowerId,
-            subjectId: paidLoan.borrowerId,
-            idempotencyKey: `repayment:${payoff.id}`,
-            occurredAt: settledAt,
-            details: {
-              repaymentId: payoff.id,
-              amount,
-              currency: String(paidLoan.currency ?? 'VND'),
-              repaymentMode: 'FULL_PAYOFF',
-              paymentHash: createHash('sha256').update(`${payoff.id}:${amount}:DEMO-PAYOFF`).digest('hex'),
-            },
-          });
-          await blockchain.recordWorkflowEvent({
-            aggregateType: 'LOAN',
-            aggregateId: paidLoan.id,
-            eventType: 'LOAN_STATUS_CHANGED',
-            actorRole: 'SYSTEM',
-            actorId: 'SYSTEM',
-            subjectId: paidLoan.borrowerId,
-            idempotencyKey: `demo:status:COMPLETED:${paidLoan.id}`,
-            occurredAt: settledAt,
-            details: { fromStatus: 'ACTIVE', toStatus: 'COMPLETED' },
-          });
+          await Promise.all([
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: paidLoan.id,
+              eventType: 'LOAN_REPAYMENT_RECORDED',
+              actorRole: 'BORROWER',
+              actorId: paidLoan.borrowerId,
+              subjectId: paidLoan.borrowerId,
+              idempotencyKey: `repayment:${payoff.id}`,
+              occurredAt: settledAt,
+              details: {
+                repaymentId: payoff.id,
+                amount,
+                currency: String(paidLoan.currency ?? 'VND'),
+                repaymentMode: 'FULL_PAYOFF',
+                paymentHash: createHash('sha256').update(`${payoff.id}:${amount}:DEMO-PAYOFF`).digest('hex'),
+              },
+            }),
+            blockchain.recordWorkflowEvent({
+              aggregateType: 'LOAN',
+              aggregateId: paidLoan.id,
+              eventType: 'LOAN_STATUS_CHANGED',
+              actorRole: 'SYSTEM',
+              actorId: 'SYSTEM',
+              subjectId: paidLoan.borrowerId,
+              idempotencyKey: `demo:status:COMPLETED:${paidLoan.id}`,
+              occurredAt: settledAt,
+              details: { fromStatus: 'ACTIVE', toStatus: 'COMPLETED' },
+            }),
+          ]);
         }
       }
       console.info(`Fabric confirmed demo ${scenario} workflow events.`);

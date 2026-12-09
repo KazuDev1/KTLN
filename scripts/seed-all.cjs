@@ -1,4 +1,4 @@
-const { spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -52,8 +52,66 @@ function renderBar(done, total, width = 24) {
   return `[${'█'.repeat(filled)}${'░'.repeat(width - filled)}] ${pct}%`;
 }
 
+function formatClock(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  const exactSec = (ms / 1000).toFixed(1);
+  if (hours > 0) {
+    return `${hours}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s (${exactSec}s)`;
+  }
+  return `${mins}m ${String(secs).padStart(2, '0')}s (${exactSec}s)`;
+}
+
+function setTerminalTitle(title) {
+  if (process.stdout.isTTY) {
+    process.stdout.write(`\x1b]0;${title}\x07`);
+  }
+}
+
+function runStepAsync(script, args, env, onOutputChunk) {
+  return new Promise((resolve) => {
+    const usePipe = Boolean(process.stdout.isTTY);
+    const child = spawn(process.execPath, [join(__dirname, script), ...args], {
+      cwd: join(__dirname, '..'),
+      stdio: usePipe ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+      env,
+    });
+    if (usePipe && child.stdout && child.stderr) {
+      child.stdout.on('data', (chunk) => onOutputChunk?.(process.stdout, chunk));
+      child.stderr.on('data', (chunk) => onOutputChunk?.(process.stderr, chunk));
+    }
+    child.on('error', (error) => {
+      resolve({ status: 1, errorMessage: error?.message ?? String(error) });
+    });
+    child.on('close', (code, signal) => {
+      resolve({
+        status: code ?? 1,
+        errorMessage: signal ? String(signal) : String(code ?? 1),
+      });
+    });
+  });
+}
+
 async function run() {
-  const startedAt = Date.now();
+  const startedAt = Number(process.env.SEED_ALL_STARTED_AT) || Date.now();
+  const childEnv = {
+    ...process.env,
+    SEED_ALL_STARTED_AT: String(startedAt),
+    FORCE_PROGRESS_TTY: process.stdout.isTTY ? '1' : '0',
+  };
   const aiBaseUrl = (process.env.CREDIT_SCORING_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
   const aiReadyUrl = `${aiBaseUrl}/ready`;
   try {
@@ -82,21 +140,60 @@ async function run() {
   for (let idx = 0; idx < steps.length; idx += 1) {
     const [script, ...args] = steps[idx];
     const stepStart = Date.now();
-    console.log(`\n[${idx + 1}/${steps.length}] ${renderBar(idx, steps.length)} Running: ${script} ${args.join(' ')}`);
-    const result = spawnSync(process.execPath, [join(__dirname, script), ...args], {
-      cwd: join(__dirname, '..'),
-      stdio: 'inherit',
-    });
+    console.log(`\n[${idx + 1}/${steps.length}] ${renderBar(idx, steps.length)} Running: ${script} ${args.join(' ')} | Elapsed: ${formatClock(Date.now() - startedAt)}`);
+    let footerActive = false;
+    let atLineStart = true;
+    const clearFooter = () => {
+      if (process.stdout.isTTY && footerActive) {
+        process.stdout.write('\r\x1b[2K');
+        footerActive = false;
+      }
+    };
+    const drawFooter = () => {
+      if (process.stdout.isTTY && atLineStart) {
+        const line = `  [TIME] Total Elapsed: ${formatClock(Date.now() - startedAt)} | [${idx + 1}/${steps.length}] ${renderBar(idx, steps.length, 16)} ${script}`;
+        process.stdout.write(`\r\x1b[2K${line}`);
+        footerActive = true;
+      }
+    };
+    const updateStatus = () => {
+      setTerminalTitle(`Seed DB [${idx + 1}/${steps.length}] ${script} | Elapsed ${formatClock(Date.now() - startedAt)}`);
+      drawFooter();
+    };
+    const onOutputChunk = (stream, chunk) => {
+      const text = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
+      clearFooter();
+      stream.write(chunk);
+      atLineStart = text.endsWith('\n');
+      if (atLineStart) {
+        drawFooter();
+      }
+    };
+    updateStatus();
+    const timer = process.stdout.isTTY ? setInterval(updateStatus, 1000) : null;
+    let result;
+    try {
+      result = await runStepAsync(script, args, childEnv, onOutputChunk);
+    } finally {
+      if (timer) clearInterval(timer);
+      clearFooter();
+      if (process.stdout.isTTY && !atLineStart) {
+        process.stdout.write('\n');
+      }
+    }
     if (result.status !== 0) {
-      console.error(`Seed stopped at ${script}: ${result.error?.message ?? result.signal ?? result.status}`);
+      const failedElapsed = Date.now() - startedAt;
+      setTerminalTitle(`Seed DB FAILED [${script}] | Elapsed ${formatClock(failedElapsed)}`);
+      console.error(`Seed stopped at ${script}: ${result.errorMessage} | Elapsed: ${formatDuration(failedElapsed)}`);
       process.exit(result.status ?? 1);
     }
     const elapsedSec = ((Date.now() - stepStart) / 1000).toFixed(1);
-    console.log(`[${idx + 1}/${steps.length}] ${renderBar(idx + 1, steps.length)} Finished ${script} in ${elapsedSec}s`);
+    console.log(`[${idx + 1}/${steps.length}] ${renderBar(idx + 1, steps.length)} Finished ${script} in ${elapsedSec}s | Elapsed: ${formatClock(Date.now() - startedAt)}`);
   }
 
-  const totalSec = ((Date.now() - startedAt) / 1000).toFixed(1);
-  console.log(`\n${renderBar(steps.length, steps.length)} Demo seed completed in ${totalSec}s.`);
+  const totalMs = Date.now() - startedAt;
+  setTerminalTitle(`KLTN Seed Done | Total ${formatClock(totalMs)}`);
+  console.log(`\n${renderBar(steps.length, steps.length)} Demo seed completed in ${formatDuration(totalMs)}.`);
 }
 
 void run();

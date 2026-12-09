@@ -720,7 +720,7 @@ function buildCustomerPayloads() {
     }
     usedUsernames.add(username);
 
-    const email = item.email ? item.email : `${username}@pera.vn`;
+    const email = item.email ? item.email : `${username}@gmail.com`;
     const seedSource = item.seedSource ?? SEED_SOURCE;
     const createdAt = new Date(baseTime + idx * 32 * 60 * 60 * 1000);
     const issueYear = Math.min(2024, Math.max(2021, birthYear + 26));
