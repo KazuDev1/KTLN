@@ -1249,7 +1249,32 @@ export const financeApi = {
       let localReadFailed = false;
       let contentBase64 = '';
       try {
-        contentBase64 = await new File(document.uri).base64();
+        contentBase64 = await (async () => {
+          try {
+            const direct = await new File(document.uri).base64();
+            if (direct) return direct;
+          } catch {
+            // Fallback below handles SAF content:// or encoded URIs via fetch + FileReader.
+          }
+          const response = await fetch(document.uri);
+          if (!response.ok) throw new Error(`DOCUMENT_READ_HTTP_${response.status}`);
+          const blob = await response.blob();
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const result = typeof reader.result === 'string' ? reader.result : '';
+              const commaIndex = result.indexOf(',');
+              const encoded = commaIndex >= 0 ? result.slice(commaIndex + 1) : result;
+              if (!encoded) {
+                reject(new Error('DOCUMENT_EMPTY_BASE64'));
+                return;
+              }
+              resolve(encoded);
+            };
+            reader.onerror = () => reject(reader.error ?? new Error('DOCUMENT_READ_FAILED'));
+            reader.readAsDataURL(blob);
+          });
+        })();
       } catch {
         localReadFailed = true;
       }

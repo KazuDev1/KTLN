@@ -136,9 +136,9 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch {
+    } catch (error) {
       this.logger.error(
-        '[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: [redacted], Key: [redacted]):',
+        `[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: [redacted], Key: [redacted]): ${error instanceof Error ? error.message : String(error)}`,
       );
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
