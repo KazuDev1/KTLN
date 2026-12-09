@@ -1,62 +1,10 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, ViewProps } from 'react-native';
-import { useIsFocused } from 'expo-router';
-
-let isReducedMotionGlobal = false;
-AccessibilityInfo.isReduceMotionEnabled()
-  .then((enabled) => {
-    isReducedMotionGlobal = enabled;
-  })
-  .catch(() => {});
+import { StyleSheet, View, ViewProps } from 'react-native';
 
 export function TabScreenTransition({ children, style, ...props }: ViewProps) {
-  const isFocused = useIsFocused();
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [translateYAnim] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    if (isFocused) {
-      const initialY = isReducedMotionGlobal ? 0 : 8;
-      fadeAnim.setValue(0);
-      translateYAnim.setValue(initialY);
-
-      const animation = Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 200,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateYAnim, {
-          toValue: 0,
-          duration: 200,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]);
-
-      animation.start();
-
-      return () => {
-        animation.stop();
-      };
-    }
-  }, [isFocused, fadeAnim, translateYAnim]);
-
   return (
-    <Animated.View
-      {...props}
-      style={[
-        styles.container,
-        style,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: translateYAnim }],
-        },
-      ]}
-    >
+    <View {...props} style={[styles.container, style]}>
       {children}
-    </Animated.View>
+    </View>
   );
 }
 

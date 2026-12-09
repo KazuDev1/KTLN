@@ -23,10 +23,7 @@ import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/format
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { AppPagination } from '@/components/ui/app-pagination';
-import {
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { TranslationKey } from '@/i18n/types';
 
@@ -215,19 +212,17 @@ export function InvestmentOrdersScreen() {
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={(
+        refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={resource.reload}
-            progressBackgroundColor="transparent"
-            progressViewOffset={-1000}
+            progressBackgroundColor={theme.surface}
             refreshing={resource.loading}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
-        )}
+        }
         showsVerticalScrollIndicator={false}
       >
-        <SmoothRefreshHeader refreshing={resource.loading} />
 
         {resource.loading && !resource.data ? <LoadingState label={t('ui.investor.loadingOrders')} /> : null}
         {resource.error ? <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} /> : null}

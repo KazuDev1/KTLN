@@ -13,11 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCheck, Gauge, HandCoins, ReceiptText, ShieldCheck } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale, TranslationKey } from '@/i18n/types';
@@ -527,15 +523,13 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
           ]}
           data={filteredNotifications}
           keyExtractor={(item) => item.id.toString()}
-          ListHeaderComponent={<SmoothRefreshHeader refreshing={refreshing} />}
           refreshControl={
             <RefreshControl
-              colors={['transparent']}
+              colors={[theme.primary]}
               onRefresh={() => fetchNotifications(true)}
-              progressBackgroundColor="transparent"
-              progressViewOffset={-1000}
+              progressBackgroundColor={theme.surface}
               refreshing={refreshing}
-              tintColor="transparent"
+              tintColor={theme.primary}
             />
           }
           renderItem={renderItem}

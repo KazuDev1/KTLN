@@ -29,11 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
@@ -783,7 +779,6 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           contentContainerStyle={styles.listContent}
           data={paginatedLoans}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={<SmoothRefreshHeader refreshing={refreshing} />}
           ListFooterComponent={
             totalPages > 1 ? (
               <AppPagination
@@ -806,12 +801,11 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
           }
           refreshControl={
             <RefreshControl
-              colors={['transparent']}
+              colors={[theme.primary]}
               onRefresh={refresh}
-              progressBackgroundColor="transparent"
-              progressViewOffset={-1000}
+              progressBackgroundColor={theme.surface}
               refreshing={refreshing}
-              tintColor="transparent"
+              tintColor={theme.primary}
             />
           }
           renderItem={renderLoanCard}

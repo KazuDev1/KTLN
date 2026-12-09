@@ -25,11 +25,7 @@ Zap,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
 ApiInvestment,
@@ -214,16 +210,14 @@ export function PortfolioScreen() {
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={reloadPortfolio}
-            progressBackgroundColor="transparent"
-            progressViewOffset={-1000}
+            progressBackgroundColor={theme.surface}
             refreshing={resource.loading}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
         }
       >
-        <SmoothRefreshHeader refreshing={resource.loading} />
         <View
           style={[
             styles.overviewCard,

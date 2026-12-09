@@ -227,7 +227,15 @@ export function InvestorExitMarketScreen() {
           data={listings}
           keyExtractor={(item) => item.exitRequestId}
           renderItem={renderListing}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={theme.primary} />}
+          refreshControl={
+            <RefreshControl
+              colors={[theme.primary]}
+              onRefresh={reload}
+              progressBackgroundColor={theme.surface}
+              refreshing={loading}
+              tintColor={theme.primary}
+            />
+          }
           ListEmptyComponent={
             <Empty
               title="Chưa có vị thế đang chào bán"
@@ -238,7 +246,15 @@ export function InvestorExitMarketScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 16) + 32 }]}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={theme.primary} />}
+          refreshControl={
+            <RefreshControl
+              colors={[theme.primary]}
+              onRefresh={reload}
+              progressBackgroundColor={theme.surface}
+              refreshing={loading}
+              tintColor={theme.primary}
+            />
+          }
         >
           {params.investmentId ? (
             <Pressable

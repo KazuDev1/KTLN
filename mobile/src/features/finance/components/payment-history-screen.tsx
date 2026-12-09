@@ -21,11 +21,7 @@ RefreshCw,
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
-import {
-IosSpokesSpinner,
-SmoothRefreshHeader,
-SMOOTH_SCROLL_PROPS,
-} from '@/components/ui/smooth-refresh-header';
+import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import {
 apiErrorMessage,
 financeApi,
@@ -365,17 +361,15 @@ export function PaymentHistoryScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            colors={['transparent']}
+            colors={[theme.primary]}
             onRefresh={onRefresh}
-            progressBackgroundColor="transparent"
-            progressViewOffset={-1000}
+            progressBackgroundColor={theme.surface}
             refreshing={refreshing}
-            tintColor="transparent"
+            tintColor={theme.primary}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <SmoothRefreshHeader refreshing={refreshing} />
 
         <View style={styles.contentWrap}>
           {/* Card tóm tắt tiến độ */}

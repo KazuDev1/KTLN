@@ -1,5 +1,5 @@
-import React,{ useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { useAppTheme } from '@/theme/theme-provider';
 
@@ -18,6 +18,30 @@ export function RegularTabButton({
 }) {
   const { isDark, theme } = useAppTheme();
   const [pressAnim] = useState(() => new Animated.Value(0));
+  const [activeAnim] = useState(() => new Animated.Value(isFocused ? 1 : 0));
+  const [bounceAnim] = useState(() => new Animated.Value(1));
+  const prevFocusedRef = useRef(isFocused);
+
+  useEffect(() => {
+    Animated.timing(activeAnim, {
+      toValue: isFocused ? 1 : 0,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+
+    if (!prevFocusedRef.current && isFocused) {
+      bounceAnim.setValue(0);
+      Animated.timing(bounceAnim, {
+        toValue: 1,
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    }
+
+    prevFocusedRef.current = isFocused;
+  }, [activeAnim, bounceAnim, isFocused]);
 
   const handlePressIn = () => {
     Animated.timing(pressAnim, { toValue: 1, duration: 100, useNativeDriver: true }).start();
@@ -27,6 +51,14 @@ export function RegularTabButton({
   };
 
   const pressScale = pressAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 0.94] });
+  const bounceScale = bounceAnim.interpolate({
+    inputRange: [0, 0.45, 0.78, 1],
+    outputRange: [0.92, 1.13, 0.98, 1],
+  });
+  const bounceTranslateY = bounceAnim.interpolate({
+    inputRange: [0, 0.45, 0.78, 1],
+    outputRange: [0, -2.5, 0.5, 0],
+  });
   const iconColor = isFocused ? theme.primary : theme.mutedForeground;
 
   return (
@@ -46,17 +78,23 @@ export function RegularTabButton({
           ]}
         >
           <View style={styles.iconWrap}>
-            {isFocused ? (
-              <View
-                style={[
-                  styles.activeCircle,
-                  {
-                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.primaryLight,
-                  },
-                ]}
-              />
-            ) : null}
-            {icon({ color: iconColor, focused: isFocused, size: 22 })}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.activeCircle,
+                {
+                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.primaryLight,
+                  opacity: activeAnim,
+                },
+              ]}
+            />
+            <Animated.View
+              style={{
+                transform: [{ scale: bounceScale }, { translateY: bounceTranslateY }],
+              }}
+            >
+              {icon({ color: iconColor, focused: isFocused, size: 22 })}
+            </Animated.View>
           </View>
           <AppText
             ellipsizeMode="tail"

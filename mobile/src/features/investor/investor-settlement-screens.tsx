@@ -72,10 +72,12 @@ export function InvestorSettlementListScreen() {
           }}
           refreshControl={
             <RefreshControl
+              colors={[theme.primary]}
               onRefresh={() => {
                 setRefreshing(true);
                 void load(true);
               }}
+              progressBackgroundColor={theme.surface}
               refreshing={refreshing}
               tintColor={theme.primary}
             />
