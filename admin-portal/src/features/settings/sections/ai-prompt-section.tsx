@@ -26,12 +26,12 @@ import {
 } from "../components/settings-primitives";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import {
-  getSettingsSection,
-  previewAiAssistantPrompt,
-  saveSettingsSection,
-  type AiAssistantSettingsValue,
-  type PreviewAiAssistantPromptResponse,
-} from "../services/settings-api";
+  getAiConfigDashboard,
+  previewAiRoutingRule,
+  updateAiRoutingRule,
+  type AiRoutingRuleItem,
+  type PreviewRoutingResponse,
+} from "../services/ai-config-api";
 
 interface PromptDraftState {
   systemPrompt: string;
@@ -43,25 +43,25 @@ interface PromptDraftState {
   timeoutMs: number;
 }
 
-function toPromptDraft(loaded: AiAssistantSettingsValue): PromptDraftState {
-  const defaultSystemPrompt = loaded.defaultSystemPrompt || loaded.systemPrompt || "";
+function toPromptDraft(rule: AiRoutingRuleItem): PromptDraftState {
+  const defaultSystemPrompt = rule.defaultSystemPrompt || rule.systemPrompt || "";
   return {
-    systemPrompt: loaded.systemPrompt || defaultSystemPrompt,
+    systemPrompt: rule.systemPrompt || defaultSystemPrompt,
     defaultSystemPrompt,
     temperature:
-      typeof loaded.temperature === "number" && Number.isFinite(loaded.temperature)
-        ? loaded.temperature
+      typeof rule.temperature === "number" && Number.isFinite(rule.temperature)
+        ? rule.temperature
         : 0.3,
     maxOutputChars:
-      typeof loaded.maxOutputChars === "number" && Number.isFinite(loaded.maxOutputChars)
-        ? loaded.maxOutputChars
+      typeof rule.maxOutputChars === "number" && Number.isFinite(rule.maxOutputChars)
+        ? rule.maxOutputChars
         : 420,
     maxOutputTokens:
-      typeof loaded.maxOutputTokens === "number" && Number.isFinite(loaded.maxOutputTokens)
-        ? loaded.maxOutputTokens
+      typeof rule.maxTokens === "number" && Number.isFinite(rule.maxTokens)
+        ? rule.maxTokens
         : 512,
-    model: loaded.model || "gemini-3.5-flash-lite",
-    timeoutMs: Number(loaded.timeoutMs) || 12000,
+    model: rule.primaryModelId || "",
+    timeoutMs: Number(rule.timeoutMs) || 12000,
   };
 }
 
@@ -90,7 +90,7 @@ export function AiPromptSection({
   const [isSaving, setIsSaving] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [previewResult, setPreviewResult] =
-    useState<PreviewAiAssistantPromptResponse | null>(null);
+    useState<PreviewRoutingResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isDirty = useMemo(
@@ -106,12 +106,18 @@ export function AiPromptSection({
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
-    getSettingsSection(accessToken, "ai-assistant")
-      .then((response) => {
+    getAiConfigDashboard(accessToken)
+      .then((dashboard) => {
         if (cancelled) return;
-        const loaded = toPromptDraft(
-          response.value as unknown as AiAssistantSettingsValue,
-        );
+        const rule =
+          dashboard.routingRules.find(
+            (r) => r.taskKey === "loan_recommendation",
+          ) ?? dashboard.routingRules[0];
+        if (!rule) {
+          setError(t("aiPrompt.loadError"));
+          return;
+        }
+        const loaded = toPromptDraft(rule);
         setValue(loaded);
         setSaved(loaded);
         setError(null);
@@ -198,19 +204,25 @@ export function AiPromptSection({
     if (!accessToken || !value || isPreviewing || firstValidationError) return;
     setIsPreviewing(true);
     try {
-      const response = await previewAiAssistantPrompt(accessToken, {
-        model: value.model,
-        timeoutMs: value.timeoutMs,
-        systemPrompt: value.systemPrompt.trim(),
-        temperature: value.temperature,
-        maxOutputChars: value.maxOutputChars,
-        maxOutputTokens: value.maxOutputTokens,
-      });
+      const response = await previewAiRoutingRule(
+        accessToken,
+        "loan_recommendation",
+        {
+          timeoutMs: value.timeoutMs,
+          systemPrompt: value.systemPrompt.trim(),
+          temperature: value.temperature,
+          maxTokens: value.maxOutputTokens,
+        },
+      );
       setPreviewResult(response);
       if (response.ok) {
-        appToast.success({ title: response.message });
+        appToast.success({
+          title: `Chạy thử thành công qua ${response.providerName || "AI"} (${response.modelId}).`,
+        });
       } else {
-        appToast.error({ title: response.message });
+        appToast.error({
+          title: response.message || "Không thể chạy thử khuyến nghị mẫu.",
+        });
       }
     } catch (caught) {
       appToast.error({
@@ -235,15 +247,17 @@ export function AiPromptSection({
     setIsSaving(true);
     setError(null);
     try {
-      const response = await saveSettingsSection(accessToken, "ai-assistant", {
-        systemPrompt: value.systemPrompt.trim(),
-        temperature: value.temperature,
-        maxOutputChars: value.maxOutputChars,
-        maxOutputTokens: value.maxOutputTokens,
-      });
-      const updated = toPromptDraft(
-        response.value as unknown as AiAssistantSettingsValue,
+      const updatedRule = await updateAiRoutingRule(
+        accessToken,
+        "loan_recommendation",
+        {
+          systemPrompt: value.systemPrompt.trim(),
+          temperature: value.temperature,
+          maxOutputChars: value.maxOutputChars,
+          maxTokens: value.maxOutputTokens,
+        },
       );
+      const updated = toPromptDraft(updatedRule);
       setValue(updated);
       setSaved(updated);
       appToast.success({ title: t("aiPrompt.saved") });
@@ -478,9 +492,12 @@ export function AiPromptSection({
               <div className="flex flex-wrap items-center gap-3 text-xs text-emerald-700 dark:text-emerald-400">
                 <span className="inline-flex items-center gap-1 font-medium">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {previewResult.keyLabel ?? "Gemini"}
+                  {previewResult.providerName || "AI"}
+                  {previewResult.credentialLabel
+                    ? ` · ${previewResult.credentialLabel}`
+                    : ""}
                 </span>
-                <span>Model: {previewResult.model}</span>
+                <span>Model: {previewResult.modelId}</span>
                 <span>{previewResult.latencyMs} ms</span>
               </div>
             </div>

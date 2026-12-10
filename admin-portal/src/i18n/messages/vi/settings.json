@@ -29,9 +29,10 @@
     "creditScoreLimits": "Hạn mức tín dụng người vay",
     "platformFee": "Phí nền tảng",
     "funding": "Thời hạn gọi vốn",
-    "aiAssistant": "Trợ lý AI (Gemini)",
+    "aiAssistant": "Cấu hình AI (Multi-Provider)",
     "aiPrompt": "Prompt & Quy tắc AI",
-    "aiUsage": "Dashboard Token AI",
+    "aiUsage": "Usage & Nhật ký AI",
+    "turnstile": "Cloudflare Turnstile",
     "appearance": "Giao diện",
     "font": "Phông chữ",
     "localization": "Định dạng vùng",
@@ -324,22 +325,133 @@
     "databaseResetError": "Không thể đặt lại cơ sở dữ liệu cục bộ."
   },
   "aiAssistant": {
-    "title": "Trợ lý AI (Google Gemini)",
-    "description": "Cấu hình nhiều Google Gemini API Key để tự động tổng hợp khuyến nghị thẩm định và tự chuyển key khi gặp giới hạn quota.",
-    "loadError": "Không tải được cấu hình Trợ lý AI.",
-    "saved": "Đã lưu cấu hình Trợ lý AI.",
-    "saveError": "Không lưu được cấu hình Trợ lý AI."
+    "title": "AI Configuration Center",
+    "description": "Quản lý tập trung Google Gemini, Cloudflare Workers AI, OpenAI-Compatible Providers, nhiều API Key, Model và định tuyến Fallback.",
+    "loadError": "Không tải được cấu hình AI.",
+    "saved": "Đã lưu cấu hình AI.",
+    "saveError": "Không lưu được cấu hình AI."
   },
   "aiPrompt": {
     "title": "System Prompt & Tham số ràng buộc",
-    "description": "Tùy chỉnh chỉ dẫn vai trò, độ dài tối đa và mức độ chặt chẽ khi Gemini AI phân tích hồ sơ vay.",
+    "description": "Tùy chỉnh chỉ dẫn vai trò, độ dài tối đa và mức độ chặt chẽ cho tác vụ AI phân tích hồ sơ vay.",
     "loadError": "Không tải được cấu hình Prompt & Quy tắc AI.",
     "saved": "Đã lưu cấu hình Prompt & Quy tắc AI.",
     "saveError": "Không lưu được cấu hình Prompt & Quy tắc AI."
   },
   "aiUsage": {
-    "title": "Dashboard Token AI",
-    "description": "Theo dõi tổng token tiêu thụ toàn hệ thống và mức sử dụng chi tiết theo từng mô hình Gemini.",
-    "loadError": "Không tải được dữ liệu thống kê Token AI."
+    "title": "Thống kê AI & Nhật ký thực thi",
+    "description": "Theo dõi tổng lượt gọi, tỷ lệ thành công/lỗi, độ trễ, token thực tế từ API và nhật ký theo Provider / Model.",
+    "loadError": "Không tải được dữ liệu thống kê AI."
+  },
+  "turnstile": {
+    "title": "Cloudflare Turnstile",
+    "subtitle": "Chống bot, brute-force và spam tự động · Cập nhật gần nhất:",
+    "notUpdated": "Chưa cập nhật",
+    "status": {
+      "enabled": "Đang bật (Đang bảo vệ)",
+      "disabled": "Đang tắt",
+      "testKeys": "Khóa thử nghiệm (Localhost)"
+    },
+    "controls": {
+      "enableLabel": "Bật Turnstile",
+      "enableAria": "Bật hoặc tắt Cloudflare Turnstile",
+      "refresh": "Làm mới",
+      "retry": "Thử lại"
+    },
+    "alerts": {
+      "loadErrorTitle": "Cloudflare Turnstile",
+      "loadError": "Không thể tải cấu hình bảo mật Cloudflare Turnstile.",
+      "errorTitle": "Lỗi cấu hình",
+      "disabledTitle": "Cloudflare Turnstile hiện đang tắt",
+      "disabledDescription": "Các màn hình đăng nhập, đăng ký, quên mật khẩu và gửi OTP sẽ không tải SDK Turnstile và không bị chặn bởi xác minh bot. Site Key và Secret Key đã lưu vẫn được giữ nguyên để bật lại bất kỳ lúc nào."
+    },
+    "validation": {
+      "timeoutRange": "Thời gian chờ xác minh phải là số nguyên từ 2.000 đến 15.000 ms.",
+      "siteKeyRequired": "Cần nhập Site Key trước khi bật Cloudflare Turnstile.",
+      "secretKeyRequired": "Cần nhập Secret Key trước khi bật Cloudflare Turnstile."
+    },
+    "toasts": {
+      "savedEnabled": "Đã lưu và bật Cloudflare Turnstile (áp dụng ngay lập tức).",
+      "savedDisabled": "Đã lưu cấu hình Cloudflare Turnstile (đang tắt).",
+      "saveError": "Không thể lưu cấu hình Cloudflare Turnstile.",
+      "testError": "Không thể kiểm tra xác minh Cloudflare Turnstile.",
+      "testKeysApplied": "Đã điền khóa thử nghiệm Cloudflare (luôn xác minh thành công trên localhost). Bấm Lưu thay đổi để áp dụng."
+    },
+    "credentials": {
+      "title": "Thông tin xác thực",
+      "description": "Site Key dùng công khai ở giao diện; Secret Key được mã hóa AES-256-GCM tại máy chủ và không bao giờ trả nguyên bản qua API.",
+      "useTestKeys": "Dùng khóa thử nghiệm (Localhost)",
+      "siteKeyLabel": "Site Key (Khóa công khai)",
+      "siteKeyPlaceholder": "0x4AAAAAAA...",
+      "siteKeyHelp": "Sử dụng bởi tiện ích Turnstile ở màn hình đăng nhập và các biểu mẫu công khai.",
+      "secretKeyLabel": "Secret Key (Khóa bí mật)",
+      "secretSaved": "Đã lưu: {masked}",
+      "secretMissing": "Chưa có Secret Key",
+      "secretPlaceholderKeep": "Để trống để giữ nguyên Secret Key đã mã hóa...",
+      "secretPlaceholderEmpty": "Nhập Secret Key Cloudflare Turnstile...",
+      "secretToggleAria": "Hiện hoặc ẩn Secret Key",
+      "secretHelp": "Mã hóa AES-256-GCM khi lưu. Môi trường Production tự động chặn khóa thử nghiệm."
+    },
+    "widget": {
+      "title": "Cấu hình tiện ích & Xác minh API",
+      "description": "Tùy chỉnh hiển thị tiện ích Turnstile và thời gian chờ tối đa khi gọi {endpoint}.",
+      "modeLabel": "Chế độ hiển thị",
+      "modes": {
+        "managed": "Tự động quản lý",
+        "nonInteractive": "Không tương tác",
+        "invisible": "Ẩn hoàn toàn"
+      },
+      "themeLabel": "Chủ đề hiển thị",
+      "themes": {
+        "auto": "Tự động",
+        "light": "Sáng",
+        "dark": "Tối"
+      },
+      "sizeLabel": "Kích thước",
+      "sizes": {
+        "flexible": "Co giãn linh hoạt",
+        "normal": "Tiêu chuẩn (300px)",
+        "compact": "Thu gọn (150px)"
+      },
+      "languageLabel": "Ngôn ngữ",
+      "languages": {
+        "auto": "Tự động",
+        "vi": "Tiếng Việt",
+        "en": "Tiếng Anh"
+      },
+      "timeoutLabel": "Thời gian chờ xác minh (ms)",
+      "modeNote": "Lưu ý: Chế độ hiển thị phải khớp với chế độ đã tạo cho Site Key trên Cloudflare Dashboard (không thể tự đổi chế độ của khóa chỉ từ cấu hình giao diện)."
+    },
+    "actions": {
+      "title": "Phạm vi màn hình & API cần bảo vệ",
+      "description": "Bật hoặc tắt độc lập cho từng luồng xác thực. Máy chủ luôn là nơi quyết định bắt buộc hay bỏ qua xác minh.",
+      "login": {
+        "title": "Đăng nhập",
+        "description": "Bảo vệ màn hình đăng nhập Admin Portal và API /staff/auth/login, /auth/login."
+      },
+      "register": {
+        "title": "Đăng ký tài khoản",
+        "description": "Bảo vệ API đăng ký tài khoản mới /auth/register."
+      },
+      "forgotPassword": {
+        "title": "Quên mật khẩu",
+        "description": "Bảo vệ luồng yêu cầu và xác nhận đặt lại mật khẩu."
+      },
+      "sendOtp": {
+        "title": "Gửi mã OTP",
+        "description": "Chống spam yêu cầu gửi mã OTP khôi phục tài khoản."
+      }
+    },
+    "preview": {
+      "title": "Xem trước tiện ích & Kiểm tra xác minh",
+      "description": "Tải thử Cloudflare Turnstile trực tiếp với cấu hình hiện tại và gọi API siteverify của máy chủ.",
+      "showButton": "Xem trước tiện ích",
+      "hideButton": "Ẩn xem trước",
+      "testButton": "Kiểm tra cấu hình",
+      "emptyHint": "Bấm {action} để kiểm tra hiển thị trực tiếp (SDK chỉ được tải khi bạn mở xem trước hoặc khi Turnstile đang bật).",
+      "hostname": "Tên miền: {value}",
+      "challengeTs": "Thời điểm xác minh: {value}",
+      "errorCodes": "Mã lỗi: {value}"
+    }
   }
 }

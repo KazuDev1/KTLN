@@ -404,4 +404,38 @@ describe('AiRecommendationService', () => {
     expect(dataPrompt).toContain('Xác thực danh tính (eKYC): Đã xác thực');
     expect(dataPrompt).toContain('Tài liệu chứng minh đã nộp: 2 tệp (2 tài liệu PDF)');
   });
+
+  it('switches seamlessly to Cloudflare Workers AI via AiGatewayService without modifying business logic', async () => {
+    const aiGateway = {
+      resolveRoutingRule: jest.fn().mockResolvedValue({
+        taskKey: 'loan_recommendation',
+        enabled: true,
+        maxOutputChars: 350,
+      }),
+      hasAvailableProviderForTask: jest.fn().mockResolvedValue(true),
+      execute: jest.fn().mockResolvedValue({
+        ok: true,
+        text: '**Khuyến nghị AI:** Hồ sơ cân đối tốt, đề xuất duyệt chuẩn.',
+        providerId: 'cloudflare',
+        providerCode: 'cloudflare',
+        providerName: 'Cloudflare Workers AI',
+        modelId: '@cf/openai/gpt-oss-20b',
+        credentialId: 'cf-1',
+        credentialLabel: 'CF Token 1',
+        latencyMs: 310,
+      }),
+    };
+    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const service = new AiRecommendationService(config, undefined, aiGateway as any);
+
+    expect(await service.hasConfiguredKeys()).toBe(true);
+    const result = await service.generateRecommendation(baseContext);
+    expect(result).toMatchObject({
+      source: 'ai',
+      providerCode: 'cloudflare',
+      providerName: 'Cloudflare Workers AI',
+      model: '@cf/openai/gpt-oss-20b',
+      text: 'Hồ sơ cân đối tốt, đề xuất duyệt chuẩn.',
+    });
+  });
 });

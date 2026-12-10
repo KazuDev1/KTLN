@@ -17,6 +17,8 @@ export interface StaffAiChatResponse {
   ok: boolean;
   reply: string | null;
   model: string;
+  providerCode?: string;
+  providerName?: string;
   keyLabel?: string;
   latencyMs: number;
   message?: string;

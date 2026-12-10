@@ -18,6 +18,7 @@ import { FundingSection } from "../sections/funding-section";
 import { AiAssistantSection } from "../sections/ai-assistant-section";
 import { AiPromptSection } from "../sections/ai-prompt-section";
 import { AiUsageSection } from "../sections/ai-usage-section";
+import { TurnstileSection } from "../sections/turnstile-section";
 import {
   Dialog,
   DialogClose,
@@ -55,9 +56,11 @@ export function SettingsLayout() {
         "aiAssistant",
         "aiPrompt",
         "aiUsage",
+        "turnstile",
       ].includes(requested)
     ) {
-      setActiveSection(requested);
+      const timer = window.setTimeout(() => setActiveSection(requested), 0);
+      return () => window.clearTimeout(timer);
     }
   }, []);
   const [dirtySections, setDirtySections] = useState<Set<SectionId>>(
@@ -129,6 +132,10 @@ export function SettingsLayout() {
     (isDirty: boolean) => handleDirtyChange("aiPrompt", isDirty),
     [handleDirtyChange],
   );
+  const handleTurnstileDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("turnstile", isDirty),
+    [handleDirtyChange],
+  );
 
   const handleSectionClick = (id: SectionId) => {
     if (id === activeSection) return;
@@ -188,6 +195,8 @@ export function SettingsLayout() {
             onOpenAssistant={() => handleSectionClick("aiAssistant")}
           />
         );
+      case "turnstile":
+        return <TurnstileSection onDirtyChange={handleTurnstileDirtyChange} />;
       case "appearance":
         return (
           <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />

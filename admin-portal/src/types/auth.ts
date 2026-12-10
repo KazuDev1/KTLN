@@ -38,6 +38,7 @@ export interface AuthSession {
 export interface LoginRequest {
   email: string;
   password: string;
+  turnstileToken?: string;
 }
 
 export interface LoginResponse {

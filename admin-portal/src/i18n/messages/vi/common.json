@@ -104,5 +104,15 @@
     "importing": "Đang nhập…",
     "importSuccess": "Đã nhập {success}/{total} dòng.",
     "importPreviewOnly": "Chức năng lưu vào hệ thống sẽ hoạt động sau khi API nhập hàng loạt được bổ sung. Hiện tại đã đọc được {count} dòng hợp lệ."
+  },
+  "turnstile": {
+    "browserOnly": "Turnstile chỉ hoạt động trên trình duyệt.",
+    "sdkInitFailed": "Không thể khởi tạo Cloudflare Turnstile SDK.",
+    "sdkLoadFailed": "Không thể tải Cloudflare Turnstile SDK.",
+    "expired": "Phiên xác minh đã hết hạn. Vui lòng xác minh lại.",
+    "verifyError": "Không thể xác minh Cloudflare Turnstile. Kiểm tra kết nối hoặc Site Key.",
+    "loading": "Đang tải xác minh bảo mật Cloudflare Turnstile...",
+    "verified": "Đã xác minh Cloudflare Turnstile.",
+    "retry": "Thử lại"
   }
 }

@@ -56,6 +56,7 @@ import {
 import { BankingModule } from '@modules/banking/banking.module';
 import { PasswordResetOtpDeliveryService } from './password-reset-otp-delivery.service';
 import { StaffAuthorizationModule } from './staff-authorization.module';
+import { TurnstileModule } from '@modules/turnstile/turnstile.module';
 
 @Module({
   controllers: [AuthController],
@@ -68,6 +69,7 @@ import { StaffAuthorizationModule } from './staff-authorization.module';
   ],
   imports: [
     StaffAuthorizationModule,
+    TurnstileModule,
     DatabaseModule,
     BankingModule,
     FirebaseModule,

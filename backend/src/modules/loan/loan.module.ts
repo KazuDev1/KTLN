@@ -49,6 +49,7 @@ import {
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
 import { AiRecommendationService } from './ai-recommendation.service';
 import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
+import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { FinancialMovementModule } from '@modules/financial-movement/financial-movement.module';
 import {
@@ -107,6 +108,7 @@ import { AuditLog, AuditLogSchema } from '@infra/database/schemas/audit/audit-lo
     FinancialMovementModule,
     NotificationModule,
     SystemSettingsModule,
+    AiPlatformModule,
     IntegrationsModule.register(),
     CreditScoreModule,
     EkycModule,

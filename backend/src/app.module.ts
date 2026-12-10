@@ -44,6 +44,8 @@ import { FinancialMovementModule } from '@modules/financial-movement/financial-m
 import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
 import { InvestorSettlementModule } from '@modules/investor-settlement/investor-settlement.module';
 import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
+import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
+import { TurnstileModule } from '@modules/turnstile/turnstile.module';
 
 @Module({
   imports: [
@@ -95,6 +97,8 @@ import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
     AutoInvestModule,
     InvestorSettlementModule,
     SmartCaModule,
+    AiPlatformModule,
+    TurnstileModule,
   ],
   providers: [
     {

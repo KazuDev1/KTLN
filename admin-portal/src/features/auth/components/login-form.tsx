@@ -5,13 +5,18 @@ import Image from "next/image";
 import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { useAuth } from "@/features/auth/auth-context";
 import { appToast, showLoginErrorToast } from "@/lib/toast";
+import {
+  getPublicTurnstileConfig,
+  type PublicTurnstileConfig,
+} from "@/services/turnstile-api";
 import {
   createLoginSchema,
   type LoginFormValues,
@@ -26,6 +31,37 @@ export function LoginForm() {
   const tValidation = useTranslations("validation");
   const { isAuthenticated, isLoading, login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileConfig, setTurnstileConfig] =
+    useState<PublicTurnstileConfig | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+
+  const loadTurnstileConfig = useCallback(async () => {
+    try {
+      const cfg = await getPublicTurnstileConfig();
+      setTurnstileConfig(cfg);
+    } catch {
+      // Fail open on public config fetch only for UI rendering; Backend remains source of truth
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPublicTurnstileConfig()
+      .then((cfg) => {
+        if (!cancelled) setTurnstileConfig(cfg);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const turnstileActiveForLogin = Boolean(
+    turnstileConfig?.enabled &&
+      turnstileConfig.siteKey &&
+      turnstileConfig.enabledActions.login,
+  );
   const loginSchema = useMemo(
     () => createLoginSchema((key) => tValidation(key)),
     [tValidation],
@@ -49,9 +85,21 @@ export function LoginForm() {
   }, [isAuthenticated, router]);
 
   async function onSubmit(values: LoginFormValues) {
+    if (turnstileActiveForLogin && !turnstileToken) {
+      appToast.error({
+        title: tAuth("turnstileRequiredTitle"),
+        description: tAuth("turnstileRequiredDescription"),
+      });
+      return;
+    }
+
     try {
       await login(
-        { email: values.email, password: values.password },
+        {
+          email: values.email,
+          password: values.password,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        },
         { remember: values.remember },
       );
       appToast.success({
@@ -60,6 +108,33 @@ export function LoginForm() {
       });
       router.replace("/dashboard");
     } catch (caughtError) {
+      const errorCode =
+        caughtError instanceof Error && "code" in caughtError
+          ? (caughtError as Error & { code?: string }).code
+          : undefined;
+
+      // Always reset widget after failed submit so a spent token is never reused
+      if (turnstileActiveForLogin) {
+        setTurnstileToken(null);
+        setTurnstileResetSignal((n) => n + 1);
+      }
+
+      // If Backend enabled Turnstile while this page had stale config, reload config dynamically
+      if (
+        errorCode === "TURNSTILE_REQUIRED" ||
+        errorCode === "TURNSTILE_VERIFICATION_FAILED"
+      ) {
+        void loadTurnstileConfig();
+        appToast.error({
+          title: tAuth("turnstileChallengeTitle"),
+          description:
+            caughtError instanceof Error
+              ? caughtError.message
+              : tAuth("turnstileChallengeDescription"),
+        });
+        return;
+      }
+
       showLoginErrorToast(
         caughtError instanceof Error
           ? caughtError.message
@@ -196,8 +271,24 @@ export function LoginForm() {
             ) : null}
           </div>
 
+          {turnstileActiveForLogin && turnstileConfig ? (
+            <div className="pt-1">
+              <TurnstileWidget
+                enabled={turnstileActiveForLogin}
+                siteKey={turnstileConfig.siteKey}
+                theme={turnstileConfig.theme}
+                size={turnstileConfig.size}
+                language={turnstileConfig.language}
+                action="login"
+                resetSignal={turnstileResetSignal}
+                onTokenChange={setTurnstileToken}
+              />
+            </div>
+          ) : null}
+
           <LoadingButton
-            className="!mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg border-0 bg-primary text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary-hover"
+            className="!mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg border-0 bg-primary text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary-hover disabled:opacity-50"
+            disabled={turnstileActiveForLogin && !turnstileToken}
             loading={isSubmitting || isLoading}
             type="submit"
           >

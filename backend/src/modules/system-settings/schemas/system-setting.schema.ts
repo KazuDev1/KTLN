@@ -24,6 +24,7 @@ export const SETTINGS_SECTIONS = [
   'early-settlement-policy',
   'funding',
   'ai-assistant',
+  'turnstile',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

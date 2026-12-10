@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Optional, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
 import { AppUserOnly } from '@common/decorators/app-user-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { TurnstileService } from '@modules/turnstile/turnstile.service';
 import { AuthService } from './auth.service';
 import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
 import { LoginDto } from './dto/login.dto';
@@ -31,11 +33,18 @@ import { SecurityRateLimit } from '@common/security/security-rate-limit.decorato
 @AppUserOnly()
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Optional() private readonly turnstile?: TurnstileService,
+  ) {}
 
   @Public()
   @Post('register')
-  register(@Body() input: RegisterDto) {
+  async register(@Body() input: RegisterDto, @Req() request: Request) {
+    await this.turnstile?.enforceForAction('register', input.turnstileToken, {
+      remoteIp: request.ip,
+      expectedAction: 'register',
+    });
     return this.authService.register(input);
   }
 
@@ -51,7 +60,15 @@ export class AuthController {
     { identifiers: ['ip'], key: 'password-reset-request-ip', limit: 12, ttlSeconds: 900 },
     { identifiers: ['body.phoneNumber'], key: 'password-reset-request-phone', limit: 3, ttlSeconds: 900 },
   )
-  requestPasswordReset(@Body() input: PasswordResetRequestDto) {
+  async requestPasswordReset(
+    @Body() input: PasswordResetRequestDto,
+    @Req() request: Request,
+  ) {
+    await this.turnstile?.enforceForAction(
+      ['forgotPassword', 'sendOtp'],
+      input.turnstileToken,
+      { remoteIp: request.ip },
+    );
     return this.authService.requestPasswordReset(input.phoneNumber);
   }
 
@@ -61,7 +78,15 @@ export class AuthController {
     { identifiers: ['ip'], key: 'password-reset-confirm-ip', limit: 15, ttlSeconds: 900 },
     { identifiers: ['body.phoneNumber'], key: 'password-reset-confirm-phone', limit: 5, ttlSeconds: 900 },
   )
-  confirmPasswordReset(@Body() input: PasswordResetConfirmDto) {
+  async confirmPasswordReset(
+    @Body() input: PasswordResetConfirmDto,
+    @Req() request: Request,
+  ) {
+    await this.turnstile?.enforceForAction(
+      'forgotPassword',
+      input.turnstileToken,
+      { remoteIp: request.ip, expectedAction: 'forgotPassword' },
+    );
     return this.authService.resetPassword(input);
   }
 
@@ -72,7 +97,11 @@ export class AuthController {
     { identifiers: ['body.phoneNumber'], key: 'app-login-phone', limit: 1000, ttlSeconds: 900 },
   )
   @ApiOkResponse({ type: AuthTokenResponseDto })
-  login(@Body() input: LoginDto) {
+  async login(@Body() input: LoginDto, @Req() request: Request) {
+    await this.turnstile?.enforceForAction('login', input.turnstileToken, {
+      remoteIp: request.ip,
+      expectedAction: 'login',
+    });
     return this.authService.login(input);
   }
 

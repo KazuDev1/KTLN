@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Optional, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -9,6 +9,7 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
+import { TurnstileService } from '@modules/turnstile/turnstile.service';
 import { StaffLoginDto } from './dto/staff-auth.dto';
 import { StaffAuthService } from './staff-auth.service';
 
@@ -23,6 +24,7 @@ export class StaffAuthController {
   constructor(
     private readonly staffAuth: StaffAuthService,
     private readonly config: ConfigService,
+    @Optional() private readonly turnstile?: TurnstileService,
   ) {}
 
   @Public()
@@ -43,8 +45,13 @@ export class StaffAuthController {
   )
   async login(
     @Body() input: StaffLoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    await this.turnstile?.enforceForAction('login', input.turnstileToken, {
+      remoteIp: request.ip,
+      expectedAction: 'login',
+    });
     const tokens = await this.staffAuth.login(
       input.email,
       input.password,

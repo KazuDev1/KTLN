@@ -6,6 +6,9 @@ import { Permission } from '@common/constants/permission.constant';
 import { Role } from '@common/constants/role.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import { AiConfigService } from '@modules/ai-platform/ai-config.service';
+import { AiGatewayService } from '@modules/ai-platform/ai-gateway.service';
+import type { AiNormalizedMessage } from '@modules/ai-platform/ai-platform.types';
 import {
   AiAssistantSettingsService,
   DEFAULT_GEMINI_MODEL,
@@ -34,6 +37,8 @@ export interface AiChatResult {
   ok: boolean;
   reply: string | null;
   model: string;
+  providerCode?: string;
+  providerName?: string;
   keyLabel?: string;
   latencyMs: number;
   message?: string;
@@ -55,6 +60,8 @@ export class AiAssistantChatService {
   constructor(
     private readonly aiSettings: AiAssistantSettingsService,
     @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() private readonly aiGateway?: AiGatewayService,
+    @Optional() private readonly aiConfig?: AiConfigService,
   ) {}
 
   private normalizeConversation(messages: AiChatTurnInput[]): GeminiContentTurn[] {
@@ -170,12 +177,24 @@ export class AiAssistantChatService {
 
     if (isAdmin || permissions.has(Permission.SYSTEM_CONFIG_MANAGE)) {
       try {
-        const publicSettings = await this.aiSettings.getPublicSettings();
-        const val = publicSettings.value;
-        const enabledKeys = val.apiKeys.filter((item) => item.enabled).length;
-        liveLines.push(
-          `- Trợ lý AI Gemini: model ${val.model}, ${enabledKeys}/${val.apiKeys.length} API key đang bật, đã tiêu thụ ${val.usageSummary.totalTokens.toLocaleString('vi-VN')} token (${val.usageSummary.totalRequests} lượt; hôm nay ${val.usageSummary.todayTokens.toLocaleString('vi-VN')} token).`,
-        );
+        if (this.aiConfig) {
+          const dashboard = await this.aiConfig.getFullDashboard();
+          const enabledProviders = dashboard.providers.filter((p) => p.enabled);
+          const enabledCreds = dashboard.credentials.filter((c) => c.enabled);
+          const providerSummary = enabledProviders
+            .map((p) => `${p.name} (${p.defaultModelId})`)
+            .join(', ');
+          liveLines.push(
+            `- Nền tảng AI Multi-Provider: ${enabledProviders.length}/${dashboard.providers.length} nhà cung cấp đang bật${providerSummary ? ` [${providerSummary}]` : ''}, ${enabledCreds.length}/${dashboard.credentials.length} credential đang bật, đã ghi nhận ${dashboard.usage.summary.totalRequests} lượt (${dashboard.usage.summary.totalTokens.toLocaleString('vi-VN')} token).`,
+          );
+        } else {
+          const publicSettings = await this.aiSettings.getPublicSettings();
+          const val = publicSettings.value;
+          const enabledKeys = val.apiKeys.filter((item) => item.enabled).length;
+          liveLines.push(
+            `- Trợ lý AI: model ${val.model}, ${enabledKeys}/${val.apiKeys.length} API key đang bật, đã tiêu thụ ${val.usageSummary.totalTokens.toLocaleString('vi-VN')} token (${val.usageSummary.totalRequests} lượt; hôm nay ${val.usageSummary.todayTokens.toLocaleString('vi-VN')} token).`,
+          );
+        }
       } catch {
         // Ignore transient AI settings read error.
       }
@@ -194,6 +213,42 @@ export class AiAssistantChatService {
     input: AiChatRequestInput,
   ): Promise<AiChatResult> {
     const contents = this.normalizeConversation(input.messages);
+
+    if (this.aiGateway) {
+      const systemInstruction = await this.buildSystemInstruction(
+        user,
+        input.pageContext,
+      );
+      const normalizedMessages: AiNormalizedMessage[] = contents.map((turn) => ({
+        role: turn.role === 'model' ? 'assistant' : 'user',
+        content: turn.parts.map((p) => p.text).join('\n'),
+      }));
+      const res = await this.aiGateway.execute({
+        taskKey: 'staff_chatbot',
+        systemPrompt: systemInstruction,
+        messages: normalizedMessages,
+      });
+      return {
+        ok: res.ok,
+        reply: res.text,
+        model: res.modelId,
+        providerCode: res.providerCode,
+        providerName: res.providerName,
+        keyLabel: res.credentialLabel,
+        latencyMs: res.latencyMs,
+        ...(res.message ? { message: res.message } : {}),
+        ...(res.usage
+          ? {
+              usage: {
+                promptTokens: res.usage.promptTokens,
+                candidatesTokens: res.usage.completionTokens,
+                totalTokens: res.usage.totalTokens,
+              },
+            }
+          : {}),
+      };
+    }
+
     const runtime = await this.aiSettings.getRuntimeConfig();
     const model = runtime.model || DEFAULT_GEMINI_MODEL;
 

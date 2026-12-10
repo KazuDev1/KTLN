@@ -75,4 +75,8 @@ export class RegisterDto {
   @IsOptional()
   @Matches(/^[A-Za-z0-9_-]{8,128}$/)
   idempotencyKey?: string;
+
+  @IsOptional()
+  @IsString()
+  turnstileToken?: string;
 }

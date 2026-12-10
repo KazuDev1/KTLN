@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
 import {
   AuditLog,
   AuditLogSchema,
@@ -31,6 +32,7 @@ import {
     AiAssistantChatService,
   ],
   imports: [
+    AiPlatformModule,
     MongooseModule.forFeature([
       { name: SystemSetting.name, schema: SystemSettingSchema },
       { name: AuditLog.name, schema: AuditLogSchema },

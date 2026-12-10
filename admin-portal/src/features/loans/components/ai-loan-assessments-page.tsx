@@ -253,15 +253,15 @@ export function AiLoanAssessmentsPage() {
         setAiNotice({
           tone: "warning",
           message:
-            "Chưa có Gemini API Key nào đang bật. Hãy vào Cài đặt → Trợ lý AI (Gemini) để thêm một hoặc nhiều API key.",
+            "Chưa có AI Provider hoặc Credential nào đang bật. Hãy vào Cài đặt → Cấu hình AI để thiết lập.",
         });
-        toast.info("Chưa cấu hình Gemini API Key trong Cài đặt → Trợ lý AI.");
+        toast.info("Chưa cấu hình AI Provider trong Cài đặt → Cấu hình AI.");
         return;
       }
       if (result.quotaExceeded) {
         setAiNotice({
           tone: "warning",
-          message: `Đã tạo khuyến nghị Gemini AI cho ${result.updated} hồ sơ; tạm dừng do chạm giới hạn miễn phí Gemini (429), hãy thử lại sau 1 phút.`,
+          message: `Đã tạo khuyến nghị AI cho ${result.updated} hồ sơ; tạm dừng do chạm giới hạn quota (429), hãy thử lại sau.`,
         });
       } else if (result.updated === 0 && result.skipped > 0) {
         setAiNotice({
@@ -271,7 +271,7 @@ export function AiLoanAssessmentsPage() {
       } else {
         setAiNotice({
           tone: "success",
-          message: `Đã tạo khuyến nghị Gemini AI cho ${result.updated} hồ sơ (bỏ qua ${result.skipped} hồ sơ đã có khuyến nghị).`,
+          message: `Đã tạo khuyến nghị AI cho ${result.updated} hồ sơ (bỏ qua ${result.skipped} hồ sơ đã có khuyến nghị).`,
         });
       }
       if (result.updated > 0) {
@@ -279,7 +279,7 @@ export function AiLoanAssessmentsPage() {
       }
     } catch (caught) {
       toast.error(
-        financialActionErrorMessage(caught, "Không thể tạo khuyến nghị Gemini AI."),
+        financialActionErrorMessage(caught, "Không thể tạo khuyến nghị AI."),
       );
     } finally {
       setAiRefreshPending(false);
@@ -292,10 +292,10 @@ export function AiLoanAssessmentsPage() {
     try {
       const result = await regenerateLoanAiRecommendation(accessToken, item.id);
       if (!result.configured) {
-        toast.info("Chưa bật hoặc chưa có Gemini API Key. Hãy cấu hình tại Cài đặt → Trợ lý AI (Gemini).");
+        toast.info("Chưa bật hoặc chưa có AI Credential. Hãy cấu hình tại Cài đặt → Cấu hình AI.");
         return;
       }
-      if (result.source === "gemini" && result.aiRecommendation) {
+      if (result.source !== "fallback" && result.aiRecommendation) {
         setItems((current) =>
           current.map((entry) =>
             entry.id === item.id
@@ -303,15 +303,15 @@ export function AiLoanAssessmentsPage() {
               : entry,
           ),
         );
-        toast.success("Đã tạo lại khuyến nghị Gemini AI.");
+        toast.success(`Đã tạo lại khuyến nghị qua ${result.providerName || "AI"}.`);
       } else if (result.reason === "QUOTA_EXCEEDED") {
-        toast.error("Các key Gemini đang chạm giới hạn quota (429), vui lòng thử lại sau.");
+        toast.error("Các AI Credential đang chạm giới hạn quota (429), vui lòng thử lại sau.");
       } else {
-        toast.error("Không thể gọi Gemini AI lúc này, vẫn giữ khuyến nghị hiện tại.");
+        toast.error("Không thể gọi dịch vụ AI lúc này, vẫn giữ khuyến nghị hiện tại.");
       }
     } catch (caught) {
       toast.error(
-        financialActionErrorMessage(caught, "Không thể tạo lại khuyến nghị Gemini AI."),
+        financialActionErrorMessage(caught, "Không thể tạo lại khuyến nghị AI."),
       );
     } finally {
       setRegeneratingLoanId(null);

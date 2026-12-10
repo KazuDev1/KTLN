@@ -120,4 +120,49 @@ describe('AiAssistantChatService', () => {
     expect(result.ok).toBe(false);
     expect(result.message).toContain('đang tắt');
   });
+
+  it('routes staff chat through AiGatewayService regardless of active provider (e.g., Cloudflare)', async () => {
+    const aiGateway = {
+      execute: jest.fn().mockResolvedValue({
+        ok: true,
+        text: 'Cloudflare Workers AI đã trả lời thành công.',
+        providerId: 'cloudflare',
+        providerCode: 'cloudflare',
+        providerName: 'Cloudflare Workers AI',
+        modelId: '@cf/openai/gpt-oss-20b',
+        credentialLabel: 'CF Token 1',
+        latencyMs: 245,
+        usage: { promptTokens: 40, completionTokens: 15, totalTokens: 55, available: true },
+      }),
+    };
+    const aiConfig = {
+      getFullDashboard: jest.fn().mockResolvedValue({
+        providers: [
+          { name: 'Cloudflare Workers AI', defaultModelId: '@cf/openai/gpt-oss-20b', enabled: true },
+        ],
+        credentials: [{ enabled: true }],
+        usage: { summary: { totalRequests: 5, totalTokens: 500 } },
+      }),
+    };
+    const aiSettings = {} as unknown as AiAssistantSettingsService;
+    const service = new AiAssistantChatService(
+      aiSettings,
+      undefined,
+      aiGateway as any,
+      aiConfig as any,
+    );
+
+    const res = await service.chat(adminUser, {
+      messages: [{ role: 'user', text: 'Kiểm tra hệ thống AI' }],
+    });
+
+    expect(res).toMatchObject({
+      ok: true,
+      reply: 'Cloudflare Workers AI đã trả lời thành công.',
+      providerCode: 'cloudflare',
+      providerName: 'Cloudflare Workers AI',
+      model: '@cf/openai/gpt-oss-20b',
+      usage: { promptTokens: 40, candidatesTokens: 15, totalTokens: 55 },
+    });
+  });
 });

@@ -22,6 +22,7 @@ if (minioImageOriginValue) {
   minioImageOrigin = parsedOrigin.origin;
 }
 
+const turnstileOrigin = "https://challenges.cloudflare.com";
 const isProduction = process.env.NODE_ENV === "production";
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -34,8 +35,9 @@ const contentSecurityPolicy = [
     ...(minioImageOrigin ? [minioImageOrigin] : []),
   ].join(" "),
   "style-src 'self' 'unsafe-inline'",
-  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,
+  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"} ${turnstileOrigin}`,
+  `frame-src 'self' ${turnstileOrigin}`,
+  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} ${turnstileOrigin}`,
 ].join("; ");
 
 const nextConfig: NextConfig = {

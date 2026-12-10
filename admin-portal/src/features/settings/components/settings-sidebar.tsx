@@ -43,7 +43,8 @@ export type SectionId =
   | "funding"
   | "aiAssistant"
   | "aiPrompt"
-  | "aiUsage";
+  | "aiUsage"
+  | "turnstile";
 
 type NavItem =
   | {
@@ -177,7 +178,7 @@ export function SettingsSidebar({
       },
       {
         id: "access",
-        label: "Quản trị & Phân quyền",
+        label: "Quản trị & Bảo mật",
         items: [
           {
             kind: "section",
@@ -185,6 +186,22 @@ export function SettingsSidebar({
             label: t("navigation.roles"),
             icon: ShieldCheck,
             keywords: ["roles", "permissions", "rbac", "vai trò", "phân quyền"],
+          },
+          {
+            kind: "section",
+            id: "turnstile",
+            label: t("navigation.turnstile"),
+            icon: ShieldCheck,
+            keywords: [
+              "turnstile",
+              "cloudflare",
+              "captcha",
+              "bot",
+              "security",
+              "bảo mật",
+              "đăng nhập",
+              "otp",
+            ],
           },
           {
             kind: "link",
@@ -231,6 +248,15 @@ export function SettingsSidebar({
             keywords: [
               "ai",
               "gemini",
+              "cloudflare",
+              "openai",
+              "deepseek",
+              "openrouter",
+              "groq",
+              "ollama",
+              "provider",
+              "routing",
+              "fallback",
               "api key",
               "chatbot",
               "khuyến nghị",
