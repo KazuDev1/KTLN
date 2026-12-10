@@ -6,6 +6,7 @@ import { Fragment, useMemo, useState, type ElementType } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  BarChart3,
   CalendarClock,
   FolderArchive,
   HardDrive,
@@ -41,7 +42,8 @@ export type SectionId =
   | "platformFee"
   | "funding"
   | "aiAssistant"
-  | "aiPrompt";
+  | "aiPrompt"
+  | "aiUsage";
 
 type NavItem =
   | {
@@ -254,6 +256,23 @@ export function SettingsSidebar({
           },
           {
             kind: "section",
+            id: "aiUsage",
+            label: t("navigation.aiUsage"),
+            icon: BarChart3,
+            keywords: [
+              "dashboard",
+              "token",
+              "usage",
+              "model",
+              "thống kê",
+              "báo cáo",
+              "tiêu thụ",
+              "ai",
+              "gemini",
+            ],
+          },
+          {
+            kind: "section",
             id: "storage",
             label: t("navigation.storage"),
             icon: HardDrive,
@@ -331,7 +350,7 @@ export function SettingsSidebar({
   }, [groups, searchQuery]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
+    <div className="scrollbar-thin flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs lg:max-h-[calc(100svh-5.75rem)] lg:overflow-y-auto">
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -368,7 +387,7 @@ export function SettingsSidebar({
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                      className="group flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent-foreground" />
@@ -390,7 +409,7 @@ export function SettingsSidebar({
                     onClick={() => onSectionChange(item.id)}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors",
+                      "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors",
                       isActive
                         ? isDestructive
                           ? "bg-destructive/10 font-semibold text-destructive"

@@ -558,4 +558,100 @@ describe('AiAssistantSettingsService', () => {
     expect(fresh.value.systemPrompt).toContain('xác suất vỡ nợ');
     expect(fresh.value.systemPrompt).toContain('tỷ lệ trả nợ trên thu nhập');
   });
+
+  it('computes safe SHA-256 keyFingerprint and rejects duplicate Gemini API keys', async () => {
+    const { service } = buildService();
+    const rawKey = 'AQ.Ab8RN6DuplicateCheckKey999';
+
+    const saved = await service.saveSettings(
+      {
+        enabled: true,
+        apiKeys: [{ id: 'k1', label: 'Key Gemini 1', apiKey: rawKey, enabled: true }],
+      },
+      'admin-1',
+    );
+    expect(saved.value.apiKeys[0].keyFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.stringify(saved)).not.toContain(rawKey);
+
+    await expect(
+      service.saveSettings(
+        {
+          enabled: true,
+          apiKeys: [
+            { id: 'k1', label: 'Key Gemini 1', enabled: true },
+            { id: 'k2', label: 'Key Gemini 2', apiKey: `  ${rawKey}  `, enabled: true },
+          ],
+        },
+        'admin-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
+
+    await expect(
+      service.saveSettings(
+        {
+          enabled: true,
+          apiKeys: [
+            { id: 'k3', label: 'Key A', apiKey: 'AIzaSySameKey123456789', enabled: true },
+            { id: 'k4', label: 'Key B', apiKey: 'AIzaSySameKey123456789', enabled: true },
+          ],
+        },
+        'admin-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('aggregates cumulative total tokens, per-model breakdown, and daily stats even after deleting keys', async () => {
+    const { service } = buildService();
+    await service.saveSettings(
+      {
+        enabled: true,
+        model: 'gemini-3.5-flash-lite',
+        timeoutMs: 12000,
+        apiKeys: [
+          { id: 'k1', label: 'Key 1', apiKey: 'AQ.Ab8RN6ModelTrackKey1', enabled: true },
+        ],
+      },
+      'admin-1',
+    );
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'OK' }] } }],
+        usageMetadata: {
+          promptTokenCount: 10,
+          candidatesTokenCount: 5,
+          totalTokenCount: 15,
+        },
+      }),
+    }) as unknown as typeof fetch;
+
+    await service.testApiKey({ keyId: 'k1', model: 'gemini-3.5-flash-lite' });
+    await service.testApiKey({ apiKey: 'AQ.Ab8RN6UnsavedKey22222', model: 'gemini-3.8-flash' });
+    service.recordSuccess('k1', { promptTokens: 100, candidatesTokens: 50, totalTokens: 150 }, 'gemini-3.8-flash');
+
+    // Removing all keys preserves cumulative usageSummary
+    const afterDeleteAll = await service.saveSettings({ apiKeys: [] }, 'admin-1');
+    const summary = afterDeleteAll.value.usageSummary;
+    expect(summary.totalRequests).toBe(3);
+    expect(summary.totalPromptTokens).toBe(120);
+    expect(summary.totalCandidatesTokens).toBe(60);
+    expect(summary.totalTokens).toBe(180);
+    expect(summary.modelStats).toHaveLength(2);
+    expect(summary.modelStats[0]).toMatchObject({
+      model: 'gemini-3.8-flash',
+      totalRequests: 2,
+      totalPromptTokens: 110,
+      totalCandidatesTokens: 55,
+      totalTokens: 165,
+    });
+    expect(summary.modelStats[1]).toMatchObject({
+      model: 'gemini-3.5-flash-lite',
+      totalRequests: 1,
+      totalTokens: 15,
+    });
+    expect(summary.dailyStats).toHaveLength(1);
+    expect(summary.dailyStats[0].totalTokens).toBe(180);
+  });
 });

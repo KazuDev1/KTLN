@@ -9,7 +9,8 @@ import { navigationGroups } from "@/config/navigation";
 import { PermissionGate } from "@/features/auth/permission-gate";
 import { useAuth } from "@/features/auth/auth-context";
 import { visibleNavigation } from "@/features/auth/config/navigation-access";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import manAccountAnimation from "@/assets/Man account Icon.json";
+import { LottieIcon } from "@/components/ui/lottie-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +39,18 @@ const sidebarGroups = navigationGroups.filter(
   (group) => group.titleKey !== "groups.staff" && group.titleKey !== "groups.financial",
 );
 
+function AdminAvatar() {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 ring-1 ring-primary/15">
+      <LottieIcon
+        animationData={manAccountAnimation}
+        reducedMotionFrame={60}
+        className="size-8 [&>svg]:scale-[1.45]"
+      />
+    </span>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -48,11 +61,6 @@ export function AppSidebar() {
 
   const groups = visibleNavigation(sidebarGroups, user);
   const displayName = user?.fullName?.trim() || user?.name?.trim() || "Admin";
-  const initials = displayName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "AD";
 
   const handleSignOut = () => {
     logout();
@@ -175,11 +183,7 @@ export function AppSidebar() {
                   size="lg"
                   tooltip={displayName}
                 >
-                  <Avatar className="size-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
+                  <AdminAvatar />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-semibold text-sidebar-foreground">
                       {displayName}
@@ -199,11 +203,7 @@ export function AppSidebar() {
               >
                 <DropdownMenuLabel className="p-2 font-normal">
                   <div className="flex items-center gap-2.5 text-left text-sm">
-                    <Avatar className="size-8 rounded-lg">
-                      <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
+                    <AdminAvatar />
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-semibold">{displayName}</span>
                       <span className="truncate text-xs text-muted-foreground">

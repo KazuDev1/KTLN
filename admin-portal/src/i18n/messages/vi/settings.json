@@ -31,6 +31,7 @@
     "funding": "Thời hạn gọi vốn",
     "aiAssistant": "Trợ lý AI (Gemini)",
     "aiPrompt": "Prompt & Quy tắc AI",
+    "aiUsage": "Dashboard Token AI",
     "appearance": "Giao diện",
     "font": "Phông chữ",
     "localization": "Định dạng vùng",
@@ -335,5 +336,10 @@
     "loadError": "Không tải được cấu hình Prompt & Quy tắc AI.",
     "saved": "Đã lưu cấu hình Prompt & Quy tắc AI.",
     "saveError": "Không lưu được cấu hình Prompt & Quy tắc AI."
+  },
+  "aiUsage": {
+    "title": "Dashboard Token AI",
+    "description": "Theo dõi tổng token tiêu thụ toàn hệ thống và mức sử dụng chi tiết theo từng mô hình Gemini.",
+    "loadError": "Không tải được dữ liệu thống kê Token AI."
   }
 }

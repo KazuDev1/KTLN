@@ -6,7 +6,9 @@ import * as XLSX from "xlsx";
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
+  BarChart3,
   Download,
   Eye,
   EyeOff,
@@ -17,11 +19,21 @@ import {
   RefreshCw,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { parseExcelFile } from "@/lib/export-excel";
+import { sha256Hex } from "@/lib/sha256";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -42,22 +54,21 @@ import {
 } from "../components/settings-primitives";
 import { SettingsSaveBar } from "../components/settings-save-bar";
 import {
+  GEMINI_MODELS,
   exportAiAssistantKeys,
+  formatGeminiModelName,
   getSettingsSection,
   saveSettingsSection,
   testAiAssistantKey,
   type AiAssistantApiKeyItem,
   type AiAssistantKeyRuntimeStatus,
   type AiAssistantSettingsValue,
+  type AiUsageSummary,
+  type TestAiAssistantKeyResponse,
 } from "../services/settings-api";
 
 const KEYS_PER_PAGE = 5;
-
-const GEMINI_MODELS = [
-  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Tiết kiệm nhất - Khuyên dùng)" },
-  { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Thông minh nhất)" },
-  { value: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest (Tự cập nhật)" },
-] as const;
+const TEST_ALL_CONCURRENCY = 3;
 
 interface DraftApiKeyItem extends AiAssistantApiKeyItem {
   /** Only populated in browser state for newly added keys before saving. */
@@ -70,6 +81,139 @@ interface DraftAiAssistantSettings {
   timeoutMs: number;
   envFallbackConfigured: boolean;
   apiKeys: DraftApiKeyItem[];
+  usageSummary?: AiUsageSummary;
+}
+
+interface TestAllSummary {
+  total: number;
+  tested: number;
+  ok: number;
+  quota: number;
+  invalid: number;
+  error: number;
+  canceled: boolean;
+}
+
+function getSafeTestTimeoutMs(timeoutMs: number): number {
+  return Math.min(15000, Math.max(2000, Number.isInteger(timeoutMs) ? timeoutMs : 10000));
+}
+
+function applyTestResultToKeys(
+  apiKeys: DraftApiKeyItem[],
+  keyId: string,
+  result: Pick<TestAiAssistantKeyResponse, "ok" | "status" | "message" | "usage">,
+): DraftApiKeyItem[] {
+  const addedTokens = result.ok ? (result.usage?.totalTokens ?? 0) : 0;
+  const nowIso = new Date().toISOString();
+  return apiKeys.map((entry) =>
+    entry.id === keyId
+      ? {
+          ...entry,
+          runtimeStatus: result.status,
+          lastError: result.ok ? null : result.message,
+          lastUsedAt: nowIso,
+          todayRequests: result.ok
+            ? (entry.todayRequests ?? 0) + 1
+            : entry.todayRequests,
+          todayTokens: result.ok
+            ? (entry.todayTokens ?? 0) + addedTokens
+            : entry.todayTokens,
+          totalRequests: result.ok
+            ? (entry.totalRequests ?? 0) + 1
+            : entry.totalRequests,
+          totalTokens: result.ok
+            ? (entry.totalTokens ?? 0) + addedTokens
+            : entry.totalTokens,
+        }
+      : entry,
+  );
+}
+
+function applyTestResultToUsageSummary(
+  summary: AiUsageSummary | undefined,
+  modelId: string,
+  result: Pick<TestAiAssistantKeyResponse, "ok" | "usage">,
+): AiUsageSummary | undefined {
+  if (!summary || !result.ok) {
+    return summary;
+  }
+  const promptTokens = result.usage?.promptTokens ?? 0;
+  const candidatesTokens = result.usage?.candidatesTokens ?? 0;
+  const totalTokens = result.usage?.totalTokens ?? promptTokens + candidatesTokens;
+  const nowIso = new Date().toISOString();
+
+  const existingIdx = summary.modelStats.findIndex((item) => item.model === modelId);
+  const nextModels = [...summary.modelStats];
+  if (existingIdx >= 0) {
+    const prev = nextModels[existingIdx];
+    nextModels[existingIdx] = {
+      ...prev,
+      todayRequests: prev.todayRequests + 1,
+      todayPromptTokens: prev.todayPromptTokens + promptTokens,
+      todayCandidatesTokens: prev.todayCandidatesTokens + candidatesTokens,
+      todayTokens: prev.todayTokens + totalTokens,
+      totalRequests: prev.totalRequests + 1,
+      totalPromptTokens: prev.totalPromptTokens + promptTokens,
+      totalCandidatesTokens: prev.totalCandidatesTokens + candidatesTokens,
+      totalTokens: prev.totalTokens + totalTokens,
+      lastUsedAt: nowIso,
+    };
+  } else {
+    nextModels.push({
+      model: modelId,
+      todayRequests: 1,
+      todayPromptTokens: promptTokens,
+      todayCandidatesTokens: candidatesTokens,
+      todayTokens: totalTokens,
+      totalRequests: 1,
+      totalPromptTokens: promptTokens,
+      totalCandidatesTokens: candidatesTokens,
+      totalTokens,
+      lastUsedAt: nowIso,
+    });
+  }
+  nextModels.sort((a, b) => b.totalTokens - a.totalTokens || b.totalRequests - a.totalRequests);
+
+  return {
+    ...summary,
+    todayRequests: summary.todayRequests + 1,
+    todayPromptTokens: summary.todayPromptTokens + promptTokens,
+    todayCandidatesTokens: summary.todayCandidatesTokens + candidatesTokens,
+    todayTokens: summary.todayTokens + totalTokens,
+    totalRequests: summary.totalRequests + 1,
+    totalPromptTokens: summary.totalPromptTokens + promptTokens,
+    totalCandidatesTokens: summary.totalCandidatesTokens + candidatesTokens,
+    totalTokens: summary.totalTokens + totalTokens,
+    lastUsedAt: nowIso,
+    modelStats: nextModels,
+  };
+}
+
+function getItemFingerprint(item: DraftApiKeyItem): string | null {
+  const pending = item.pendingApiKey?.trim();
+  if (pending) {
+    return sha256Hex(pending);
+  }
+  return item.keyFingerprint?.trim() || null;
+}
+
+function findDuplicateKey(
+  apiKeys: DraftApiKeyItem[],
+  rawKey: string,
+): { index: number; item: DraftApiKeyItem } | null {
+  const trimmed = rawKey.trim();
+  if (!trimmed) return null;
+  const targetFingerprint = sha256Hex(trimmed);
+  for (let i = 0; i < apiKeys.length; i += 1) {
+    const entry = apiKeys[i];
+    if (
+      entry.pendingApiKey?.trim() === trimmed ||
+      getItemFingerprint(entry) === targetFingerprint
+    ) {
+      return { index: i, item: entry };
+    }
+  }
+  return null;
 }
 
 function maskKeyPreview(raw: string): string {
@@ -109,6 +253,7 @@ function toDraftState(loaded: AiAssistantSettingsValue): DraftAiAssistantSetting
     apiKeys: Array.isArray(loaded.apiKeys)
       ? loaded.apiKeys.map((item) => ({ ...item }))
       : [],
+    usageSummary: loaded.usageSummary,
   };
 }
 
@@ -128,28 +273,10 @@ function serializeComparable(state: DraftAiAssistantSettings | null): string {
   });
 }
 
-function getRuntimeStatusBadge(
+function getRuntimeHealthBadge(
   status: AiAssistantKeyRuntimeStatus,
-  enabled: boolean,
-  isUnsaved: boolean,
+  showIdleReady: boolean,
 ) {
-  if (isUnsaved) {
-    return (
-      <Badge
-        variant="outline"
-        className="border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
-      >
-        Chưa lưu
-      </Badge>
-    );
-  }
-  if (!enabled) {
-    return (
-      <Badge variant="secondary" className="text-[11px]">
-        Đang tắt
-      </Badge>
-    );
-  }
   switch (status) {
     case "OK":
       return (
@@ -197,22 +324,52 @@ function getRuntimeStatusBadge(
         </Badge>
       );
     default:
-      return (
+      return showIdleReady ? (
         <Badge variant="outline" className="text-[11px]">
           Sẵn sàng
         </Badge>
-      );
+      ) : null;
   }
+}
+
+function renderKeyStatusBadges(
+  status: AiAssistantKeyRuntimeStatus,
+  enabled: boolean,
+  isUnsaved: boolean,
+) {
+  const healthBadge = getRuntimeHealthBadge(status, !isUnsaved && enabled);
+  return (
+    <>
+      {isUnsaved ? (
+        <Badge
+          variant="outline"
+          className="border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+        >
+          Chưa lưu
+        </Badge>
+      ) : null}
+      {!enabled ? (
+        <Badge variant="secondary" className="text-[11px]">
+          Đang tắt
+        </Badge>
+      ) : null}
+      {healthBadge}
+    </>
+  );
 }
 
 export function AiAssistantSection({
   onDirtyChange,
+  onOpenUsageDashboard,
 }: {
   onDirtyChange: (dirty: boolean) => void;
+  onOpenUsageDashboard?: () => void;
 }) {
   const t = useTranslations("settings");
   const { accessToken } = useAuth();
   const saveLock = useRef(false);
+  const mountedRef = useRef(true);
+  const cancelTestAllRef = useRef(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -225,9 +382,25 @@ export function AiAssistantSection({
   const [newLabel, setNewLabel] = useState<string | null>(null);
   const [newApiKey, setNewApiKey] = useState("");
   const [showNewKey, setShowNewKey] = useState(false);
-  const [testingTarget, setTestingTarget] = useState<string | null>(null);
+  const [isTestingNewKey, setIsTestingNewKey] = useState(false);
+  const [testingKeyIds, setTestingKeyIds] = useState<string[]>([]);
+  const [isTestingAll, setIsTestingAll] = useState(false);
+  const [testAllProgress, setTestAllProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const [testAllSummary, setTestAllSummary] = useState<TestAllSummary | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [newKeyError, setNewKeyError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelTestAllRef.current = true;
+    };
+  }, []);
 
   const totalKeys = value?.apiKeys.length ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalKeys / KEYS_PER_PAGE));
@@ -237,12 +410,6 @@ export function AiAssistantSection({
     () => (value ? value.apiKeys.slice(startIndex, startIndex + KEYS_PER_PAGE) : []),
     [value, startIndex],
   );
-
-  useEffect(() => {
-    if (page > totalPages) {
-      setPage(totalPages);
-    }
-  }, [page, totalPages]);
 
   const defaultNextLabel = useMemo(
     () => getNextDefaultKeyLabel(value?.apiKeys ?? []),
@@ -310,6 +477,14 @@ export function AiAssistantSection({
     return value.apiKeys.filter((item) => item.enabled).length;
   }, [value]);
 
+  const duplicateNewKey = useMemo(
+    () => (value ? findDuplicateKey(value.apiKeys, newApiKey) : null),
+    [value, newApiKey],
+  );
+  const newKeyDuplicateMessage = duplicateNewKey
+    ? `API key này bị trùng với #${duplicateNewKey.index + 1} (${duplicateNewKey.item.label}). Không thể thêm key trùng.`
+    : null;
+
   const handleAddKey = () => {
     const trimmedKey = newApiKey.trim();
     if (!trimmedKey) {
@@ -324,7 +499,18 @@ export function AiAssistantSection({
       setNewKeyError("Chỉ hỗ trợ tối đa 20 API key trong danh sách dự phòng.");
       return;
     }
+    const duplicate = value ? findDuplicateKey(value.apiKeys, trimmedKey) : null;
+    if (duplicate) {
+      const message = `API key này bị trùng với #${duplicate.index + 1} (${duplicate.item.label}). Không thể thêm key trùng.`;
+      setNewKeyError(message);
+      appToast.warning({
+        title: "API key bị trùng lặp",
+        description: message,
+      });
+      return;
+    }
 
+    const fingerprint = sha256Hex(trimmedKey);
     setValue((current) => {
       if (!current) return current;
       const fallbackLabel = getNextDefaultKeyLabel(current.apiKeys);
@@ -337,6 +523,7 @@ export function AiAssistantSection({
             id: createDraftKeyId(),
             label,
             maskedKey: maskKeyPreview(trimmedKey),
+            keyFingerprint: fingerprint,
             enabled: true,
             createdAt: new Date().toISOString(),
             runtimeStatus: "IDLE",
@@ -369,14 +556,28 @@ export function AiAssistantSection({
       return;
     }
     setNewKeyError(null);
-    setTestingTarget("__new__");
+    setIsTestingNewKey(true);
     try {
       const result = await testAiAssistantKey(accessToken, {
         apiKey: trimmedKey,
         model: value.model,
-        timeoutMs: Math.min(value.timeoutMs, 15000),
+        timeoutMs: getSafeTestTimeoutMs(value.timeoutMs),
       });
       if (result.ok) {
+        if (mountedRef.current) {
+          setValue((current) =>
+            current
+              ? {
+                  ...current,
+                  usageSummary: applyTestResultToUsageSummary(
+                    current.usageSummary,
+                    result.model || current.model,
+                    result,
+                  ),
+                }
+              : current,
+          );
+        }
         appToast.success({ title: result.message });
       } else {
         appToast.error({ title: result.message });
@@ -386,61 +587,214 @@ export function AiAssistantSection({
         title: (caught as ApiError).message || "Không thể kiểm tra API key.",
       });
     } finally {
-      setTestingTarget(null);
+      if (mountedRef.current) {
+        setIsTestingNewKey(false);
+      }
+    }
+  };
+
+  const runKeyCheck = async (
+    item: DraftApiKeyItem,
+    model: string,
+    timeoutMs: number,
+  ): Promise<Pick<TestAiAssistantKeyResponse, "ok" | "status" | "message">> => {
+    if (!accessToken) {
+      return {
+        ok: false,
+        status: "ERROR",
+        message: "Phiên đăng nhập không hợp lệ.",
+      };
+    }
+
+    if (mountedRef.current) {
+      setTestingKeyIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    }
+
+    try {
+      const result = await testAiAssistantKey(accessToken, {
+        keyId: item.pendingApiKey ? undefined : item.id,
+        apiKey: item.pendingApiKey,
+        model,
+        timeoutMs: getSafeTestTimeoutMs(timeoutMs),
+      });
+      if (mountedRef.current) {
+        setValue((current) =>
+          current
+            ? {
+                ...current,
+                apiKeys: applyTestResultToKeys(current.apiKeys, item.id, result),
+                usageSummary: applyTestResultToUsageSummary(
+                  current.usageSummary,
+                  result.model || model,
+                  result,
+                ),
+              }
+            : current,
+        );
+      }
+      return result;
+    } catch (caught) {
+      const message = (caught as ApiError).message || "Không thể kiểm tra API key.";
+      const fallbackResult: Pick<TestAiAssistantKeyResponse, "ok" | "status" | "message"> = {
+        ok: false,
+        status: "ERROR",
+        message,
+      };
+      if (mountedRef.current) {
+        setValue((current) =>
+          current
+            ? {
+                ...current,
+                apiKeys: applyTestResultToKeys(current.apiKeys, item.id, fallbackResult),
+              }
+            : current,
+        );
+      }
+      return fallbackResult;
+    } finally {
+      if (mountedRef.current) {
+        setTestingKeyIds((prev) => prev.filter((id) => id !== item.id));
+      }
     }
   };
 
   const handleTestSavedOrDraftKey = async (item: DraftApiKeyItem) => {
     if (!accessToken || !value) return;
-    setTestingTarget(item.id);
-    try {
-      const result = await testAiAssistantKey(accessToken, {
-        keyId: item.pendingApiKey ? undefined : item.id,
-        apiKey: item.pendingApiKey,
-        model: value.model,
-        timeoutMs: Math.min(value.timeoutMs, 15000),
-      });
-      if (result.ok) {
-        appToast.success({ title: `${item.label}: ${result.message}` });
-      } else {
-        appToast.error({ title: `${item.label}: ${result.message}` });
-      }
-      setValue((current) => {
-        if (!current) return current;
-        const addedTokens = result.ok ? (result.usage?.totalTokens ?? 0) : 0;
-        return {
-          ...current,
-          apiKeys: current.apiKeys.map((entry) =>
-            entry.id === item.id
-              ? {
-                  ...entry,
-                  runtimeStatus: result.status,
-                  lastError: result.ok ? null : result.message,
-                  lastUsedAt: new Date().toISOString(),
-                  todayRequests: result.ok
-                    ? (entry.todayRequests ?? 0) + 1
-                    : entry.todayRequests,
-                  todayTokens: result.ok
-                    ? (entry.todayTokens ?? 0) + addedTokens
-                    : entry.todayTokens,
-                  totalRequests: result.ok
-                    ? (entry.totalRequests ?? 0) + 1
-                    : entry.totalRequests,
-                  totalTokens: result.ok
-                    ? (entry.totalTokens ?? 0) + addedTokens
-                    : entry.totalTokens,
-                }
-              : entry,
-          ),
-        };
-      });
-    } catch (caught) {
-      appToast.error({
-        title: (caught as ApiError).message || "Không thể kiểm tra API key.",
-      });
-    } finally {
-      setTestingTarget(null);
+    const outcome = await runKeyCheck(item, value.model, value.timeoutMs);
+    if (outcome.ok) {
+      appToast.success({ title: `${item.label}: ${outcome.message}` });
+    } else {
+      appToast.error({ title: `${item.label}: ${outcome.message}` });
     }
+  };
+
+  const handleTestAllKeys = async () => {
+    if (!accessToken || !value) return;
+    if (isTestingAll) {
+      cancelTestAllRef.current = true;
+      return;
+    }
+    if (value.apiKeys.length === 0) return;
+
+    const targets = [...value.apiKeys];
+    const model = value.model;
+    const timeoutMs = value.timeoutMs;
+
+    cancelTestAllRef.current = false;
+    setIsTestingAll(true);
+    setTestAllSummary(null);
+    setTestAllProgress({ completed: 0, total: targets.length });
+
+    let nextIndex = 0;
+    let completed = 0;
+    let ok = 0;
+    let quota = 0;
+    let invalid = 0;
+    let errorCount = 0;
+
+    const worker = async () => {
+      while (true) {
+        if (cancelTestAllRef.current || !mountedRef.current) {
+          break;
+        }
+        const currentIdx = nextIndex;
+        nextIndex += 1;
+        if (currentIdx >= targets.length) {
+          break;
+        }
+
+        const item = targets[currentIdx];
+        const outcome = await runKeyCheck(item, model, timeoutMs);
+        if (outcome.ok) {
+          ok += 1;
+        } else if (outcome.status === "QUOTA_EXCEEDED") {
+          quota += 1;
+        } else if (outcome.status === "INVALID") {
+          invalid += 1;
+        } else {
+          errorCount += 1;
+        }
+
+        completed += 1;
+        if (mountedRef.current) {
+          setTestAllProgress({ completed, total: targets.length });
+        }
+      }
+    };
+
+    const workerCount = Math.min(TEST_ALL_CONCURRENCY, targets.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+    if (!mountedRef.current) return;
+
+    const canceled = cancelTestAllRef.current;
+    const summary: TestAllSummary = {
+      total: targets.length,
+      tested: completed,
+      ok,
+      quota,
+      invalid,
+      error: errorCount,
+      canceled,
+    };
+    setIsTestingAll(false);
+    setTestAllProgress(null);
+    setTestAllSummary(summary);
+
+    const details = [
+      ok > 0 ? `${ok} hoạt động tốt` : null,
+      invalid > 0 ? `${invalid} không hợp lệ` : null,
+      quota > 0 ? `${quota} hết quota` : null,
+      errorCount > 0 ? `${errorCount} lỗi/timeout` : null,
+    ].filter((part): part is string => Boolean(part));
+
+    if (canceled) {
+      appToast.info({
+        title: `Đã dừng kiểm tra (${completed}/${targets.length} key).`,
+        description: details.join(" · ") || undefined,
+      });
+      return;
+    }
+
+    if (ok === targets.length) {
+      appToast.success({
+        title: `Tất cả ${ok}/${targets.length} API key hoạt động tốt.`,
+      });
+      return;
+    }
+
+    if (ok > 0) {
+      appToast.warning({
+        title: `Đã kiểm tra ${completed} API key.`,
+        description: details.join(" · "),
+      });
+    } else {
+      appToast.error({
+        title: `Không có API key nào hoạt động (${completed} key đã kiểm tra).`,
+        description: details.join(" · "),
+      });
+    }
+  };
+
+  const handleConfirmClearAllKeys = () => {
+    if (!value || isTestingAll || isSaving) {
+      setConfirmClearOpen(false);
+      return;
+    }
+    const removedCount = value.apiKeys.length;
+    const hasSavedKeys = (saved?.apiKeys.length ?? 0) > 0;
+    setValue((current) => (current ? { ...current, apiKeys: [] } : current));
+    setNewLabel(null);
+    setNewKeyError(null);
+    setTestAllSummary(null);
+    setPage(1);
+    setConfirmClearOpen(false);
+    appToast.success({
+      title: `Đã xóa toàn bộ ${removedCount} API key khỏi danh sách.`,
+      description: hasSavedKeys
+        ? "Hãy bấm Lưu thay đổi ở cuối trang để cập nhật xuống hệ thống."
+        : undefined,
+    });
   };
 
   const moveKey = (index: number, direction: -1 | 1) => {
@@ -619,14 +973,16 @@ export function AiAssistantSection({
       }
 
       const bodyRows = hasHeader ? parsed.slice(1) : parsed;
-      const existingPending = new Set(
+      const existingFingerprints = new Set(
         value.apiKeys
-          .map((item) => item.pendingApiKey?.trim())
-          .filter((item): item is string => Boolean(item)),
+          .map((item) => getItemFingerprint(item))
+          .filter((fp): fp is string => Boolean(fp)),
       );
 
       let addedCount = 0;
-      let skippedCount = 0;
+      let duplicateCount = 0;
+      let invalidCount = 0;
+      let limitSkippedCount = 0;
       const nextEntries: DraftApiKeyItem[] = [...value.apiKeys];
 
       for (const row of bodyRows) {
@@ -635,14 +991,18 @@ export function AiAssistantSection({
           !rawKey ||
           rawKey.length < 10 ||
           /\s/.test(rawKey) ||
-          rawKey.includes("...") ||
-          existingPending.has(rawKey)
+          rawKey.includes("...")
         ) {
-          skippedCount += 1;
+          invalidCount += 1;
+          continue;
+        }
+        const fingerprint = sha256Hex(rawKey);
+        if (existingFingerprints.has(fingerprint)) {
+          duplicateCount += 1;
           continue;
         }
         if (nextEntries.length >= 20) {
-          skippedCount += 1;
+          limitSkippedCount += 1;
           continue;
         }
 
@@ -657,11 +1017,12 @@ export function AiAssistantSection({
           rawStatus,
         );
 
-        existingPending.add(rawKey);
+        existingFingerprints.add(fingerprint);
         nextEntries.push({
           id: createDraftKeyId(),
           label,
           maskedKey: maskKeyPreview(rawKey),
+          keyFingerprint: fingerprint,
           enabled,
           createdAt: new Date().toISOString(),
           runtimeStatus: "IDLE",
@@ -677,19 +1038,36 @@ export function AiAssistantSection({
         addedCount += 1;
       }
 
+      const skippedReasons = [
+        duplicateCount > 0 ? `${duplicateCount} key trùng lặp` : null,
+        invalidCount > 0 ? `${invalidCount} dòng không hợp lệ / key bị che` : null,
+        limitSkippedCount > 0 ? `${limitSkippedCount} key vượt giới hạn 20 key` : null,
+      ].filter((part): part is string => Boolean(part));
+
       if (addedCount === 0) {
-        appToast.info({
-          title: "Không nhập thêm được API key hợp lệ nào từ file Excel.",
-        });
+        if (duplicateCount > 0 && invalidCount === 0 && limitSkippedCount === 0) {
+          appToast.warning({
+            title: `Không thêm được key nào: toàn bộ ${duplicateCount} API key trong file Excel đều bị trùng.`,
+          });
+        } else {
+          appToast.warning({
+            title: "Không nhập thêm được API key hợp lệ nào từ file Excel.",
+            description: skippedReasons.join(" · ") || undefined,
+          });
+        }
         return;
       }
 
       setValue((current) =>
         current ? { ...current, apiKeys: nextEntries } : current,
       );
+      setTestAllSummary(null);
       appToast.success({
-        title: `Đã nhập ${addedCount} API key từ file Excel.${skippedCount > 0 ? ` (bỏ qua ${skippedCount} dòng)` : ""}`,
-        description: "Hãy bấm Lưu thay đổi để lưu danh sách xuống hệ thống.",
+        title: `Đã nhập ${addedCount} API key từ file Excel.`,
+        description:
+          skippedReasons.length > 0
+            ? `Đã bỏ qua ${skippedReasons.join(" · ")}. Hãy bấm Lưu thay đổi để lưu xuống hệ thống.`
+            : "Hãy bấm Lưu thay đổi để lưu danh sách xuống hệ thống.",
       });
     } catch {
       appToast.error({ title: "Không thể đọc file Excel. Vui lòng kiểm tra định dạng .xlsx/.csv." });
@@ -823,6 +1201,45 @@ export function AiAssistantSection({
             </InputGroupSuffix>
           </SettingsField>
         </div>
+
+        {value.usageSummary ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/25 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+              <span className="flex items-center gap-1.5 font-medium text-foreground">
+                <BarChart3 className="h-3.5 w-3.5 text-primary" />
+                Tổng đã dùng:{" "}
+                {value.usageSummary.totalTokens.toLocaleString("vi-VN")} token (
+                {value.usageSummary.totalRequests.toLocaleString("vi-VN")} lượt)
+              </span>
+              <span className="text-muted-foreground">
+                Hôm nay:{" "}
+                {value.usageSummary.todayTokens.toLocaleString("vi-VN")} token
+              </span>
+              {value.usageSummary.modelStats.slice(0, 3).map((item) => (
+                <Badge
+                  key={item.model}
+                  variant="outline"
+                  className="text-[11px] font-normal tabular-nums"
+                >
+                  {formatGeminiModelName(item.model)}:{" "}
+                  {item.totalTokens.toLocaleString("vi-VN")} token
+                </Badge>
+              ))}
+            </div>
+            {onOpenUsageDashboard ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                onClick={onOpenUsageDashboard}
+              >
+                Dashboard Token AI
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection
@@ -856,7 +1273,28 @@ export function AiAssistantSection({
               type="button"
               size="sm"
               variant="outline"
-              disabled={isSaving}
+              disabled={
+                isSaving ||
+                isTestingNewKey ||
+                (testingKeyIds.length > 0 && !isTestingAll) ||
+                value.apiKeys.length === 0
+              }
+              onClick={() => void handleTestAllKeys()}
+            >
+              {isTestingAll ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FlaskConical className="h-3.5 w-3.5" />
+              )}
+              {isTestingAll && testAllProgress
+                ? `Đang kiểm tra (${testAllProgress.completed}/${testAllProgress.total}) · Dừng`
+                : "Kiểm tra tất cả"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isSaving || isTestingAll}
               onClick={() => importInputRef.current?.click()}
             >
               <Upload className="h-3.5 w-3.5" />
@@ -866,7 +1304,9 @@ export function AiAssistantSection({
               type="button"
               size="sm"
               variant="outline"
-              disabled={isSaving || isExporting || value.apiKeys.length === 0}
+              disabled={
+                isSaving || isExporting || isTestingAll || value.apiKeys.length === 0
+              }
               onClick={() => void handleExportExcel()}
             >
               {isExporting ? (
@@ -880,8 +1320,27 @@ export function AiAssistantSection({
               type="button"
               size="sm"
               variant="outline"
-              disabled={isSaving}
-              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              disabled={
+                isSaving ||
+                isTestingAll ||
+                testingKeyIds.length > 0 ||
+                value.apiKeys.length === 0
+              }
+              onClick={() => setConfirmClearOpen(true)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Xóa tất cả
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isSaving || isTestingAll}
+              onClick={() => {
+                setTestAllSummary(null);
+                setLoadAttempt((attempt) => attempt + 1);
+              }}
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Làm mới
@@ -931,10 +1390,16 @@ export function AiAssistantSection({
                 size="sm"
                 variant="outline"
                 className="h-9"
-                disabled={isSaving || testingTarget !== null || !newApiKey.trim()}
+                disabled={
+                  isSaving ||
+                  isTestingNewKey ||
+                  isTestingAll ||
+                  testingKeyIds.length > 0 ||
+                  !newApiKey.trim()
+                }
                 onClick={() => void handleTestNewKey()}
               >
-                {testingTarget === "__new__" ? (
+                {isTestingNewKey ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <FlaskConical className="h-3.5 w-3.5" />
@@ -945,7 +1410,7 @@ export function AiAssistantSection({
                 type="button"
                 size="sm"
                 className="h-9"
-                disabled={isSaving || !newApiKey.trim()}
+                disabled={isSaving || !newApiKey.trim() || Boolean(duplicateNewKey)}
                 onClick={handleAddKey}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -953,12 +1418,63 @@ export function AiAssistantSection({
               </Button>
             </div>
 
-            {newKeyError ? (
+            {newKeyError || newKeyDuplicateMessage ? (
               <p role="alert" className="text-xs font-medium text-destructive">
-                {newKeyError}
+                {newKeyError ?? newKeyDuplicateMessage}
               </p>
             ) : null}
           </div>
+
+          {testAllProgress || testAllSummary ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+              {testAllProgress ? (
+                <div className="flex items-center gap-2 text-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <span className="font-medium tabular-nums">
+                    Đang kiểm tra hàng loạt: {testAllProgress.completed}/{testAllProgress.total} key...
+                  </span>
+                </div>
+              ) : testAllSummary ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                    <span className="font-medium text-foreground">
+                      {testAllSummary.canceled
+                        ? `Đã dừng kiểm tra (${testAllSummary.tested}/${testAllSummary.total} key):`
+                        : `Kết quả kiểm tra ${testAllSummary.tested} key:`}
+                    </span>
+                    <span className="text-emerald-700 dark:text-emerald-300">
+                      {testAllSummary.ok} hoạt động tốt
+                    </span>
+                    {testAllSummary.invalid > 0 ? (
+                      <span className="text-destructive">
+                        {testAllSummary.invalid} không hợp lệ
+                      </span>
+                    ) : null}
+                    {testAllSummary.quota > 0 ? (
+                      <span className="text-amber-700 dark:text-amber-300">
+                        {testAllSummary.quota} hết quota
+                      </span>
+                    ) : null}
+                    {testAllSummary.error > 0 ? (
+                      <span className="text-destructive">
+                        {testAllSummary.error} lỗi / timeout
+                      </span>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                    aria-label="Đóng tóm tắt kiểm tra"
+                    onClick={() => setTestAllSummary(null)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
 
           {value.apiKeys.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
@@ -972,7 +1488,7 @@ export function AiAssistantSection({
               {pagedKeys.map((item, localIndex) => {
                 const index = startIndex + localIndex;
                 const isUnsaved = Boolean(item.pendingApiKey);
-                const isTesting = testingTarget === item.id;
+                const isTesting = testingKeyIds.includes(item.id);
 
                 return (
                   <div
@@ -990,7 +1506,7 @@ export function AiAssistantSection({
                         <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                           {item.maskedKey}
                         </code>
-                        {getRuntimeStatusBadge(
+                        {renderKeyStatusBadges(
                           item.runtimeStatus,
                           item.enabled,
                           isUnsaved,
@@ -1020,7 +1536,7 @@ export function AiAssistantSection({
                         variant="ghost"
                         className="h-7 w-7"
                         aria-label="Tăng mức ưu tiên"
-                        disabled={isSaving || index === 0}
+                        disabled={isSaving || isTestingAll || index === 0}
                         onClick={() => moveKey(index, -1)}
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
@@ -1031,7 +1547,9 @@ export function AiAssistantSection({
                         variant="ghost"
                         className="h-7 w-7"
                         aria-label="Giảm mức ưu tiên"
-                        disabled={isSaving || index === value.apiKeys.length - 1}
+                        disabled={
+                          isSaving || isTestingAll || index === value.apiKeys.length - 1
+                        }
                         onClick={() => moveKey(index, 1)}
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
@@ -1042,7 +1560,7 @@ export function AiAssistantSection({
                         size="sm"
                         variant="outline"
                         className="h-7 px-2 text-xs"
-                        disabled={isSaving || testingTarget !== null}
+                        disabled={isSaving || isTestingNewKey || isTestingAll || isTesting}
                         onClick={() => void handleTestSavedOrDraftKey(item)}
                       >
                         {isTesting ? (
@@ -1056,7 +1574,7 @@ export function AiAssistantSection({
                       <Switch
                         aria-label={`Bật/tắt ${item.label}`}
                         checked={item.enabled}
-                        disabled={isSaving}
+                        disabled={isSaving || isTestingAll}
                         onCheckedChange={(checked) =>
                           setValue((current) =>
                             current
@@ -1079,7 +1597,7 @@ export function AiAssistantSection({
                         variant="ghost"
                         className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         aria-label={`Xóa ${item.label}`}
-                        disabled={isSaving}
+                        disabled={isSaving || isTestingAll}
                         onClick={() => removeKey(item.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1103,7 +1621,7 @@ export function AiAssistantSection({
                   variant="outline"
                   className="h-7 px-2.5 text-xs"
                   disabled={safePage <= 1}
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  onClick={() => setPage(Math.max(1, safePage - 1))}
                 >
                   Trước
                 </Button>
@@ -1125,7 +1643,7 @@ export function AiAssistantSection({
                   variant="outline"
                   className="h-7 px-2.5 text-xs"
                   disabled={safePage >= totalPages}
-                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  onClick={() => setPage(Math.min(totalPages, safePage + 1))}
                 >
                   Sau
                 </Button>
@@ -1150,12 +1668,46 @@ export function AiAssistantSection({
             setNewLabel(null);
             setError(null);
             setNewKeyError(null);
+            setTestAllSummary(null);
           }}
           isSaving={isSaving}
-          disabled={Boolean(timeoutError)}
+          disabled={Boolean(timeoutError) || isTestingAll}
           validationMessage={timeoutError}
         />
       ) : null}
+
+      <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-4 w-4" />
+              Xóa tất cả {value.apiKeys.length} API Key?
+            </DialogTitle>
+            <DialogDescription>
+              Thao tác này sẽ xóa toàn bộ {value.apiKeys.length} Google Gemini API key khỏi danh sách hiện tại.
+              {(saved?.apiKeys.length ?? 0) > 0
+                ? ' Hãy bấm "Lưu thay đổi" ở cuối trang để cập nhật lên máy chủ (hoặc "Hủy bỏ" để khôi phục).'
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmClearOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmClearAllKeys}
+            >
+              Xóa tất cả
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

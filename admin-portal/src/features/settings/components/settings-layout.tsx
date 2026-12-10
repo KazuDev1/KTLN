@@ -4,8 +4,6 @@ import { useAuth } from "@/features/auth/auth-context";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback } from "react";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
 import { SettingsSidebar, SectionId } from "./settings-sidebar";
 import { AppearanceSection } from "../sections/appearance-section";
 import { FontSection } from "../sections/font-section";
@@ -19,6 +17,7 @@ import { EarlySettlementSection } from "../sections/early-settlement-section";
 import { FundingSection } from "../sections/funding-section";
 import { AiAssistantSection } from "../sections/ai-assistant-section";
 import { AiPromptSection } from "../sections/ai-prompt-section";
+import { AiUsageSection } from "../sections/ai-usage-section";
 import {
   Dialog,
   DialogClose,
@@ -55,6 +54,7 @@ export function SettingsLayout() {
         "funding",
         "aiAssistant",
         "aiPrompt",
+        "aiUsage",
       ].includes(requested)
     ) {
       setActiveSection(requested);
@@ -175,10 +175,19 @@ export function SettingsLayout() {
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
       case "aiAssistant":
         return (
-          <AiAssistantSection onDirtyChange={handleAiAssistantDirtyChange} />
+          <AiAssistantSection
+            onDirtyChange={handleAiAssistantDirtyChange}
+            onOpenUsageDashboard={() => handleSectionClick("aiUsage")}
+          />
         );
       case "aiPrompt":
         return <AiPromptSection onDirtyChange={handleAiPromptDirtyChange} />;
+      case "aiUsage":
+        return (
+          <AiUsageSection
+            onOpenAssistant={() => handleSectionClick("aiAssistant")}
+          />
+        );
       case "appearance":
         return (
           <AppearanceSection onDirtyChange={handleAppearanceDirtyChange} />
@@ -212,24 +221,9 @@ export function SettingsLayout() {
   );
 
   return (
-    <PageContainer className="gap-6 pb-12">
-      <PageHeader
-        title="Cài đặt"
-        description="Quản lý cấu hình nghiệp vụ, chính sách tài chính và hệ thống PERA."
-        actions={
-          dirtySections.size > 0 ? (
-            <Badge
-              variant="outline"
-              className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            >
-              {t("unsavedChanges")}
-            </Badge>
-          ) : undefined
-        }
-      />
-
+    <PageContainer className="pb-12">
       <div className="grid items-start gap-6 lg:grid-cols-[256px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-20">
+        <aside className="lg:sticky lg:top-5">
           <SettingsSidebar
             activeSection={activeSection}
             onSectionChange={handleSectionClick}

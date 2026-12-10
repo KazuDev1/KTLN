@@ -31,6 +31,7 @@
     "funding": "Funding deadline",
     "aiAssistant": "AI Assistant (Gemini)",
     "aiPrompt": "AI Prompt & Rules",
+    "aiUsage": "AI Token Dashboard",
     "appearance": "Appearance",
     "font": "Font",
     "localization": "Localization",
@@ -335,5 +336,10 @@
     "loadError": "Could not load AI prompt settings.",
     "saved": "AI prompt settings saved.",
     "saveError": "Could not save AI prompt settings."
+  },
+  "aiUsage": {
+    "title": "AI Token Dashboard",
+    "description": "Monitor total Gemini token consumption across the platform and detailed usage by model.",
+    "loadError": "Could not load AI token usage analytics."
   }
 }
