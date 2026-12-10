@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AiGatewayService } from '@modules/ai-platform/ai-gateway.service';
 import {
   AiAssistantSettingsService,
   DEFAULT_GEMINI_MAX_OUTPUT_CHARS,
@@ -47,13 +48,16 @@ export interface AiRecommendationContext {
 
 export interface AiRecommendationGenerationResult {
   text: string | null;
-  source: 'gemini' | 'fallback';
+  source: 'ai' | 'gemini' | 'fallback';
   reason?:
     | 'NOT_CONFIGURED'
     | 'DISABLED'
     | 'QUOTA_EXCEEDED'
     | 'TIMEOUT'
     | 'ERROR';
+  providerCode?: string;
+  providerName?: string;
+  model?: string;
   keyId?: string;
   keyLabel?: string;
 }
@@ -94,6 +98,7 @@ export class AiRecommendationService {
   constructor(
     private readonly config: ConfigService,
     @Optional() private readonly aiSettings?: AiAssistantSettingsService,
+    @Optional() private readonly aiGateway?: AiGatewayService,
   ) {}
 
   isConfigured(): boolean {
@@ -101,6 +106,9 @@ export class AiRecommendationService {
   }
 
   async hasConfiguredKeys(): Promise<boolean> {
+    if (this.aiGateway) {
+      return this.aiGateway.hasAvailableProviderForTask('loan_recommendation');
+    }
     if (this.aiSettings) {
       const runtime = await this.aiSettings.getRuntimeConfig();
       return runtime.enabled && runtime.keys.length > 0;
@@ -122,6 +130,63 @@ export class AiRecommendationService {
   async generateRecommendation(
     ctx: AiRecommendationContext,
   ): Promise<AiRecommendationGenerationResult> {
+    if (this.aiGateway) {
+      const rule = await this.aiGateway.resolveRoutingRule('loan_recommendation');
+      if (rule && !rule.enabled) {
+        return { text: null, source: 'fallback', reason: 'DISABLED' };
+      }
+      const ready = await this.aiGateway.hasAvailableProviderForTask(
+        'loan_recommendation',
+      );
+      if (!ready) {
+        return { text: null, source: 'fallback', reason: 'NOT_CONFIGURED' };
+      }
+      const dataPrompt = this.buildDataPrompt(ctx);
+      const res = await this.aiGateway.execute({
+        taskKey: 'loan_recommendation',
+        messages: [{ role: 'user', content: dataPrompt }],
+      });
+      if (!res.ok || !res.text) {
+        const mappedReason =
+          res.errorCategory === 'RATE_LIMIT'
+            ? 'QUOTA_EXCEEDED'
+            : res.errorCategory === 'TIMEOUT'
+              ? 'TIMEOUT'
+              : 'ERROR';
+        return {
+          text: null,
+          source: 'fallback',
+          reason: mappedReason,
+          providerCode: res.providerCode,
+          providerName: res.providerName,
+          model: res.modelId,
+        };
+      }
+      const cleaned = sanitizeGeminiRecommendationText(
+        res.text,
+        rule?.maxOutputChars ?? DEFAULT_GEMINI_MAX_OUTPUT_CHARS,
+      );
+      if (!cleaned) {
+        return {
+          text: null,
+          source: 'fallback',
+          reason: 'ERROR',
+          providerCode: res.providerCode,
+          providerName: res.providerName,
+          model: res.modelId,
+        };
+      }
+      return {
+        text: cleaned,
+        source: res.providerCode === 'gemini' ? 'gemini' : 'ai',
+        providerCode: res.providerCode,
+        providerName: res.providerName,
+        model: res.modelId,
+        keyId: res.credentialId,
+        keyLabel: res.credentialLabel,
+      };
+    }
+
     const runtime: RuntimeAiAssistantConfig = this.aiSettings
       ? await this.aiSettings.getRuntimeConfig()
       : {

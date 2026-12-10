@@ -29,8 +29,10 @@
     "creditScoreLimits": "Borrower credit limits",
     "platformFee": "Platform fees",
     "funding": "Funding deadline",
-    "aiAssistant": "AI Assistant (Gemini)",
+    "aiAssistant": "AI Configuration Center",
     "aiPrompt": "AI Prompt & Rules",
+    "aiUsage": "AI Usage & Logs",
+    "turnstile": "Cloudflare Turnstile",
     "appearance": "Appearance",
     "font": "Font",
     "localization": "Localization",
@@ -323,17 +325,133 @@
     "databaseResetError": "Could not reset the local database."
   },
   "aiAssistant": {
-    "title": "AI Assistant (Google Gemini)",
-    "description": "Configure multiple Google Gemini API keys for loan underwriting recommendations with automatic failover when quota is exceeded.",
-    "loadError": "Could not load AI Assistant settings.",
-    "saved": "AI Assistant settings saved.",
-    "saveError": "Could not save AI Assistant settings."
+    "title": "AI Configuration Center",
+    "description": "Centralized multi-provider management for Google Gemini, Cloudflare Workers AI, and OpenAI-compatible providers with credential rotation and fallback.",
+    "loadError": "Could not load AI configuration.",
+    "saved": "AI configuration saved.",
+    "saveError": "Could not save AI configuration."
   },
   "aiPrompt": {
     "title": "System Prompt & Generation Rules",
-    "description": "Customize the underwriting role instructions, output length limits, and temperature constraints for Gemini AI.",
+    "description": "Customize underwriting role instructions, output limits, and temperature constraints across configured AI providers.",
     "loadError": "Could not load AI prompt settings.",
     "saved": "AI prompt settings saved.",
     "saveError": "Could not save AI prompt settings."
+  },
+  "aiUsage": {
+    "title": "AI Usage & Execution Logs",
+    "description": "Monitor request volume, success/error rates, latency, API-reported tokens, and logs by provider and model.",
+    "loadError": "Could not load AI usage analytics."
+  },
+  "turnstile": {
+    "title": "Cloudflare Turnstile",
+    "subtitle": "Bot, brute-force, and automated spam protection · Last updated:",
+    "notUpdated": "Not updated yet",
+    "status": {
+      "enabled": "Enabled (Protecting)",
+      "disabled": "Disabled",
+      "testKeys": "Test Keys (Localhost)"
+    },
+    "controls": {
+      "enableLabel": "Enable Turnstile",
+      "enableAria": "Enable or disable Cloudflare Turnstile",
+      "refresh": "Refresh",
+      "retry": "Retry"
+    },
+    "alerts": {
+      "loadErrorTitle": "Cloudflare Turnstile",
+      "loadError": "Could not load Cloudflare Turnstile security settings.",
+      "errorTitle": "Configuration error",
+      "disabledTitle": "Cloudflare Turnstile is currently disabled",
+      "disabledDescription": "Sign-in, registration, forgot password, and OTP screens will not load the Turnstile SDK or block requests with bot challenges. Your saved Site Key and Secret Key remain preserved so you can re-enable anytime."
+    },
+    "validation": {
+      "timeoutRange": "Verification timeout must be an integer between 2,000 and 15,000 ms.",
+      "siteKeyRequired": "Please enter a Site Key before enabling Cloudflare Turnstile.",
+      "secretKeyRequired": "Please enter a Secret Key before enabling Cloudflare Turnstile."
+    },
+    "toasts": {
+      "savedEnabled": "Saved and enabled Cloudflare Turnstile (active immediately).",
+      "savedDisabled": "Saved Cloudflare Turnstile settings (currently disabled).",
+      "saveError": "Could not save Cloudflare Turnstile settings.",
+      "testError": "Could not test Cloudflare Turnstile verification.",
+      "testKeysApplied": "Filled Cloudflare Test Keys (always pass on localhost). Click Save Changes to apply."
+    },
+    "credentials": {
+      "title": "Credentials",
+      "description": "The Site Key is public on the frontend; the Secret Key is encrypted with AES-256-GCM at rest on the backend and is never returned in plaintext.",
+      "useTestKeys": "Use Test Keys (Localhost)",
+      "siteKeyLabel": "Site Key (Public Key)",
+      "siteKeyPlaceholder": "0x4AAAAAAA...",
+      "siteKeyHelp": "Used by the Turnstile widget on sign-in and public forms.",
+      "secretKeyLabel": "Secret Key (Backend)",
+      "secretSaved": "Saved: {masked}",
+      "secretMissing": "No Secret Key saved",
+      "secretPlaceholderKeep": "Leave blank to keep existing encrypted Secret Key...",
+      "secretPlaceholderEmpty": "Enter Cloudflare Turnstile Secret Key...",
+      "secretToggleAria": "Show or hide Secret Key",
+      "secretHelp": "Encrypted with AES-256-GCM when saved. Production automatically rejects Cloudflare Test Keys."
+    },
+    "widget": {
+      "title": "Widget & API Verification",
+      "description": "Customize widget appearance and request timeout when calling {endpoint}.",
+      "modeLabel": "Widget Mode",
+      "modes": {
+        "managed": "Managed",
+        "nonInteractive": "Non-interactive",
+        "invisible": "Invisible"
+      },
+      "themeLabel": "Theme",
+      "themes": {
+        "auto": "Auto",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "sizeLabel": "Widget Size",
+      "sizes": {
+        "flexible": "Flexible (Responsive)",
+        "normal": "Normal (300px)",
+        "compact": "Compact (150px)"
+      },
+      "languageLabel": "Language",
+      "languages": {
+        "auto": "Auto",
+        "vi": "Vietnamese",
+        "en": "English"
+      },
+      "timeoutLabel": "Verify Timeout (ms)",
+      "modeNote": "Note: Widget Mode must match the mode configured for your Site Key in the Cloudflare Dashboard (it cannot be changed from frontend settings alone)."
+    },
+    "actions": {
+      "title": "Protected Screens & APIs",
+      "description": "Toggle protection independently per authentication flow. The backend always enforces whether verification is required.",
+      "login": {
+        "title": "Enable Login",
+        "description": "Protect the Admin Portal sign-in screen and /staff/auth/login, /auth/login APIs."
+      },
+      "register": {
+        "title": "Enable Register",
+        "description": "Protect the new account registration API /auth/register."
+      },
+      "forgotPassword": {
+        "title": "Enable Forgot Password",
+        "description": "Protect password reset request and confirmation flows."
+      },
+      "sendOtp": {
+        "title": "Enable Send OTP",
+        "description": "Prevent abuse on account recovery OTP delivery requests."
+      }
+    },
+    "preview": {
+      "title": "Widget Preview & Verification Test",
+      "description": "Load the live Cloudflare Turnstile widget with your current settings and verify via the backend siteverify API.",
+      "showButton": "Preview Widget",
+      "hideButton": "Hide Preview",
+      "testButton": "Test Configuration",
+      "emptyHint": "Click {action} to test live rendering (the SDK is only loaded while previewing or when Turnstile is enabled).",
+      "hostname": "Hostname: {value}",
+      "challengeTs": "Challenge TS: {value}",
+      "errorCodes": "Error codes: {value}"
+    }
   }
 }

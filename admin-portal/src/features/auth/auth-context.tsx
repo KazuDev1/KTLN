@@ -211,18 +211,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         setAuthSession(nextSession, Boolean(options?.remember));
       } catch (caughtError) {
-        const mappedError =
-          caughtError instanceof Error
-            ? { message: caughtError.message }
-            : {
-                message: translateAuthErrorCode(
-                  mapAuthError(caughtError).code,
-                  tToast,
-                ),
-              };
+        const mapped = mapAuthError(caughtError);
+        const isTurnstileError =
+          mapped.code === "turnstile_required" ||
+          mapped.code === "turnstile_failed";
+        const message = isTurnstileError
+          ? mapped.message
+          : caughtError instanceof Error
+            ? caughtError.message
+            : translateAuthErrorCode(mapped.code, tToast);
 
-        setError(mappedError.message);
-        throw new Error(mappedError.message);
+        setError(message);
+        const thrown = new Error(message) as Error & { code?: string };
+        if (isTurnstileError) {
+          thrown.code =
+            mapped.code === "turnstile_required"
+              ? "TURNSTILE_REQUIRED"
+              : "TURNSTILE_VERIFICATION_FAILED";
+        }
+        throw thrown;
       } finally {
         setIsLoading(false);
       }

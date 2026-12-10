@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
 import {
   AuditLog,
   AuditLogSchema,
@@ -14,20 +15,24 @@ import { DatabaseMaintenanceService } from './database-maintenance.service';
 import { LegalLendingPolicyService } from './legal-lending-policy.service';
 import { OverduePolicyService } from './overdue-policy.service';
 import { AiAssistantSettingsService } from './ai-assistant-settings.service';
+import { AiAssistantChatController } from './ai-assistant-chat.controller';
+import { AiAssistantChatService } from './ai-assistant-chat.service';
 import {
   OverduePolicyVersion,
   OverduePolicyVersionSchema,
 } from './schemas/overdue-policy-version.schema';
 
 @Module({
-  controllers: [SystemSettingsController],
+  controllers: [SystemSettingsController, AiAssistantChatController],
   exports: [
     SystemSettingsService,
     OverduePolicyService,
     LegalLendingPolicyService,
     AiAssistantSettingsService,
+    AiAssistantChatService,
   ],
   imports: [
+    AiPlatformModule,
     MongooseModule.forFeature([
       { name: SystemSetting.name, schema: SystemSettingSchema },
       { name: AuditLog.name, schema: AuditLogSchema },
@@ -40,6 +45,7 @@ import {
     LegalLendingPolicyService,
     OverduePolicyService,
     AiAssistantSettingsService,
+    AiAssistantChatService,
   ],
 })
 export class SystemSettingsModule {}

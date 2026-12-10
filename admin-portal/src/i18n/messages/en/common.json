@@ -104,5 +104,15 @@
     "importing": "Importing…",
     "importSuccess": "Imported {success}/{total} rows.",
     "importPreviewOnly": "Saving to the system will work once the bulk API is available. {count} valid rows were read."
+  },
+  "turnstile": {
+    "browserOnly": "Turnstile can only run in a browser.",
+    "sdkInitFailed": "Failed to initialize Cloudflare Turnstile SDK.",
+    "sdkLoadFailed": "Could not load Cloudflare Turnstile SDK.",
+    "expired": "Verification expired. Please verify again.",
+    "verifyError": "Could not verify Cloudflare Turnstile. Check your connection or Site Key.",
+    "loading": "Loading Cloudflare Turnstile security verification...",
+    "verified": "Cloudflare Turnstile verified.",
+    "retry": "Retry"
   }
 }

@@ -8087,7 +8087,10 @@ export class LoanService {
         targetType: 'LOAN',
         correlationId: loan.id,
         metadata: {
-          source: 'gemini',
+          source: generated.source,
+          providerCode: generated.providerCode ?? generated.source,
+          providerName: generated.providerName ?? null,
+          model: generated.model ?? null,
           probabilityOfDefault: loan.aiProbabilityOfDefault,
           riskLevel: loan.aiRiskLevel,
         },
@@ -8098,6 +8101,9 @@ export class LoanService {
       loanId: loan.id,
       aiRecommendation: generated.text ?? loan.aiRecommendation ?? null,
       source: generated.source,
+      providerCode: generated.providerCode ?? null,
+      providerName: generated.providerName ?? null,
+      model: generated.model ?? null,
       configured: true,
       reason: generated.reason ?? null,
     };
@@ -8181,7 +8187,10 @@ export class LoanService {
           targetType: 'LOAN',
           correlationId: loan.id,
           metadata: {
-            source: 'gemini',
+            source: generated.source,
+            providerCode: generated.providerCode ?? generated.source,
+            providerName: generated.providerName ?? null,
+            model: generated.model ?? null,
             batch: true,
           },
         });

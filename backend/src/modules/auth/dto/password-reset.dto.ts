@@ -1,9 +1,13 @@
-import { IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 
 export class PasswordResetRequestDto {
   @IsString()
   @MinLength(1)
   phoneNumber!: string;
+
+  @IsOptional()
+  @IsString()
+  turnstileToken?: string;
 }
 
 export class PasswordResetConfirmDto {
@@ -25,4 +29,8 @@ export class PasswordResetConfirmDto {
   @IsString()
   @MinLength(12)
   confirmPassword!: string;
+
+  @IsOptional()
+  @IsString()
+  turnstileToken?: string;
 }

@@ -446,18 +446,19 @@ export function LoanReviewDetail() {
       if (!res.configured) {
         appToast.info({
           title:
-            "Chưa có Gemini API Key. Hãy vào Cài đặt → Trợ lý AI (Gemini) để thêm key.",
+            "Chưa có AI Provider hoặc Credential đang bật. Hãy vào Cài đặt → Cấu hình AI để thiết lập.",
         });
-      } else if (res.source === "gemini" && res.aiRecommendation) {
-        appToast.success({ title: "Đã tạo khuyến nghị bằng Gemini AI." });
+      } else if (res.source !== "fallback" && res.aiRecommendation) {
+        const providerLabel = res.providerName || "AI";
+        appToast.success({ title: `Đã tạo khuyến nghị bằng ${providerLabel}.` });
         await load();
       } else if (res.reason === "QUOTA_EXCEEDED") {
-        appToast.error({ title: "Đã chạm giới hạn miễn phí Gemini (429), vui lòng thử lại sau." });
+        appToast.error({ title: "AI Provider đang chạm giới hạn quota (429), vui lòng thử lại sau." });
       } else {
-        appToast.error({ title: "Không thể gọi Gemini AI lúc này, vẫn giữ khuyến nghị hiện tại." });
+        appToast.error({ title: "Không thể gọi dịch vụ AI lúc này, vẫn giữ khuyến nghị hiện tại." });
       }
     } catch {
-      appToast.error({ title: "Không thể tạo khuyến nghị Gemini AI." });
+      appToast.error({ title: "Không thể tạo khuyến nghị AI." });
     } finally {
       mutationLock.current = false;
       setAiNotePending(false);

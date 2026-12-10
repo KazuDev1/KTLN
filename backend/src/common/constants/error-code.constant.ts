@@ -214,6 +214,8 @@ export const ErrorCode = {
   EKYC_RETRY_NOT_ALLOWED: 'EKYC_RETRY_NOT_ALLOWED',
   WEBHOOK_SIGNATURE_REQUIRED: 'WEBHOOK_SIGNATURE_REQUIRED',
   WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+  TURNSTILE_REQUIRED: 'TURNSTILE_REQUIRED',
+  TURNSTILE_VERIFICATION_FAILED: 'TURNSTILE_VERIFICATION_FAILED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -1210,6 +1212,16 @@ export const ErrorCatalog: Record<ErrorCode, ErrorDefinition> = {
   WEBHOOK_SIGNATURE_INVALID: definition(
     ErrorCode.WEBHOOK_SIGNATURE_INVALID,
     'Webhook signature is invalid',
+    HttpStatus.FORBIDDEN,
+  ),
+  TURNSTILE_REQUIRED: definition(
+    ErrorCode.TURNSTILE_REQUIRED,
+    'Vui lòng hoàn tất xác minh bảo mật Cloudflare Turnstile trước khi tiếp tục.',
+    HttpStatus.BAD_REQUEST,
+  ),
+  TURNSTILE_VERIFICATION_FAILED: definition(
+    ErrorCode.TURNSTILE_VERIFICATION_FAILED,
+    'Xác minh Cloudflare Turnstile không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
     HttpStatus.FORBIDDEN,
   ),
 };

@@ -14,4 +14,8 @@ export class StaffLoginDto {
   @IsOptional()
   @IsBoolean()
   remember?: boolean;
+
+  @IsOptional()
+  @IsString()
+  turnstileToken?: string;
 }

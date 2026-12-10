@@ -7,6 +7,7 @@ import {
   RoutePermissionGate,
 } from "@/features/auth/protected-route";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { AiChatWidget } from "@/features/ai-chat/ai-chat-widget";
 import { cn } from "@/lib/utils";
 import { AppSidebar } from "./sidebar";
 import { TopHeader } from "./top-header";
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </SidebarInset>
         </SidebarProvider>
+        <AiChatWidget />
       </BreadcrumbProvider>
     </ProtectedRoute>
   );

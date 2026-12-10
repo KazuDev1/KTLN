@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { Model } from 'mongoose';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
@@ -144,6 +144,7 @@ export interface StoredGeminiKey {
   id: string;
   label: string;
   encryptedKey: string;
+  keyFingerprint?: string;
   maskedKey: string;
   enabled: boolean;
   createdAt: string;
@@ -152,6 +153,47 @@ export interface StoredGeminiKey {
   todayTokens?: number;
   totalRequests?: number;
   totalTokens?: number;
+}
+
+export function computeGeminiKeyFingerprint(rawKey: string): string {
+  return createHash('sha256').update(rawKey.trim()).digest('hex');
+}
+
+export interface StoredModelUsageEntry {
+  model: string;
+  usageDate: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+}
+
+export interface StoredDailyUsageEntry {
+  date: string;
+  requests: number;
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+}
+
+export interface StoredAiUsageSummary {
+  usageDate: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+  modelStats: StoredModelUsageEntry[];
+  dailyStats: StoredDailyUsageEntry[];
 }
 
 export interface StoredAiAssistantSettings {
@@ -163,12 +205,14 @@ export interface StoredAiAssistantSettings {
   maxOutputChars: number;
   maxOutputTokens: number;
   apiKeys: StoredGeminiKey[];
+  usageSummary?: StoredAiUsageSummary;
 }
 
 export interface PublicGeminiKeyItem {
   id: string;
   label: string;
   maskedKey: string;
+  keyFingerprint: string | null;
   enabled: boolean;
   createdAt: string;
   runtimeStatus: GeminiKeyRuntimeStatus;
@@ -179,6 +223,42 @@ export interface PublicGeminiKeyItem {
   todayTokens: number;
   totalRequests: number;
   totalTokens: number;
+}
+
+export interface PublicAiUsageModelItem {
+  model: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+}
+
+export interface PublicAiUsageDailyItem {
+  date: string;
+  requests: number;
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+}
+
+export interface PublicAiUsageSummary {
+  usageDate: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+  modelStats: PublicAiUsageModelItem[];
+  dailyStats: PublicAiUsageDailyItem[];
 }
 
 export interface PublicAiAssistantSettingsValue {
@@ -192,6 +272,7 @@ export interface PublicAiAssistantSettingsValue {
   maxOutputTokens: number;
   envFallbackConfigured: boolean;
   apiKeys: PublicGeminiKeyItem[];
+  usageSummary: PublicAiUsageSummary;
 }
 
 export interface RuntimeGeminiKey {
@@ -315,7 +396,7 @@ export function resolveGeminiGenerateContentUrl(
   return resolveGeminiCandidateUrls(apiKey, model)[0];
 }
 
-function extractGoogleErrorMessage(bodyText: string): string | null {
+export function extractGoogleErrorMessage(bodyText: string): string | null {
   if (!bodyText.trim()) return null;
   let candidate = '';
   try {
@@ -341,6 +422,8 @@ export class AiAssistantSettingsService {
   private readonly logger = new Logger(AiAssistantSettingsService.name);
   private readonly runtimeHealth = new Map<string, KeyHealthEntry>();
   private readonly usageStats = new Map<string, KeyUsageEntry>();
+  private aggregateUsage: StoredAiUsageSummary | null = null;
+  private lastActiveModel: string | null = null;
 
   constructor(
     @InjectModel(SystemSetting.name)
@@ -355,6 +438,21 @@ export class AiAssistantSettingsService {
       return '****';
     }
     return `${trimmed.slice(0, 6)}...${trimmed.slice(-4)}`;
+  }
+
+  private resolveStoredKeyFingerprint(item: StoredGeminiKey): string | null {
+    if (typeof item.keyFingerprint === 'string' && item.keyFingerprint.trim()) {
+      return item.keyFingerprint.trim();
+    }
+    try {
+      const plaintext = decryptAes256Gcm(
+        item.encryptedKey,
+        this.getEncryptionKey(),
+      );
+      return computeGeminiKeyFingerprint(plaintext);
+    } catch {
+      return null;
+    }
   }
 
   private getEncryptionKey(): string {
@@ -612,6 +710,10 @@ export class AiAssistantSettingsService {
                   ? item.label.trim()
                   : `Key #${index + 1}`,
               encryptedKey: String(item.encryptedKey),
+              ...(typeof item.keyFingerprint === 'string' &&
+              item.keyFingerprint.trim()
+                ? { keyFingerprint: item.keyFingerprint.trim() }
+                : {}),
               maskedKey:
                 typeof item.maskedKey === 'string' && item.maskedKey.trim()
                   ? item.maskedKey.trim()
@@ -639,6 +741,285 @@ export class AiAssistantSettingsService {
       maxOutputChars,
       maxOutputTokens,
       apiKeys,
+      usageSummary: this.readUsageSummary(value.usageSummary, apiKeys, rawModel),
+    };
+  }
+
+  private createEmptyUsageSummary(today = getUsageDateKey()): StoredAiUsageSummary {
+    return {
+      usageDate: today,
+      todayRequests: 0,
+      todayPromptTokens: 0,
+      todayCandidatesTokens: 0,
+      todayTokens: 0,
+      totalRequests: 0,
+      totalPromptTokens: 0,
+      totalCandidatesTokens: 0,
+      totalTokens: 0,
+      lastUsedAt: null,
+      modelStats: [],
+      dailyStats: [],
+    };
+  }
+
+  private toNonNegativeInt(raw: unknown): number {
+    return typeof raw === 'number' && Number.isFinite(raw)
+      ? Math.max(0, Math.round(raw))
+      : 0;
+  }
+
+  private readUsageSummary(
+    rawSummary: unknown,
+    apiKeys: StoredGeminiKey[],
+    fallbackModel: string,
+  ): StoredAiUsageSummary {
+    const today = getUsageDateKey();
+    const record =
+      rawSummary && typeof rawSummary === 'object' && !Array.isArray(rawSummary)
+        ? (rawSummary as Record<string, unknown>)
+        : null;
+
+    let fromDb: StoredAiUsageSummary;
+    if (record) {
+      const storedDate =
+        typeof record.usageDate === 'string' && record.usageDate.trim()
+          ? record.usageDate.trim()
+          : today;
+      const sameDay = storedDate === today;
+      const modelStats: StoredModelUsageEntry[] = Array.isArray(record.modelStats)
+        ? record.modelStats
+            .filter(
+              (item): item is Record<string, unknown> =>
+                Boolean(item) &&
+                typeof item === 'object' &&
+                typeof (item as Record<string, unknown>).model === 'string' &&
+                Boolean((item as Record<string, unknown>).model),
+            )
+            .map((item) => {
+              const entryDate =
+                typeof item.usageDate === 'string' && item.usageDate.trim()
+                  ? item.usageDate.trim()
+                  : storedDate;
+              const entrySameDay = entryDate === today;
+              return {
+                model: String(item.model).trim(),
+                usageDate: today,
+                todayRequests: entrySameDay
+                  ? this.toNonNegativeInt(item.todayRequests)
+                  : 0,
+                todayPromptTokens: entrySameDay
+                  ? this.toNonNegativeInt(item.todayPromptTokens)
+                  : 0,
+                todayCandidatesTokens: entrySameDay
+                  ? this.toNonNegativeInt(item.todayCandidatesTokens)
+                  : 0,
+                todayTokens: entrySameDay
+                  ? this.toNonNegativeInt(item.todayTokens)
+                  : 0,
+                totalRequests: this.toNonNegativeInt(item.totalRequests),
+                totalPromptTokens: this.toNonNegativeInt(item.totalPromptTokens),
+                totalCandidatesTokens: this.toNonNegativeInt(
+                  item.totalCandidatesTokens,
+                ),
+                totalTokens: this.toNonNegativeInt(item.totalTokens),
+                lastUsedAt:
+                  typeof item.lastUsedAt === 'string' && item.lastUsedAt.trim()
+                    ? item.lastUsedAt
+                    : null,
+              };
+            })
+        : [];
+
+      const dailyStats: StoredDailyUsageEntry[] = Array.isArray(record.dailyStats)
+        ? record.dailyStats
+            .filter(
+              (item): item is Record<string, unknown> =>
+                Boolean(item) &&
+                typeof item === 'object' &&
+                typeof (item as Record<string, unknown>).date === 'string' &&
+                Boolean((item as Record<string, unknown>).date),
+            )
+            .map((item) => ({
+              date: String(item.date).trim(),
+              requests: this.toNonNegativeInt(item.requests),
+              promptTokens: this.toNonNegativeInt(item.promptTokens),
+              candidatesTokens: this.toNonNegativeInt(item.candidatesTokens),
+              totalTokens: this.toNonNegativeInt(item.totalTokens),
+            }))
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-30)
+        : [];
+
+      fromDb = {
+        usageDate: today,
+        todayRequests: sameDay ? this.toNonNegativeInt(record.todayRequests) : 0,
+        todayPromptTokens: sameDay
+          ? this.toNonNegativeInt(record.todayPromptTokens)
+          : 0,
+        todayCandidatesTokens: sameDay
+          ? this.toNonNegativeInt(record.todayCandidatesTokens)
+          : 0,
+        todayTokens: sameDay ? this.toNonNegativeInt(record.todayTokens) : 0,
+        totalRequests: this.toNonNegativeInt(record.totalRequests),
+        totalPromptTokens: this.toNonNegativeInt(record.totalPromptTokens),
+        totalCandidatesTokens: this.toNonNegativeInt(record.totalCandidatesTokens),
+        totalTokens: this.toNonNegativeInt(record.totalTokens),
+        lastUsedAt:
+          typeof record.lastUsedAt === 'string' && record.lastUsedAt.trim()
+            ? record.lastUsedAt
+            : null,
+        modelStats,
+        dailyStats,
+      };
+    } else {
+      // Seed initial aggregate summary from existing key counters when migrating legacy records.
+      const totalRequests = apiKeys.reduce(
+        (sum, item) => sum + (item.totalRequests ?? 0),
+        0,
+      );
+      const totalTokens = apiKeys.reduce(
+        (sum, item) => sum + (item.totalTokens ?? 0),
+        0,
+      );
+      const todayRequests = apiKeys.reduce(
+        (sum, item) => sum + (item.todayRequests ?? 0),
+        0,
+      );
+      const todayTokens = apiKeys.reduce(
+        (sum, item) => sum + (item.todayTokens ?? 0),
+        0,
+      );
+      fromDb = this.createEmptyUsageSummary(today);
+      if (totalRequests > 0 || totalTokens > 0) {
+        const seededModel = this.coerceActiveModel(fallbackModel);
+        fromDb.todayRequests = todayRequests;
+        fromDb.todayTokens = todayTokens;
+        fromDb.totalRequests = totalRequests;
+        fromDb.totalTokens = totalTokens;
+        fromDb.modelStats = [
+          {
+            model: seededModel,
+            usageDate: today,
+            todayRequests,
+            todayPromptTokens: 0,
+            todayCandidatesTokens: 0,
+            todayTokens,
+            totalRequests,
+            totalPromptTokens: 0,
+            totalCandidatesTokens: 0,
+            totalTokens,
+            lastUsedAt: null,
+          },
+        ];
+        if (todayRequests > 0 || todayTokens > 0) {
+          fromDb.dailyStats = [
+            {
+              date: today,
+              requests: todayRequests,
+              promptTokens: 0,
+              candidatesTokens: 0,
+              totalTokens: todayTokens,
+            },
+          ];
+        }
+      }
+    }
+
+    this.lastActiveModel = fallbackModel;
+    const mem = this.aggregateUsage;
+    const useDb =
+      !mem ||
+      fromDb.totalTokens > mem.totalTokens ||
+      fromDb.totalRequests > mem.totalRequests;
+    const resolved = useDb ? fromDb : this.rollAggregateSummaryDate(mem, today);
+    this.aggregateUsage = resolved;
+    return resolved;
+  }
+
+  private rollAggregateSummaryDate(
+    summary: StoredAiUsageSummary,
+    today = getUsageDateKey(),
+  ): StoredAiUsageSummary {
+    if (summary.usageDate === today) {
+      return summary;
+    }
+    return {
+      ...summary,
+      usageDate: today,
+      todayRequests: 0,
+      todayPromptTokens: 0,
+      todayCandidatesTokens: 0,
+      todayTokens: 0,
+      modelStats: summary.modelStats.map((entry) =>
+        entry.usageDate === today
+          ? entry
+          : {
+              ...entry,
+              usageDate: today,
+              todayRequests: 0,
+              todayPromptTokens: 0,
+              todayCandidatesTokens: 0,
+              todayTokens: 0,
+            },
+      ),
+    };
+  }
+
+  private toPublicUsageSummary(summary: StoredAiUsageSummary): PublicAiUsageSummary {
+    const rolled = this.rollAggregateSummaryDate(summary);
+    return {
+      usageDate: rolled.usageDate,
+      todayRequests: rolled.todayRequests,
+      todayPromptTokens: rolled.todayPromptTokens,
+      todayCandidatesTokens: rolled.todayCandidatesTokens,
+      todayTokens: rolled.todayTokens,
+      totalRequests: rolled.totalRequests,
+      totalPromptTokens: rolled.totalPromptTokens,
+      totalCandidatesTokens: rolled.totalCandidatesTokens,
+      totalTokens: rolled.totalTokens,
+      lastUsedAt: rolled.lastUsedAt,
+      modelStats: [...rolled.modelStats]
+        .sort(
+          (a, b) =>
+            b.totalTokens - a.totalTokens ||
+            b.totalRequests - a.totalRequests ||
+            a.model.localeCompare(b.model),
+        )
+        .map((entry) => ({
+          model: entry.model,
+          todayRequests: entry.todayRequests,
+          todayPromptTokens: entry.todayPromptTokens,
+          todayCandidatesTokens: entry.todayCandidatesTokens,
+          todayTokens: entry.todayTokens,
+          totalRequests: entry.totalRequests,
+          totalPromptTokens: entry.totalPromptTokens,
+          totalCandidatesTokens: entry.totalCandidatesTokens,
+          totalTokens: entry.totalTokens,
+          lastUsedAt: entry.lastUsedAt,
+        })),
+      dailyStats: [...rolled.dailyStats].sort((a, b) => a.date.localeCompare(b.date)),
+    };
+  }
+
+  private toPublicSettingsValue(
+    stored: StoredAiAssistantSettings,
+  ): PublicAiAssistantSettingsValue {
+    const liveSummary =
+      this.aggregateUsage ??
+      stored.usageSummary ??
+      this.createEmptyUsageSummary();
+    return {
+      enabled: stored.enabled,
+      model: stored.model,
+      timeoutMs: stored.timeoutMs,
+      systemPrompt: stored.systemPrompt,
+      defaultSystemPrompt: DEFAULT_GEMINI_SYSTEM_PROMPT,
+      temperature: stored.temperature,
+      maxOutputChars: stored.maxOutputChars,
+      maxOutputTokens: stored.maxOutputTokens,
+      envFallbackConfigured: Boolean(this.getEnvFallbackKey()),
+      apiKeys: stored.apiKeys.map((item) => this.toPublicKeyItem(item)),
+      usageSummary: this.toPublicUsageSummary(liveSummary),
     };
   }
 
@@ -657,6 +1038,7 @@ export class AiAssistantSettingsService {
       id: item.id,
       label: item.label,
       maskedKey: item.maskedKey,
+      keyFingerprint: this.resolveStoredKeyFingerprint(item),
       enabled: item.enabled,
       createdAt: item.createdAt,
       runtimeStatus: health?.status ?? 'IDLE',
@@ -683,18 +1065,7 @@ export class AiAssistantSettingsService {
 
     return {
       section: 'ai-assistant',
-      value: {
-        enabled: stored.enabled,
-        model: stored.model,
-        timeoutMs: stored.timeoutMs,
-        systemPrompt: stored.systemPrompt,
-        defaultSystemPrompt: DEFAULT_GEMINI_SYSTEM_PROMPT,
-        temperature: stored.temperature,
-        maxOutputChars: stored.maxOutputChars,
-        maxOutputTokens: stored.maxOutputTokens,
-        envFallbackConfigured: Boolean(this.getEnvFallbackKey()),
-        apiKeys: stored.apiKeys.map((item) => this.toPublicKeyItem(item)),
-      },
+      value: this.toPublicSettingsValue(stored),
       updatedAt: record?.updatedAt ?? null,
       updatedBy: record?.updatedBy ?? null,
     };
@@ -767,6 +1138,7 @@ export class AiAssistantSettingsService {
     };
 
     const seenIds = new Set<string>();
+    const seenFingerprints = new Map<string, string>();
     const normalizedKeys: StoredGeminiKey[] = rawList
       ? rawList.map(
       (rawEntry, index) => {
@@ -802,6 +1174,15 @@ export class AiAssistantSettingsService {
               message: `API key "${label}" không hợp lệ (tối thiểu 10 ký tự và không chứa khoảng trắng).`,
             });
           }
+          const fingerprint = computeGeminiKeyFingerprint(rawPlaintextKey);
+          const duplicateOwner = seenFingerprints.get(fingerprint);
+          if (duplicateOwner) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, {
+              message: `API key "${label}" bị trùng giá trị với "${duplicateOwner}". Mỗi API key chỉ được thêm một lần.`,
+            });
+          }
+          seenFingerprints.set(fingerprint, label);
+
           const encryptedKey = encryptAes256Gcm(
             rawPlaintextKey,
             ensureEncryptionKey(),
@@ -812,6 +1193,7 @@ export class AiAssistantSettingsService {
             id: requestedId,
             label,
             encryptedKey,
+            keyFingerprint: fingerprint,
             maskedKey: this.maskApiKey(rawPlaintextKey),
             enabled: itemEnabled,
             createdAt: previous?.createdAt ?? new Date().toISOString(),
@@ -829,6 +1211,17 @@ export class AiAssistantSettingsService {
           });
         }
 
+        const fingerprint = this.resolveStoredKeyFingerprint(previous);
+        if (fingerprint) {
+          const duplicateOwner = seenFingerprints.get(fingerprint);
+          if (duplicateOwner) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, {
+              message: `API key "${label}" bị trùng giá trị với "${duplicateOwner}". Mỗi API key chỉ được thêm một lần.`,
+            });
+          }
+          seenFingerprints.set(fingerprint, label);
+        }
+
         if (!previous.enabled && itemEnabled) {
           this.runtimeHealth.delete(requestedId);
         }
@@ -837,6 +1230,7 @@ export class AiAssistantSettingsService {
           id: previous.id,
           label,
           encryptedKey: previous.encryptedKey,
+          ...(fingerprint ? { keyFingerprint: fingerprint } : {}),
           maskedKey: previous.maskedKey,
           enabled: itemEnabled,
           createdAt: previous.createdAt,
@@ -871,7 +1265,12 @@ export class AiAssistantSettingsService {
       maxOutputChars,
       maxOutputTokens,
       apiKeys: normalizedKeys,
+      usageSummary:
+        this.aggregateUsage ??
+        existingStored.usageSummary ??
+        this.createEmptyUsageSummary(),
     };
+    this.lastActiveModel = model;
 
     const record = await this.settings
       .findOneAndUpdate(
@@ -904,18 +1303,7 @@ export class AiAssistantSettingsService {
     const savedStored = this.readStoredFromRecord(record.value);
     return {
       section: 'ai-assistant',
-      value: {
-        enabled: savedStored.enabled,
-        model: savedStored.model,
-        timeoutMs: savedStored.timeoutMs,
-        systemPrompt: savedStored.systemPrompt,
-        defaultSystemPrompt: DEFAULT_GEMINI_SYSTEM_PROMPT,
-        temperature: savedStored.temperature,
-        maxOutputChars: savedStored.maxOutputChars,
-        maxOutputTokens: savedStored.maxOutputTokens,
-        envFallbackConfigured: Boolean(this.getEnvFallbackKey()),
-        apiKeys: savedStored.apiKeys.map((item) => this.toPublicKeyItem(item)),
-      },
+      value: this.toPublicSettingsValue(savedStored),
       updatedAt: record.updatedAt ?? null,
       updatedBy: record.updatedBy ?? null,
     };
@@ -1058,48 +1446,151 @@ export class AiAssistantSettingsService {
   recordSuccess(
     keyId: string,
     usage?: Partial<GeminiTokenUsage>,
+    model?: string,
   ): void {
-    this.runtimeHealth.set(keyId, {
-      status: 'OK',
-      lastError: null,
-      lastUsedAt: new Date().toISOString(),
-      cooldownUntil: null,
-    });
-
     const today = getUsageDateKey();
-    const prev = this.usageStats.get(keyId);
-    const sameDay = prev?.usageDate === today;
-    const tokensAdded = Math.max(
+    const nowIso = new Date().toISOString();
+    const promptTokens = Math.max(0, Math.round(Number(usage?.promptTokens) || 0));
+    const candidatesTokens = Math.max(
       0,
-      Math.round(
-        Number(usage?.totalTokens) ||
-          Number(usage?.promptTokens ?? 0) +
-            Number(usage?.candidatesTokens ?? 0),
-      ),
+      Math.round(Number(usage?.candidatesTokens) || 0),
     );
+    const rawTotal = Math.max(0, Math.round(Number(usage?.totalTokens) || 0));
+    const tokensAdded = rawTotal > 0 ? rawTotal : promptTokens + candidatesTokens;
+    const resolvedModel =
+      (typeof model === 'string' && model.trim() ? model.trim() : null) ??
+      this.lastActiveModel ??
+      this.getDefaultModel();
 
-    const nextUsage: KeyUsageEntry = {
+    const baseSummary = this.rollAggregateSummaryDate(
+      this.aggregateUsage ?? this.createEmptyUsageSummary(today),
+      today,
+    );
+    const existingModelIdx = baseSummary.modelStats.findIndex(
+      (entry) => entry.model === resolvedModel,
+    );
+    const nextModelStats = [...baseSummary.modelStats];
+    if (existingModelIdx >= 0) {
+      const prevModel = nextModelStats[existingModelIdx];
+      nextModelStats[existingModelIdx] = {
+        ...prevModel,
+        usageDate: today,
+        todayRequests: prevModel.todayRequests + 1,
+        todayPromptTokens: prevModel.todayPromptTokens + promptTokens,
+        todayCandidatesTokens: prevModel.todayCandidatesTokens + candidatesTokens,
+        todayTokens: prevModel.todayTokens + tokensAdded,
+        totalRequests: prevModel.totalRequests + 1,
+        totalPromptTokens: prevModel.totalPromptTokens + promptTokens,
+        totalCandidatesTokens: prevModel.totalCandidatesTokens + candidatesTokens,
+        totalTokens: prevModel.totalTokens + tokensAdded,
+        lastUsedAt: nowIso,
+      };
+    } else {
+      nextModelStats.push({
+        model: resolvedModel,
+        usageDate: today,
+        todayRequests: 1,
+        todayPromptTokens: promptTokens,
+        todayCandidatesTokens: candidatesTokens,
+        todayTokens: tokensAdded,
+        totalRequests: 1,
+        totalPromptTokens: promptTokens,
+        totalCandidatesTokens: candidatesTokens,
+        totalTokens: tokensAdded,
+        lastUsedAt: nowIso,
+      });
+    }
+
+    const nextDailyStats = [...baseSummary.dailyStats];
+    const existingDayIdx = nextDailyStats.findIndex((entry) => entry.date === today);
+    if (existingDayIdx >= 0) {
+      const prevDay = nextDailyStats[existingDayIdx];
+      nextDailyStats[existingDayIdx] = {
+        ...prevDay,
+        requests: prevDay.requests + 1,
+        promptTokens: prevDay.promptTokens + promptTokens,
+        candidatesTokens: prevDay.candidatesTokens + candidatesTokens,
+        totalTokens: prevDay.totalTokens + tokensAdded,
+      };
+    } else {
+      nextDailyStats.push({
+        date: today,
+        requests: 1,
+        promptTokens,
+        candidatesTokens,
+        totalTokens: tokensAdded,
+      });
+    }
+
+    const nextSummary: StoredAiUsageSummary = {
       usageDate: today,
-      todayRequests: (sameDay ? prev!.todayRequests : 0) + 1,
-      todayTokens: (sameDay ? prev!.todayTokens : 0) + tokensAdded,
-      totalRequests: (prev?.totalRequests ?? 0) + 1,
-      totalTokens: (prev?.totalTokens ?? 0) + tokensAdded,
+      todayRequests: baseSummary.todayRequests + 1,
+      todayPromptTokens: baseSummary.todayPromptTokens + promptTokens,
+      todayCandidatesTokens: baseSummary.todayCandidatesTokens + candidatesTokens,
+      todayTokens: baseSummary.todayTokens + tokensAdded,
+      totalRequests: baseSummary.totalRequests + 1,
+      totalPromptTokens: baseSummary.totalPromptTokens + promptTokens,
+      totalCandidatesTokens: baseSummary.totalCandidatesTokens + candidatesTokens,
+      totalTokens: baseSummary.totalTokens + tokensAdded,
+      lastUsedAt: nowIso,
+      modelStats: nextModelStats,
+      dailyStats: nextDailyStats.sort((a, b) => a.date.localeCompare(b.date)).slice(-30),
     };
-    this.usageStats.set(keyId, nextUsage);
+    this.aggregateUsage = nextSummary;
+
+    const isPersistedDbKey =
+      Boolean(keyId) && keyId !== 'env-fallback' && keyId !== '__unsaved__';
+
+    if (isPersistedDbKey) {
+      this.runtimeHealth.set(keyId, {
+        status: 'OK',
+        lastError: null,
+        lastUsedAt: nowIso,
+        cooldownUntil: null,
+      });
+
+      const prev = this.usageStats.get(keyId);
+      const sameDay = prev?.usageDate === today;
+      const nextUsage: KeyUsageEntry = {
+        usageDate: today,
+        todayRequests: (sameDay ? prev!.todayRequests : 0) + 1,
+        todayTokens: (sameDay ? prev!.todayTokens : 0) + tokensAdded,
+        totalRequests: (prev?.totalRequests ?? 0) + 1,
+        totalTokens: (prev?.totalTokens ?? 0) + tokensAdded,
+      };
+      this.usageStats.set(keyId, nextUsage);
+
+      if (
+        typeof (this.settings as { updateOne?: unknown }).updateOne === 'function'
+      ) {
+        const updateOp = this.settings.updateOne(
+          { section: 'ai-assistant', 'value.apiKeys.id': keyId },
+          {
+            $set: {
+              'value.apiKeys.$.usageDate': nextUsage.usageDate,
+              'value.apiKeys.$.todayRequests': nextUsage.todayRequests,
+              'value.apiKeys.$.todayTokens': nextUsage.todayTokens,
+              'value.apiKeys.$.totalRequests': nextUsage.totalRequests,
+              'value.apiKeys.$.totalTokens': nextUsage.totalTokens,
+              'value.usageSummary': nextSummary,
+            },
+          },
+        );
+        if (updateOp && typeof updateOp.exec === 'function') {
+          void updateOp.exec().catch(() => undefined);
+        }
+      }
+      return;
+    }
 
     if (
-      keyId !== 'env-fallback' &&
       typeof (this.settings as { updateOne?: unknown }).updateOne === 'function'
     ) {
       const updateOp = this.settings.updateOne(
-        { section: 'ai-assistant', 'value.apiKeys.id': keyId },
+        { section: 'ai-assistant' },
         {
           $set: {
-            'value.apiKeys.$.usageDate': nextUsage.usageDate,
-            'value.apiKeys.$.todayRequests': nextUsage.todayRequests,
-            'value.apiKeys.$.todayTokens': nextUsage.todayTokens,
-            'value.apiKeys.$.totalRequests': nextUsage.totalRequests,
-            'value.apiKeys.$.totalTokens': nextUsage.totalTokens,
+            'value.usageSummary': nextSummary,
           },
         },
       );
@@ -1290,9 +1781,7 @@ export class AiAssistantSettingsService {
               ? await response.json().catch(() => null)
               : null;
           const usage = extractGeminiUsage(payload);
-          if (requestedKeyId) {
-            this.recordSuccess(requestedKeyId, usage);
-          }
+          this.recordSuccess(requestedKeyId ?? '__unsaved__', usage, model);
           return {
             ok: true,
             status: 'OK',
@@ -1567,7 +2056,7 @@ export class AiAssistantSettingsService {
             break;
           }
 
-          this.recordSuccess(key.id, usage);
+          this.recordSuccess(key.id, usage, model);
           return {
             ok: true,
             text: cleaned,

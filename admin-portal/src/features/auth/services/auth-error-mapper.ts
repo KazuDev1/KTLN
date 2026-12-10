@@ -5,7 +5,9 @@ export type AuthUiErrorCode =
   | "invalid_credentials"
   | "network"
   | "server"
-  | "session_expired";
+  | "session_expired"
+  | "turnstile_failed"
+  | "turnstile_required";
 
 const fallbackMessages: Record<AuthUiErrorCode, string> = {
   api_unavailable:
@@ -16,6 +18,10 @@ const fallbackMessages: Record<AuthUiErrorCode, string> = {
   network: "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối hoặc thử lại sau.",
   server: "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
   session_expired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  turnstile_failed:
+    "Xác minh bảo mật Cloudflare Turnstile không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+  turnstile_required:
+    "Vui lòng hoàn tất xác minh Cloudflare Turnstile trước khi đăng nhập.",
 };
 
 export function mapAuthError(error: unknown): {
@@ -27,6 +33,30 @@ export function mapAuthError(error: unknown): {
       code: "api_unavailable",
       message: fallbackMessages.api_unavailable,
     };
+  }
+
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+  ) {
+    const serverMessage =
+      "message" in error && typeof error.message === "string"
+        ? error.message
+        : undefined;
+    if (error.code === "TURNSTILE_REQUIRED") {
+      return {
+        code: "turnstile_required",
+        message: serverMessage || fallbackMessages.turnstile_required,
+      };
+    }
+    if (error.code === "TURNSTILE_VERIFICATION_FAILED") {
+      return {
+        code: "turnstile_failed",
+        message: serverMessage || fallbackMessages.turnstile_failed,
+      };
+    }
   }
 
   if (

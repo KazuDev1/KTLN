@@ -23,6 +23,8 @@
     "migrate:borrower-credit-exposure": "ts-node -r tsconfig-paths/register scripts/migrate-borrower-credit-exposure.ts",
     "migrate:platform-fee-ledger-indexes": "ts-node -r tsconfig-paths/register scripts/migrate-platform-fee-ledger-indexes.ts",
     "migrate:funding-deadlines": "ts-node -r tsconfig-paths/register scripts/migrate-funding-deadlines-and-refund-batches.ts",
+    "migrate:ai-providers": "ts-node -r tsconfig-paths/register scripts/migrate-ai-providers.ts",
+    "migrate:ai-providers:down": "ts-node -r tsconfig-paths/register scripts/migrate-ai-providers.ts --down",
     "migrate:validate": "npm run migrate:postgres-to-mongo -- --validate-only",
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:test-investor": "ts-node -r tsconfig-paths/register scripts/seed-test-investor.ts",

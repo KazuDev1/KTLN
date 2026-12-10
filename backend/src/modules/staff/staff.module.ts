@@ -61,6 +61,7 @@ import { StaffGlobalSearchController } from './staff-global-search.controller';
 import { StaffGlobalSearchService } from './staff-global-search.service';
 import { StaffAuthorizationModule } from '@modules/auth/staff-authorization.module';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
+import { TurnstileModule } from '@modules/turnstile/turnstile.module';
 
 @Module({
   controllers: [
@@ -82,6 +83,7 @@ import { BlockchainModule } from '@modules/blockchain/blockchain.module';
     CreditScoreModule,
     LoanModule,
     AuthModule,
+    TurnstileModule,
     DatabaseModule,
     FineractModule,
     IntegrationsModule.register(),

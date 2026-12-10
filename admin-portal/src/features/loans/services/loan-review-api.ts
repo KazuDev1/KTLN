@@ -125,7 +125,10 @@ export function regenerateLoanAiRecommendation(token: string, id: string) {
   return apiRequest<{
     loanId: string;
     aiRecommendation: string | null;
-    source: "gemini" | "fallback";
+    source: "ai" | "gemini" | "fallback";
+    providerCode?: string | null;
+    providerName?: string | null;
+    model?: string | null;
     configured: boolean;
     reason: string | null;
   }>(`/api/v1/staff/loans/${encodeURIComponent(id)}/ai-recommendation`, {

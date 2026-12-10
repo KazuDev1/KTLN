@@ -60,6 +60,7 @@ export interface AiAssistantApiKeyItem {
   id: string;
   label: string;
   maskedKey: string;
+  keyFingerprint?: string | null;
   enabled: boolean;
   createdAt: string;
   runtimeStatus: AiAssistantKeyRuntimeStatus;
@@ -72,10 +73,57 @@ export interface AiAssistantApiKeyItem {
   totalTokens?: number;
 }
 
+export const GEMINI_MODELS = [
+  { value: "gemini-3.5-flash-lite", shortName: "Gemini 3.5 Flash-Lite", label: "Gemini 3.5 Flash-Lite (Tiết kiệm nhất - Khuyên dùng)" },
+  { value: "gemini-3.8-flash", shortName: "Gemini 3.8 Flash", label: "Gemini 3.8 Flash (Thông minh nhất)" },
+  { value: "gemini-flash-lite-latest", shortName: "Gemini Flash-Lite Latest", label: "Gemini Flash-Lite Latest (Tự cập nhật)" },
+] as const;
+
+export function formatGeminiModelName(modelId: string): string {
+  const matched = GEMINI_MODELS.find((item) => item.value === modelId);
+  return matched ? matched.shortName : modelId;
+}
+
 export interface GeminiTokenUsage {
   promptTokens: number;
   candidatesTokens: number;
   totalTokens: number;
+}
+
+export interface AiUsageModelItem {
+  model: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+}
+
+export interface AiUsageDailyItem {
+  date: string;
+  requests: number;
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+}
+
+export interface AiUsageSummary {
+  usageDate: string;
+  todayRequests: number;
+  todayPromptTokens: number;
+  todayCandidatesTokens: number;
+  todayTokens: number;
+  totalRequests: number;
+  totalPromptTokens: number;
+  totalCandidatesTokens: number;
+  totalTokens: number;
+  lastUsedAt: string | null;
+  modelStats: AiUsageModelItem[];
+  dailyStats: AiUsageDailyItem[];
 }
 
 export interface AiAssistantSettingsValue {
@@ -89,6 +137,7 @@ export interface AiAssistantSettingsValue {
   maxOutputTokens: number;
   envFallbackConfigured: boolean;
   apiKeys: AiAssistantApiKeyItem[];
+  usageSummary?: AiUsageSummary;
 }
 
 export interface PreviewAiAssistantPromptPayload {
