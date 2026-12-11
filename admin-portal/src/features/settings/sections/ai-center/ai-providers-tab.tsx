@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   CheckCircle2,
   FlaskConical,
@@ -149,6 +150,7 @@ export function AiProvidersTab({
   onReload: () => Promise<void>;
   onOpenCredentialsForProvider: (providerId: string) => void;
 }) {
+  const t = useTranslations("settings.aiCenter.providers");
   const [testingId, setTestingId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -186,12 +188,14 @@ export function AiProvidersTab({
     try {
       await updateAiProvider(accessToken, provider.id, { enabled });
       appToast.success({
-        title: `${enabled ? "Đã bật" : "Đã tắt"} ${provider.name}.`,
+        title: enabled
+          ? t("toasts.enabled", { name: provider.name })
+          : t("toasts.disabled", { name: provider.name }),
       });
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể cập nhật trạng thái provider.",
+        title: (caught as ApiError).message || t("toasts.toggleError"),
       });
     }
   };
@@ -208,7 +212,7 @@ export function AiProvidersTab({
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Kiểm tra kết nối thất bại.",
+        title: (caught as ApiError).message || t("toasts.testFailed"),
       });
     } finally {
       setTestingId(null);
@@ -239,7 +243,7 @@ export function AiProvidersTab({
       if (res.ok) appToast.success({ title: res.message });
       else appToast.error({ title: res.message });
     } catch (caught) {
-      const msg = (caught as ApiError).message || "Lỗi kiểm tra kết nối.";
+      const msg = (caught as ApiError).message || t("toasts.testFailed");
       setInlineResult({ ok: false, message: msg });
       appToast.error({ title: msg });
     } finally {
@@ -288,7 +292,7 @@ export function AiProvidersTab({
 
       if (form.editingId) {
         await updateAiProvider(accessToken, form.editingId, payload);
-        appToast.success({ title: `Đã cập nhật provider ${form.name}.` });
+        appToast.success({ title: t("toasts.updated", { name: form.name }) });
       } else {
         if (form.initialSecret.trim()) {
           payload.initialCredential = {
@@ -300,13 +304,13 @@ export function AiProvidersTab({
           };
         }
         await createAiProvider(accessToken, payload);
-        appToast.success({ title: `Đã thêm AI Provider ${form.name}.` });
+        appToast.success({ title: t("toasts.created", { name: form.name }) });
       }
       setDialogOpen(false);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể lưu AI Provider.",
+        title: (caught as ApiError).message || t("toasts.saveError"),
       });
     } finally {
       setSaving(false);
@@ -317,12 +321,14 @@ export function AiProvidersTab({
     if (!deleteTarget) return;
     try {
       await deleteAiProvider(accessToken, deleteTarget.id);
-      appToast.success({ title: `Đã xóa provider ${deleteTarget.name}.` });
+      appToast.success({
+        title: t("toasts.deleted", { name: deleteTarget.name }),
+      });
       setDeleteTarget(null);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể xóa provider.",
+        title: (caught as ApiError).message || t("toasts.deleteError"),
       });
     }
   };
@@ -330,12 +336,12 @@ export function AiProvidersTab({
   return (
     <div className="@container/ai space-y-4">
       <SettingsSection
-        title="Nhà cung cấp AI tập trung"
-        description="Quản lý Google Gemini, Cloudflare Workers AI và bất kỳ provider chuẩn OpenAI-Compatible nào mà không cần sửa source code."
+        title={t("sectionTitle")}
+        description={t("sectionDescription")}
         actions={
           <Button type="button" size="sm" onClick={() => openCreateModal("cloudflare")}>
             <Plus className="h-3.5 w-3.5" />
-            Thêm Provider
+            {t("addButton")}
           </Button>
         }
         contentClassName="pt-4 pb-4 space-y-3"
@@ -360,24 +366,24 @@ export function AiProvidersTab({
                         </h3>
                         <Badge variant="outline" className="text-[10px]">
                           {p.adapterType === "gemini"
-                            ? "Gemini Native"
+                            ? t("adapterGemini")
                             : p.adapterType === "cloudflare"
-                              ? "Cloudflare Workers AI"
-                              : "OpenAI-Compatible"}
+                              ? t("adapterCloudflare")
+                              : t("adapterOpenAi")}
                         </Badge>
                         {p.billingMode === "paid" ? (
                           <Badge
                             variant="outline"
                             className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
                           >
-                            Trả phí
+                            {t("billingPaid")}
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
                             className="border-emerald-500/35 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
                           >
-                            {p.billingMode === "free" ? "Free Tier" : "Free / Paid"}
+                            {p.billingMode === "free" ? t("billingFree") : t("billingMixed")}
                           </Badge>
                         )}
                       </div>
@@ -387,7 +393,7 @@ export function AiProvidersTab({
                     </div>
 
                     <Switch
-                      aria-label={`Bật/tắt ${p.name}`}
+                      aria-label={t("toggleAria", { name: p.name })}
                       checked={p.enabled}
                       onCheckedChange={(checked) => void handleToggleEnabled(p, checked)}
                     />
@@ -395,29 +401,35 @@ export function AiProvidersTab({
 
                   <div className="grid grid-cols-1 gap-2 rounded-lg bg-muted/35 p-2.5 text-xs min-[420px]:grid-cols-2">
                     <div className="min-w-0">
-                      <span className="text-muted-foreground">Model mặc định:</span>{" "}
+                      <span className="text-muted-foreground">{t("defaultModelLabel")}</span>{" "}
                       <code className="block truncate font-mono font-medium text-foreground" title={p.defaultModelId}>
                         {p.defaultModelId}
                       </code>
                     </div>
                     <div className="tabular-nums">
-                      <span className="text-muted-foreground">Credentials:</span>{" "}
+                      <span className="text-muted-foreground">{t("credentialsLabel")}</span>{" "}
                       <button
                         type="button"
                         onClick={() => onOpenCredentialsForProvider(p.id)}
                         className="font-semibold text-primary hover:underline"
                       >
-                        {p.enabledCredentialCount ?? 0}/{p.credentialCount ?? 0} đang bật
+                        {t("credentialsActive", {
+                          enabled: p.enabledCredentialCount ?? 0,
+                          total: p.credentialCount ?? 0,
+                        })}
                       </button>
                     </div>
                     <div className="tabular-nums">
-                      <span className="text-muted-foreground">Timeout / Retries:</span>{" "}
+                      <span className="text-muted-foreground">{t("timeoutRetriesLabel")}</span>{" "}
                       <span className="font-medium text-foreground">
-                        {p.timeoutMs}ms · {p.maxRetries}x
+                        {t("timeoutRetriesValue", {
+                          timeoutMs: p.timeoutMs,
+                          retries: p.maxRetries,
+                        })}
                       </span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Kiểm tra cuối:</span>{" "}
+                      <span className="text-muted-foreground">{t("lastCheckLabel")}</span>{" "}
                       <span
                         className={
                           p.lastTestStatus === "OK"
@@ -427,7 +439,9 @@ export function AiProvidersTab({
                               : "text-muted-foreground"
                         }
                       >
-                        {p.lastTestStatus || "Chưa test"}
+                        {p.lastTestStatus === "OK"
+                          ? t("lastCheckOk")
+                          : p.lastTestStatus || t("notTested")}
                       </span>
                     </div>
                   </div>
@@ -456,7 +470,7 @@ export function AiProvidersTab({
                     ) : (
                       <FlaskConical className="h-3.5 w-3.5" />
                     )}
-                    Test Connection
+                    {t("testConnection")}
                   </Button>
 
                   <div className="flex items-center gap-1.5">
@@ -468,7 +482,7 @@ export function AiProvidersTab({
                       onClick={() => onOpenCredentialsForProvider(p.id)}
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      API Keys
+                      {t("apiKeys")}
                     </Button>
                     <Button
                       type="button"
@@ -478,14 +492,14 @@ export function AiProvidersTab({
                       onClick={() => openEditModal(p)}
                     >
                       <Pencil className="h-3.5 w-3.5" />
-                      Sửa
+                      {t("edit")}
                     </Button>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Xóa ${p.name}`}
+                      aria-label={t("deleteAria", { name: p.name })}
                       disabled={providers.length <= 1}
                       onClick={() => setDeleteTarget(p)}
                     >
@@ -504,18 +518,20 @@ export function AiProvidersTab({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Server className="h-4 w-4 text-primary" />
-              {form?.editingId ? `Cập nhật ${form.name}` : "Thêm AI Provider mới"}
+              {form?.editingId
+                ? t("form.editTitle", { name: form.name })
+                : t("form.createTitle")}
             </DialogTitle>
-            <DialogDescription>
-              Trường cấu hình tự động thay đổi theo loại Adapter. Không cần sửa source code cho các nhà cung cấp chuẩn OpenAI-Compatible.
-            </DialogDescription>
+            <DialogDescription>{t("form.description")}</DialogDescription>
           </DialogHeader>
 
           {form ? (
             <div className="space-y-4 py-1">
               {!form.editingId ? (
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium">Mẫu cấu hình nhanh (Preset)</label>
+                  <label className="block text-xs font-medium">
+                    {t("form.presetLabel")}
+                  </label>
                   <div className="flex flex-wrap gap-1.5">
                     {presets.map((preset) => (
                       <Button
@@ -538,15 +554,15 @@ export function AiProvidersTab({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-xs">Provider Name</label>
+                  <label className="block text-xs">{t("form.nameLabel")}</label>
                   <Input
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="VD: Cloudflare Workers AI"
+                    placeholder={t("form.namePlaceholder")}
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Adapter Type</label>
+                  <label className="block text-xs">{t("form.adapterLabel")}</label>
                   <Select
                     disabled={Boolean(form.editingId)}
                     value={form.adapterType}
@@ -567,10 +583,14 @@ export function AiProvidersTab({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="gemini">Google Gemini</SelectItem>
-                      <SelectItem value="cloudflare">Cloudflare Workers AI</SelectItem>
+                      <SelectItem value="gemini">
+                        {t("form.adapterOptionGemini")}
+                      </SelectItem>
+                      <SelectItem value="cloudflare">
+                        {t("form.adapterOptionCloudflare")}
+                      </SelectItem>
                       <SelectItem value="openai_compatible">
-                        OpenAI-Compatible (OpenAI / DeepSeek / OpenRouter / Groq / Ollama / Custom)
+                        {t("form.adapterOptionOpenAi")}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -581,18 +601,18 @@ export function AiProvidersTab({
                 <div className="space-y-3 rounded-lg border border-border bg-muted/25 p-3">
                   <div className="space-y-1">
                     <label className="block text-xs">
-                      Account ID mặc định (tùy chọn — mỗi Credential vẫn có thể gắn Account ID riêng)
+                      {t("form.cfAccountIdLabel")}
                     </label>
                     <Input
                       value={form.accountId}
                       onChange={(e) => setForm({ ...form, accountId: e.target.value })}
-                      placeholder="VD: 8f2a9c1e... (32 ký tự Cloudflare Account ID)"
+                      placeholder={t("form.cfAccountIdPlaceholder")}
                       className="font-mono text-xs"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs text-muted-foreground">
-                      Base URL tự động tạo từ Account ID
+                      {t("form.cfComputedUrlLabel")}
                     </label>
                     <Input
                       readOnly
@@ -600,26 +620,27 @@ export function AiProvidersTab({
                       className="bg-muted/60 font-mono text-xs text-muted-foreground"
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Endpoint: <code>POST /chat/completions</code> · Auth:{" "}
-                      <code>Authorization: Bearer &#123;api_token&#125;</code>
+                      {t("form.cfEndpointNote")}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="block text-xs">Base URL</label>
+                    <label className="block text-xs">{t("form.baseUrlLabel")}</label>
                     <Input
                       value={form.baseUrl}
                       onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
-                      placeholder="https://api.openai.com/v1"
+                      placeholder={t("form.baseUrlPlaceholder")}
                       className="font-mono text-xs"
                     />
                   </div>
                   {form.adapterType === "openai_compatible" ? (
                     <>
                       <div className="space-y-1">
-                        <label className="block text-xs">Authentication Type</label>
+                        <label className="block text-xs">
+                          {t("form.authTypeLabel")}
+                        </label>
                         <Select
                           value={form.authType}
                           onValueChange={(val: AiAuthType) =>
@@ -630,15 +651,19 @@ export function AiProvidersTab({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="bearer">Bearer Token</SelectItem>
-                            <SelectItem value="api_key">API Key Header</SelectItem>
-                            <SelectItem value="custom_header">Custom Header</SelectItem>
-                            <SelectItem value="none">Không cần Auth (Local)</SelectItem>
+                            <SelectItem value="bearer">{t("form.authBearer")}</SelectItem>
+                            <SelectItem value="api_key">{t("form.authApiKey")}</SelectItem>
+                            <SelectItem value="custom_header">
+                              {t("form.authCustomHeader")}
+                            </SelectItem>
+                            <SelectItem value="none">{t("form.authNone")}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="space-y-1">
-                        <label className="block text-xs">Custom Headers (mỗi dòng 1 cặp Key: Value)</label>
+                        <label className="block text-xs">
+                          {t("form.customHeadersLabel")}
+                        </label>
                         <Input
                           value={form.customHeadersText}
                           onChange={(e) =>
@@ -655,7 +680,7 @@ export function AiProvidersTab({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-xs">Default Model ID</label>
+                  <label className="block text-xs">{t("form.defaultModelLabel")}</label>
                   <Input
                     value={form.defaultModelId}
                     onChange={(e) =>
@@ -692,8 +717,8 @@ export function AiProvidersTab({
                   <div className="space-y-1">
                     <label className="block text-xs">
                       {form.adapterType === "cloudflare"
-                        ? "API Token đầu tiên (tùy chọn)"
-                        : "API Key đầu tiên (tùy chọn)"}
+                        ? t("form.initialTokenLabel")
+                        : t("form.initialKeyLabel")}
                     </label>
                     <Input
                       type="password"
@@ -702,12 +727,12 @@ export function AiProvidersTab({
                       onChange={(e) =>
                         setForm({ ...form, initialSecret: e.target.value })
                       }
-                      placeholder="Có thể dán ngay hoặc thêm ở tab API Keys"
+                      placeholder={t("form.initialSecretPlaceholder")}
                     />
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <label className="block text-xs">Loại chi phí & Guard</label>
+                    <label className="block text-xs">{t("form.billingLabel")}</label>
                     <Select
                       value={form.billingMode}
                       onValueChange={(val: AiBillingMode) =>
@@ -718,9 +743,9 @@ export function AiProvidersTab({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="free">Miễn phí / Free Tier</SelectItem>
-                        <SelectItem value="mixed">Hỗn hợp (Free & Paid)</SelectItem>
-                        <SelectItem value="paid">Trả phí (Paid)</SelectItem>
+                        <SelectItem value="free">{t("form.billingOptionFree")}</SelectItem>
+                        <SelectItem value="mixed">{t("form.billingOptionMixed")}</SelectItem>
+                        <SelectItem value="paid">{t("form.billingOptionPaid")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -729,7 +754,7 @@ export function AiProvidersTab({
 
               <div className="grid gap-3 sm:grid-cols-4">
                 <div className="space-y-1">
-                  <label className="block text-xs">Priority</label>
+                  <label className="block text-xs">{t("form.priorityLabel")}</label>
                   <Input
                     type="number"
                     min={1}
@@ -740,7 +765,7 @@ export function AiProvidersTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Timeout (ms)</label>
+                  <label className="block text-xs">{t("form.timeoutLabel")}</label>
                   <Input
                     type="number"
                     min={2000}
@@ -753,7 +778,7 @@ export function AiProvidersTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Max Retries</label>
+                  <label className="block text-xs">{t("form.maxRetriesLabel")}</label>
                   <Input
                     type="number"
                     min={0}
@@ -765,7 +790,7 @@ export function AiProvidersTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Cooldown 429 (s)</label>
+                  <label className="block text-xs">{t("form.cooldownLabel")}</label>
                   <Input
                     type="number"
                     min={5}
@@ -804,7 +829,7 @@ export function AiProvidersTab({
               ) : (
                 <FlaskConical className="h-3.5 w-3.5" />
               )}
-              Test Connection
+              {t("testConnection")}
             </Button>
             <div className="flex items-center gap-2">
               <Button
@@ -812,11 +837,11 @@ export function AiProvidersTab({
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
               >
-                Hủy
+                {t("form.cancel")}
               </Button>
               <Button type="button" disabled={saving} onClick={() => void handleSave()}>
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                {form?.editingId ? "Lưu cập nhật" : "Tạo Provider"}
+                {form?.editingId ? t("form.saveUpdate") : t("form.createSubmit")}
               </Button>
             </div>
           </DialogFooter>
@@ -832,18 +857,18 @@ export function AiProvidersTab({
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-destructive">
-              Xóa AI Provider {deleteTarget?.name}?
+              {t("deleteModal.title", { name: deleteTarget?.name ?? "" })}
             </DialogTitle>
             <DialogDescription>
-              Toàn bộ Credential và Model gắn với nhà cung cấp này sẽ bị xóa, đồng thời các rule đang dùng sẽ tự động chuyển sang provider còn lại.
+              {t("deleteModal.description")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
-              Hủy
+              {t("deleteModal.cancel")}
             </Button>
             <Button type="button" variant="destructive" onClick={() => void confirmDelete()}>
-              Xóa Provider
+              {t("deleteModal.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

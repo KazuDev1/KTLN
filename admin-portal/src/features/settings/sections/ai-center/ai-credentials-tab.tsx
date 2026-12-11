@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowDown,
   ArrowUp,
@@ -55,11 +56,11 @@ import {
 
 const KEYS_PER_PAGE = 5;
 
-function formatDateTime(iso: string | null): string {
+function formatDateTime(iso: string | null, locale: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("vi-VN", {
+  return d.toLocaleString(locale === "en" ? "en-US" : "vi-VN", {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -74,10 +75,11 @@ function StatusBadge({
   status: AiCredentialRuntimeStatus;
   enabled: boolean;
 }) {
+  const tStatus = useTranslations("settings.aiCenter.credentials.status");
   if (!enabled) {
     return (
       <Badge variant="secondary" className="text-[10.5px]">
-        Đang tắt
+        {tStatus("disabled")}
       </Badge>
     );
   }
@@ -88,7 +90,7 @@ function StatusBadge({
           variant="outline"
           className="border-emerald-500/35 bg-emerald-500/10 text-[10.5px] text-emerald-700 dark:text-emerald-300"
         >
-          Hoạt động tốt
+          {tStatus("ok")}
         </Badge>
       );
     case "QUOTA_EXCEEDED":
@@ -97,7 +99,7 @@ function StatusBadge({
           variant="outline"
           className="border-amber-500/35 bg-amber-500/10 text-[10.5px] text-amber-700 dark:text-amber-300"
         >
-          Cooldown 429
+          {tStatus("quotaExceeded")}
         </Badge>
       );
     case "INVALID":
@@ -106,7 +108,7 @@ function StatusBadge({
           variant="outline"
           className="border-destructive/35 bg-destructive/10 text-[10.5px] text-destructive"
         >
-          Key / Token lỗi
+          {tStatus("invalid")}
         </Badge>
       );
     case "TIMEOUT":
@@ -115,7 +117,7 @@ function StatusBadge({
           variant="outline"
           className="border-amber-500/35 bg-amber-500/10 text-[10.5px] text-amber-700 dark:text-amber-300"
         >
-          Timeout
+          {tStatus("timeout")}
         </Badge>
       );
     case "ERROR":
@@ -124,13 +126,13 @@ function StatusBadge({
           variant="outline"
           className="border-destructive/35 bg-destructive/10 text-[10.5px] text-destructive"
         >
-          Lỗi kết nối
+          {tStatus("error")}
         </Badge>
       );
     default:
       return (
         <Badge variant="outline" className="text-[10.5px]">
-          Sẵn sàng
+          {tStatus("ready")}
         </Badge>
       );
   }
@@ -151,6 +153,9 @@ export function AiCredentialsTab({
   onChangeProviderFilter: (id: string) => void;
   onReload: () => Promise<void>;
 }) {
+  const t = useTranslations("settings.aiCenter.credentials");
+  const locale = useLocale();
+  const intlLocale = locale === "en" ? "en-US" : "vi-VN";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const providerMap = useMemo(
     () => new Map(providers.map((p) => [p.id, p])),
@@ -234,7 +239,7 @@ export function AiCredentialsTab({
       if (res.ok) appToast.success({ title: res.message });
       else appToast.error({ title: res.message });
     } catch (caught) {
-      const text = (caught as ApiError).message || "Kiểm tra kết nối thất bại.";
+      const text = (caught as ApiError).message || t("toasts.testFailed");
       setInlineMsg({ ok: false, text });
       appToast.error({ title: text });
     } finally {
@@ -245,11 +250,11 @@ export function AiCredentialsTab({
   const handleAdd = async () => {
     if (!activeAddProvider || isAdding) return;
     if (activeAddProvider.authType !== "none" && !newSecret.trim()) {
-      appToast.error({ title: "Vui lòng nhập API Key / Token." });
+      appToast.error({ title: t("toasts.secretRequired") });
       return;
     }
     if (activeAddProvider.adapterType === "cloudflare" && !newAccountId.trim() && !activeAddProvider.providerConfig?.accountId) {
-      appToast.error({ title: "Cloudflare Workers AI bắt buộc phải có Account ID." });
+      appToast.error({ title: t("toasts.cfAccountRequired") });
       return;
     }
 
@@ -265,7 +270,7 @@ export function AiCredentialsTab({
       );
       if (dup) {
         appToast.error({
-          title: `Giá trị key/token trùng với "${dup.label}" đã tồn tại.`,
+          title: t("toasts.duplicateKey", { label: dup.label }),
         });
         return;
       }
@@ -283,11 +288,11 @@ export function AiCredentialsTab({
       setNewLabel("");
       setNewSecret("");
       setInlineMsg(null);
-      appToast.success({ title: "Đã thêm và mã hóa Credential mới." });
+      appToast.success({ title: t("toasts.added") });
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể thêm Credential.",
+        title: (caught as ApiError).message || t("toasts.addError"),
       });
     } finally {
       setIsAdding(false);
@@ -303,7 +308,7 @@ export function AiCredentialsTab({
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể test Credential.",
+        title: (caught as ApiError).message || t("toasts.testOneError"),
       });
     } finally {
       setTestingIds((prev) => prev.filter((id) => id !== cred.id));
@@ -342,7 +347,7 @@ export function AiCredentialsTab({
     setIsTestingAll(false);
     setTestAllProgress(null);
     appToast.info({
-      title: `Kiểm tra hoàn tất: ${okCount}/${total} credential hoạt động tốt.`,
+      title: t("toasts.testAllDone", { ok: okCount, total }),
     });
     await onReload();
   };
@@ -366,7 +371,7 @@ export function AiCredentialsTab({
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể đổi thứ tự ưu tiên.",
+        title: (caught as ApiError).message || t("toasts.reorderError"),
       });
     }
   };
@@ -391,10 +396,12 @@ export function AiCredentialsTab({
         wb,
         `pera-ai-credentials-${new Date().toISOString().slice(0, 10)}.xlsx`,
       );
-      appToast.success({ title: `Đã xuất ${rows.length} credential ra Excel.` });
+      appToast.success({
+        title: t("toasts.exported", { count: rows.length }),
+      });
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể xuất file Excel.",
+        title: (caught as ApiError).message || t("toasts.exportError"),
       });
     }
   };
@@ -440,11 +447,11 @@ export function AiCredentialsTab({
       }
 
       appToast.success({
-        title: `Nhập hoàn tất: thêm ${imported} credential (bỏ qua ${skipped} trùng/lỗi).`,
+        title: t("toasts.imported", { imported, skipped }),
       });
       await onReload();
     } catch {
-      appToast.error({ title: "Không đọc được file Excel." });
+      appToast.error({ title: t("toasts.importError") });
     }
   };
 
@@ -460,12 +467,12 @@ export function AiCredentialsTab({
           ? { secret: editingItem.secret.trim() }
           : {}),
       });
-      appToast.success({ title: "Đã cập nhật Credential." });
+      appToast.success({ title: t("toasts.updated") });
       setEditingItem(null);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể cập nhật Credential.",
+        title: (caught as ApiError).message || t("toasts.updateError"),
       });
     } finally {
       setSavingEdit(false);
@@ -476,12 +483,12 @@ export function AiCredentialsTab({
     if (selectedProviderFilter === "ALL") return;
     try {
       await deleteProviderCredentials(accessToken, selectedProviderFilter);
-      appToast.success({ title: "Đã xóa toàn bộ Credential của provider đã chọn." });
+      appToast.success({ title: t("toasts.cleared") });
       setConfirmClearOpen(false);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể xóa danh sách Credential.",
+        title: (caught as ApiError).message || t("toasts.clearError"),
       });
     }
   };
@@ -494,8 +501,8 @@ export function AiCredentialsTab({
   return (
     <div className="space-y-4">
       <SettingsSection
-        title="Quản lý API Keys & Credentials"
-        description="Hỗ trợ nhiều key/token cho mỗi nhà cung cấp, mã hóa AES-256-GCM khi lưu và chỉ hiển thị giá trị đã che."
+        title={t("sectionTitle")}
+        description={t("sectionDescription")}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <input
@@ -516,7 +523,7 @@ export function AiCredentialsTab({
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-3.5 w-3.5" />
-              Nhập Excel
+              {t("importExcel")}
             </Button>
             <Button
               type="button"
@@ -526,7 +533,7 @@ export function AiCredentialsTab({
               onClick={() => void handleExportExcel()}
             >
               <Download className="h-3.5 w-3.5" />
-              Xuất Excel
+              {t("exportExcel")}
             </Button>
             <Button
               type="button"
@@ -541,8 +548,11 @@ export function AiCredentialsTab({
                 <FlaskConical className="h-3.5 w-3.5" />
               )}
               {testAllProgress
-                ? `Đang test ${testAllProgress.done}/${testAllProgress.total}`
-                : "Kiểm tra tất cả"}
+                ? t("testingProgress", {
+                    done: testAllProgress.done,
+                    total: testAllProgress.total,
+                  })
+                : t("testAll")}
             </Button>
             {clearTargetProvider && filteredCredentials.length > 0 ? (
               <Button
@@ -553,7 +563,7 @@ export function AiCredentialsTab({
                 onClick={() => setConfirmClearOpen(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Xóa tất cả
+                {t("clearAll")}
               </Button>
             ) : null}
           </div>
@@ -571,7 +581,7 @@ export function AiCredentialsTab({
               setPage(1);
             }}
           >
-            Tất cả ({credentials.length})
+            {t("filterAll", { count: credentials.length })}
           </Button>
           {providers.map((p) => {
             const count = credentials.filter((c) => c.providerId === p.id).length;
@@ -598,7 +608,7 @@ export function AiCredentialsTab({
         <div className="@container/ai space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
           <div className="grid gap-2.5 @md/ai:grid-cols-2 @3xl/ai:grid-cols-12">
             <div className="space-y-1 @3xl/ai:col-span-3">
-              <label className="block text-xs">Nhà cung cấp AI</label>
+              <label className="block text-xs">{t("providerLabel")}</label>
               <Select
                 value={effectiveAddProviderId}
                 onValueChange={(val) => {
@@ -620,7 +630,7 @@ export function AiCredentialsTab({
             </div>
 
             <div className="space-y-1 @3xl/ai:col-span-3">
-              <label className="block text-xs">Tên Credential</label>
+              <label className="block text-xs">{t("labelField")}</label>
               <Input
                 className="h-9 bg-background"
                 value={newLabel}
@@ -631,14 +641,14 @@ export function AiCredentialsTab({
 
             {activeAddProvider?.adapterType === "cloudflare" ? (
               <div className="space-y-1 @3xl/ai:col-span-3">
-                <label className="block text-xs">Cloudflare Account ID</label>
+                <label className="block text-xs">{t("cfAccountIdField")}</label>
                 <Input
                   className="h-9 bg-background font-mono text-xs"
                   value={newAccountId}
                   onChange={(e) => setNewAccountId(e.target.value)}
                   placeholder={
                     activeAddProvider.providerConfig?.accountId ||
-                    "Nhập Account ID..."
+                    t("cfAccountIdPlaceholder")
                   }
                 />
               </div>
@@ -653,10 +663,10 @@ export function AiCredentialsTab({
             >
               <label className="block text-xs">
                 {activeAddProvider?.adapterType === "cloudflare"
-                  ? "Cloudflare API Token"
+                  ? t("cfTokenField")
                   : activeAddProvider?.authType === "none"
-                    ? "Auth (Không yêu cầu secret)"
-                    : "API Key / Secret"}
+                    ? t("noAuthField")
+                    : t("secretField")}
               </label>
               <div className="relative flex items-center">
                 <Input
@@ -671,14 +681,14 @@ export function AiCredentialsTab({
                   }}
                   placeholder={
                     activeAddProvider?.authType === "none"
-                      ? "Endpoint không cần Auth"
-                      : "Dán API Key / Bearer Token..."
+                      ? t("secretPlaceholderNone")
+                      : t("secretPlaceholder")
                   }
                 />
                 {activeAddProvider?.authType !== "none" ? (
                   <button
                     type="button"
-                    aria-label="Hiện/ẩn key"
+                    aria-label={t("toggleSecretAria")}
                     onClick={() => setShowNewSecret((v) => !v)}
                     className="absolute right-2.5 text-muted-foreground hover:text-foreground"
                   >
@@ -695,7 +705,7 @@ export function AiCredentialsTab({
 
           {activeAddProvider?.adapterType === "cloudflare" ? (
             <p className="text-[11px] text-muted-foreground">
-              Endpoint tự động:{" "}
+              {t("cfEndpointNotePrefix")}{" "}
               <code className="font-mono">
                 https://api.cloudflare.com/client/v4/accounts/
                 {newAccountId.trim() ||
@@ -703,7 +713,7 @@ export function AiCredentialsTab({
                   "{account_id}"}
                 /ai/v1/chat/completions
               </code>{" "}
-              · Lưu ý: Nhiều token cùng Account ID dùng chung hạn mức tài khoản Cloudflare.
+              · {t("cfEndpointNoteSuffix")}
             </p>
           ) : null}
 
@@ -735,7 +745,7 @@ export function AiCredentialsTab({
                 ) : (
                   <FlaskConical className="h-3.5 w-3.5" />
                 )}
-                Kiểm tra
+                {t("testInline")}
               </Button>
               <Button
                 type="button"
@@ -748,7 +758,7 @@ export function AiCredentialsTab({
                 ) : (
                   <Plus className="h-3.5 w-3.5" />
                 )}
-                Thêm Credential
+                {t("addButton")}
               </Button>
             </div>
           </div>
@@ -759,7 +769,7 @@ export function AiCredentialsTab({
           <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
             <KeyRound className="mx-auto mb-2 h-5 w-5 text-muted-foreground/70" />
             <p className="text-xs text-muted-foreground">
-              Chưa có Credential nào cho bộ lọc hiện tại.
+              {t("emptyFilter")}
             </p>
           </div>
         ) : (
@@ -788,7 +798,9 @@ export function AiCredentialsTab({
                       </code>
                       {cred.accountId ? (
                         <Badge variant="secondary" className="font-mono text-[10px]">
-                          Acc: {cred.accountId.slice(0, 6)}...{cred.accountId.slice(-4)}
+                          {t("accountBadge", {
+                            value: `${cred.accountId.slice(0, 6)}...${cred.accountId.slice(-4)}`,
+                          })}
                         </Badge>
                       ) : null}
                       <StatusBadge status={cred.runtimeStatus} enabled={cred.enabled} />
@@ -796,13 +808,27 @@ export function AiCredentialsTab({
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
                       <span>
-                        Calls: {cred.requestCount} (OK {cred.successCount} · Lỗi {cred.failedCount})
+                        {t("callsStats", {
+                          total: cred.requestCount,
+                          ok: cred.successCount,
+                          failed: cred.failedCount,
+                        })}
                       </span>
-                      <span>Tokens: {cred.totalTokens.toLocaleString("vi-VN")}</span>
-                      <span>Gần nhất: {formatDateTime(cred.lastUsedAt)}</span>
+                      <span>
+                        {t("tokensStats", {
+                          count: cred.totalTokens.toLocaleString(intlLocale),
+                        })}
+                      </span>
+                      <span>
+                        {t("lastUsed", {
+                          time: formatDateTime(cred.lastUsedAt, locale),
+                        })}
+                      </span>
                       {cred.cooldownUntil ? (
                         <span className="text-amber-700 dark:text-amber-300">
-                          Cooldown đến {formatDateTime(cred.cooldownUntil)}
+                          {t("cooldownUntil", {
+                            time: formatDateTime(cred.cooldownUntil, locale),
+                          })}
                         </span>
                       ) : null}
                     </div>
@@ -820,7 +846,7 @@ export function AiCredentialsTab({
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7"
-                      aria-label="Tăng ưu tiên"
+                      aria-label={t("moveUpAria")}
                       onClick={() => void handleMove(cred, -1)}
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
@@ -830,7 +856,7 @@ export function AiCredentialsTab({
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7"
-                      aria-label="Giảm ưu tiên"
+                      aria-label={t("moveDownAria")}
                       onClick={() => void handleMove(cred, 1)}
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
@@ -848,14 +874,14 @@ export function AiCredentialsTab({
                       ) : (
                         <FlaskConical className="h-3 w-3" />
                       )}
-                      Test
+                      {t("testOne")}
                     </Button>
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7"
-                      aria-label={`Sửa ${cred.label}`}
+                      aria-label={t("editAria", { label: cred.label })}
                       onClick={() =>
                         setEditingItem({
                           id: cred.id,
@@ -870,7 +896,7 @@ export function AiCredentialsTab({
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     <Switch
-                      aria-label={`Bật/tắt ${cred.label}`}
+                      aria-label={t("toggleAria", { label: cred.label })}
                       checked={cred.enabled}
                       onCheckedChange={async (checked) => {
                         await updateAiCredential(accessToken, cred.id, {
@@ -884,10 +910,12 @@ export function AiCredentialsTab({
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Xóa ${cred.label}`}
+                      aria-label={t("deleteAria", { label: cred.label })}
                       onClick={async () => {
                         await deleteAiCredential(accessToken, cred.id);
-                        appToast.success({ title: `Đã xóa ${cred.label}.` });
+                        appToast.success({
+                          title: t("toasts.deleted", { label: cred.label }),
+                        });
                         await onReload();
                       }}
                     >
@@ -903,7 +931,11 @@ export function AiCredentialsTab({
         {filteredCredentials.length > KEYS_PER_PAGE ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
-              Trang {safePage} / {totalPages} ({filteredCredentials.length} credentials)
+              {t("pagination", {
+                page: safePage,
+                totalPages,
+                count: filteredCredentials.length,
+              })}
             </span>
             <div className="flex items-center gap-1">
               <Button
@@ -914,7 +946,7 @@ export function AiCredentialsTab({
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Trước
+                {t("prevPage")}
               </Button>
               <Button
                 type="button"
@@ -924,7 +956,7 @@ export function AiCredentialsTab({
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                Sau
+                {t("nextPage")}
               </Button>
             </div>
           </div>
@@ -940,15 +972,13 @@ export function AiCredentialsTab({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Chỉnh sửa Credential</DialogTitle>
-            <DialogDescription>
-              Để trống ô Key/Token mới nếu chỉ muốn đổi tên, Account ID hoặc thứ tự ưu tiên.
-            </DialogDescription>
+            <DialogTitle>{t("editModal.title")}</DialogTitle>
+            <DialogDescription>{t("editModal.description")}</DialogDescription>
           </DialogHeader>
           {editingItem ? (
             <div className="space-y-3 py-1">
               <div className="space-y-1">
-                <label className="block text-xs">Tên hiển thị</label>
+                <label className="block text-xs">{t("editModal.labelField")}</label>
                 <Input
                   value={editingItem.label}
                   onChange={(e) =>
@@ -958,7 +988,9 @@ export function AiCredentialsTab({
               </div>
               {providerMap.get(editingItem.providerId)?.adapterType === "cloudflare" ? (
                 <div className="space-y-1">
-                  <label className="block text-xs">Cloudflare Account ID</label>
+                  <label className="block text-xs">
+                    {t("editModal.accountIdField")}
+                  </label>
                   <Input
                     className="font-mono text-xs"
                     value={editingItem.accountId}
@@ -969,11 +1001,11 @@ export function AiCredentialsTab({
                 </div>
               ) : null}
               <div className="space-y-1">
-                <label className="block text-xs">API Key / Token mới (tùy chọn)</label>
+                <label className="block text-xs">{t("editModal.newSecretField")}</label>
                 <Input
                   type="password"
                   autoComplete="off"
-                  placeholder="Để trống để giữ key đã mã hóa hiện tại"
+                  placeholder={t("editModal.newSecretPlaceholder")}
                   value={editingItem.secret}
                   onChange={(e) =>
                     setEditingItem({ ...editingItem, secret: e.target.value })
@@ -981,7 +1013,7 @@ export function AiCredentialsTab({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs">Thứ tự ưu tiên (Priority)</label>
+                <label className="block text-xs">{t("editModal.priorityField")}</label>
                 <Input
                   type="number"
                   min={1}
@@ -998,7 +1030,7 @@ export function AiCredentialsTab({
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setEditingItem(null)}>
-              Hủy
+              {t("editModal.cancel")}
             </Button>
             <Button
               type="button"
@@ -1006,7 +1038,7 @@ export function AiCredentialsTab({
               onClick={() => void handleSaveEdit()}
             >
               {savingEdit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              Lưu thay đổi
+              {t("editModal.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1017,10 +1049,10 @@ export function AiCredentialsTab({
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-destructive">
-              Xóa toàn bộ Credential của {clearTargetProvider?.name}?
+              {t("clearModal.title", { name: clearTargetProvider?.name ?? "" })}
             </DialogTitle>
             <DialogDescription>
-              Thao tác này sẽ xóa ngay toàn bộ {filteredCredentials.length} API Key / Token đang lưu cho nhà cung cấp này.
+              {t("clearModal.description", { count: filteredCredentials.length })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1029,14 +1061,14 @@ export function AiCredentialsTab({
               variant="outline"
               onClick={() => setConfirmClearOpen(false)}
             >
-              Hủy
+              {t("clearModal.cancel")}
             </Button>
             <Button
               type="button"
               variant="destructive"
               onClick={() => void handleConfirmClearProvider()}
             >
-              Xóa tất cả
+              {t("clearModal.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

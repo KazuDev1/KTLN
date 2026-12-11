@@ -20,6 +20,7 @@ import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { TurnstileService } from './turnstile.service';
 import type {
+  TurnstileFailurePolicy,
   TurnstileLanguage,
   TurnstileSize,
   TurnstileTheme,
@@ -72,6 +73,10 @@ class UpdateTurnstileSettingsDto {
   @IsOptional()
   @IsIn(['auto', 'vi', 'en'])
   language?: TurnstileLanguage;
+
+  @IsOptional()
+  @IsIn(['fail_closed', 'fail_open_on_outage'])
+  failurePolicy?: TurnstileFailurePolicy;
 
   @IsOptional()
   @IsNumber()

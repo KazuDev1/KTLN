@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Loader2,
   Pencil,
@@ -70,6 +71,9 @@ export function AiModelsTab({
   models: AiModelItem[];
   onReload: () => Promise<void>;
 }) {
+  const t = useTranslations("settings.aiCenter.models");
+  const locale = useLocale();
+  const intlLocale = locale === "en" ? "en-US" : "vi-VN";
   const providerMap = useMemo(
     () => new Map(providers.map((p) => [p.id, p])),
     [providers],
@@ -92,12 +96,15 @@ export function AiModelsTab({
     try {
       const res = await syncAiProviderModels(accessToken, providerId);
       appToast.success({
-        title: `Đồng bộ hoàn tất: tìm thấy ${res.discoveredCount} model (${res.inserted} model mới).`,
+        title: t("toasts.synced", {
+          discovered: res.discoveredCount,
+          inserted: res.inserted,
+        }),
       });
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể đồng bộ model từ API.",
+        title: (caught as ApiError).message || t("toasts.syncError"),
       });
     } finally {
       setSyncingProviderId(null);
@@ -177,12 +184,14 @@ export function AiModelsTab({
         },
         form.id,
       );
-      appToast.success({ title: `Đã lưu model ${form.modelId}.` });
+      appToast.success({
+        title: t("toasts.saved", { modelId: form.modelId }),
+      });
       setDialogOpen(false);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể lưu model.",
+        title: (caught as ApiError).message || t("toasts.saveError"),
       });
     } finally {
       setSaving(false);
@@ -192,8 +201,8 @@ export function AiModelsTab({
   return (
     <div className="space-y-4">
       <SettingsSection
-        title="Danh mục AI Models & Năng lực"
-        description="Đồng bộ model tự động từ API chính thức hoặc thêm thủ công model nội bộ, cấu hình giới hạn token và capability."
+        title={t("sectionTitle")}
+        description={t("sectionDescription")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {filterProviderId !== "ALL" ? (
@@ -209,12 +218,12 @@ export function AiModelsTab({
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                Đồng bộ từ API
+                {t("syncFromApi")}
               </Button>
             ) : null}
             <Button type="button" size="sm" onClick={openAddModal}>
               <Plus className="h-3.5 w-3.5" />
-              Thêm Model
+              {t("addModel")}
             </Button>
           </div>
         }
@@ -229,7 +238,7 @@ export function AiModelsTab({
               className="h-7 px-2.5 text-xs"
               onClick={() => setFilterProviderId("ALL")}
             >
-              Tất cả ({models.length})
+              {t("filterAll", { count: models.length })}
             </Button>
             {providers.map((p) => {
               const count = models.filter((m) => m.providerId === p.id).length;
@@ -264,7 +273,7 @@ export function AiModelsTab({
                   ) : (
                     <RefreshCw className="h-3 w-3" />
                   )}
-                  Sync {p.code}
+                  {t("syncCode", { code: p.code })}
                 </Button>
               ))}
             </div>
@@ -275,12 +284,12 @@ export function AiModelsTab({
           <table className="w-full min-w-[660px] text-left text-xs">
             <thead className="border-b border-border bg-muted/40 text-muted-foreground">
               <tr>
-                <th className="px-3 py-2.5 font-medium">Model & ID</th>
-                <th className="px-3 py-2.5 font-medium">Provider</th>
-                <th className="px-3 py-2.5 font-medium">Loại / Context</th>
-                <th className="px-3 py-2.5 font-medium">Capabilities</th>
-                <th className="px-3 py-2.5 font-medium">Trạng thái</th>
-                <th className="px-3 py-2.5 text-right font-medium">Thao tác</th>
+                <th className="px-3 py-2.5 font-medium">{t("table.modelId")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("table.provider")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("table.typeContext")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("table.capabilities")}</th>
+                <th className="px-3 py-2.5 font-medium">{t("table.status")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("table.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/70 bg-card">
@@ -293,14 +302,16 @@ export function AiModelsTab({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium text-foreground">{m.name}</span>
                           {m.isDefault ? (
-                            <Badge className="h-4 px-1.5 text-[10px]">Mặc định</Badge>
+                            <Badge className="h-4 px-1.5 text-[10px]">
+                              {t("defaultBadge")}
+                            </Badge>
                           ) : null}
                           {m.billingTier === "paid" ? (
                             <Badge
                               variant="outline"
                               className="h-4 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
                             >
-                              Paid
+                              {t("paidBadge")}
                             </Badge>
                           ) : null}
                         </div>
@@ -315,37 +326,42 @@ export function AiModelsTab({
                       </Badge>
                     </td>
                     <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
-                      <span className="capitalize text-foreground">{m.modelType}</span> ·{" "}
-                      {m.contextWindow.toLocaleString("vi-VN")} ctx · max{" "}
-                      {m.maxOutputTokens.toLocaleString("vi-VN")}
+                      <span className="text-foreground">
+                        {t(`types.${m.modelType}` as `types.${AiModelType}`)}
+                      </span>{" "}
+                      ·{" "}
+                      {t("contextMeta", {
+                        ctx: m.contextWindow.toLocaleString(intlLocale),
+                        out: m.maxOutputTokens.toLocaleString(intlLocale),
+                      })}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
                         {m.capabilities.streaming ? (
                           <Badge variant="secondary" className="text-[10px]">
-                            Stream
+                            {t("capBadges.streaming")}
                           </Badge>
                         ) : null}
                         {m.capabilities.vision ? (
                           <Badge variant="secondary" className="text-[10px]">
-                            Vision
+                            {t("capBadges.vision")}
                           </Badge>
                         ) : null}
                         {m.capabilities.toolCalling ? (
                           <Badge variant="secondary" className="text-[10px]">
-                            Tools
+                            {t("capBadges.toolCalling")}
                           </Badge>
                         ) : null}
                         {m.capabilities.structuredOutput ? (
                           <Badge variant="secondary" className="text-[10px]">
-                            JSON
+                            {t("capBadges.structuredOutput")}
                           </Badge>
                         ) : null}
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
                       <Switch
-                        aria-label={`Bật/tắt model ${m.modelId}`}
+                        aria-label={t("toggleAria", { modelId: m.modelId })}
                         checked={m.enabled}
                         onCheckedChange={async (checked) => {
                           await upsertAiModel(
@@ -369,7 +385,7 @@ export function AiModelsTab({
                             size="icon"
                             variant="ghost"
                             className="h-7 w-7"
-                            title="Đặt làm model mặc định của provider"
+                            title={t("setDefaultTitle")}
                             onClick={async () => {
                               await upsertAiModel(
                                 accessToken,
@@ -402,7 +418,9 @@ export function AiModelsTab({
                           className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={async () => {
                             await deleteAiModel(accessToken, m.id);
-                            appToast.success({ title: `Đã xóa ${m.modelId}.` });
+                            appToast.success({
+                              title: t("toasts.deleted", { modelId: m.modelId }),
+                            });
                             await onReload();
                           }}
                         >
@@ -422,17 +440,17 @@ export function AiModelsTab({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {form?.id ? `Chỉnh sửa ${form.modelId}` : "Thêm Model thủ công"}
+              {form?.id
+                ? t("modal.editTitle", { modelId: form.modelId })
+                : t("modal.createTitle")}
             </DialogTitle>
-            <DialogDescription>
-              Khai báo Model ID và các khả năng hỗ trợ thực tế để Router tránh fallback nhầm model thiếu năng lực.
-            </DialogDescription>
+            <DialogDescription>{t("modal.description")}</DialogDescription>
           </DialogHeader>
           {form ? (
             <div className="space-y-3 py-1">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-xs">Provider</label>
+                  <label className="block text-xs">{t("modal.providerLabel")}</label>
                   <Select
                     disabled={Boolean(form.id)}
                     value={form.providerId}
@@ -451,7 +469,7 @@ export function AiModelsTab({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Model Type</label>
+                  <label className="block text-xs">{t("modal.typeLabel")}</label>
                   <Select
                     value={form.modelType}
                     onValueChange={(val: AiModelType) =>
@@ -462,10 +480,10 @@ export function AiModelsTab({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="chat">Chat</SelectItem>
-                      <SelectItem value="reasoning">Reasoning</SelectItem>
-                      <SelectItem value="vision">Vision</SelectItem>
-                      <SelectItem value="embedding">Embedding</SelectItem>
+                      <SelectItem value="chat">{t("types.chat")}</SelectItem>
+                      <SelectItem value="reasoning">{t("types.reasoning")}</SelectItem>
+                      <SelectItem value="vision">{t("types.vision")}</SelectItem>
+                      <SelectItem value="embedding">{t("types.embedding")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -473,7 +491,7 @@ export function AiModelsTab({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="block text-xs">Model ID</label>
+                  <label className="block text-xs">{t("modal.modelIdLabel")}</label>
                   <Input
                     className="font-mono text-xs"
                     value={form.modelId}
@@ -482,7 +500,7 @@ export function AiModelsTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Tên hiển thị</label>
+                  <label className="block text-xs">{t("modal.nameLabel")}</label>
                   <Input
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -493,7 +511,7 @@ export function AiModelsTab({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="block text-xs">Context Window</label>
+                  <label className="block text-xs">{t("modal.contextWindowLabel")}</label>
                   <Input
                     type="number"
                     value={form.contextWindow}
@@ -503,7 +521,7 @@ export function AiModelsTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Max Output Tokens</label>
+                  <label className="block text-xs">{t("modal.maxOutputLabel")}</label>
                   <Input
                     type="number"
                     value={form.maxOutputTokens}
@@ -516,7 +534,7 @@ export function AiModelsTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs">Billing Tier</label>
+                  <label className="block text-xs">{t("modal.billingLabel")}</label>
                   <Select
                     value={form.billingTier}
                     onValueChange={(val: "free" | "paid") =>
@@ -527,8 +545,8 @@ export function AiModelsTab({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="free">Free</SelectItem>
-                      <SelectItem value="paid">Paid</SelectItem>
+                      <SelectItem value="free">{t("modal.billingFree")}</SelectItem>
+                      <SelectItem value="paid">{t("modal.billingPaid")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -537,10 +555,10 @@ export function AiModelsTab({
               <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/20 p-2.5 text-xs">
                 {(
                   [
-                    ["streaming", "Streaming"],
-                    ["vision", "Vision / Image"],
-                    ["toolCalling", "Tool Calling"],
-                    ["structuredOutput", "Structured JSON"],
+                    ["streaming", t("modal.capStreaming")],
+                    ["vision", t("modal.capVision")],
+                    ["toolCalling", t("modal.capToolCalling")],
+                    ["structuredOutput", t("modal.capStructured")],
                   ] as const
                 ).map(([capKey, label]) => (
                   <label key={capKey} className="flex items-center justify-between gap-2">
@@ -558,11 +576,11 @@ export function AiModelsTab({
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-              Hủy
+              {t("modal.cancel")}
             </Button>
             <Button type="button" disabled={saving} onClick={() => void handleSave()}>
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              Lưu Model
+              {t("modal.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

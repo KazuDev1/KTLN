@@ -4,6 +4,7 @@ export type TurnstileWidgetMode = "managed" | "non-interactive" | "invisible";
 export type TurnstileTheme = "auto" | "light" | "dark";
 export type TurnstileSize = "normal" | "compact" | "flexible";
 export type TurnstileLanguage = "auto" | "vi" | "en";
+export type TurnstileFailurePolicy = "fail_closed" | "fail_open_on_outage";
 
 export interface TurnstileEnabledActions {
   login: boolean;
@@ -19,6 +20,7 @@ export interface PublicTurnstileConfig {
   theme: TurnstileTheme;
   size: TurnstileSize;
   language: TurnstileLanguage;
+  failurePolicy?: TurnstileFailurePolicy;
   enabledActions: TurnstileEnabledActions;
 }
 
@@ -40,6 +42,7 @@ export interface UpdateTurnstileConfigPayload {
   theme?: TurnstileTheme;
   size?: TurnstileSize;
   language?: TurnstileLanguage;
+  failurePolicy?: TurnstileFailurePolicy;
   verificationTimeoutMs?: number;
   enabledActions?: Partial<TurnstileEnabledActions>;
 }

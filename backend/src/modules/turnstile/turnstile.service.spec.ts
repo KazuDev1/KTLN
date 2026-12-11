@@ -118,6 +118,7 @@ describe('TurnstileService', () => {
       theme: 'light',
       size: 'flexible',
       language: 'vi',
+      failurePolicy: 'fail_open_on_outage',
       enabledActions: {
         login: true,
         register: true,
@@ -149,6 +150,7 @@ describe('TurnstileService', () => {
         enabled: true,
         siteKey: '1x00000000000000000000AA',
         secretKey: '1x0000000000000000000000000000000AA',
+        failurePolicy: 'fail_closed',
         enabledActions: { login: true, register: false, forgotPassword: true, sendOtp: false },
       },
       'admin-1',
@@ -238,5 +240,84 @@ describe('TurnstileService', () => {
         'admin-1',
       ),
     ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('supports fail-open only on verified Cloudflare outages or broken secret, while still blocking direct bypasses when Cloudflare is healthy', async () => {
+    const { service, auditLogs } = buildHarness('production');
+    await service.updateConfiguration(
+      {
+        enabled: true,
+        siteKey: '0x4AAAAAAALiveSiteKey001',
+        secretKey: '0x4AAAAAAALiveSecretKey0000001',
+        failurePolicy: 'fail_open_on_outage',
+        enabledActions: { login: true },
+      },
+      'admin-1',
+    );
+
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    // 1. Direct API login call with missing token while Cloudflare is healthy -> MUST block (TURNSTILE_REQUIRED)
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-response'],
+      }),
+    });
+    await expect(service.enforceForAction('login', '')).rejects.toMatchObject({
+      code: ErrorCode.TURNSTILE_REQUIRED,
+    });
+
+    // Clear probe cache by re-saving config, then test bad token rejection even under fail_open_on_outage
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-response'],
+      }),
+    });
+    await expect(
+      service.enforceForAction('login', 'bot-forged-token'),
+    ).rejects.toMatchObject({
+      code: ErrorCode.TURNSTILE_VERIFICATION_FAILED,
+    });
+
+    // 2. Cloudflare network outage with missing token -> probe detects outage -> allows login safely
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockRejectedValueOnce(new Error('ETIMEDOUT'));
+    await expect(service.enforceForAction('login', '')).resolves.toBeUndefined();
+
+    // 3. Deleted/broken Secret Key on Cloudflare (invalid-input-secret) -> probe unlocks login safely
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-secret'],
+      }),
+    });
+    await expect(service.enforceForAction('login', '')).resolves.toBeUndefined();
+
+    // 4. Cloudflare HTTP 503 during token verify -> allows login via fail-open
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+    await expect(
+      service.enforceForAction('login', 'valid-token-during-cf-503'),
+    ).resolves.toBeUndefined();
+
+    const failOpenAudits = (auditLogs.create as jest.Mock).mock.calls.filter(
+      (call) => call[0]?.action === 'SECURITY_TURNSTILE_FAIL_OPEN',
+    );
+    expect(failOpenAudits.length).toBe(3);
   });
 });

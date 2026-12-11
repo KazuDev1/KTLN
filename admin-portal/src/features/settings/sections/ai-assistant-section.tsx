@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   Activity,
   AlertCircle,
@@ -30,14 +31,14 @@ type CenterTab = "providers" | "keys" | "models" | "routing" | "usage";
 
 const TABS: Array<{
   id: CenterTab;
-  label: string;
+  labelKey: "providers" | "keys" | "models" | "routing" | "usage";
   icon: typeof Server;
 }> = [
-  { id: "providers", label: "Providers", icon: Server },
-  { id: "keys", label: "API Keys", icon: KeyRound },
-  { id: "models", label: "Models", icon: Cpu },
-  { id: "routing", label: "Routing & Fallback", icon: GitBranch },
-  { id: "usage", label: "Usage & Logs", icon: Activity },
+  { id: "providers", labelKey: "providers", icon: Server },
+  { id: "keys", labelKey: "keys", icon: KeyRound },
+  { id: "models", labelKey: "models", icon: Cpu },
+  { id: "routing", labelKey: "routing", icon: GitBranch },
+  { id: "usage", labelKey: "usage", icon: Activity },
 ];
 
 export function AiAssistantSection({
@@ -46,6 +47,8 @@ export function AiAssistantSection({
   onDirtyChange: (dirty: boolean) => void;
   onOpenUsageDashboard?: () => void;
 }) {
+  const t = useTranslations("settings.aiCenter");
+  const tAssistant = useTranslations("settings.aiAssistant");
   const { accessToken } = useAuth();
   const [activeTab, setActiveTab] = useState<CenterTab>("providers");
   const [selectedProviderFilter, setSelectedProviderFilter] = useState("ALL");
@@ -66,15 +69,12 @@ export function AiAssistantSection({
       setData(next);
       setError(null);
     } catch (caught) {
-      setError(
-        (caught as ApiError).message ||
-          "Không thể tải trung tâm cấu hình AI đa nhà cung cấp.",
-      );
+      setError((caught as ApiError).message || tAssistant("loadError"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [accessToken]);
+  }, [accessToken, tAssistant]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -87,10 +87,7 @@ export function AiAssistantSection({
       })
       .catch((caught) => {
         if (!cancelled) {
-          setError(
-            (caught as ApiError).message ||
-              "Không thể tải trung tâm cấu hình AI đa nhà cung cấp.",
-          );
+          setError((caught as ApiError).message || tAssistant("loadError"));
         }
       })
       .finally(() => {
@@ -102,7 +99,7 @@ export function AiAssistantSection({
     return () => {
       cancelled = true;
     };
-  }, [accessToken]);
+  }, [accessToken, tAssistant]);
 
   const stats = useMemo(() => {
     if (!data) return { enabledProviders: 0, enabledCreds: 0, primaryLabel: "—" };
@@ -128,12 +125,12 @@ export function AiAssistantSection({
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>AI Configuration Center</AlertTitle>
+        <AlertTitle>{t("banner.title")}</AlertTitle>
         <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3">
-          <span>{error || "Không tải được dữ liệu cấu hình AI."}</span>
+          <span>{error || tAssistant("loadFallbackError")}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => void reload()}>
             <RefreshCw className="h-3.5 w-3.5" />
-            Thử lại
+            {t("banner.retry")}
           </Button>
         </AlertDescription>
       </Alert>
@@ -146,21 +143,28 @@ export function AiAssistantSection({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-foreground">
-              AI Configuration Center
+              {t("banner.title")}
             </h2>
             <Badge
               variant="outline"
               className="border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300"
             >
-              {stats.enabledProviders}/{data.providers.length} Provider bật
+              {t("banner.providersEnabled", {
+                enabled: stats.enabledProviders,
+                total: data.providers.length,
+              })}
             </Badge>
             <Badge variant="secondary" className="text-[11px] tabular-nums">
-              {stats.enabledCreds}/{data.credentials.length} Credential bật
+              {t("banner.credentialsEnabled", {
+                enabled: stats.enabledCreds,
+                total: data.credentials.length,
+              })}
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Mặc định hiện tại: <strong className="text-foreground">{stats.primaryLabel}</strong> ·
-            Hỗ trợ Google Gemini, Cloudflare Workers AI & OpenAI-Compatible.
+            {t("banner.defaultPrefix")}{" "}
+            <strong className="text-foreground">{stats.primaryLabel}</strong> ·{" "}
+            {t("banner.defaultSubtitle")}
           </p>
         </div>
 
@@ -172,14 +176,14 @@ export function AiAssistantSection({
           onClick={() => void reload()}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          Làm mới
+          {t("banner.refresh")}
         </Button>
       </div>
 
       {/* Tab Bar */}
       <div
         role="tablist"
-        aria-label="Phân mục cấu hình AI"
+        aria-label={t("banner.tablistAria")}
         className="scrollbar-hidden flex flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/35 p-1 sm:flex-wrap"
       >
         {TABS.map((tab) => {
@@ -199,7 +203,7 @@ export function AiAssistantSection({
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              <span>{tab.label}</span>
+              <span>{t(`tabs.${tab.labelKey}`)}</span>
             </button>
           );
         })}

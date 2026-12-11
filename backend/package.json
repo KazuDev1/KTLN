@@ -25,6 +25,8 @@
     "migrate:funding-deadlines": "ts-node -r tsconfig-paths/register scripts/migrate-funding-deadlines-and-refund-batches.ts",
     "migrate:ai-providers": "ts-node -r tsconfig-paths/register scripts/migrate-ai-providers.ts",
     "migrate:ai-providers:down": "ts-node -r tsconfig-paths/register scripts/migrate-ai-providers.ts --down",
+    "turnstile:disable": "ts-node -r tsconfig-paths/register scripts/disable-turnstile.ts",
+    "turnstile:clear": "ts-node -r tsconfig-paths/register scripts/disable-turnstile.ts --clear-keys",
     "migrate:validate": "npm run migrate:postgres-to-mongo -- --validate-only",
     "seed:dev-users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:test-investor": "ts-node -r tsconfig-paths/register scripts/seed-test-investor.ts",

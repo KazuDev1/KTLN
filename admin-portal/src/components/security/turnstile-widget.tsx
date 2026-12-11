@@ -52,31 +52,50 @@ function loadTurnstileSdk(): Promise<TurnstileGlobalApi> {
   }
 
   turnstileLoadPromise = new Promise<TurnstileGlobalApi>((resolve, reject) => {
+    let settled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      turnstileLoadPromise = null;
+      reject(new Error("SDK_LOAD_FAILED"));
+    }, 10_000);
+
+    const finishResolve = (api: TurnstileGlobalApi) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(api);
+    };
+
+    const finishReject = (code: string) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      turnstileLoadPromise = null;
+      reject(new Error(code));
+    };
+
     const existing = document.querySelector<HTMLScriptElement>(
       'script[data-cf-turnstile="true"]',
     );
 
     const resolveWhenReady = () => {
       if (window.turnstile) {
-        resolve(window.turnstile);
+        finishResolve(window.turnstile);
       } else {
-        turnstileLoadPromise = null;
-        reject(new Error("SDK_INIT_FAILED"));
+        finishReject("SDK_INIT_FAILED");
       }
     };
 
     if (existing) {
       if (window.turnstile) {
-        resolve(window.turnstile);
+        finishResolve(window.turnstile);
         return;
       }
       existing.addEventListener("load", resolveWhenReady, { once: true });
       existing.addEventListener(
         "error",
-        () => {
-          turnstileLoadPromise = null;
-          reject(new Error("SDK_LOAD_FAILED"));
-        },
+        () => finishReject("SDK_LOAD_FAILED"),
         { once: true },
       );
       return;
@@ -89,15 +108,21 @@ function loadTurnstileSdk(): Promise<TurnstileGlobalApi> {
     script.dataset.cfTurnstile = "true";
     script.onload = resolveWhenReady;
     script.onerror = () => {
-      turnstileLoadPromise = null;
       script.remove();
-      reject(new Error("SDK_LOAD_FAILED"));
+      finishReject("SDK_LOAD_FAILED");
     };
     document.head.appendChild(script);
   });
 
   return turnstileLoadPromise;
 }
+
+export type TurnstileWidgetStatus =
+  | "loading"
+  | "ready"
+  | "verified"
+  | "expired"
+  | "error";
 
 export interface TurnstileWidgetProps {
   enabled: boolean;
@@ -108,10 +133,10 @@ export interface TurnstileWidgetProps {
   action?: string;
   resetSignal?: number;
   onTokenChange: (token: string | null) => void;
+  onStatusChange?: (status: TurnstileWidgetStatus) => void;
+  errorHint?: string;
   className?: string;
 }
-
-type WidgetStatus = "loading" | "ready" | "verified" | "expired" | "error";
 
 export function TurnstileWidget({
   enabled,
@@ -122,19 +147,30 @@ export function TurnstileWidget({
   action,
   resetSignal = 0,
   onTokenChange,
+  onStatusChange,
+  errorHint,
   className,
 }: TurnstileWidgetProps) {
   const t = useTranslations("common.turnstile");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
-  const [status, setStatus] = useState<WidgetStatus>("loading");
+  const onStatusChangeRef = useRef(onStatusChange);
+  const [status, setStatus] = useState<TurnstileWidgetStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [manualReload, setManualReload] = useState(0);
 
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
   }, [onTokenChange]);
+
+  useEffect(() => {
+    onStatusChangeRef.current = onStatusChange;
+  }, [onStatusChange]);
+
+  useEffect(() => {
+    onStatusChangeRef.current?.(status);
+  }, [status]);
 
   const cleanSiteKey = siteKey.trim();
 
@@ -261,34 +297,39 @@ export function TurnstileWidget({
       ) : null}
 
       {status === "expired" || status === "error" ? (
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
-          <span className="flex items-center gap-1.5">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>{errorMessage}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              onTokenChange(null);
-              if (widgetIdRef.current && window.turnstile) {
-                try {
-                  window.turnstile.reset(widgetIdRef.current);
-                  setStatus("ready");
-                  setErrorMessage(null);
-                  return;
-                } catch {
-                  // Fall through to full re-render
+        <div className="mt-1.5 space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>{errorMessage}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onTokenChange(null);
+                if (widgetIdRef.current && window.turnstile) {
+                  try {
+                    window.turnstile.reset(widgetIdRef.current);
+                    setStatus("ready");
+                    setErrorMessage(null);
+                    return;
+                  } catch {
+                    // Fall through to full re-render
+                  }
                 }
-              }
-              setStatus("loading");
-              setErrorMessage(null);
-              setManualReload((n) => n + 1);
-            }}
-            className="inline-flex items-center gap-1 font-medium underline hover:opacity-80"
-          >
-            <RefreshCw className="h-3 w-3" />
-            {t("retry")}
-          </button>
+                setStatus("loading");
+                setErrorMessage(null);
+                setManualReload((n) => n + 1);
+              }}
+              className="inline-flex items-center gap-1 font-medium underline hover:opacity-80"
+            >
+              <RefreshCw className="h-3 w-3" />
+              {t("retry")}
+            </button>
+          </div>
+          {status === "error" && errorHint ? (
+            <p className="text-[11px] text-muted-foreground">{errorHint}</p>
+          ) : null}
         </div>
       ) : null}
     </div>

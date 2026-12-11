@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   ArrowDown,
   ArrowRight,
@@ -50,6 +51,7 @@ export function AiRoutingTab({
   routingRules: AiRoutingRuleItem[];
   onReload: () => Promise<void>;
 }) {
+  const t = useTranslations("settings.aiCenter.routing");
   const [selectedTask, setSelectedTask] = useState<AiTaskKey>("loan_recommendation");
   const rule = useMemo(
     () =>
@@ -100,12 +102,12 @@ export function AiRoutingTab({
         systemPrompt: draft.systemPrompt,
         requiredCapabilities: draft.requiredCapabilities,
       });
-      appToast.success({ title: `Đã lưu định tuyến cho "${draft.label}".` });
+      appToast.success({ title: t("toasts.saved", { label: draft.label }) });
       setEditedDraft(null);
       await onReload();
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể lưu cấu hình định tuyến.",
+        title: (caught as ApiError).message || t("toasts.saveError"),
       });
     } finally {
       setSaving(false);
@@ -125,14 +127,17 @@ export function AiRoutingTab({
       setPreviewResult(res);
       if (res.ok) {
         appToast.success({
-          title: `Chạy thử thành công qua ${res.providerName} (${res.modelId}).`,
+          title: t("toasts.previewOk", {
+            provider: res.providerName,
+            model: res.modelId,
+          }),
         });
       } else {
-        appToast.error({ title: res.message || "Chạy thử thất bại." });
+        appToast.error({ title: res.message || t("toasts.previewFailed") });
       }
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể chạy thử routing.",
+        title: (caught as ApiError).message || t("toasts.previewError"),
       });
     } finally {
       setPreviewing(false);
@@ -152,8 +157,8 @@ export function AiRoutingTab({
   return (
     <div className="@container/ai space-y-4">
       <SettingsSection
-        title="Định tuyến & Fallback theo Nghiệp vụ"
-        description="Chọn Provider chính, chuỗi dự phòng (Fallback Chain) và chiến lược xoay vòng Credential mà không cần sửa business code."
+        title={t("sectionTitle")}
+        description={t("sectionDescription")}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -168,7 +173,7 @@ export function AiRoutingTab({
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              Chạy thử Chain
+              {t("previewChain")}
             </Button>
             <Button
               type="button"
@@ -181,7 +186,7 @@ export function AiRoutingTab({
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              Lưu Định tuyến
+              {t("saveRouting")}
             </Button>
           </div>
         }
@@ -215,7 +220,7 @@ export function AiRoutingTab({
               <p className="text-[11px] text-muted-foreground">{draft.description}</p>
             </div>
             <label className="flex items-center gap-2 text-xs font-medium">
-              <span>Kích hoạt nghiệp vụ</span>
+              <span>{t("enableTask")}</span>
               <Switch
                 checked={draft.enabled}
                 onCheckedChange={(checked) =>
@@ -227,8 +232,12 @@ export function AiRoutingTab({
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
             <Badge className="gap-1">
-              1. Primary: {providerMap.get(draft.primaryProviderId)?.name ?? draft.primaryProviderId}{" "}
-              ({draft.primaryModelId})
+              {t("primaryBadge", {
+                provider:
+                  providerMap.get(draft.primaryProviderId)?.name ??
+                  draft.primaryProviderId,
+                model: draft.primaryModelId,
+              })}
             </Badge>
             {draft.fallbackTargets.map((fb, idx) => (
               <span key={`${fb.providerId}::${fb.modelId}::${idx}`} className="inline-flex items-center gap-1.5">
@@ -239,14 +248,14 @@ export function AiRoutingTab({
               </span>
             ))}
             <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-            <Badge variant="secondary">Normalized Error</Badge>
+            <Badge variant="secondary">{t("normalizedErrorBadge")}</Badge>
           </div>
         </div>
 
         {/* Primary & Rotation */}
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1">
-            <label className="block text-xs">Primary Provider</label>
+            <label className="block text-xs">{t("primaryProviderLabel")}</label>
             <Select
               value={draft.primaryProviderId}
               onValueChange={(providerId) => {
@@ -267,7 +276,7 @@ export function AiRoutingTab({
               <SelectContent>
                 {providers.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name} {!p.enabled ? "(Đang tắt)" : ""}
+                    {p.name} {!p.enabled ? t("providerDisabledSuffix") : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -275,7 +284,7 @@ export function AiRoutingTab({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs">Primary Model</label>
+            <label className="block text-xs">{t("primaryModelLabel")}</label>
             {primaryModels.length > 0 ? (
               <Select
                 value={draft.primaryModelId}
@@ -306,7 +315,7 @@ export function AiRoutingTab({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs">Chiến lược xoay vòng Credential</label>
+            <label className="block text-xs">{t("rotationStrategyLabel")}</label>
             <Select
               value={draft.rotationStrategy}
               onValueChange={(val: AiCredentialRotationStrategy) =>
@@ -317,9 +326,9 @@ export function AiRoutingTab({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="priority">Priority Based (Theo thứ tự ưu tiên)</SelectItem>
-                <SelectItem value="round_robin">Round Robin (Xoay vòng đều)</SelectItem>
-                <SelectItem value="healthy_first">Healthy First (Ưu tiên key ít lỗi)</SelectItem>
+                <SelectItem value="priority">{t("strategyPriority")}</SelectItem>
+                <SelectItem value="round_robin">{t("strategyRoundRobin")}</SelectItem>
+                <SelectItem value="healthy_first">{t("strategyHealthyFirst")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -329,11 +338,11 @@ export function AiRoutingTab({
         <div className="space-y-2.5 rounded-xl border border-border p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="block text-xs font-semibold">
-              Chuỗi Fallback (khi Primary hết quota / lỗi)
+              {t("fallbackSectionLabel")}
             </label>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-              <span>Cho phép fallback sang provider trả phí</span>
+              <span>{t("allowPaidFallback")}</span>
               <Switch
                 checked={draft.allowPaidFallback}
                 onCheckedChange={(checked) =>
@@ -345,7 +354,7 @@ export function AiRoutingTab({
 
           {draft.fallbackTargets.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Chưa cấu hình fallback target nào.
+              {t("emptyFallbacks")}
             </p>
           ) : (
             <div className="divide-y divide-border/70 rounded-lg border border-border bg-card">
@@ -356,7 +365,7 @@ export function AiRoutingTab({
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary" className="tabular-nums">
-                      Fallback #{idx + 1}
+                      {t("fallbackBadge", { index: idx + 1 })}
                     </Badge>
                     <span className="font-medium text-foreground">
                       {providerMap.get(target.providerId)?.name ?? target.providerId}
@@ -420,7 +429,9 @@ export function AiRoutingTab({
 
           <div className="flex flex-wrap items-end gap-2 pt-1">
             <div className="w-full min-w-0 space-y-1 @md/ai:min-w-[180px] @md/ai:flex-1">
-              <label className="block text-[11px] text-muted-foreground">Thêm Provider Fallback</label>
+              <label className="block text-[11px] text-muted-foreground">
+                {t("addFallbackProviderLabel")}
+              </label>
               <Select
                 value={newFallbackProviderId}
                 onValueChange={(val) => {
@@ -441,7 +452,9 @@ export function AiRoutingTab({
               </Select>
             </div>
             <div className="w-full min-w-0 space-y-1 @md/ai:min-w-[210px] @md/ai:flex-1">
-              <label className="block text-[11px] text-muted-foreground">Model Fallback</label>
+              <label className="block text-[11px] text-muted-foreground">
+                {t("addFallbackModelLabel")}
+              </label>
               {fallbackCandidateModels.length > 0 ? (
                 <Select
                   value={effectiveNewFallbackModel}
@@ -463,7 +476,7 @@ export function AiRoutingTab({
                   className="h-8 font-mono text-xs"
                   value={newFallbackModelId}
                   onChange={(e) => setNewFallbackModelId(e.target.value)}
-                  placeholder="Model ID..."
+                  placeholder={t("modelIdPlaceholder")}
                 />
               )}
             </div>
@@ -487,7 +500,7 @@ export function AiRoutingTab({
               }
             >
               <Plus className="h-3.5 w-3.5" />
-              Thêm Fallback
+              {t("addFallbackButton")}
             </Button>
           </div>
         </div>
@@ -495,7 +508,7 @@ export function AiRoutingTab({
         {/* Parameters & Prompt */}
         <div className="grid grid-cols-2 gap-3 @lg/ai:grid-cols-3 @3xl/ai:grid-cols-5">
           <div className="space-y-1">
-            <label className="block text-xs">Temperature</label>
+            <label className="block text-xs">{t("temperatureLabel")}</label>
             <Input
               type="number"
               step={0.05}
@@ -508,7 +521,7 @@ export function AiRoutingTab({
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs">Max Tokens</label>
+            <label className="block text-xs">{t("maxTokensLabel")}</label>
             <Input
               type="number"
               min={64}
@@ -520,7 +533,7 @@ export function AiRoutingTab({
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs">Max Chars</label>
+            <label className="block text-xs">{t("maxCharsLabel")}</label>
             <Input
               type="number"
               min={100}
@@ -532,7 +545,7 @@ export function AiRoutingTab({
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs">Timeout (ms)</label>
+            <label className="block text-xs">{t("timeoutLabel")}</label>
             <Input
               type="number"
               min={2000}
@@ -545,7 +558,7 @@ export function AiRoutingTab({
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs">Max Retries</label>
+            <label className="block text-xs">{t("maxRetriesLabel")}</label>
             <Input
               type="number"
               min={0}
@@ -559,7 +572,9 @@ export function AiRoutingTab({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium">System Prompt áp dụng cho nghiệp vụ</label>
+          <label className="block text-xs font-medium">
+            {t("systemPromptLabel")}
+          </label>
           <textarea
             rows={5}
             value={draft.systemPrompt}
@@ -579,13 +594,21 @@ export function AiRoutingTab({
             <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
               <span>
                 {previewResult.ok
-                  ? `Thực thi qua ${previewResult.providerName} · ${previewResult.modelId}`
-                  : `Thất bại trên ${previewResult.providerName || "Chain"}`}
+                  ? t("previewOkTitle", {
+                      provider: previewResult.providerName,
+                      model: previewResult.modelId,
+                    })
+                  : t("previewErrTitle", {
+                      provider:
+                        previewResult.providerName || t("chainFallbackName"),
+                    })}
               </span>
               <span className="tabular-nums text-muted-foreground">
                 {previewResult.latencyMs}ms
                 {previewResult.usage?.totalTokens
-                  ? ` · ${previewResult.usage.totalTokens} tokens`
+                  ? t("previewTokensSuffix", {
+                      tokens: previewResult.usage.totalTokens,
+                    })
                   : ""}
               </span>
             </div>

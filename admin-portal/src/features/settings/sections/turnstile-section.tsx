@@ -37,6 +37,7 @@ import {
   testAdminTurnstileSettings,
   updateAdminTurnstileSettings,
   type AdminTurnstileConfig,
+  type TurnstileFailurePolicy,
   type TurnstileLanguage,
   type TurnstileSize,
   type TurnstileTestResult,
@@ -57,6 +58,7 @@ interface TurnstileDraft {
   theme: TurnstileTheme;
   size: TurnstileSize;
   language: TurnstileLanguage;
+  failurePolicy: TurnstileFailurePolicy;
   verificationTimeoutMs: number;
   enabledActions: {
     login: boolean;
@@ -75,6 +77,7 @@ function toDraft(config: AdminTurnstileConfig): TurnstileDraft {
     theme: config.theme,
     size: config.size,
     language: config.language,
+    failurePolicy: config.failurePolicy ?? "fail_open_on_outage",
     verificationTimeoutMs: config.verificationTimeoutMs,
     enabledActions: { ...config.enabledActions },
   };
@@ -90,6 +93,7 @@ function serializeComparable(draft: TurnstileDraft | null): string {
     theme: draft.theme,
     size: draft.size,
     language: draft.language,
+    failurePolicy: draft.failurePolicy,
     verificationTimeoutMs: draft.verificationTimeoutMs,
     enabledActions: draft.enabledActions,
   });
@@ -249,6 +253,7 @@ export function TurnstileSection({
         theme: draft.theme,
         size: draft.size,
         language: draft.language,
+        failurePolicy: draft.failurePolicy,
         verificationTimeoutMs: draft.verificationTimeoutMs,
         enabledActions: draft.enabledActions,
       });
@@ -644,6 +649,36 @@ export function TurnstileSection({
                 })
               }
             />
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <label className="block text-xs font-medium text-foreground">
+                {t("widget.failurePolicyLabel")}
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                {t("widget.failurePolicyHelp")}
+              </p>
+            </div>
+            <Select
+              value={draft.failurePolicy}
+              onValueChange={(val: TurnstileFailurePolicy) =>
+                setDraft({ ...draft, failurePolicy: val })
+              }
+            >
+              <SelectTrigger className="sm:w-72 bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fail_open_on_outage">
+                  {t("widget.failurePolicies.failOpenOnOutage")}
+                </SelectItem>
+                <SelectItem value="fail_closed">
+                  {t("widget.failurePolicies.failClosed")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <p className="text-[11px] text-muted-foreground">
