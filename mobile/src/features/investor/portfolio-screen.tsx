@@ -35,6 +35,8 @@ useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getGridItemWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { TranslationKey } from '@/i18n/types';
@@ -96,7 +98,10 @@ export function PortfolioScreen() {
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, listColumns, sheetMaxWidth, width: viewportWidth } = useResponsive();
   const { locale, t } = useI18n();
+  const listWidth = Math.min(viewportWidth, contentMaxWidth) - horizontalPadding * 2;
+  const tabletCardWidth = listColumns > 1 ? getGridItemWidth(listWidth, listColumns, 10) : undefined;
 
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -207,7 +212,10 @@ export function PortfolioScreen() {
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { maxWidth: contentMaxWidth, paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={
           <RefreshControl
             colors={[theme.primary]}
@@ -252,7 +260,7 @@ export function PortfolioScreen() {
           </View>
 
           <View style={styles.amountWrap}>
-            <AppText style={[styles.mainAmount, { color: theme.foreground }]}>
+            <AppText adjustsFontSizeToFit minimumFontScale={0.78} numberOfLines={1} style={[styles.mainAmount, { color: theme.foreground }]}>
               {showBalance ? formatVnd(stats.totalInvested, locale) : '•••••••• ₫'}
             </AppText>
           </View>
@@ -263,11 +271,11 @@ export function PortfolioScreen() {
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <TrendingUp color={modernBankingColors.success} size={11} />
-                <AppText color="mutedForeground" style={styles.subStatLabel}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.subStatLabel}>
                   {t('ui.investor.portfolioInterestReceived')}
                 </AppText>
               </View>
-              <AppText style={[styles.subStatValue, { color: modernBankingColors.success }]}>
+              <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.subStatValue, { color: modernBankingColors.success }]}>
                 {showBalance ? `+${formatVnd(stats.interestEarned, locale)}` : '•••••• ₫'}
               </AppText>
             </View>
@@ -277,11 +285,11 @@ export function PortfolioScreen() {
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <FileCheck color={theme.primary} size={11} />
-                <AppText color="mutedForeground" style={styles.subStatLabel}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.subStatLabel}>
                   {t('ui.investor.portfolioContracts')}
                 </AppText>
               </View>
-              <AppText style={[styles.subStatValue, { color: theme.foreground }]}>
+              <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.subStatValue, { color: theme.foreground }]}>
                 {stats.activeContracts} / {stats.totalContracts} {t('ui.investor.portfolioContractsEffective')}
               </AppText>
             </View>
@@ -291,11 +299,11 @@ export function PortfolioScreen() {
             <View style={styles.subStatItem}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Percent color={modernBankingColors.warning} size={11} />
-                <AppText color="mutedForeground" style={styles.subStatLabel}>
+                <AppText color="mutedForeground" numberOfLines={1} style={styles.subStatLabel}>
                   {t('ui.investor.portfolioAverageRate')}
                 </AppText>
               </View>
-              <AppText style={[styles.subStatValue, { color: modernBankingColors.warning }]}>
+              <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.subStatValue, { color: modernBankingColors.warning }]}>
                 {stats.avgRate.toFixed(1)}%/năm
               </AppText>
             </View>
@@ -462,7 +470,8 @@ export function PortfolioScreen() {
               </TouchableOpacity>
             </View>
           ) : filteredInvestments.length > 0 ? (
-            filteredInvestments.map((item) => {
+            <View style={listColumns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : undefined}>
+            {filteredInvestments.map((item) => {
               const statusCfg = getStatusDisplay(item.status, t);
               const StatusIcon = statusCfg.icon;
 
@@ -488,6 +497,7 @@ export function PortfolioScreen() {
                       backgroundColor: theme.surface,
                       borderColor: theme.border,
                     },
+                    tabletCardWidth ? { marginBottom: 0, width: tabletCardWidth } : null,
                   ]}
                 >
                   {/* Header: Tên người vay + Mã HĐ / Mục đích + Badge trạng thái */}
@@ -531,7 +541,7 @@ export function PortfolioScreen() {
                       <AppText color="mutedForeground" numberOfLines={1} style={styles.gridLabel}>
                         {t('ui.investor.investedCapital')}
                       </AppText>
-                      <AppText numberOfLines={1} style={[styles.gridValue, { color: theme.primary }]}>
+                      <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.gridValue, { color: theme.primary }]}>
                         {formatVnd(investedAmt, locale)}
                       </AppText>
                     </View>
@@ -612,7 +622,8 @@ export function PortfolioScreen() {
                   </View>
                 </TouchableOpacity>
               );
-            })
+            })}
+            </View>
           ) : (
             <View style={styles.emptyStateCard}>
               <View style={[styles.emptyIconCircle, { backgroundColor: `${theme.primary}15` }]}>
@@ -651,7 +662,7 @@ export function PortfolioScreen() {
         visible={!!selectedContract}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
+          <View style={[styles.modalCard, { alignSelf: 'center', backgroundColor: theme.surface, maxWidth: sheetMaxWidth, width: '100%' }]}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <View style={[styles.docIconWrap, { backgroundColor: `${theme.primary}15` }]}>
@@ -865,6 +876,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 2,
+    minWidth: 0,
   },
   subStatLabel: {
     fontSize: 11.5,
@@ -1008,6 +1020,7 @@ const styles = StyleSheet.create({
   gridCol: {
     flex: 1,
     gap: 2,
+    minWidth: 0,
   },
   gridDivider: {
     width: 1,
@@ -1139,6 +1152,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
     justifyContent: 'flex-end',
   },
   modalCard: {

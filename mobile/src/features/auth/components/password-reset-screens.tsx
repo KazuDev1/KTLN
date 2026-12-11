@@ -43,6 +43,8 @@ PasswordResetStep2Values,
 } from '@/features/auth/schemas/password-reset.schema';
 import { usePasswordResetStore } from '@/features/auth/stores/password-reset.store';
 import { AuthError } from '@/features/auth/types/auth.types';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import {
 formatPhoneInputDisplay,
 maskPhoneNumber,
@@ -165,6 +167,7 @@ export function PasswordResetRequestScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth } = useResponsive();
   const { t } = useI18n();
 
   const setResetVerification = usePasswordResetStore((state) => state.setResetVerification);
@@ -251,7 +254,7 @@ export function PasswordResetRequestScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={getSafeKeyboardBehavior(Platform.OS)}
         style={styles.flex}
       >
         <ScrollView
@@ -267,7 +270,7 @@ export function PasswordResetRequestScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.formContainer}>
+          <View style={[styles.formContainer, { maxWidth: formMaxWidth }]}>
             <View style={styles.formContent}>
               {/* Header: Bước 1/2 */}
               <View style={styles.header}>
@@ -472,6 +475,7 @@ export function PasswordResetConfirmScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth } = useResponsive();
   const { t } = useI18n();
 
   const phoneNumber = usePasswordResetStore((state) => state.phoneNumber);
@@ -595,7 +599,7 @@ export function PasswordResetConfirmScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={getSafeKeyboardBehavior(Platform.OS)}
         style={styles.flex}
       >
         <ScrollView
@@ -633,7 +637,7 @@ export function PasswordResetConfirmScreen() {
               <ActivityIndicator color={theme.primary} size="small" style={{ marginTop: 20 }} />
             </View>
           ) : (
-            <View style={styles.formContainer}>
+            <View style={[styles.formContainer, { maxWidth: formMaxWidth }]}>
               <View style={styles.formContent}>
                 {/* Header: Bước 2/2 */}
                 <View style={styles.header}>

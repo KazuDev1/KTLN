@@ -31,6 +31,8 @@ import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
 import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getGridItemWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
 import { startForegroundPolling } from '@/services/foreground-polling';
@@ -268,8 +270,11 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { mode } = useAppTheme();
+  const { contentMaxWidth, horizontalPadding, listColumns, sheetMaxWidth, width: viewportWidth } = useResponsive();
   const { locale, t } = useI18n();
   const isDark = mode === 'dark';
+  const listWidth = Math.min(viewportWidth, contentMaxWidth) - (listColumns > 1 ? horizontalPadding * 2 : 0);
+  const tabletCardWidth = listColumns > 1 ? getGridItemWidth(listWidth, listColumns, 10) : undefined;
   const [items, setItems] = useState<ApiLoan[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -435,7 +440,11 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       <TouchableOpacity
         activeOpacity={0.88}
         onPress={() => router.push(`/loans/${loan.id}`)}
-        style={[styles.card, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}
+        style={[
+          styles.card,
+          { backgroundColor: theme.surface, borderBottomColor: theme.border },
+          tabletCardWidth ? { borderColor: theme.border, borderRadius: 10, borderWidth: 1, marginBottom: 10, width: tabletCardWidth } : null,
+        ]}
       >
         <View style={styles.heroTopRow}>
           <View style={{ flex: 1, marginRight: 10 }}>
@@ -776,9 +785,16 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       ) : (
         <FlatList
           {...SMOOTH_SCROLL_PROPS}
-          contentContainerStyle={styles.listContent}
+          columnWrapperStyle={listColumns > 1 ? { gap: 10 } : undefined}
+          contentContainerStyle={[
+            styles.listContent,
+            { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
+            listColumns > 1 ? { paddingHorizontal: horizontalPadding, paddingTop: 10 } : null,
+          ]}
           data={paginatedLoans}
+          key={listColumns}
           keyExtractor={(item) => item.id}
+          numColumns={listColumns}
           ListFooterComponent={
             totalPages > 1 ? (
               <AppPagination
@@ -843,6 +859,7 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
+                maxWidth: sheetMaxWidth,
                 paddingBottom: Math.max(insets.bottom, 20),
               },
             ]}
@@ -1145,6 +1162,7 @@ const styles = StyleSheet.create({
   },
 
   modalOverlay: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'flex-end',
   },

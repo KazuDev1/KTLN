@@ -2,7 +2,9 @@ import { modernBankingColors } from '@/theme/tokens';
 import React,{ useEffect, useState } from 'react';
 import {
 ActivityIndicator,
+KeyboardAvoidingView,
 Modal,
+Platform,
 ScrollView,
 TextInput,
 TouchableOpacity,
@@ -28,6 +30,8 @@ Wallet,
 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { generateCurrentSmartOtp, generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
@@ -79,6 +83,7 @@ export function AutoInvestActiveView({
   onViewAllSettingsPress,
 }: AutoInvestActiveViewProps) {
   const { theme } = useAppTheme();
+  const { contentMaxWidth, horizontalPadding, modalMaxWidth } = useResponsive();
   const userId = useAuthStore((state) => state.currentUser?.id);
 
   const [confirmPauseVisible, setConfirmPauseVisible] = useState(false);
@@ -197,7 +202,7 @@ export function AutoInvestActiveView({
   return (
     <>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[styles.container, { maxWidth: contentMaxWidth, paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
       >
         {/* 1. THẺ HẠN MỨC & TIẾN ĐỘ */}
@@ -209,7 +214,7 @@ export function AutoInvestActiveView({
               </View>
               <View style={styles.budgetInfo}>
                 <AppText style={styles.budgetLabel}>Hạn mức Auto Invest</AppText>
-                <AppText style={styles.budgetValue}>
+                <AppText adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.budgetValue}>
                   {formatCurrency(totalBudget)}
                 </AppText>
               </View>
@@ -381,8 +386,8 @@ export function AutoInvestActiveView({
         transparent
         visible={confirmPauseVisible}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+        <View style={[styles.modalOverlay, { paddingHorizontal: horizontalPadding }]}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIconCircle}>
               {isPaused ? (
                 <CheckCircle2 color={accentColor} size={28} strokeWidth={2.3} />
@@ -458,8 +463,9 @@ export function AutoInvestActiveView({
         transparent
         visible={topUpVisible}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+        <KeyboardAvoidingView behavior={getSafeKeyboardBehavior(Platform.OS, true)} style={{ flex: 1 }}>
+        <View style={[styles.modalOverlay, { paddingHorizontal: horizontalPadding }]}>
+          <View style={[styles.modalCard, { maxWidth: modalMaxWidth }]}>
             <View style={styles.modalIconCircle}>
               <Plus color={accentColor} size={28} strokeWidth={2.5} />
             </View>
@@ -555,6 +561,7 @@ export function AutoInvestActiveView({
             </View>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );

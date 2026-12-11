@@ -33,9 +33,11 @@ export const AppText = memo(function AppText({ children, variant = 'body', color
     ? { fontFamily: fontForWeight(activeFont, override?.fontWeight ?? baseStyle.fontWeight), fontWeight: 'normal' as const }
     : undefined;
 
+  const defaultMaxFontMultiplier = variant === 'caption' ? 1.15 : 1.25;
+
   return (
     <Text
-      maxFontSizeMultiplier={maxFontSizeMultiplier ?? 1.15}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? defaultMaxFontMultiplier}
       style={[{ color: theme[color] }, !font ? styles.base : undefined, baseStyle, style, lineHeightGuard, font]}
       textBreakStrategy={textBreakStrategy ?? (Platform.OS === 'android' ? 'simple' : undefined)}
       {...props}

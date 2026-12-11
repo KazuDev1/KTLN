@@ -1,7 +1,5 @@
 import { spacing, modernBankingColors } from '@/theme/tokens';
-import { Dimensions, StyleSheet } from 'react-native';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   container: {
@@ -113,6 +111,7 @@ export const styles = StyleSheet.create({
   creditLimitFooter: {
     alignItems: 'center',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 4,
   },
   creditLimitDebtLabel: {
@@ -191,15 +190,13 @@ export const styles = StyleSheet.create({
     gap: spacing.cardGap,
   },
 
-  /* Horizontal cards preserve the 12px viewport inset. */
+  /* Horizontal cards size dynamically via useResponsive + getCarouselCardWidth. */
   opportunityCard: {
-    width: SCREEN_WIDTH - 24,
     borderRadius: 12,
     borderWidth: 1,
     padding: spacing.cardPadding,
   },
   cardItem: {
-    width: SCREEN_WIDTH - 24,
     borderRadius: 12,
     borderWidth: 1,
     padding: spacing.cardPadding,
@@ -252,18 +249,22 @@ export const styles = StyleSheet.create({
   statCol: {
     flex: 1,
     alignItems: 'center',
+    minWidth: 0,
   },
   statColLeft: {
     flex: 1.25,
     alignItems: 'flex-start',
+    minWidth: 0,
   },
   statColCenter: {
     flex: 1.15,
     alignItems: 'center',
+    minWidth: 0,
   },
   statColRight: {
     flex: 1,
     alignItems: 'flex-end',
+    minWidth: 0,
   },
   statDivider: {
     width: 1,

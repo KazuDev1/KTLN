@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import type { RegistrationRole } from '@/features/auth/types/auth.types';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { modernBankingColors } from '@/theme/tokens';
 
@@ -58,6 +59,7 @@ export function RegistrationRoleModal({
 }: RegistrationRoleModalProps) {
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { isCompact, modalMaxWidth } = useResponsive();
 
   const [scaleAnim] = useState(() => new Animated.Value(0.92));
   const [opacityAnim] = useState(() => new Animated.Value(0));
@@ -121,6 +123,7 @@ export function RegistrationRoleModal({
             {
               backgroundColor: theme.surfaceElevated || modernBankingColors.surface,
               borderColor: theme.border,
+              maxWidth: modalMaxWidth,
               opacity: opacityAnim,
               transform: [{ scale: scaleAnim }],
             },
@@ -147,7 +150,7 @@ export function RegistrationRoleModal({
             </Pressable>
           </View>
 
-          <View style={styles.gridRow}>
+          <View style={[styles.gridRow, isCompact && { flexDirection: 'column' }]}>
             {ROLE_OPTIONS.map((item) => {
               const IconComponent = item.icon;
               return (
@@ -198,7 +201,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     paddingHorizontal: 14,
     paddingVertical: 18,
-    width: '96%',
+    width: '100%',
     ...(Platform.OS === 'ios'
       ? {
           shadowColor: '#000000',

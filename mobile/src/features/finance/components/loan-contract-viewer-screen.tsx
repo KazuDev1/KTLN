@@ -56,7 +56,7 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:">
   <style>
     html, body { margin: 0; padding: 0; background: #f8f9ff; }
-    body { font-family: sans-serif; padding: 12px 0 24px; }
+    body { font-family: sans-serif; padding: 12px 8px 24px; }
     #status { color: #6b7280; font-size: 14px; text-align: center; padding: 18px; }
     .page { background: white; box-shadow: 0 1px 5px rgba(15,23,42,.18); margin: 0 auto 14px; max-width: 100%; overflow: hidden; }
     canvas { display: block; height: auto; max-width: 100%; width: 100%; }
@@ -110,9 +110,14 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
       status.remove();
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: 1.35 });
+        const baseViewport = page.getViewport({ scale: 1 });
+        const targetCssWidth = Math.min(Math.max(window.innerWidth - 16, 280), 860);
+        const dpr = Math.min(window.devicePixelRatio || 1.5, 2.5);
+        const renderScale = Math.max(1.2, (targetCssWidth / baseViewport.width) * dpr);
+        const viewport = page.getViewport({ scale: renderScale });
         const wrapper = document.createElement('section');
         wrapper.className = 'page';
+        wrapper.style.maxWidth = targetCssWidth + 'px';
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;

@@ -9,6 +9,7 @@ Modal,
 Platform,
 Pressable,
 ScrollView,
+StyleSheet,
 TextInput,
 TouchableOpacity,
 View,
@@ -37,7 +38,9 @@ type AutoInvestRiskLevel,
 } from '@/features/investor/const/auto-invest.const';
 import { AutoInvestMandateModal } from '@/features/investor/components/AutoInvestMandateModal';
 import { useI18n } from '@/i18n';
+import { useResponsive } from '@/hooks/use-responsive';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
@@ -145,6 +148,7 @@ export function AutoInvestConfirmationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { mode, theme } = useAppTheme();
+  const { contentMaxWidth, horizontalPadding, isCompact, modalMaxWidth, sheetMaxWidth } = useResponsive();
   const userId = useAuthStore((state) => state.currentUser?.id);
   const { t } = useI18n();
   const isDark = mode === 'dark';
@@ -385,7 +389,14 @@ export function AutoInvestConfirmationScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
+        contentContainerStyle={[
+          styles.content,
+          {
+            maxWidth: contentMaxWidth,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.notice}>
@@ -538,8 +549,17 @@ export function AutoInvestConfirmationScreen() {
         visible={pinModalVisible}
       >
         <View style={styles.modalBackdrop}>
-          <Pressable onPress={() => setPinModalVisible(false)} style={{ flex: 1 }} />
-          <View style={[styles.pinSheetCard, { backgroundColor: theme.surface }]}>
+          <Pressable onPress={() => setPinModalVisible(false)} style={StyleSheet.absoluteFill} />
+          <View
+            style={[
+              styles.pinSheetCard,
+              {
+                backgroundColor: theme.surface,
+                maxWidth: sheetMaxWidth,
+                paddingHorizontal: isCompact ? 14 : 22,
+              },
+            ]}
+          >
             <View style={styles.sheetHandleWrap}>
               <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
             </View>
@@ -568,7 +588,7 @@ export function AutoInvestConfirmationScreen() {
             </View>
 
             <View style={styles.pinBoxesContainer}>
-              <View style={styles.pinBoxesRow}>
+              <View style={[styles.pinBoxesRow, isCompact && { gap: 6 }]}>
                 {Array.from({ length: 6 }).map((_, index) => {
                   const isFilled = index < pin.length;
                   const isCurrent = index === pin.length;
@@ -577,6 +597,7 @@ export function AutoInvestConfirmationScreen() {
                       key={index}
                       style={[
                         styles.pinBox,
+                        isCompact && { height: 48 },
                         {
                           borderColor: isCurrent
                             ? theme.primary
@@ -624,10 +645,10 @@ export function AutoInvestConfirmationScreen() {
         visible={otpModalVisible}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={getSafeKeyboardBehavior(Platform.OS, true)}
           style={styles.otpKeyboardAvoidingView}
         >
-          <View style={styles.otpModalBackdrop}>
+          <View style={[styles.otpModalBackdrop, { paddingHorizontal: horizontalPadding }]}>
             <Pressable
               onPress={() => {
                 Keyboard.dismiss();
@@ -642,7 +663,7 @@ export function AutoInvestConfirmationScreen() {
               showsVerticalScrollIndicator={false}
               style={styles.otpModalScroll}
             >
-              <Pressable style={[styles.otpCard, { backgroundColor: theme.surface }]}>
+              <Pressable style={[styles.otpCard, { backgroundColor: theme.surface, maxWidth: modalMaxWidth }]}>
                 <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
                   <View style={styles.otpHeaderLeft}>
                     <View style={styles.otpShieldBox}>
@@ -702,12 +723,13 @@ export function AutoInvestConfirmationScreen() {
                     value={smartOtp}
                   />
 
-                  <View style={styles.otpDigitsRow}>
+                  <View style={[styles.otpDigitsRow, isCompact && { gap: 5 }]}>
                     {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
                       <View
                         key={idx}
                         style={[
                           styles.otpDigitBox,
+                          isCompact && { height: 42 },
                           {
                             backgroundColor: theme.surface,
                             borderColor: idx === smartOtp.length ? theme.primary : theme.border,

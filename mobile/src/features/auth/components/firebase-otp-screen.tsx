@@ -23,6 +23,8 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useRegistrationStore } from '@/features/auth/stores/registration.store';
 import { formatPhoneInputDisplay } from '@/features/auth/utils/normalize-phone-number';
 import { getOtpErrorMessage } from '@/features/auth/utils/otp-error-message';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -43,6 +45,7 @@ function OtpInputs({
   disabled,
   error,
   focusedIndex,
+  compact,
   onChange,
   onFocusChange,
 }: {
@@ -50,6 +53,7 @@ function OtpInputs({
   disabled: boolean;
   error: boolean;
   focusedIndex: number | null;
+  compact?: boolean;
   onChange: (next: string[]) => void;
   onFocusChange: (index: number | null) => void;
 }) {
@@ -74,7 +78,7 @@ function OtpInputs({
   }
 
   return (
-    <View style={styles.otpRow}>
+    <View style={[styles.otpRow, compact && { gap: 5 }]}>
       {digits.map((digit, index) => {
         const isFocused = focusedIndex === index;
         const isFilled = Boolean(digit);
@@ -103,6 +107,7 @@ function OtpInputs({
             selectTextOnFocus
             style={[
               styles.otpDigit,
+              compact && { fontSize: 19, height: 46 },
               isFilled && styles.otpDigitFilled,
               isFocused && [styles.otpDigitFocused, { borderColor: theme.primary }],
               error && styles.otpDigitError,
@@ -121,6 +126,7 @@ export function FirebaseOtpScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth, horizontalPadding, isCompact, isTablet } = useResponsive();
   const { t } = useI18n();
 
   const { flow, phone } = useLocalSearchParams<{ flow?: string; phone?: string }>();
@@ -264,7 +270,7 @@ export function FirebaseOtpScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={getSafeKeyboardBehavior(Platform.OS)}
         style={styles.flex}
       >
         <ScrollView
@@ -272,6 +278,7 @@ export function FirebaseOtpScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
+              justifyContent: isTablet ? 'center' : 'flex-start',
               paddingTop: insets.top + 16,
               paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
@@ -303,7 +310,7 @@ export function FirebaseOtpScreen() {
             </View>
           ) : (
             /* Standard OTP Input Form - Matching Registration Screen */
-            <View style={styles.formContainer}>
+            <View style={[styles.formContainer, { alignSelf: 'center', maxWidth: formMaxWidth, paddingHorizontal: horizontalPadding }]}>
               <View style={[styles.formContent, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 {/* Header with Step 2/2 Badge and 100% Progress Bar */}
                 <View style={styles.header}>
@@ -352,6 +359,7 @@ export function FirebaseOtpScreen() {
 
                 {/* 6 OTP Input Boxes */}
                 <OtpInputs
+                  compact={isCompact}
                   digits={digits}
                   disabled={isSubmitting}
                   error={Boolean(error)}

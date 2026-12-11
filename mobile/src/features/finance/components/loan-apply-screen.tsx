@@ -38,6 +38,7 @@ LOAN_AMOUNT_STEP,
 LOAN_AMOUNT_STEP_ERROR,
 } from '@/features/finance/loan-amount.constants';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n';
 import type { TranslationKey } from '@/i18n/types';
@@ -359,6 +360,7 @@ export function LoanApplyScreen() {
     ? Number(rawProductId)
     : undefined;
   const theme = useTheme();
+  const { contentMaxWidth, formMaxWidth, horizontalPadding, isCompact } = useResponsive();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const { locale, t } = useI18n();
@@ -535,14 +537,14 @@ export function LoanApplyScreen() {
 
         <ScrollView
           contentContainerStyle={{
-            padding: 16,
+            padding: horizontalPadding,
             paddingBottom: (insets?.bottom || 0) + 40,
             gap: 12,
             alignItems: 'center',
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 440, gap: 12 }}>
+          <View style={{ width: '100%', maxWidth: formMaxWidth, gap: 12 }}>
             <View
               style={{
                 backgroundColor: theme.input,
@@ -784,7 +786,14 @@ export function LoanApplyScreen() {
           title={t('finance.loanApply.chooseProductHeader')}
         />
         <ScrollView
-          contentContainerStyle={[styles.productList, { paddingBottom: Math.max(insets.bottom, 12) + 16 }]}
+          contentContainerStyle={[
+            styles.productList,
+            {
+              maxWidth: contentMaxWidth,
+              paddingBottom: Math.max(insets.bottom, 12) + 16,
+              paddingHorizontal: horizontalPadding,
+            },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <View
@@ -956,7 +965,7 @@ export function LoanApplyScreen() {
       <ScrollView
         key={formStep}
         contentContainerStyle={{
-          paddingHorizontal: 12,
+          paddingHorizontal: horizontalPadding,
           paddingTop: 8,
           paddingBottom: Math.max(insets?.bottom || 0, 12) + 24,
         }}
@@ -965,7 +974,7 @@ export function LoanApplyScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.formCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.formCard, { alignSelf: 'center', backgroundColor: theme.surface, borderColor: theme.border, maxWidth: formMaxWidth, width: '100%' }]}>
           <View style={styles.productHeaderRow}>
             <View style={[styles.flatItemIconBox, { backgroundColor: badgeInfo.bgColor }]}>
               {productImage ? (
@@ -1034,7 +1043,7 @@ export function LoanApplyScreen() {
             </View>
 
             {amountSuggestions.length > 0 ? (
-              <View style={styles.amountSuggestions}>
+              <View style={[styles.amountSuggestions, isCompact && { flexWrap: 'wrap' }]}>
                 {amountSuggestions.map((suggestion) => (
                   <Pressable
                     accessibilityRole="button"
@@ -1042,6 +1051,7 @@ export function LoanApplyScreen() {
                     onPress={() => handleAmountChange(String(suggestion))}
                     style={({ pressed }) => [
                       styles.amountSuggestion,
+                      isCompact && { minWidth: '47%' },
                       { backgroundColor: theme.primaryLight, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
                     ]}
                   >

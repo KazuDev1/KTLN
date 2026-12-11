@@ -9,6 +9,8 @@ ViewStyle,
 import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getPaginationControlConfig } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 export interface AppPaginationProps {
@@ -36,6 +38,8 @@ export function AppPagination({
 }: AppPaginationProps) {
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const responsive = useResponsive();
+  const { buttonSize, gap, preferStepper } = getPaginationControlConfig(responsive);
 
   const safeTotalPages = Math.max(1, totalPages || 1);
   const safeCurrentPage = Math.min(safeTotalPages, Math.max(1, currentPage || 1));
@@ -75,8 +79,8 @@ export function AppPagination({
   const isFirstPage = safeCurrentPage === 1;
   const isLastPage = safeCurrentPage === safeTotalPages;
 
-  // Stepper variant (clean floating style)
-  if (variant === 'stepper') {
+  // Stepper variant (or auto-compact fallback on narrow screens with many pages)
+  if (variant === 'stepper' || (preferStepper && safeTotalPages > 4)) {
     return (
       <View style={[styles.stepperWrapper, style]}>
         <View style={styles.stepperRow}>
@@ -171,7 +175,7 @@ export function AppPagination({
 
   return (
     <View style={[styles.numbersWrapper, style]}>
-      <View style={styles.numbersControlRow}>
+      <View style={[styles.numbersControlRow, { gap }]}>
         {/* Nút Trước */}
         <TouchableOpacity
           activeOpacity={0.7}
@@ -182,6 +186,8 @@ export function AppPagination({
             {
               backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : theme.surface,
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+              height: buttonSize,
+              width: buttonSize,
             },
             isFirstPage && styles.btnDisabled,
           ]}
@@ -194,7 +200,7 @@ export function AppPagination({
         </TouchableOpacity>
 
         {/* Các số trang */}
-        <View style={styles.numbersRow}>
+        <View style={[styles.numbersRow, { gap }]}>
           {pages.map((item, index) => {
             if (item === '...') {
               return (
@@ -221,6 +227,8 @@ export function AppPagination({
                     borderColor: isActive
                       ? theme.primary
                       : (isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border),
+                    height: buttonSize,
+                    minWidth: buttonSize,
                   },
                   isActive && styles.activePillGlow,
                 ]}
@@ -251,6 +259,8 @@ export function AppPagination({
             {
               backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : theme.surface,
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+              height: buttonSize,
+              width: buttonSize,
             },
             isLastPage && styles.btnDisabled,
           ]}

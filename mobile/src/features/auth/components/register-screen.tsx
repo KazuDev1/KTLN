@@ -4,19 +4,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RegisterForm } from '@/features/auth/components/register-form';
 import type { RegistrationRole } from '@/features/auth/types/auth.types';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 export function RegisterScreen({ role }: { role: RegistrationRole }) {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth, horizontalPadding, isTablet } = useResponsive();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.surface }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        enabled={Platform.OS === 'ios'}
+        behavior={getSafeKeyboardBehavior(Platform.OS)}
         style={styles.flex}
       >
         <ScrollView
@@ -24,6 +26,8 @@ export function RegisterScreen({ role }: { role: RegistrationRole }) {
           contentContainerStyle={[
             styles.scrollContent,
             {
+              justifyContent: isTablet ? 'center' : 'flex-start',
+              paddingHorizontal: Math.max(horizontalPadding + 8, insets.left + 12, insets.right + 12),
               paddingTop: Math.max(insets.top, 12) + 8,
               paddingBottom: Math.max(insets.bottom, 16) + 16,
             },
@@ -32,7 +36,7 @@ export function RegisterScreen({ role }: { role: RegistrationRole }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.content}>
+          <View style={[styles.content, { maxWidth: formMaxWidth }]}>
             <RegisterForm role={role} />
           </View>
         </ScrollView>

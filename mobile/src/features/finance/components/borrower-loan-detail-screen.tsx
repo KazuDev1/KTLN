@@ -45,6 +45,7 @@ import { formatLocaleDate as formatDate, formatVnd } from '@/features/finance/ut
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -108,6 +109,7 @@ export function BorrowerLoanDetailScreen() {
   const router = useRouter();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, isCompact } = useResponsive();
   const { locale, t } = useI18n();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string | string[] }>();
@@ -677,6 +679,7 @@ export function BorrowerLoanDetailScreen() {
             paddingBottom: hasBottomActions
               ? (bottomBarHeight > 0 ? bottomBarHeight + 16 : defaultBottomPadding)
               : 24,
+            paddingHorizontal: horizontalPadding,
           },
         ]}
         refreshControl={
@@ -691,7 +694,7 @@ export function BorrowerLoanDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={styles.contentWrap}>
+        <View style={[styles.contentWrap, { maxWidth: contentMaxWidth }]}>
           {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
             <View style={{ marginBottom: 8, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -820,8 +823,8 @@ export function BorrowerLoanDetailScreen() {
               <>
                 <View style={[styles.metricsStrip, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                   <View style={styles.metricCol}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
-                    <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: modernBankingColors.success }]}>
                       {formatRate(loan.annualInterestRate)}
                     </AppText>
                   </View>
@@ -829,8 +832,8 @@ export function BorrowerLoanDetailScreen() {
                   <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
                   <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
-                    <AppText style={[styles.metricVal, { color: theme.foreground }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
                       {repaymentPeriodCount === null ? '—' : `${repaymentPeriodCount} kỳ`}
                     </AppText>
                   </View>
@@ -838,8 +841,8 @@ export function BorrowerLoanDetailScreen() {
                   <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
                   <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
-                    <AppText style={[styles.metricVal, { color: theme.primary }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>CÒN LẠI</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.primary }]}>
                       {totalRemainingObligation === null ? '—' : formatVnd(totalRemainingObligation, locale)}
                     </AppText>
                   </View>
@@ -953,7 +956,7 @@ export function BorrowerLoanDetailScreen() {
                   <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                     SỐ TIỀN VAY
                   </AppText>
-                  <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+                  <AppText adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={[styles.bigAmountText, { color: theme.primary }]}>
                     {formatVnd(amount, locale)}
                   </AppText>
                   {isUndisbursedCancelled ? (
@@ -965,8 +968,8 @@ export function BorrowerLoanDetailScreen() {
 
                 <View style={[styles.metricsStrip, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
                   <View style={styles.metricCol}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
-                    <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>LÃI SUẤT</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: modernBankingColors.success }]}>
                       {formatRate(loan.annualInterestRate)}
                     </AppText>
                   </View>
@@ -974,8 +977,8 @@ export function BorrowerLoanDetailScreen() {
                   <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
                   <View style={[styles.metricCol, { alignItems: 'center' }]}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
-                    <AppText style={[styles.metricVal, { color: theme.foreground }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>KỲ HẠN</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
                       {repaymentPeriodCount === null ? '—' : `${repaymentPeriodCount} kỳ`}
                     </AppText>
                   </View>
@@ -983,8 +986,8 @@ export function BorrowerLoanDetailScreen() {
                   <View style={[styles.metricDivider, { backgroundColor: dividerColor }]} />
 
                   <View style={[styles.metricCol, { alignItems: 'flex-end' }]}>
-                    <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>GÓP MỖI KỲ</AppText>
-                    <AppText style={[styles.metricVal, { color: theme.primary }]}>
+                    <AppText style={[styles.microLabel, isCompact && { fontSize: 11 }, { color: theme.mutedForeground }]}>GÓP MỖI KỲ</AppText>
+                    <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.primary }]}>
                       {nextInstallmentAmount === null ? '—' : formatVnd(nextInstallmentAmount, locale)}
                     </AppText>
                   </View>
@@ -1432,9 +1435,11 @@ export function BorrowerLoanDetailScreen() {
               backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
               borderTopColor: dividerColor,
               paddingBottom: Math.max(insets.bottom, 12),
+              paddingHorizontal: Math.max(horizontalPadding, insets.left, insets.right),
             },
           ]}
         >
+          <View style={{ alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' }}>
           {isPendingSignature ? (
             <TouchableOpacity
               activeOpacity={0.8}
@@ -1452,7 +1457,7 @@ export function BorrowerLoanDetailScreen() {
               </AppText>
             </TouchableOpacity>
           ) : isActiveRepaymentStatus ? (
-            <View style={styles.twoButtonsRow}>
+            <View style={[styles.twoButtonsRow, isCompact && { gap: 6 }]}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push(`/loans/repayment-schedule?loanId=${loan.id}`)}
@@ -1493,6 +1498,7 @@ export function BorrowerLoanDetailScreen() {
               </View>
             </View>
           ) : null}
+          </View>
 
         </View>
       ) : null}
@@ -1619,6 +1625,7 @@ const styles = StyleSheet.create({
   },
   metricCol: {
     flex: 1,
+    minWidth: 0,
   },
   metricDivider: {
     width: 1,

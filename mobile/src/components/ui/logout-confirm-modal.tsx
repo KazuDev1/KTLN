@@ -13,6 +13,7 @@ import { LogOut, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useEkycStore } from '@/features/ekyc/stores/ekyc.store';
@@ -48,6 +49,7 @@ export function LogoutConfirmModal({
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const insets = useSafeAreaInsets();
+  const { modalMaxWidth } = useResponsive();
   const { locale, t } = useI18n();
 
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -132,6 +134,7 @@ export function LogoutConfirmModal({
             {
               backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
               borderColor: isDark ? '#334155' : modernBankingColors.border,
+              maxWidth: modalMaxWidth,
               opacity: opacityAnim,
               transform: [{ scale: scaleAnim }],
               marginBottom: Math.max(insets.bottom + 12, 16),
@@ -290,7 +293,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     elevation: 11,
-    maxWidth: 325,
+    maxWidth: 380,
     paddingBottom: 15,
     paddingHorizontal: 15,
     paddingTop: 15,

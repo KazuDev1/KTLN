@@ -11,6 +11,7 @@ import { RegistrationRoleModal } from '@/features/auth/components/registration-r
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { useI18n } from '@/i18n/i18n-provider';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { modernBankingColors } from '@/theme/tokens';
 
@@ -18,6 +19,7 @@ export function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth, horizontalPadding, isShortHeight } = useResponsive();
   const { t } = useI18n();
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
 
@@ -88,19 +90,25 @@ export function WelcomeScreen() {
 
       <ScrollView
         bounces={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingBottom: isShortHeight ? 24 : 48,
+            paddingHorizontal: Math.max(horizontalPadding + 8, insets.left + 12, insets.right + 12),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         style={styles.scroll}
       >
-        <View style={styles.centerWrap}>
+        <View style={[styles.centerWrap, { maxWidth: formMaxWidth }]}>
           <View style={styles.brandZone}>
             <Image
               accessibilityLabel="PERA P2P Lending"
               resizeMode="contain"
               source={require('../../../../assets/branding/pera-login-logo.png')}
-              style={styles.logo}
+              style={[styles.logo, isShortHeight && { height: 54, maxWidth: 180 }]}
             />
-            <AppText style={[styles.title, { color: theme.foreground }]}>
+            <AppText style={[styles.title, { color: theme.foreground }, isShortHeight && { marginTop: 10 }]}>
               Chào mừng bạn đến với PERA
             </AppText>
             <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
@@ -375,6 +383,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 18,

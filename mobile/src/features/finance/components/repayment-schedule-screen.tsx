@@ -33,6 +33,7 @@ type ApiOfficialRepaymentSchedule,
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -78,6 +79,7 @@ export function RepaymentScheduleScreen() {
   const router = useRouter();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, isCompact } = useResponsive();
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
 
@@ -302,7 +304,7 @@ export function RepaymentScheduleScreen() {
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: hasPendingOrDuePayment ? 110 : 36 },
+          { paddingBottom: hasPendingOrDuePayment ? 110 : 36, paddingHorizontal: horizontalPadding },
         ]}
         refreshControl={
           <RefreshControl
@@ -316,7 +318,7 @@ export function RepaymentScheduleScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={styles.contentWrap}>
+        <View style={[styles.contentWrap, { maxWidth: contentMaxWidth }]}>
           {(isDefaulted || overdueDays > 0 || remainingOverdueCharges > 0) ? (
             <View style={{ paddingHorizontal: 12, paddingVertical: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: modernBankingColors.border, backgroundColor: isDark ? 'rgba(239, 68, 68, 0.10)' : modernBankingColors.errorBackground }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -380,7 +382,7 @@ export function RepaymentScheduleScreen() {
               </AppText>
             </View>
 
-            <AppText style={[styles.bigAmountText, { color: theme.primary }]}>
+            <AppText adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={[styles.bigAmountText, { color: theme.primary }]}>
               {formatVnd(schedule.remainingTotal, locale)}
             </AppText>
 
@@ -422,7 +424,7 @@ export function RepaymentScheduleScreen() {
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                   GỐC CÒN LẠI
                 </AppText>
-                <AppText style={[styles.metricVal, { color: theme.foreground }]}>
+                <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
                   {formatVnd(outstandingPrincipal, locale)}
                 </AppText>
               </View>
@@ -433,7 +435,7 @@ export function RepaymentScheduleScreen() {
                 <AppText style={[styles.microLabel, { color: theme.mutedForeground }]}>
                   LÃI CÒN LẠI
                 </AppText>
-                <AppText style={[styles.metricVal, { color: modernBankingColors.success }]}>
+                <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: modernBankingColors.success }]}>
                   {formatVnd(schedule.remainingInterest, locale)}
                 </AppText>
               </View>
@@ -842,44 +844,60 @@ export function RepaymentScheduleScreen() {
                 : 'rgba(255, 255, 255, 0.96)',
               borderTopColor: dividerColor,
               paddingBottom: Math.max(insets.bottom, 12),
+              paddingHorizontal: Math.max(horizontalPadding, insets.left, insets.right),
             },
           ]}
         >
-          <View style={styles.bottomInfoCol}>
-            <AppText style={[styles.bottomInfoSub, { color: theme.mutedForeground }]}>
-              Kỳ {next.installmentNumber} • Hạn{' '}
-              {next.dueDate ? formatLocaleDate(next.dueDate, locale) : '—'}
-            </AppText>
-            <AppText
+          <View
+            style={{
+              alignItems: 'center',
+              alignSelf: 'center',
+              flexDirection: 'row',
+              gap: isCompact ? 6 : 8,
+              maxWidth: contentMaxWidth,
+              width: '100%',
+            }}
+          >
+            <View style={styles.bottomInfoCol}>
+              <AppText numberOfLines={1} style={[styles.bottomInfoSub, { color: theme.mutedForeground }]}>
+                Kỳ {next.installmentNumber} • Hạn{' '}
+                {next.dueDate ? formatLocaleDate(next.dueDate, locale) : '—'}
+              </AppText>
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+                numberOfLines={1}
+                style={[
+                  styles.bottomInfoAmount,
+                  { color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary },
+                ]}
+              >
+                {formatVnd(next.remainingTotal, locale)}
+              </AppText>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleMakePayment}
               style={[
-                styles.bottomInfoAmount,
-                { color: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary },
+                styles.primaryActionBtn,
+                isCompact && { paddingHorizontal: 12 },
+                {
+                  backgroundColor: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
+                },
               ]}
             >
-              {formatVnd(next.remainingTotal, locale)}
-            </AppText>
+              <CreditCard color={modernBankingColors.white} size={15} />
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                numberOfLines={1}
+                style={styles.primaryActionBtnText}
+              >
+                Thanh toán ngay
+              </AppText>
+            </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleMakePayment}
-            style={[
-              styles.primaryActionBtn,
-              {
-                backgroundColor: next.status === 'OVERDUE' ? modernBankingColors.error : theme.primary,
-              },
-            ]}
-          >
-            <CreditCard color={modernBankingColors.white} size={15} />
-            <AppText
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              numberOfLines={1}
-              style={styles.primaryActionBtnText}
-            >
-              Thanh toán ngay
-            </AppText>
-          </TouchableOpacity>
         </View>
       ) : null}
     </View>
@@ -1011,6 +1029,7 @@ const styles = StyleSheet.create({
   },
   metricCol: {
     flex: 1,
+    minWidth: 0,
   },
   metricDivider: {
     width: StyleSheet.hairlineWidth,

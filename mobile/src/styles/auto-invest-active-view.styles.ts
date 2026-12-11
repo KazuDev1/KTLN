@@ -78,7 +78,6 @@ export const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     lineHeight: 18,
-    minHeight: 32,
     color: modernBankingColors.textSecondary,
     fontWeight: '500',
   },
@@ -152,6 +151,8 @@ export const styles = StyleSheet.create({
   },
   settingRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 14,
@@ -182,7 +183,7 @@ export const styles = StyleSheet.create({
   },
   settingValue: {
     flexShrink: 1,
-    maxWidth: '46%',
+    maxWidth: '54%',
     fontSize: 14,
     fontWeight: '700',
     color: modernBankingColors.textPrimary,
@@ -199,7 +200,9 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   modalCard: {
+    alignSelf: 'center',
     width: '100%',
+    maxWidth: 420,
     backgroundColor: modernBankingColors.surface,
     borderRadius: 22,
     padding: 22,

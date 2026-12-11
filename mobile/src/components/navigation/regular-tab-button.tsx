@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 export function RegularTabButton({
@@ -17,6 +18,7 @@ export function RegularTabButton({
   icon: (props: { color: string; focused: boolean; size: number }) => React.ReactNode;
 }) {
   const { isDark, theme } = useAppTheme();
+  const { isCompact, isShortHeight } = useResponsive();
   const [pressAnim] = useState(() => new Animated.Value(0));
   const [activeAnim] = useState(() => new Animated.Value(isFocused ? 1 : 0));
   const [bounceAnim] = useState(() => new Animated.Value(1));
@@ -77,7 +79,7 @@ export function RegularTabButton({
             { transform: [{ scale: pressScale }] },
           ]}
         >
-          <View style={styles.iconWrap}>
+          <View style={[styles.iconWrap, isShortHeight && { height: 26 }]}>
             <Animated.View
               pointerEvents="none"
               style={[
@@ -93,14 +95,17 @@ export function RegularTabButton({
                 transform: [{ scale: bounceScale }, { translateY: bounceTranslateY }],
               }}
             >
-              {icon({ color: iconColor, focused: isFocused, size: 22 })}
+              {icon({ color: iconColor, focused: isFocused, size: isCompact || isShortHeight ? 20 : 22 })}
             </Animated.View>
           </View>
           <AppText
+            adjustsFontSizeToFit
             ellipsizeMode="tail"
+            minimumFontScale={0.85}
             numberOfLines={1}
             style={[
               styles.tabLabel,
+              isCompact && { fontSize: 10, lineHeight: 14, paddingHorizontal: 1 },
               { color: isFocused ? theme.primary : theme.mutedForeground },
               isFocused && { fontWeight: '700' },
             ]}

@@ -19,6 +19,7 @@ X,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 const HOME_FEATURE_IMAGES: Record<string, ImageSourcePropType> = {
@@ -71,6 +72,7 @@ export function QuickFeaturesGrid({
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
   const insets = useSafeAreaInsets();
+  const { height: viewportHeight, horizontalPadding, isCompact, sheetMaxWidth } = useResponsive();
   const [modalVisible, setModalVisible] = useState(false);
 
   const row1 = items.slice(0, 4);
@@ -99,12 +101,17 @@ export function QuickFeaturesGrid({
           {
             backgroundColor: isDark ? theme.surface : modernBankingColors.surface,
             borderColor: theme.border,
+            minHeight: isCompact ? 82 : 94,
           },
         ]}
       >
-        <View style={styles.iconBox}>
+        <View style={[styles.iconBox, isCompact && { height: 40, width: 40 }]}>
           {featureImage ? (
-            <Image resizeMode="contain" source={featureImage} style={styles.featureImage} />
+            <Image
+              resizeMode="contain"
+              source={featureImage}
+              style={[styles.featureImage, isCompact && { height: 38, width: 38 }]}
+            />
           ) : (
             <IconComponent color={item.color} size={20} strokeWidth={2.2} />
           )}
@@ -126,9 +133,12 @@ export function QuickFeaturesGrid({
 
         {/* 2-line title */}
         <AppText
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
           numberOfLines={2}
           style={[
             styles.featureLabel,
+            isCompact && { fontSize: 10.5, lineHeight: 14 },
             { color: isDark ? '#F8FAFC' : modernBankingColors.textPrimary },
           ]}
         >
@@ -139,7 +149,7 @@ export function QuickFeaturesGrid({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingHorizontal: horizontalPadding }]}>
       {/* Header: Title on the left, "Xem tất cả >" on the right */}
       <View style={styles.headerRow}>
         <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
@@ -191,9 +201,13 @@ export function QuickFeaturesGrid({
               style={[
                 styles.modalContent,
                 {
+                  alignSelf: 'center',
                   backgroundColor: theme.surface,
                   borderColor: theme.border,
+                  maxHeight: Math.round(viewportHeight * 0.84),
+                  maxWidth: sheetMaxWidth,
                   paddingBottom: Math.max(insets.bottom, 16) + 12,
+                  width: '100%',
                 },
               ]}
             >
@@ -401,6 +415,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   modalBackdrop: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'flex-end',
   },

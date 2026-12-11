@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { modernBankingColors, spacing } from '@/theme/tokens';
 import React,{ useCallback, useMemo, useState } from 'react';
 import {
 Animated,
@@ -51,6 +51,8 @@ useFinanceResource,
 import { creditScoreApi } from '@/features/credit-score/api/credit-score.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getCarouselCardWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
@@ -78,6 +80,9 @@ export function BorrowerDashboardScreen() {
   const { locale, t } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const responsive = useResponsive();
+  const { contentMaxWidth, horizontalPadding, isCompact } = responsive;
+  const cardWidth = getCarouselCardWidth(responsive, { gap: spacing.cardGap, maxCardWidth: 380 });
   const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
@@ -587,7 +592,10 @@ export function BorrowerDashboardScreen() {
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
+        ]}
         refreshControl={
           <RefreshControl
             colors={[theme.primary]}
@@ -604,7 +612,7 @@ export function BorrowerDashboardScreen() {
         <Animated.View
           style={[
             styles.heroCardShadow,
-            { transform: [{ scale: heroCardScale }] },
+            { marginHorizontal: horizontalPadding, transform: [{ scale: heroCardScale }] },
           ]}
         >
           <Pressable
@@ -619,7 +627,13 @@ export function BorrowerDashboardScreen() {
               { opacity: pressed ? 0.96 : 1 },
             ]}
           >
-            <View pointerEvents="none" style={styles.creditLimitWaves}>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.creditLimitWaves,
+                isCompact && { height: 70, width: 112 },
+              ]}
+            >
               <Svg height="100%" viewBox="0 0 145 90" width="100%">
                 <Path
                   d="M0 90C21 56 42 49 66 61c21 11 36 21 54 13 10-4 18-13 25-24v40H0Z"
@@ -659,7 +673,12 @@ export function BorrowerDashboardScreen() {
               <AppText>{locale === 'vi' ? 'Chưa tải được hạn mức vay.' : 'Borrowing limit unavailable.'}</AppText>
             ) : (
             <View style={styles.creditLimitBalanceRow}>
-              <AppText numberOfLines={1} style={styles.creditLimitAmount}>
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                numberOfLines={1}
+                style={[styles.creditLimitAmount, isCompact && { fontSize: 23 }]}
+              >
                 {showBalance ? formatVnd(availableCreditLimit, locale) : '•••••••• VNĐ'}
               </AppText>
               <TouchableOpacity
@@ -700,7 +719,7 @@ export function BorrowerDashboardScreen() {
         {/* 4. Section: Hiển thị có điều kiện (Không bọc khung card ngoài, scroll tràn viền) */}
         <View style={styles.sectionWrap}>
           {/* Header hàng tiêu đề */}
-          <View style={styles.sectionHeaderRow}>
+          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
             <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
               {hasActiveLoans ? 'Khoản cần thanh toán sắp tới' : 'Gói vay đề xuất'}
             </AppText>
@@ -724,9 +743,11 @@ export function BorrowerDashboardScreen() {
           {/* Trường hợp 1: Người vay đang có khoản vay -> Hiển thị "Khoản cần thanh toán sắp tới" */}
           {hasActiveLoans ? (
             <ScrollView
-              contentContainerStyle={styles.horizontalScrollList}
+              contentContainerStyle={[styles.horizontalScrollList, { paddingHorizontal: horizontalPadding }]}
+              decelerationRate="fast"
               horizontal
               showsHorizontalScrollIndicator={false}
+              snapToInterval={cardWidth + spacing.cardGap}
             >
               {activeLoans.map((item) => (
                 <View
@@ -736,6 +757,7 @@ export function BorrowerDashboardScreen() {
                     {
                       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+                      width: cardWidth,
                     },
                   ]}
                 >
@@ -874,9 +896,11 @@ export function BorrowerDashboardScreen() {
           ) : recommendedPackages.length > 0 ? (
             /* Trường hợp 2: Người vay không có khoản vay -> Hiển thị "Gói vay đề xuất" */
             <ScrollView
-              contentContainerStyle={styles.horizontalScrollList}
+              contentContainerStyle={[styles.horizontalScrollList, { paddingHorizontal: horizontalPadding }]}
+              decelerationRate="fast"
               horizontal
               showsHorizontalScrollIndicator={false}
+              snapToInterval={cardWidth + spacing.cardGap}
             >
               {recommendedPackages.map((item) => (
                 <View
@@ -886,6 +910,7 @@ export function BorrowerDashboardScreen() {
                     {
                       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+                      width: cardWidth,
                     },
                   ]}
                 >
@@ -982,7 +1007,7 @@ export function BorrowerDashboardScreen() {
 
         {/* Section: Ba thông báo mới nhất từ API */}
         <View style={styles.sectionWrap}>
-          <View style={styles.sectionHeaderRow}>
+          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
             <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>Thông báo gần đây</AppText>
             <TouchableOpacity
               accessibilityRole="button"
@@ -999,7 +1024,7 @@ export function BorrowerDashboardScreen() {
               borderColor: theme.border,
               borderRadius: 8,
               borderWidth: 1,
-              marginHorizontal: 12,
+              marginHorizontal: horizontalPadding,
               paddingHorizontal: 12,
             }}
           >
