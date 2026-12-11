@@ -284,7 +284,7 @@ function AiChatSession({
               closePanel();
             }
           }}
-          className="fixed bottom-4 right-4 z-40 flex h-[min(715px,calc(100svh-2rem))] w-[calc(100vw-2rem)] sm:right-5 sm:w-[495px] flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_22px_55px_-12px_rgba(15,23,42,0.3)] animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed inset-2 z-40 flex max-h-[calc(100dvh-1rem)] flex-col sm:inset-auto sm:bottom-4 sm:right-5 sm:h-[min(715px,calc(100dvh-2rem))] sm:w-[min(495px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_22px_55px_-12px_rgba(15,23,42,0.3)] animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <header className="flex items-center justify-between gap-3 bg-[#15181c] px-4 py-3.5 text-white">
             <div className="flex min-w-0 items-center gap-3">
@@ -508,7 +508,7 @@ function AiChatSession({
           aria-label="Mở trò chuyện với PERA AI"
           aria-expanded={false}
           title="Trò chuyện với PERA AI"
-          className="fixed bottom-5 right-4 z-40 flex size-14 items-center justify-center rounded-full bg-[#15181c] text-white ring-2 ring-white/15 shadow-[0_10px_28px_-4px_rgba(15,23,42,0.45)] transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-5"
+          className="fixed bottom-3.5 right-3.5 z-40 flex size-12 sm:size-14 items-center justify-center rounded-full bg-[#15181c] text-white ring-2 ring-white/15 shadow-[0_10px_28px_-4px_rgba(15,23,42,0.45)] transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-5"
         >
           <GhostMascot className="size-12" />
           <span

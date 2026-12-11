@@ -153,7 +153,7 @@ export function DashboardOverview() {
 
       {/* Operational Quick Links & Period Toolbar on the same row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Việc cần xử lý" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Việc cần xử lý" className="scrollbar-hidden flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
           {auth.hasPermission("USER_READ") ? (
             <Button
               asChild

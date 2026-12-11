@@ -144,7 +144,7 @@ export function EkycImagesInline({ ekyc }: { ekyc: EkycDetail | null }) {
         </div>
         {isLoading ? <span className="text-xs text-muted-foreground">Đang tải ảnh…</span> : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-3">
         {slots.map((slot) => (
           <div className="min-w-0 rounded-md border border-border bg-muted/10 p-3" key={slot.key}>
             <p className="mb-2 text-sm font-medium text-muted-foreground">{slot.label}</p>

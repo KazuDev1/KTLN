@@ -77,8 +77,8 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
   const visibleLogs = logMode === "errors" ? usage.errorLogs : usage.recentLogs;
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="@container/ai space-y-4">
+      <div className="grid gap-3 @md/ai:grid-cols-2 @3xl/ai:grid-cols-4">
         <Card className="gap-2 py-4">
           <CardHeader className="px-4 pb-0">
             <CardDescription className="flex items-center justify-between text-xs font-medium">
@@ -140,8 +140,8 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-7">
+      <div className="grid gap-4 @3xl/ai:grid-cols-12">
+        <div className="min-w-0 @3xl/ai:col-span-7">
           <AnalyticsChart
             title="Xu hướng Request & Token theo ngày"
             description="Thống kê thực tế từ nhật ký thực thi đa nhà cung cấp (không ước tính giả định)."
@@ -155,7 +155,7 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
             zeroValuesAreEmpty
           />
         </div>
-        <div className="min-w-0 xl:col-span-5">
+        <div className="min-w-0 @3xl/ai:col-span-5">
           <AnalyticsChart
             title="Phân bổ Request theo Provider"
             description="Tỷ trọng yêu cầu xử lý giữa Google Gemini, Cloudflare Workers AI và các provider khác."

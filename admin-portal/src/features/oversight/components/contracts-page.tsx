@@ -222,7 +222,7 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
           placeholder={t("filters.search")}
           value={search}
         />
-        <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
           <Select
             onValueChange={(value) => {
               setStatus(value === "__all__" ? "" : value);
@@ -243,7 +243,7 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
           <Select
             onValueChange={(value) => {
               setScope(value === "__all__" ? "" : value);

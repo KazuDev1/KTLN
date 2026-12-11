@@ -356,7 +356,7 @@ export function AutoInvestPage() {
               placeholder="Tìm tên, email, SĐT, mã ủy quyền..."
               value={configSearch}
             />
-            <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+            <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
               <Select
                 onValueChange={(value) => {
                   setConfigStatus(value === "__all__" ? "" : value);
@@ -590,7 +590,7 @@ export function AutoInvestPage() {
               placeholder="Tìm mã khoản vay, tên/email nhà đầu tư..."
               value={execSearch}
             />
-            <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+            <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
               <Select
                 onValueChange={(value) => {
                   setExecStatus(value === "__all__" ? "" : value);

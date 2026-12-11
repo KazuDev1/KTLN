@@ -180,7 +180,7 @@ export function AiAssistantSection({
       <div
         role="tablist"
         aria-label="Phân mục cấu hình AI"
-        className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/35 p-1"
+        className="scrollbar-hidden flex flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/35 p-1 sm:flex-wrap"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;

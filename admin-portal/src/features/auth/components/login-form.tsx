@@ -159,7 +159,7 @@ export function LoginForm() {
         <ThemeToggle />
         <LanguageSwitcher />
       </div>
-      <div className="rounded-2xl border border-border bg-card px-6 py-7 shadow-[var(--shadow-sm)] sm:px-8 sm:py-8">
+      <div className="rounded-2xl border border-border bg-card px-4 py-6 shadow-[var(--shadow-sm)] min-[400px]:px-6 min-[400px]:py-7 sm:px-8 sm:py-8">
         <div className="text-center">
           <span className="relative mx-auto block h-12 w-[168px] overflow-hidden">
             <Image

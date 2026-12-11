@@ -343,7 +343,7 @@ export function NotificationBell() {
       >
         {/* Header */}
         <div className="border-b border-border px-4 py-3 space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">{t("titles.notifications")}</h2>
@@ -357,7 +357,7 @@ export function NotificationBell() {
                 Cảnh báo nghiệp vụ cần ưu tiên theo dõi và xử lý.
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {metadataWrites && unreadVisible.length > 0 ? (
                 <Button
                   size="sm"

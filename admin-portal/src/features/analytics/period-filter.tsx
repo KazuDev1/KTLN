@@ -91,7 +91,7 @@ export function PeriodFilter({
         >
           <SelectTrigger
             aria-label="Khoảng thời gian"
-            className="h-9 w-[140px] shrink-0 rounded-lg border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
+            className="h-9 w-full shrink-0 rounded-lg sm:w-[140px] border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <CalendarDays
@@ -111,7 +111,7 @@ export function PeriodFilter({
         </Select>
 
         <div className="flex max-w-full flex-wrap items-center gap-2">
-          <div className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-2 shadow-xs">
+          <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-lg border border-border bg-card px-2 shadow-xs">
             <AdminDatePicker
               aria-label="Từ ngày"
               className="h-7 w-[124px] rounded-md border-0 bg-transparent px-1.5 text-sm font-medium text-foreground shadow-none hover:bg-accent/60 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -142,7 +142,7 @@ export function PeriodFilter({
           >
             <SelectTrigger
               aria-label="Nhóm thời gian"
-              className="h-9 w-[120px] shrink-0 rounded-lg border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
+              className="h-9 w-full shrink-0 rounded-lg sm:w-[120px] border-border bg-card px-3 text-sm font-medium shadow-xs hover:bg-accent/40"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <Layers3

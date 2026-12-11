@@ -54,7 +54,7 @@ export function KpiCard({
           {label}
         </CardDescription>
         <CardTitle className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-2xl font-bold tracking-tight tabular-nums @[240px]/card:text-[26px]">
-          <span className="break-all">{value}</span>
+          <span className="break-words">{value}</span>
           {available && unit ? (
             <span className="text-xs font-medium text-muted-foreground">
               {unit}

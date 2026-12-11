@@ -32,7 +32,7 @@ export function FilterCard({
   );
   return (
     <Card className={cn("shrink-0", className)}>
-      <CardContent className="p-4">
+      <CardContent className="p-3 sm:p-4">
         {onSubmit ? <form onSubmit={onSubmit}>{body}</form> : body}
       </CardContent>
     </Card>
@@ -53,7 +53,7 @@ export function FilterSearch({
   className?: string;
 }) {
   return (
-    <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
+    <div className="relative w-full grow shrink sm:w-auto sm:basis-[260px] xl:max-w-[360px]">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         aria-label={label}

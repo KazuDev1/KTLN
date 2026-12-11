@@ -203,7 +203,7 @@ export function AnalyticsChart({
 
   return (
     <Card className="min-w-0">
-      <CardHeader className="pb-3">
+      <CardHeader className="flex-wrap gap-y-2 pb-3">
         <CardTitle className="text-base font-semibold">{title}</CardTitle>
         {description ? (
           <CardDescription className="text-xs leading-5">
@@ -258,7 +258,7 @@ export function AnalyticsChart({
           </div>
         ) : !isEmpty ? (
           <div className="w-full" role="img" aria-label={title}>
-            <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
+            <ChartContainer config={chartConfig} className="aspect-auto h-52 w-full sm:h-60">
               {chartType === "bar" ? (
                 <BarChart
                   data={chartRows}

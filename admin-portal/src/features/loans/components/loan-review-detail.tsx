@@ -625,17 +625,17 @@ export function LoanReviewDetail() {
       ) : null}
 
       {/* 3. Financial KPI Summary Cards (4 Cards) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Gốc khoản vay */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/25">
           <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
             <span>Số tiền vay</span>
             <Coins className="h-4 w-4 text-primary shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-2 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {principalFormatted}
           </div>
-          <div className="mt-1 text-sm text-muted-foreground truncate">
+          <div className="mt-1 break-words text-sm text-muted-foreground">
             Kỳ hạn: {detail.acceptedTerms.termMonths} tháng ({displayText(detail.acceptedTerms.repaymentType)})
           </div>
         </div>
@@ -646,10 +646,10 @@ export function LoanReviewDetail() {
             <span>Lãi suất năm</span>
             <Activity className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-2 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {detail.acceptedTerms.annualInterestRate != null ? `${detail.acceptedTerms.annualInterestRate}%/năm` : "—"}
           </div>
-          <div className="mt-1 text-sm text-muted-foreground truncate">
+          <div className="mt-1 break-words text-sm text-muted-foreground">
             Phí nền tảng: {detail.acceptedTerms.platformFee ? formatMoney(detail.acceptedTerms.platformFee) : "0 đ"}
           </div>
         </div>
@@ -660,14 +660,14 @@ export function LoanReviewDetail() {
             <span>Tiến độ gọi vốn</span>
             <Landmark className="h-4 w-4 text-blue-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-2 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {detail.funding?.percentage != null
               ? `${detail.funding.percentage.toFixed(1)}%`
               : isSettled || detail.status === "ACTIVE"
                 ? "100%"
                 : "—"}
           </div>
-          <div className="mt-1 text-sm text-muted-foreground truncate">
+          <div className="mt-1 break-words text-sm text-muted-foreground">
             {detail.funding?.investorCount ?? 0} nhà đầu tư · Đã gọi {formatMoney(detail.funding?.fundedAmount ?? detail.acceptedTerms.principal)}
           </div>
         </div>
@@ -678,10 +678,10 @@ export function LoanReviewDetail() {
             <span>Dư nợ còn lại</span>
             <CreditCard className="h-4 w-4 text-amber-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-2 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {remainingExposureDisplay}
           </div>
-          <div className="mt-1 text-sm text-muted-foreground truncate">
+          <div className="mt-1 break-words text-sm text-muted-foreground">
             {isSettled
               ? "Đã tất toán toàn bộ"
               : detail.servicing?.overdueDays
@@ -699,7 +699,7 @@ export function LoanReviewDetail() {
           onClick={() => setActiveTab("overview")}
           role="tab"
           aria-selected={activeTab === "overview"}
-          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "overview" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold sm:px-3 sm:py-3 sm:text-base transition-colors ${activeTab === "overview" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <FileText className="h-4 w-4" />
           Tổng quan & Điều khoản
@@ -712,7 +712,7 @@ export function LoanReviewDetail() {
           onClick={() => setActiveTab("borrower")}
           role="tab"
           aria-selected={activeTab === "borrower"}
-          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "borrower" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold sm:px-3 sm:py-3 sm:text-base transition-colors ${activeTab === "borrower" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <User className="h-4 w-4" />
           Người vay & eKYC
@@ -725,7 +725,7 @@ export function LoanReviewDetail() {
           onClick={() => setActiveTab("ai")}
           role="tab"
           aria-selected={activeTab === "ai"}
-          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "ai" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold sm:px-3 sm:py-3 sm:text-base transition-colors ${activeTab === "ai" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <BrainCircuit className="h-4 w-4" />
           Đánh giá Rủi ro AI & Blockchain
@@ -738,7 +738,7 @@ export function LoanReviewDetail() {
           onClick={() => setActiveTab("schedule")}
           role="tab"
           aria-selected={activeTab === "schedule"}
-          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "schedule" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold sm:px-3 sm:py-3 sm:text-base transition-colors ${activeTab === "schedule" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <CalendarDays className="h-4 w-4" />
           Kế hoạch trả nợ
@@ -751,7 +751,7 @@ export function LoanReviewDetail() {
           onClick={() => setActiveTab("activity")}
           role="tab"
           aria-selected={activeTab === "activity"}
-          className={`relative h-auto shrink-0 gap-2 border-b-2 px-3 py-3 text-base font-semibold transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          className={`relative h-auto shrink-0 gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold sm:px-3 sm:py-3 sm:text-base transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
         >
           <Activity className="h-4 w-4" />
           {t("detail.activityTab")}
@@ -914,7 +914,7 @@ export function LoanReviewDetail() {
             {/* Hồ sơ cá nhân người vay */}
             <Card className="border-border/80">
               <CardHeader className="border-b border-border/60 px-4 py-3">
-                <CardTitle className="text-base flex items-center justify-between">
+                <CardTitle className="text-base flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <User className="h-4 w-4 text-primary" />
                     Hồ sơ cá nhân người vay
@@ -955,7 +955,7 @@ export function LoanReviewDetail() {
             {/* Xác thực eKYC */}
             <Card className="border-border/80">
               <CardHeader className="border-b border-border/60 px-4 py-3">
-                <CardTitle className="text-base flex items-center justify-between">
+                <CardTitle className="text-base flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     Xác thực định danh eKYC

@@ -328,7 +328,7 @@ export function AiProvidersTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="@container/ai space-y-4">
       <SettingsSection
         title="Nhà cung cấp AI tập trung"
         description="Quản lý Google Gemini, Cloudflare Workers AI và bất kỳ provider chuẩn OpenAI-Compatible nào mà không cần sửa source code."
@@ -340,7 +340,7 @@ export function AiProvidersTab({
         }
         contentClassName="pt-4 pb-4 space-y-3"
       >
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 @xl/ai:grid-cols-2">
           {providers.map((p) => {
             const isTesting = testingId === p.id;
             return (
@@ -393,10 +393,10 @@ export function AiProvidersTab({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/35 p-2.5 text-xs">
-                    <div>
+                  <div className="grid grid-cols-1 gap-2 rounded-lg bg-muted/35 p-2.5 text-xs min-[420px]:grid-cols-2">
+                    <div className="min-w-0">
                       <span className="text-muted-foreground">Model mặc định:</span>{" "}
-                      <code className="font-mono font-medium text-foreground">
+                      <code className="block truncate font-mono font-medium text-foreground" title={p.defaultModelId}>
                         {p.defaultModelId}
                       </code>
                     </div>

@@ -150,7 +150,7 @@ export function AiRoutingTab({
     "";
 
   return (
-    <div className="space-y-4">
+    <div className="@container/ai space-y-4">
       <SettingsSection
         title="Định tuyến & Fallback theo Nghiệp vụ"
         description="Chọn Provider chính, chuỗi dự phòng (Fallback Chain) và chiến lược xoay vòng Credential mà không cần sửa business code."
@@ -419,7 +419,7 @@ export function AiRoutingTab({
           )}
 
           <div className="flex flex-wrap items-end gap-2 pt-1">
-            <div className="min-w-[180px] flex-1 space-y-1">
+            <div className="w-full min-w-0 space-y-1 @md/ai:min-w-[180px] @md/ai:flex-1">
               <label className="block text-[11px] text-muted-foreground">Thêm Provider Fallback</label>
               <Select
                 value={newFallbackProviderId}
@@ -440,7 +440,7 @@ export function AiRoutingTab({
                 </SelectContent>
               </Select>
             </div>
-            <div className="min-w-[210px] flex-1 space-y-1">
+            <div className="w-full min-w-0 space-y-1 @md/ai:min-w-[210px] @md/ai:flex-1">
               <label className="block text-[11px] text-muted-foreground">Model Fallback</label>
               {fallbackCandidateModels.length > 0 ? (
                 <Select
@@ -493,7 +493,7 @@ export function AiRoutingTab({
         </div>
 
         {/* Parameters & Prompt */}
-        <div className="grid gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 @lg/ai:grid-cols-3 @3xl/ai:grid-cols-5">
           <div className="space-y-1">
             <label className="block text-xs">Temperature</label>
             <Input

@@ -595,9 +595,9 @@ export function AiCredentialsTab({
         </div>
 
         {/* Dynamic Add Credential Form */}
-        <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
-          <div className="grid gap-2.5 md:grid-cols-12">
-            <div className="space-y-1 md:col-span-3">
+        <div className="@container/ai space-y-3 rounded-xl border border-border bg-muted/20 p-3.5">
+          <div className="grid gap-2.5 @md/ai:grid-cols-2 @3xl/ai:grid-cols-12">
+            <div className="space-y-1 @3xl/ai:col-span-3">
               <label className="block text-xs">Nhà cung cấp AI</label>
               <Select
                 value={effectiveAddProviderId}
@@ -619,7 +619,7 @@ export function AiCredentialsTab({
               </Select>
             </div>
 
-            <div className="space-y-1 md:col-span-3">
+            <div className="space-y-1 @3xl/ai:col-span-3">
               <label className="block text-xs">Tên Credential</label>
               <Input
                 className="h-9 bg-background"
@@ -630,7 +630,7 @@ export function AiCredentialsTab({
             </div>
 
             {activeAddProvider?.adapterType === "cloudflare" ? (
-              <div className="space-y-1 md:col-span-3">
+              <div className="space-y-1 @3xl/ai:col-span-3">
                 <label className="block text-xs">Cloudflare Account ID</label>
                 <Input
                   className="h-9 bg-background font-mono text-xs"
@@ -647,8 +647,8 @@ export function AiCredentialsTab({
             <div
               className={`space-y-1 ${
                 activeAddProvider?.adapterType === "cloudflare"
-                  ? "md:col-span-3"
-                  : "md:col-span-6"
+                  ? "@3xl/ai:col-span-3"
+                  : "@md/ai:col-span-2 @3xl/ai:col-span-6"
               }`}
             >
               <label className="block text-xs">

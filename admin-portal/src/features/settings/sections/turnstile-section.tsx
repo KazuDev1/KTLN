@@ -526,7 +526,7 @@ export function TurnstileSection({
         })}
         contentClassName="pt-4 pb-4 space-y-3"
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 @md/settings:grid-cols-2 @3xl/settings:grid-cols-5">
           <div className="space-y-1">
             <label className="block text-xs font-medium text-foreground">
               {t("widget.modeLabel")}

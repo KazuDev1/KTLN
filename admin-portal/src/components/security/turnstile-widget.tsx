@@ -235,13 +235,13 @@ export function TurnstileWidget({
 
   return (
     <div className={className}>
-      <div className="w-full overflow-x-auto">
+      <div className="w-full max-w-full min-w-0 overflow-x-auto">
         <div
           ref={containerRef}
           className={
             size === "flexible"
               ? "min-h-[65px] w-full"
-              : "flex min-h-[65px] w-full justify-center"
+              : "flex min-h-[65px] w-full max-w-full justify-center [&>div]:max-w-full"
           }
         />
       </div>

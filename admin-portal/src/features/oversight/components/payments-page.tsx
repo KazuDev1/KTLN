@@ -243,22 +243,22 @@ export function PaymentsPage() {
       </section>
 
       <FilterCard>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="whitespace-nowrap text-sm text-muted-foreground">Từ ngày</span>
           <AdminDatePicker
             aria-label="Payments từ ngày"
-            className="h-9 w-[135px] text-xs"
+            className="h-9 w-[135px] max-w-full text-xs"
             value={fromDate}
             maxDate={toDate || undefined}
             onChange={(value) => updateQuery({ fromDate: value, page: "1" })}
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="whitespace-nowrap text-sm text-muted-foreground">Đến ngày</span>
           <AdminDatePicker
             aria-label="Payments đến ngày"
-            className="h-9 w-[135px] text-xs"
+            className="h-9 w-[135px] max-w-full text-xs"
             value={toDate}
             minDate={fromDate || undefined}
             onChange={(value) => updateQuery({ toDate: value, page: "1" })}
@@ -272,7 +272,7 @@ export function PaymentsPage() {
           placeholder={t("filters.search")}
           value={search}
         />
-        <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
           <Select
             onValueChange={(value) => {
               updateQuery({status:value === "__all__" ? "" : value,page:"1"});
@@ -292,7 +292,7 @@ export function PaymentsPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-[180px] grow shrink-0 sm:grow-0">
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[170px] sm:grow-0">
           <Select
             onValueChange={(value) => {
               updateQuery({type:value === "__all__" ? "" : value,page:"1"});
