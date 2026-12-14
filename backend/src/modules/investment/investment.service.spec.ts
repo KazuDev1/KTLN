@@ -1,21 +1,21 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { getModelToken } from '@nestjs/mongoose';
-import { InvestmentService } from './investment.service';
-import { Investment } from './schemas/investment.schema';
-import { Loan } from '../loan/schemas/loan.schema';
-import { User } from '@modules/users/schemas/user.schema';
-import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
-import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
-import { FineractService } from '@modules/fineract/fineract.service';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Types } from 'mongoose';
-import { toDecimal128 } from '@common/utils/decimal.util';
-import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import { AppException } from '@common/exceptions/app.exception';
+import { toDecimal128 } from '@common/utils/decimal.util';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
+import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
 import { BankingService } from '@modules/banking/banking.service';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { FineractService } from '@modules/fineract/fineract.service';
 import { Payment } from '@modules/payment/schemas/payment.schema';
-import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
+import { User } from '@modules/users/schemas/user.schema';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test, TestingModule } from '@nestjs/testing';
+import { Types } from 'mongoose';
+import { Loan } from '../loan/schemas/loan.schema';
+import { INVESTMENT_READ_PROVIDERS } from './investment-read.providers';
+import { InvestmentService } from './investment.service';
+import { Investment } from './schemas/investment.schema';
 
 describe('InvestmentService', () => {
   let service: InvestmentService;
@@ -110,7 +110,9 @@ describe('InvestmentService', () => {
     smartOtpCredentialModel = {
       findOne: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ userId: 'investor-1', status: 'ACTIVE' }),
+          exec: jest
+            .fn()
+            .mockResolvedValue({ userId: 'investor-1', status: 'ACTIVE' }),
         }),
       }),
     };
@@ -124,12 +126,16 @@ describe('InvestmentService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InvestmentService,
+        ...INVESTMENT_READ_PROVIDERS,
         { provide: getModelToken(Investment.name), useValue: investmentModel },
         { provide: getModelToken(Loan.name), useValue: loanModel },
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: getModelToken(Payment.name), useValue: {} },
         { provide: getModelToken(AuditLog.name), useValue: auditLogModel },
-        { provide: getModelToken(SmartOtpCredential.name), useValue: smartOtpCredentialModel },
+        {
+          provide: getModelToken(SmartOtpCredential.name),
+          useValue: smartOtpCredentialModel,
+        },
         { provide: TransactionManagerService, useValue: transactionsService },
         { provide: FineractService, useValue: fineractService },
         { provide: BankingService, useValue: bankingService },
@@ -213,11 +219,15 @@ describe('InvestmentService', () => {
         amount: toDecimal128(1_000_000),
         fundedAmount: toDecimal128(0),
       });
-      await expect(service.create(investorId, loanId, {
-        amount: 100_000,
-        smartOtp: '123456',
-        transactionPin: '123456',
-      })).rejects.toThrow('Loan funding deadline has passed or is not configured');
+      await expect(
+        service.create(investorId, loanId, {
+          amount: 100_000,
+          smartOtp: '123456',
+          transactionPin: '123456',
+        }),
+      ).rejects.toThrow(
+        'Loan funding deadline has passed or is not configured',
+      );
       expect(loanModel.findOneAndUpdate).not.toHaveBeenCalled();
       expect(financialMovementsService.createPending).not.toHaveBeenCalled();
       expect(transactionsService.runInTransaction).not.toHaveBeenCalled();
@@ -257,7 +267,9 @@ describe('InvestmentService', () => {
     it('does not create a final agreement or start disbursement for a cancelled loan', async () => {
       const createFinalAgreement = jest.fn();
       const orchestrateFundedLoan = jest.fn();
-      (service as any).contractService = { createForLoan: createFinalAgreement };
+      (service as any).contractService = {
+        createForLoan: createFinalAgreement,
+      };
       (service as any).loanService = { orchestrateFundedLoan };
       await (service as any).orchestrateIfFullyFunded({
         investment: { id: 'investment-1' },
@@ -581,7 +593,12 @@ describe('InvestmentService', () => {
       expect(reservedInvestment.fundingState).toBe('CONFIRMED');
       expect(loanModel.findOneAndUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ id: loanId, status: 'FUNDING' }),
-        { $set: expect.objectContaining({ status: 'FUNDED', reservedFundingAmount: toDecimal128(0) }) },
+        {
+          $set: expect.objectContaining({
+            status: 'FUNDED',
+            reservedFundingAmount: toDecimal128(0),
+          }),
+        },
         expect.any(Object),
       );
       expect(auditLogModel.create).toHaveBeenCalled();
@@ -664,7 +681,9 @@ describe('InvestmentService', () => {
     it('rejects when Smart OTP is not active', async () => {
       smartOtpCredentialModel.findOne.mockReturnValueOnce({
         select: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ userId: investorId, status: 'PENDING' }),
+          exec: jest
+            .fn()
+            .mockResolvedValue({ userId: investorId, status: 'PENDING' }),
         }),
       });
 

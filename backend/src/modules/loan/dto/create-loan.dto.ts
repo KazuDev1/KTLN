@@ -16,7 +16,10 @@ export class CreateLoanDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @ApiProperty({ description: 'Loan term in months, determining maturity; not the repayment installment frequency.' })
+  @ApiProperty({
+    description:
+      'Loan term in months, determining maturity; not the repayment installment frequency.',
+  })
   termMonths!: number;
 
   @Type(() => Number)

@@ -7,12 +7,10 @@ import {
 
 @Injectable()
 export class DevelopmentCreditScoringAdapter implements CreditScoringPort {
-
   async scoreLoan(
     _loanId: string,
     _input: LoanRiskPredictionInput,
   ): Promise<AiScoringResult> {
-
     void _loanId;
     void _input;
     await new Promise((resolve) => setTimeout(resolve, 1500));

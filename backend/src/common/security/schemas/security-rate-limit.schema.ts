@@ -1,5 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { configureSchema, PublicDocument } from '@infra/database/schemas/base/base.schema';
+import {
+  configureSchema,
+  PublicDocument,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ collection: 'security_rate_limits', timestamps: true })
 export class SecurityRateLimitRecord extends PublicDocument {
@@ -16,4 +19,7 @@ export class SecurityRateLimitRecord extends PublicDocument {
 export const SecurityRateLimitRecordSchema = configureSchema(
   SchemaFactory.createForClass(SecurityRateLimitRecord),
 );
-SecurityRateLimitRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+SecurityRateLimitRecordSchema.index(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 },
+);

@@ -1,4 +1,6 @@
 "use client";
+
+import { registerChatFilters } from "@/features/ai-chat/ai-chat-context";
 /* eslint-disable @next/next/no-img-element -- Images use authorized, short-lived URLs. */
 import { formatDate } from "@/lib/business-format";
 import { displayError } from "@/lib/display-error";
@@ -122,10 +124,11 @@ function ReviewCells({ row, expanded, detail, detailError, onExpand, onRetry, on
   const path = `/api/v1/admin/ekyc/reviews/${encodeURIComponent(row.id)}`;
 
   const latest = detail && detail.version >= row.version ? detail : row;
+  const canViewImages = user?.permissions.includes("USER_READ") && user.permissions.includes("EKYC_CITIZEN_ID_READ");
   const current = claimedVersion !== null && claimedVersion > latest.version
     ? { version: claimedVersion, status: "SUBMITTED", reviewerId: user?.id }
     : latest;
-  const canDecide = Boolean(user && (
+  const canDecide = Boolean(user?.permissions.includes("USER_READ") && user.permissions.includes("EKYC_DECIDE") && (
     claimable(current.status) && (!current.reviewerId || current.reviewerId === user.id)
   ));
 
@@ -162,7 +165,7 @@ function ReviewCells({ row, expanded, detail, detailError, onExpand, onRetry, on
   return (
     <>
       <CellWrap card={card}>
-        {!expanded ? (
+        {!canViewImages ? <span className="text-xs text-muted-foreground">Đã ẩn ảnh</span> : !expanded ? (
           <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={onExpand}>
             <Eye className="size-3.5" />
             Xem ảnh
@@ -224,7 +227,7 @@ function ReviewCells({ row, expanded, detail, detailError, onExpand, onRetry, on
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+        <Dialog open={Boolean(canViewImages && preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
           <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -246,7 +249,8 @@ function ReviewCells({ row, expanded, detail, detailError, onExpand, onRetry, on
 }
 
 export function EkycReviewList({ initialStatus = "all", reviewId }: { initialStatus?: "all" | "SUBMITTED"; reviewId?: string }) {
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
+  const canReveal = hasPermission("USER_READ") && hasPermission("EKYC_CITIZEN_ID_READ");
   const t = useTranslations("users.ekycList");
   const [rows, setRows] = useState<Review[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -263,6 +267,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
     citizenError?: string;
   } | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
+  useEffect(() => registerChatFilters("/ekyc-reviews", { status: statusFilter }), [statusFilter]);
   const queryStatus =
     !reviewId && statusFilter !== "all" ? statusFilter : null;
 
@@ -290,7 +295,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
         }));
       });
 
-    if (row?.maskedCitizenId) {
+    if (canReveal && row?.maskedCitizenId) {
       void apiRequest<{ citizenId: string }>(`${detailPath}/citizen-id`, {
         accessToken,
         method: "POST",
@@ -322,9 +327,23 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
     return () => {
       active = false;
     };
-  }, [accessToken, detailAttempt, expandedId, rows]);
+  }, [accessToken, canReveal, detailAttempt, expandedId, rows]);
+
+  const [total, setTotal] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const generation = useRef(0);
+  const fetchPage = useCallback((page: number, limit: number) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (queryStatus) params.set("status", queryStatus);
+    if (search.trim()) params.set("search", search.trim());
+    return apiRequest<{ items: Review[]; total: number }>(
+      `/api/v1/admin/ekyc/reviews?${params}`,
+      { accessToken: accessToken ?? undefined },
+    );
+  }, [accessToken, queryStatus, search]);
 
   const load = useCallback(async () => {
+    const current = ++generation.current;
     if (!accessToken) return;
     setLoading(true);
     setError(null);
@@ -334,24 +353,39 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
           `/api/v1/admin/ekyc/reviews/${encodeURIComponent(reviewId)}`,
           { accessToken },
         );
+        if (current !== generation.current) return;
         setRows([{ ...review, maskedCitizenId: review.citizenIdMasked ?? null }]);
       } else {
-        const suffix = queryStatus ? `?status=${encodeURIComponent(queryStatus)}` : "";
-        setRows(await apiRequest<Review[]>(`/api/v1/admin/ekyc/reviews${suffix}`, { accessToken }));
+        const result = await fetchPage(requestedPage, PAGE_SIZE);
+        if (current !== generation.current) return;
+        setRows(result.items);
+        setTotal(result.total);
+        const last = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+        if (requestedPage > last) setPage(last);
       }
     } catch {
-      setError(t("page.description"));
+      if (current === generation.current) setError(t("page.description"));
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
-  }, [accessToken, queryStatus, reviewId, t]);
+  }, [accessToken, fetchPage, requestedPage, reviewId, t]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    const refresh = () => void load();
+    window.addEventListener("pera:copilot-change", refresh);
+    return () => window.removeEventListener("pera:copilot-change", refresh);
   }, [load]);
 
-  const filteredRows = rows.filter((row) => {
+  useEffect(() => {
+    const requests = generation;
+    const timer = window.setTimeout(() => void load(), search ? 250 : 0);
+    return () => {
+      requests.current++;
+      window.clearTimeout(timer);
+    };
+  }, [load, search]);
+
+  const filteredRows = !reviewId ? rows : rows.filter((row) => {
     const matchesSearch = !search ||
       (row.fullName?.toLowerCase().includes(search.toLowerCase())) ||
       (row.maskedCitizenId?.toLowerCase().includes(search.toLowerCase()));
@@ -360,12 +394,23 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
     return (!reviewId || row.id === reviewId) && matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const count = reviewId ? filteredRows.length : total;
+  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
-  const paginatedRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const paginatedRows = filteredRows;
 
-  const handleExport = () =>
-    exportToExcel(
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const all = reviewId ? filteredRows : [];
+      if (!reviewId) {
+        for (let page = 1; ; page++) {
+          const result = await fetchPage(page, 200);
+          all.push(...result.items);
+          if (all.length >= result.total || !result.items.length) break;
+        }
+      }
+      await exportToExcel(
       "danh_sach_ekyc",
       [
         t("columns.applicantName"),
@@ -373,13 +418,19 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
         t("columns.verificationStatus"),
         t("columns.submittedAt"),
       ],
-      rows.map((row) => [
+      all.map((row) => [
         row.fullName ?? "",
         row.maskedCitizenId ?? "",
         statusLabel(row.status),
         row.submittedAt ?? "",
       ]),
     );
+    } catch {
+      setError(t("page.description"));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-4">
@@ -425,7 +476,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
           Đặt lại
         </Button>
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
-        <ExportExcelButton disabled={loading || !rows.length} onClick={handleExport} />
+        <ExportExcelButton disabled={loading || exporting || !filteredRows.length} onClick={handleExport} />
         <ImportExcelButton
           entityLabel={t("table.title")}
           sampleRow={["Nguyễn Văn A", "030***123", "PENDING", "2026-08-23T09:30:00Z"]}
@@ -469,7 +520,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
                       <CitizenIdValue
                         citizenId={currentExpanded?.citizenId}
                         error={currentExpanded?.citizenError}
-                        expanded={isExpanded}
+                        expanded={isExpanded && canReveal}
                         maskedCitizenId={row.maskedCitizenId}
                       />
                     </dd>
@@ -520,7 +571,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
                       <CitizenIdValue
                         citizenId={currentExpanded?.citizenId}
                         error={currentExpanded?.citizenError}
-                        expanded={isExpanded}
+                        expanded={isExpanded && canReveal}
                         maskedCitizenId={row.maskedCitizenId}
                       />
                     </TableCell>
@@ -563,7 +614,7 @@ export function EkycReviewList({ initialStatus = "all", reviewId }: { initialSta
 
           <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-4 py-2.5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Trang {page}/{totalPages} · {filteredRows.length} hồ sơ eKYC
+              Trang {page}/{totalPages} · {count} hồ sơ eKYC
             </span>
             <div className="flex items-center gap-1.5">
               <Button

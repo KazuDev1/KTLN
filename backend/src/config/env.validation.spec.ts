@@ -15,8 +15,37 @@ function baseEnvironment() {
 }
 
 describe('environment validation', () => {
+  it.each(['test', 'staging', 'production', undefined])(
+    'rejects the standalone development override for NODE_ENV=%s',
+    (NODE_ENV) => {
+      expect(() =>
+        validateEnv({
+          ...baseEnvironment(),
+          NODE_ENV,
+          ALLOW_STANDALONE_MONGO_DEV: 'true',
+        }),
+      ).toThrow(
+        'ALLOW_STANDALONE_MONGO_DEV requires explicit NODE_ENV=development',
+      );
+    },
+  );
+
+  it('accepts an explicit standalone override in development', () => {
+    expect(
+      validateEnv({
+        ...baseEnvironment(),
+        NODE_ENV: 'development',
+        ALLOW_STANDALONE_MONGO_DEV: 'true',
+        SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      }).ALLOW_STANDALONE_MONGO_DEV,
+    ).toBe('true');
+  });
+
   it('defaults SmartCA to the mock provider', () => {
-    const result = validateEnv({ ...baseEnvironment(), SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64') });
+    const result = validateEnv({
+      ...baseEnvironment(),
+      SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+    });
     expect(result.SMART_CA_PROVIDER).toBe('mock');
   });
 
@@ -196,7 +225,9 @@ describe('environment validation', () => {
         TEST_REGISTRATION_OTP: '123456',
         SMART_OTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       }),
-    ).toThrow('TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true');
+    ).toThrow(
+      'TEST_REGISTRATION_OTP requires ENABLE_TEST_REGISTRATION_OTP=true',
+    );
   });
 
   it('requires a real HTTP AI service configuration when the HTTP provider is selected', () => {

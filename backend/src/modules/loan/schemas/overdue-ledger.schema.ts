@@ -1,11 +1,18 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
 /** One idempotent daily reconciliation checkpoint per loan installment. */
 @Schema({ collection: 'overdue_ledger', timestamps: true })
 export class OverdueLedger extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('odl'), unique: true, required: true })
+  @Prop({
+    default: () => generateCanonicalId('odl'),
+    unique: true,
+    required: true,
+  })
   id!: string;
 
   @Prop({ required: true, index: true })
@@ -88,8 +95,25 @@ export class OverdueLedger extends PublicDocument {
   tierId!: string | null;
 
   /** Provider reconciliation is not ready (for example, no configured Fineract charge). */
-  @Prop({ default: 'PROJECTED', enum: ['PROJECTED', 'NOT_READY', 'POSTING', 'POSTED', 'PAID', 'PROVIDER_MANAGED'], type: String })
-  collectionStatus!: 'PROJECTED' | 'NOT_READY' | 'POSTING' | 'POSTED' | 'PAID' | 'PROVIDER_MANAGED';
+  @Prop({
+    default: 'PROJECTED',
+    enum: [
+      'PROJECTED',
+      'NOT_READY',
+      'POSTING',
+      'POSTED',
+      'PAID',
+      'PROVIDER_MANAGED',
+    ],
+    type: String,
+  })
+  collectionStatus!:
+    | 'PROJECTED'
+    | 'NOT_READY'
+    | 'POSTING'
+    | 'POSTED'
+    | 'PAID'
+    | 'PROVIDER_MANAGED';
 
   @Prop({ default: null, type: String })
   reconciliationError!: string | null;

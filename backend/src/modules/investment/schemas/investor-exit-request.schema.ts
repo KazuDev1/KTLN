@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
 export const INVESTOR_EXIT_STATUSES = [
@@ -18,7 +21,12 @@ export type InvestorExitStatus = (typeof INVESTOR_EXIT_STATUSES)[number];
 
 @Schema({ collection: 'investor_exit_requests', timestamps: true })
 export class InvestorExitRequest extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('exit'), index: true, required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('exit'),
+    index: true,
+    required: true,
+    unique: true,
+  })
   id!: string;
 
   @Prop({ index: true, required: true, type: String })
@@ -54,7 +62,12 @@ export class InvestorExitRequest extends PublicDocument {
   @Prop({ default: null, type: Number })
   repaymentVersion!: number | null;
 
-  @Prop({ default: 'LISTED', enum: INVESTOR_EXIT_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'LISTED',
+    enum: INVESTOR_EXIT_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: InvestorExitStatus;
 
   @Prop({ default: () => new Date(), type: Date })
@@ -108,7 +121,15 @@ InvestorExitRequestSchema.index(
     name: 'unique_active_exit_per_investment',
     unique: true,
     partialFilterExpression: {
-      status: { $in: ['REQUESTED', 'LISTED', 'MATCHED', 'PAYMENT_PENDING', 'TRANSFER_PENDING'] },
+      status: {
+        $in: [
+          'REQUESTED',
+          'LISTED',
+          'MATCHED',
+          'PAYMENT_PENDING',
+          'TRANSFER_PENDING',
+        ],
+      },
     },
   },
 );

@@ -1,3 +1,10 @@
+import { RefundBatch } from '@modules/investment/schemas/refund-batch.schema';
+import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { getModelToken } from '@nestjs/mongoose';
+import { LoanService } from '@modules/loan/loan.service';
+import { Loan } from '@modules/loan/schemas/loan.schema';
+import { S3Client } from '@aws-sdk/client-s3';
 import {
   acceptanceMode,
   acceptanceMongoOptions,
@@ -24,11 +31,24 @@ describe('Admin acceptance safety', () => {
   });
   it('skips storage bucket initialization without changing normal startup', async () => {
     const original = process.env.ADMIN_ACCEPTANCE_MODE;
-    const storage = Object.create(
-      ObjectStorageService.prototype,
-    ) as ObjectStorageService;
-    const initialize = jest.fn().mockResolvedValue(undefined);
-    Reflect.set(storage, 'ensurePrivateBucket', initialize);
+    const storage = new ObjectStorageService(
+      new ConfigService({
+        storage: {
+          ekycBucket: 'ekyc',
+          contractBucket: 'contracts',
+          supportingDocumentBucket: 'support',
+          maxSupportingDocumentSizeBytes: 1000,
+          maxEkycFileSizeBytes: 1000,
+          signedUrlTtlSeconds: 60,
+          accessKey: 'test',
+          secretKey: 'test',
+          endpoint: 'http://127.0.0.1:1',
+        },
+      }),
+    );
+    const initialize = jest
+      .spyOn(S3Client.prototype, 'send')
+      .mockImplementation(jest.fn().mockResolvedValue({}));
     try {
       process.env.ADMIN_ACCEPTANCE_MODE = 'read-only';
       await storage.onModuleInit();
@@ -37,6 +57,7 @@ describe('Admin acceptance safety', () => {
       await storage.onModuleInit();
       expect(initialize).toHaveBeenCalledTimes(3);
     } finally {
+      initialize.mockRestore();
       if (original === undefined) delete process.env.ADMIN_ACCEPTANCE_MODE;
       else process.env.ADMIN_ACCEPTANCE_MODE = original;
     }
@@ -99,11 +120,11 @@ describe('Admin acceptance safety', () => {
     );
   });
   describe.each([
-    [AutoInvestWorkerService, 'tick'],
-    [FundingLifecycleService, 'runWorker'],
-    [LoanServicingSyncService, 'run'],
-    [CreditScoringRecoveryService, 'run'],
-  ] as const)('%s startup', (Worker, entry) => {
+    [AutoInvestWorkerService],
+    [FundingLifecycleService],
+    [LoanServicingSyncService],
+    [CreditScoringRecoveryService],
+  ] as const)('%s startup', (Worker) => {
     const original = process.env.ADMIN_ACCEPTANCE_MODE;
     const originalDatabase = process.env.MONGODB_DB_NAME;
     afterEach(() => {
@@ -116,34 +137,53 @@ describe('Admin acceptance safety', () => {
     });
     it.each(['read-only', 'test-metadata', 'off'])(
       'checks %s against actual lifecycle hook',
-      (mode) => {
+      async (mode) => {
         process.env.ADMIN_ACCEPTANCE_MODE = mode;
         if (mode === 'test-metadata')
           process.env.MONGODB_DB_NAME = 'kltn_admin_acceptance_test_unit';
-        jest.useFakeTimers();
-        const interval = jest.spyOn(global, 'setInterval');
-        const worker = Object.create(Worker.prototype) as InstanceType<
-          typeof Worker
-        >;
-        const run = jest.fn().mockResolvedValue(undefined);
+        const query = {
+          select: jest.fn().mockReturnThis(),
+          limit: jest.fn().mockReturnThis(),
+          sort: jest.fn().mockReturnThis(),
+          lean: jest.fn().mockReturnThis(),
+          exec: jest.fn().mockResolvedValue([]),
+        };
+        const find = jest.fn(() => query);
         const recovery = jest
           .fn()
           .mockResolvedValue({ evaluated: 0, failed: 0 });
-        Reflect.set(worker, entry, run);
-        Reflect.set(worker, 'logger', {
-          warn: jest.fn(),
-          log: jest.fn(),
-          error: jest.fn(),
-        });
-        Reflect.set(worker, 'config', { get: () => undefined });
-        Reflect.set(worker, 'loans', {
-          reconcileLegacyDisbursementDecisions: recovery,
-        });
+        const scoring = jest.fn().mockResolvedValue({ pending: 0, claimed: 0 });
+        const module = await Test.createTestingModule({
+          providers: [
+            Worker,
+            { provide: ConfigService, useValue: new ConfigService() },
+            { provide: getModelToken(Loan.name), useValue: { find } },
+            {
+              provide: getModelToken(RefundBatch.name),
+              useValue: { find: () => query },
+            },
+            {
+              provide: LoanService,
+              useValue: {
+                reconcileLegacyDisbursementDecisions: recovery,
+                recoverPendingAiScorings: scoring,
+              },
+            },
+          ],
+        })
+          .useMocker(() => ({}))
+          .compile();
+        const worker = module.get<InstanceType<typeof Worker>>(Worker);
+        jest.useFakeTimers();
+        const interval = jest.spyOn(global, 'setInterval');
         worker.onModuleInit();
         expect(interval).toHaveBeenCalledTimes(mode === 'off' ? 1 : 0);
         if (Worker === LoanServicingSyncService)
           expect(recovery).toHaveBeenCalledTimes(mode === 'off' ? 1 : 0);
-        else expect(run).toHaveBeenCalledTimes(mode === 'off' ? 1 : 0);
+        else
+          expect(
+            Worker === CreditScoringRecoveryService ? scoring : find,
+          ).toHaveBeenCalledTimes(mode === 'off' ? 1 : 0);
         worker.onModuleDestroy();
       },
     );

@@ -1,5 +1,3 @@
-import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
 import {
   AuditLog,
   AuditLogSchema,
@@ -8,10 +6,13 @@ import {
   SystemSetting,
   SystemSettingSchema,
 } from '@modules/system-settings/schemas/system-setting.schema';
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { CloudflareProviderAdapter } from './adapters/cloudflare-provider.adapter';
 import { GeminiProviderAdapter } from './adapters/gemini-provider.adapter';
 import { OpenAiCompatibleProviderAdapter } from './adapters/openai-compatible-provider.adapter';
 import { ProviderRegistryService } from './adapters/provider-registry.service';
+import { AI_ANALYTICS_PROVIDERS } from './ai-analytics.providers';
 import { AiConfigMigrationService } from './ai-config-migration.service';
 import { AiConfigController } from './ai-config.controller';
 import { AiConfigService } from './ai-config.service';
@@ -57,6 +58,7 @@ import {
     AiConfigMigrationService,
     AiGatewayService,
     AiConfigService,
+    ...AI_ANALYTICS_PROVIDERS,
   ],
   exports: [
     ProviderRegistryService,

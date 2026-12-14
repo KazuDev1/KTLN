@@ -1,6 +1,5 @@
 import { LoanSupportingDocumentService } from './loan-supporting-document.service';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import { AppException } from '@common/exceptions/app.exception';
 
 function query<T>(value: T) {
   const chain: any = {
@@ -96,12 +95,16 @@ describe('LoanSupportingDocumentService', () => {
 
   it('keeps supporting documents mutable while the application waits for signature', async () => {
     loans.findOne.mockReturnValueOnce(
-      query({ ...draftLoan, status: 'APPLICATION', applicationStep: 'SIGNATURE' }),
+      query({
+        ...draftLoan,
+        status: 'APPLICATION',
+        applicationStep: 'SIGNATURE',
+      }),
     );
 
-    await expect(
-      service.upload('loan-1', 'borrower-1', pdf),
-    ).resolves.toEqual(expect.objectContaining({ status: 'UPLOADED' }));
+    await expect(service.upload('loan-1', 'borrower-1', pdf)).resolves.toEqual(
+      expect.objectContaining({ status: 'UPLOADED' }),
+    );
     expect(documents.create).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'UPLOADED' }),
     );

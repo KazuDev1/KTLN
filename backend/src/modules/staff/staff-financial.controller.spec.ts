@@ -29,14 +29,34 @@ describe('StaffFinancialController', () => {
       minNumberOfRepayments: 3,
       maxNumberOfRepayments: 36,
       repaymentEvery: 1,
-      repaymentFrequencyType: { id: 2, code: 'repaymentFrequency.periodFrequencyType.months', value: 'Months' },
+      repaymentFrequencyType: {
+        id: 2,
+        code: 'repaymentFrequency.periodFrequencyType.months',
+        value: 'Months',
+      },
       interestRatePerPeriod: 12,
       minInterestRatePerPeriod: 8,
       maxInterestRatePerPeriod: 20,
-      interestRateFrequencyType: { id: 3, code: 'interestRateFrequency.periodFrequencyType.years', value: 'Per year' },
-      interestCalculationPeriodType: { id: 1, code: 'interestCalculationPeriodType.same.as.repayment.period', value: 'Same as repayment period' },
-      amortizationType: { id: 1, code: 'amortizationType.equal.installments', value: 'Equal installments' },
-      interestType: { id: 0, code: 'interestType.declining.balance', value: 'Declining Balance' },
+      interestRateFrequencyType: {
+        id: 3,
+        code: 'interestRateFrequency.periodFrequencyType.years',
+        value: 'Per year',
+      },
+      interestCalculationPeriodType: {
+        id: 1,
+        code: 'interestCalculationPeriodType.same.as.repayment.period',
+        value: 'Same as repayment period',
+      },
+      amortizationType: {
+        id: 1,
+        code: 'amortizationType.equal.installments',
+        value: 'Equal installments',
+      },
+      interestType: {
+        id: 0,
+        code: 'interestType.declining.balance',
+        value: 'Declining Balance',
+      },
       charges: [
         {
           id: 10,

@@ -12,12 +12,19 @@ describe('EkycService.liveness', () => {
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
-          exec: jest
-            .fn()
-            .mockResolvedValue([
-              { id: 'session-1' },
-              { id: 'previous-session', documents: { FRONT: { side: 'FRONT', storageReference: 'front-object', updatedAt: new Date() } } },
-            ]),
+          exec: jest.fn().mockResolvedValue([
+            { id: 'session-1' },
+            {
+              id: 'previous-session',
+              documents: {
+                FRONT: {
+                  side: 'FRONT',
+                  storageReference: 'front-object',
+                  updatedAt: new Date(),
+                },
+              },
+            },
+          ]),
         }),
       }),
       findOne: jest.fn().mockReturnValue({
@@ -57,11 +64,20 @@ describe('EkycService.liveness', () => {
     );
 
     await expect(
-      service.liveness('user-1', [1, 2, 3].map((index) => ({ originalname: `selfie-${index}.jpg` })) as never),
+      service.liveness(
+        'user-1',
+        [1, 2, 3].map((index) => ({
+          originalname: `selfie-${index}.jpg`,
+        })) as never,
+      ),
     ).rejects.toThrow('NETWORK_REQUEST_FAILED');
 
     expect(storage.uploadEkycImage).toHaveBeenCalledTimes(3);
-    expect(provider.submitLiveness).toHaveBeenCalledWith(expect.objectContaining({ selfieReferences: ['selfie-object', 'selfie-object', 'selfie-object'] }));
+    expect(provider.submitLiveness).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selfieReferences: ['selfie-object', 'selfie-object', 'selfie-object'],
+      }),
+    );
     expect(profiles.updateOne).toHaveBeenCalledWith(
       { id: 'profile-1' },
       { $set: { livenessResult: false } },

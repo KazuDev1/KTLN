@@ -12,6 +12,10 @@ async function main(): Promise<void> {
     const database = connection.db;
     if (!database)
       throw new Error('MongoDB database connection is unavailable');
+    await database.collection('borrower_profiles').createIndex(
+      { debtGroupVerificationPending: 1, userId: 1 },
+      { partialFilterExpression: { debtGroupVerificationPending: true } },
+    );
     const history = database.collection('credit_score_history');
     await history.createIndex({ id: 1 }, { unique: true });
     await history.createIndex(

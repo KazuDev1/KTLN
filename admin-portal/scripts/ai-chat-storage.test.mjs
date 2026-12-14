@@ -48,6 +48,14 @@ test("persists valid conversation per userId, excludes error turns, and clears o
   assert.deepEqual(loadAiChatHistory("staff-1", storage), [AI_CHAT_WELCOME_MESSAGE]);
 });
 
+test("keeps sensitive action, identity and report payloads out of saved threads",()=>{
+  const storage=createMemoryStorage();
+  saveAiChatHistory("user",[{id:"msg",role:"assistant",text:"Kiểm tra 123456789012",cards:[{title:"PRIVATE"}],pendingActions:[{actionToken:"SECRET"}],reports:[{rows:[["PRIVATE"]]}]}],storage);
+  const raw=storage.getItem("pera-admin-ai-chat:v1:user");
+  assert.doesNotMatch(raw,/PRIVATE|SECRET|123456789012/);
+  assert.deepEqual(Object.keys(loadAiChatHistory("user",storage)[0]).sort(),["id","role","text"]);
+});
+
 test("falls back cleanly to welcome message on malformed stored JSON", () => {
   const storage = createMemoryStorage();
   storage.setItem("pera-admin-ai-chat:v1:staff-1", "{bad-json");

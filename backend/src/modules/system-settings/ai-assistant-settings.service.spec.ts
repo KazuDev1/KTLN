@@ -1,9 +1,12 @@
+import { AppException } from '@common/exceptions/app.exception';
+import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { Model } from 'mongoose';
-import { AppException } from '@common/exceptions/app.exception';
-import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { AiAssistantSettingsService } from './ai-assistant-settings.service';
+import { GeminiDiagnosticsService } from './gemini-diagnostics.service';
+import { GeminiNormalizationService } from './gemini-normalization.service';
+import { GeminiUsageService } from './gemini-usage.service';
 import { SystemSetting } from './schemas/system-setting.schema';
 
 function query<T>(value: T) {
@@ -22,17 +25,15 @@ describe('AiAssistantSettingsService', () => {
   function buildService() {
     let storedRecord: Record<string, unknown> | null = null;
     const findOne = jest.fn().mockImplementation(() => query(storedRecord));
-    const findOneAndUpdate = jest
-      .fn()
-      .mockImplementation((_filter, update) => {
-        storedRecord = {
-          section: 'ai-assistant',
-          value: update.$set.value,
-          updatedAt: new Date('2026-12-09T08:00:00.000Z'),
-          updatedBy: update.$set.updatedBy,
-        };
-        return query(storedRecord);
-      });
+    const findOneAndUpdate = jest.fn().mockImplementation((_filter, update) => {
+      storedRecord = {
+        section: 'ai-assistant',
+        value: update.$set.value,
+        updatedAt: new Date('2026-12-09T08:00:00.000Z'),
+        updatedBy: update.$set.updatedBy,
+      };
+      return query(storedRecord);
+    });
 
     const updateOne = jest.fn().mockImplementation((_filter, update) => {
       const apiKeys = (storedRecord?.value as any)?.apiKeys;
@@ -66,13 +67,23 @@ describe('AiAssistantSettingsService', () => {
       }),
     } as unknown as ConfigService;
 
+    const usage = new GeminiUsageService(settings, config);
+    const normalization = new GeminiNormalizationService(config, usage);
     return {
-      service: new AiAssistantSettingsService(settings, auditLogs, config),
+      service: new AiAssistantSettingsService(
+        usage,
+        normalization,
+        new GeminiDiagnosticsService(settings, config, usage, normalization),
+        settings,
+        auditLogs,
+        config,
+      ),
       findOne,
       findOneAndUpdate,
       updateOne,
       createAuditLog,
-      getStoredValue: () => (storedRecord?.value as Record<string, unknown>) ?? null,
+      getStoredValue: () =>
+        (storedRecord?.value as Record<string, unknown>) ?? null,
     };
   }
 
@@ -205,7 +216,12 @@ describe('AiAssistantSettingsService', () => {
         model: 'gemini-2.5-flash',
         timeoutMs: 12000,
         apiKeys: [
-          { id: 'k1', label: 'Key 1', apiKey: 'AIzaSyKeyOne123456', enabled: true },
+          {
+            id: 'k1',
+            label: 'Key 1',
+            apiKey: 'AIzaSyKeyOne123456',
+            enabled: true,
+          },
         ],
       },
       'admin-1',
@@ -215,7 +231,7 @@ describe('AiAssistantSettingsService', () => {
       ok: false,
       status: 429,
       text: async () => 'quota exceeded',
-    }) as unknown as typeof fetch;
+    });
 
     const quotaRes = await service.testApiKey({ keyId: 'k1' });
     expect(quotaRes.ok).toBe(false);
@@ -225,7 +241,7 @@ describe('AiAssistantSettingsService', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-    }) as unknown as typeof fetch;
+    });
 
     const okRes = await service.testApiKey({ keyId: 'k1' });
     expect(okRes.ok).toBe(true);
@@ -235,10 +251,13 @@ describe('AiAssistantSettingsService', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 400,
-      text: async () => JSON.stringify({ error: { message: 'API key not valid' } }),
-    }) as unknown as typeof fetch;
+      text: async () =>
+        JSON.stringify({ error: { message: 'API key not valid' } }),
+    });
 
-    const invalidRes = await service.testApiKey({ apiKey: 'AIzaSyBadKey123456' });
+    const invalidRes = await service.testApiKey({
+      apiKey: 'AIzaSyBadKey123456',
+    });
     expect(invalidRes.ok).toBe(false);
     expect(invalidRes.status).toBe('INVALID');
   });
@@ -256,7 +275,8 @@ describe('AiAssistantSettingsService', () => {
       .mockResolvedValueOnce({
         ok: false,
         status: 401,
-        text: async () => JSON.stringify({ error: { message: 'API key not valid' } }),
+        text: async () =>
+          JSON.stringify({ error: { message: 'API key not valid' } }),
       })
       .mockResolvedValueOnce({
         ok: true,
@@ -298,14 +318,18 @@ describe('AiAssistantSettingsService', () => {
       .mockResolvedValueOnce({
         ok: false,
         status: 401,
-        text: async () => JSON.stringify({ error: { message: 'Studio rejected' } }),
+        text: async () =>
+          JSON.stringify({ error: { message: 'Studio rejected' } }),
       })
       .mockResolvedValueOnce({
         ok: false,
         status: 401,
-        text: async () => JSON.stringify({ error: { message: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' } }),
+        text: async () =>
+          JSON.stringify({
+            error: { message: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' },
+          }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const studioRes = await service.testApiKey({
       apiKey: 'AQ.Ab8RN6SampleStudioKey1234',
@@ -409,7 +433,9 @@ describe('AiAssistantSettingsService', () => {
         enabled: true,
         model: 'gemini-3.5-flash-lite',
         timeoutMs: 12000,
-        apiKeys: [{ id: 'k1', label: 'Key Gemini 1', apiKey: rawKey, enabled: true }],
+        apiKeys: [
+          { id: 'k1', label: 'Key Gemini 1', apiKey: rawKey, enabled: true },
+        ],
       },
       'admin-1',
     );
@@ -463,13 +489,17 @@ describe('AiAssistantSettingsService', () => {
         candidates: [
           {
             content: {
-              parts: [{ text: '**Khuyến nghị AI:** Hồ sơ cân đối tốt giữa thu nhập và khoản vay.' }],
+              parts: [
+                {
+                  text: '**Khuyến nghị AI:** Hồ sơ cân đối tốt giữa thu nhập và khoản vay.',
+                },
+              ],
             },
           },
         ],
       }),
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const preview = await service.previewPrompt({
       systemPrompt: customPrompt,
@@ -499,7 +529,12 @@ describe('AiAssistantSettingsService', () => {
         model: 'gemini-3.5-flash-lite',
         timeoutMs: 12000,
         apiKeys: [
-          { id: 'k1', label: 'Key Gemini 1', apiKey: 'AQ.Ab8RN6UsageKey11111', enabled: true },
+          {
+            id: 'k1',
+            label: 'Key Gemini 1',
+            apiKey: 'AQ.Ab8RN6UsageKey11111',
+            enabled: true,
+          },
         ],
       },
       'admin-1',
@@ -516,7 +551,7 @@ describe('AiAssistantSettingsService', () => {
           totalTokenCount: 15,
         },
       }),
-    }) as unknown as typeof fetch;
+    });
 
     const testRes = await service.testApiKey({ keyId: 'k1' });
     expect(testRes.usage).toEqual({
@@ -525,7 +560,11 @@ describe('AiAssistantSettingsService', () => {
       totalTokens: 15,
     });
 
-    service.recordSuccess('k1', { promptTokens: 200, candidatesTokens: 45, totalTokens: 245 });
+    service.recordSuccess('k1', {
+      promptTokens: 200,
+      candidatesTokens: 45,
+      totalTokens: 245,
+    });
     expect(updateOne).toHaveBeenCalledTimes(2);
 
     const fetched = await service.getPublicSettings();
@@ -554,7 +593,9 @@ describe('AiAssistantSettingsService', () => {
     const { service } = buildService();
     const fresh = await service.getPublicSettings();
     expect(fresh.value.maxOutputChars).toBe(420);
-    expect(fresh.value.systemPrompt).toContain('chuyên viên thẩm định tín dụng cao cấp');
+    expect(fresh.value.systemPrompt).toContain(
+      'chuyên viên thẩm định tín dụng cao cấp',
+    );
     expect(fresh.value.systemPrompt).toContain('xác suất vỡ nợ');
     expect(fresh.value.systemPrompt).toContain('tỷ lệ trả nợ trên thu nhập');
   });
@@ -566,7 +607,9 @@ describe('AiAssistantSettingsService', () => {
     const saved = await service.saveSettings(
       {
         enabled: true,
-        apiKeys: [{ id: 'k1', label: 'Key Gemini 1', apiKey: rawKey, enabled: true }],
+        apiKeys: [
+          { id: 'k1', label: 'Key Gemini 1', apiKey: rawKey, enabled: true },
+        ],
       },
       'admin-1',
     );
@@ -579,7 +622,12 @@ describe('AiAssistantSettingsService', () => {
           enabled: true,
           apiKeys: [
             { id: 'k1', label: 'Key Gemini 1', enabled: true },
-            { id: 'k2', label: 'Key Gemini 2', apiKey: `  ${rawKey}  `, enabled: true },
+            {
+              id: 'k2',
+              label: 'Key Gemini 2',
+              apiKey: `  ${rawKey}  `,
+              enabled: true,
+            },
           ],
         },
         'admin-1',
@@ -591,8 +639,18 @@ describe('AiAssistantSettingsService', () => {
         {
           enabled: true,
           apiKeys: [
-            { id: 'k3', label: 'Key A', apiKey: 'AIzaSySameKey123456789', enabled: true },
-            { id: 'k4', label: 'Key B', apiKey: 'AIzaSySameKey123456789', enabled: true },
+            {
+              id: 'k3',
+              label: 'Key A',
+              apiKey: 'AIzaSySameKey123456789',
+              enabled: true,
+            },
+            {
+              id: 'k4',
+              label: 'Key B',
+              apiKey: 'AIzaSySameKey123456789',
+              enabled: true,
+            },
           ],
         },
         'admin-1',
@@ -608,7 +666,12 @@ describe('AiAssistantSettingsService', () => {
         model: 'gemini-3.5-flash-lite',
         timeoutMs: 12000,
         apiKeys: [
-          { id: 'k1', label: 'Key 1', apiKey: 'AQ.Ab8RN6ModelTrackKey1', enabled: true },
+          {
+            id: 'k1',
+            label: 'Key 1',
+            apiKey: 'AQ.Ab8RN6ModelTrackKey1',
+            enabled: true,
+          },
         ],
       },
       'admin-1',
@@ -625,14 +688,24 @@ describe('AiAssistantSettingsService', () => {
           totalTokenCount: 15,
         },
       }),
-    }) as unknown as typeof fetch;
+    });
 
     await service.testApiKey({ keyId: 'k1', model: 'gemini-3.5-flash-lite' });
-    await service.testApiKey({ apiKey: 'AQ.Ab8RN6UnsavedKey22222', model: 'gemini-3.8-flash' });
-    service.recordSuccess('k1', { promptTokens: 100, candidatesTokens: 50, totalTokens: 150 }, 'gemini-3.8-flash');
+    await service.testApiKey({
+      apiKey: 'AQ.Ab8RN6UnsavedKey22222',
+      model: 'gemini-3.8-flash',
+    });
+    service.recordSuccess(
+      'k1',
+      { promptTokens: 100, candidatesTokens: 50, totalTokens: 150 },
+      'gemini-3.8-flash',
+    );
 
     // Removing all keys preserves cumulative usageSummary
-    const afterDeleteAll = await service.saveSettings({ apiKeys: [] }, 'admin-1');
+    const afterDeleteAll = await service.saveSettings(
+      { apiKeys: [] },
+      'admin-1',
+    );
     const summary = afterDeleteAll.value.usageSummary;
     expect(summary.totalRequests).toBe(3);
     expect(summary.totalPromptTokens).toBe(120);

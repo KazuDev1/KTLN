@@ -20,7 +20,10 @@ import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { Loan } from './schemas/loan.schema';
 import { BorrowingCapacityService } from './borrowing-capacity.service';
 import { Investment } from '@modules/investment/schemas/investment.schema';
-import { RefundBatch, RefundReason } from '@modules/investment/schemas/refund-batch.schema';
+import {
+  RefundBatch,
+  RefundReason,
+} from '@modules/investment/schemas/refund-batch.schema';
 import { RefundItem } from '@modules/investment/schemas/refund-item.schema';
 import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
 import { FineractService } from '@modules/fineract/fineract.service';
@@ -41,7 +44,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
-    @InjectModel(Investment.name) private readonly investments: Model<Investment>,
+    @InjectModel(Investment.name)
+    private readonly investments: Model<Investment>,
     @InjectModel(RefundBatch.name) private readonly batches: Model<RefundBatch>,
     @InjectModel(RefundItem.name) private readonly items: Model<RefundItem>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
@@ -57,8 +61,14 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async staffSummary(loan: Loan) {
     const [policy, positions, batch] = await Promise.all([
       this.settings.getFundingPolicy(),
-      this.investments.find({ loanId: loan.id }).select('id investorId amount status refundState refundBatchId').lean().exec(),
-      loan.refundBatchId ? this.batches.findOne({ id: loan.refundBatchId }).lean().exec() : Promise.resolve(null),
+      this.investments
+        .find({ loanId: loan.id })
+        .select('id investorId amount status refundState refundBatchId')
+        .lean()
+        .exec(),
+      loan.refundBatchId
+        ? this.batches.findOne({ id: loan.refundBatchId }).lean().exec()
+        : Promise.resolve(null),
     ]);
     const money = (value: unknown) => {
       if (value == null) return null;
@@ -68,20 +78,68 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     const targetAmount = money(loan.amount);
     const fundedAmount = money(loan.fundedAmount);
     return {
-      startedAt: loan.fundingStartedAt, deadline: loan.fundingExpiresAt, durationDays: loan.fundingDurationDays,
-      targetAmount, fundedAmount,
-      remainingAmount: targetAmount != null && fundedAmount != null ? Math.max(0, targetAmount - fundedAmount) : null,
-      percentage: targetAmount != null && targetAmount > 0 && fundedAmount != null ? fundedAmount / targetAmount * 100 : null,
-      investorCount: new Set(positions.filter((item) => ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'].includes(item.status) || (item.status === 'CANCELLED' && Boolean(item.refundBatchId || (item.refundState && item.refundState !== 'NONE')))).map((item) => item.investorId)).size,
-      status: loan.status, cancellationReason: loan.cancellationReason, refundBatchId: loan.refundBatchId ?? null,
-      canExtend: policy.allowFundingExtension && loan.status === 'FUNDING' && !!loan.fundingStartedAt && Boolean(loan.fundingExpiresAt) && !loan.refundStartedAt && !loan.refundBatchId,
-      canCancel: loan.status === 'FUNDING' && !!loan.fundingStartedAt && !loan.refundStartedAt && decimalToScaledInteger(loan.reservedFundingAmount ?? toDecimal128(0)) === 0n && targetAmount != null && fundedAmount != null && fundedAmount < targetAmount,
-      refund: batch ? {
-        id: batch.id, status: batch.status, totalAmount: money(batch.totalAmount), refundedAmount: money(batch.refundedAmount),
-        pendingAmount: money(batch.pendingAmount), failedAmount: money(batch.failedAmount), totalItems: batch.totalItems,
-        completedItems: batch.completedItems, failedItems: batch.failedItems,
-        canRetry: batch.status !== 'COMPLETED',
-      } : null,
+      startedAt: loan.fundingStartedAt,
+      deadline: loan.fundingExpiresAt,
+      durationDays: loan.fundingDurationDays,
+      targetAmount,
+      fundedAmount,
+      remainingAmount:
+        targetAmount != null && fundedAmount != null
+          ? Math.max(0, targetAmount - fundedAmount)
+          : null,
+      percentage:
+        targetAmount != null && targetAmount > 0 && fundedAmount != null
+          ? (fundedAmount / targetAmount) * 100
+          : null,
+      investorCount: new Set(
+        positions
+          .filter(
+            (item) =>
+              ['CONFIRMED', 'ACTIVE', 'COMPLETED', 'TRANSFERRED'].includes(
+                item.status,
+              ) ||
+              (item.status === 'CANCELLED' &&
+                Boolean(
+                  item.refundBatchId ||
+                  (item.refundState && item.refundState !== 'NONE'),
+                )),
+          )
+          .map((item) => item.investorId),
+      ).size,
+      status: loan.status,
+      cancellationReason: loan.cancellationReason,
+      refundBatchId: loan.refundBatchId ?? null,
+      canExtend:
+        policy.allowFundingExtension &&
+        loan.status === 'FUNDING' &&
+        !!loan.fundingStartedAt &&
+        Boolean(loan.fundingExpiresAt) &&
+        !loan.refundStartedAt &&
+        !loan.refundBatchId,
+      canCancel:
+        loan.status === 'FUNDING' &&
+        !!loan.fundingStartedAt &&
+        !loan.refundStartedAt &&
+        decimalToScaledInteger(
+          loan.reservedFundingAmount ?? toDecimal128(0),
+        ) === 0n &&
+        targetAmount != null &&
+        fundedAmount != null &&
+        fundedAmount < targetAmount,
+      refund: batch
+        ? {
+            id: batch.id,
+            status: batch.status,
+            totalAmount: money(batch.totalAmount),
+            refundedAmount: money(batch.refundedAmount),
+            pendingAmount: money(batch.pendingAmount),
+            failedAmount: money(batch.failedAmount),
+            totalItems: batch.totalItems,
+            completedItems: batch.completedItems,
+            failedItems: batch.failedItems,
+            canRetry: batch.status !== 'COMPLETED',
+          }
+        : null,
     };
   }
 
@@ -116,7 +174,8 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
   async expireDueLoans(now = new Date()) {
     const candidates = await this.loans
       .find({
-        status: 'FUNDING', fundingStartedAt: { $ne: null },
+        status: 'FUNDING',
+        fundingStartedAt: { $ne: null },
         fundingExpiresAt: { $ne: null, $lte: now },
         $expr: {
           $and: [
@@ -155,14 +214,20 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     reason: string,
     staffId: string,
   ) {
-    if (!Number.isInteger(additionalDays) || additionalDays < 1 || additionalDays > 365) {
+    if (
+      !Number.isInteger(additionalDays) ||
+      additionalDays < 1 ||
+      additionalDays > 365
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'additionalDays must be an integer from 1 to 365',
       });
     }
     const normalizedReason = reason?.trim();
     if (!normalizedReason) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, { message: 'reason is required' });
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'reason is required',
+      });
     }
     const policy = await this.settings.getFundingPolicy();
     if (!policy.allowFundingExtension) {
@@ -170,38 +235,50 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         message: 'Funding extensions are disabled by system settings',
       });
     }
-    const loan = await this.loans.findOne({ id: loanId, status: 'FUNDING' }).exec();
-    if (!loan || !loan.fundingExpiresAt || loan.refundStartedAt || loan.refundBatchId) {
+    const loan = await this.loans
+      .findOne({ id: loanId, status: 'FUNDING' })
+      .exec();
+    if (
+      !loan ||
+      !loan.fundingExpiresAt ||
+      loan.refundStartedAt ||
+      loan.refundBatchId
+    ) {
       throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
         message: 'Only a funding loan without an active refund can be extended',
       });
     }
     const oldExpiresAt = new Date(loan.fundingExpiresAt);
-    const newExpiresAt = new Date(oldExpiresAt.getTime() + additionalDays * DAY_MS);
+    const newExpiresAt = new Date(
+      oldExpiresAt.getTime() + additionalDays * DAY_MS,
+    );
     const createdAt = new Date();
-    const updated = await this.loans.findOneAndUpdate(
-      {
-        id: loanId,
-        status: 'FUNDING', fundingStartedAt: { $ne: null },
-        fundingExpiresAt: oldExpiresAt,
-        refundStartedAt: null,
-        refundBatchId: null,
-      },
-      {
-        $set: { fundingExpiresAt: newExpiresAt },
-        $push: {
-          fundingExtensionHistory: {
-            oldExpiresAt,
-            additionalDays,
-            newExpiresAt,
-            staffId,
-            reason: normalizedReason,
-            createdAt,
+    const updated = await this.loans
+      .findOneAndUpdate(
+        {
+          id: loanId,
+          status: 'FUNDING',
+          fundingStartedAt: { $ne: null },
+          fundingExpiresAt: oldExpiresAt,
+          refundStartedAt: null,
+          refundBatchId: null,
+        },
+        {
+          $set: { fundingExpiresAt: newExpiresAt },
+          $push: {
+            fundingExtensionHistory: {
+              oldExpiresAt,
+              additionalDays,
+              newExpiresAt,
+              staffId,
+              reason: normalizedReason,
+              createdAt,
+            },
           },
         },
-      },
-      { returnDocument: 'after' },
-    ).exec();
+        { returnDocument: 'after' },
+      )
+      .exec();
     if (!updated) {
       throw new AppException(ErrorCode.LOAN_STATE_INVALID, {
         message: 'Loan state changed; funding extension was not applied',
@@ -213,19 +290,22 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       result: 'SUCCESS',
       targetId: loanId,
       targetType: 'LOAN',
-      metadata: { oldExpiresAt, additionalDays, newExpiresAt, reason: normalizedReason },
+      metadata: {
+        oldExpiresAt,
+        additionalDays,
+        newExpiresAt,
+        reason: normalizedReason,
+      },
     });
     return updated;
   }
 
-  async cancelFunding(
-    loanId: string,
-    staffId: string,
-    reason: string,
-  ) {
+  async cancelFunding(loanId: string, staffId: string, reason: string) {
     const normalizedReason = reason?.trim();
     if (!normalizedReason) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, { message: 'reason is required' });
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message: 'reason is required',
+      });
     }
     return this.cancelWithRefundBatch(
       loanId,
@@ -252,23 +332,37 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     return refreshed;
   }
 
-  async refundInvestment(investmentId: string, actorUserId: string) {
-    const investment = await this.investments.findOne({ id: investmentId }).exec();
+  async refundInvestment(investmentId: string, _actorUserId: string) {
+    const investment = await this.investments
+      .findOne({ id: investmentId })
+      .exec();
     if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     const loan = await this.loans.findOne({ id: investment.loanId }).exec();
     if (!loan || loan.status !== 'STOPPED') {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
-        message: 'Investment can only be refunded after loan cancellation or rejection',
+        message:
+          'Investment can only be refunded after loan cancellation or rejection',
       });
     }
-    if (investment.status === 'CANCELLED' && investment.refundState === 'REFUNDED') return investment;
+    if (
+      investment.status === 'CANCELLED' &&
+      investment.refundState === 'REFUNDED'
+    )
+      return investment;
     const reason: RefundReason = loan.cancellationReason ?? 'ADMIN_CANCELLED';
     const batch = await this.transactions.runInTransaction(async (session) => {
-      const current = await this.loans.findOne({ id: loan.id }).session(session).exec();
+      const current = await this.loans
+        .findOne({ id: loan.id })
+        .session(session)
+        .exec();
       if (!current || current.status !== 'STOPPED') {
         throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
       }
-      const refundBatch = await this.ensureRefundBatch(current, reason, session);
+      const refundBatch = await this.ensureRefundBatch(
+        current,
+        reason,
+        session,
+      );
       if (current.refundBatchId !== refundBatch.id) {
         current.refundBatchId = refundBatch.id;
         current.refundStartedAt = current.refundStartedAt ?? new Date();
@@ -278,7 +372,9 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     });
     await this.notifyRefundStarted(batch);
     await this.processBatch(batch, false);
-    const refreshed = await this.investments.findOne({ id: investmentId }).exec();
+    const refreshed = await this.investments
+      .findOne({ id: investmentId })
+      .exec();
     if (!refreshed) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
     return refreshed;
   }
@@ -309,7 +405,10 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
           message: 'Only a loan currently in FUNDING can be cancelled',
         });
       }
-      if (reason === 'FUNDING_EXPIRED' && (!loan.fundingExpiresAt || loan.fundingExpiresAt > now)) {
+      if (
+        reason === 'FUNDING_EXPIRED' &&
+        (!loan.fundingExpiresAt || loan.fundingExpiresAt > now)
+      ) {
         return { loan, batch: null, transitioned: false };
       }
       const reserved = decimalToScaledInteger(
@@ -317,55 +416,75 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       );
       if (reserved > 0n) {
         throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
-          message: 'Funding reservations are still processing; cancellation is deferred',
+          message:
+            'Funding reservations are still processing; cancellation is deferred',
         });
       }
-      const funded = decimalToScaledInteger(loan.fundedAmount ?? toDecimal128(0));
+      const funded = decimalToScaledInteger(
+        loan.fundedAmount ?? toDecimal128(0),
+      );
       const target = decimalToScaledInteger(loan.amount);
       if (funded >= target) {
-        const promoted = await this.loans.findOneAndUpdate(
-          { id: loanId, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundedAmount: loan.fundedAmount },
-          { $set: { status: 'FUNDED' } },
-          { returnDocument: 'after', session },
-        ).exec();
+        const promoted = await this.loans
+          .findOneAndUpdate(
+            {
+              id: loanId,
+              status: 'FUNDING',
+              fundingStartedAt: { $ne: null },
+              fundedAmount: loan.fundedAmount,
+            },
+            { $set: { status: 'FUNDED' } },
+            { returnDocument: 'after', session },
+          )
+          .exec();
         return { loan: promoted ?? loan, batch: null, transitioned: false };
       }
 
-      const cancelled = await this.loans.findOneAndUpdate(
-        {
-          id: loanId,
-          status: 'FUNDING', fundingStartedAt: { $ne: null },
-          ...(reason === 'FUNDING_EXPIRED'
-            ? { fundingExpiresAt: { $lte: now } }
-            : {}),
-          $expr: {
-            $and: [
-              { $lt: ['$fundedAmount', '$amount'] },
-              {
-                $eq: [
-                  { $ifNull: ['$reservedFundingAmount', toDecimal128(0)] },
-                  toDecimal128(0),
-                ],
-              },
-            ],
+      const cancelled = await this.loans
+        .findOneAndUpdate(
+          {
+            id: loanId,
+            status: 'FUNDING',
+            fundingStartedAt: { $ne: null },
+            ...(reason === 'FUNDING_EXPIRED'
+              ? { fundingExpiresAt: { $lte: now } }
+              : {}),
+            $expr: {
+              $and: [
+                { $lt: ['$fundedAmount', '$amount'] },
+                {
+                  $eq: [
+                    { $ifNull: ['$reservedFundingAmount', toDecimal128(0)] },
+                    toDecimal128(0),
+                  ],
+                },
+              ],
+            },
           },
-        },
-        {
-          $set: {
-            status: 'STOPPED',
-            cancellationReason: reason,
-            cancelledAt: now,
-            cancelledBy: actorUserId,
-            cancellationNote: note,
-            refundStartedAt: now,
+          {
+            $set: {
+              status: 'STOPPED',
+              cancellationReason: reason,
+              cancelledAt: now,
+              cancelledBy: actorUserId,
+              cancellationNote: note,
+              refundStartedAt: now,
+            },
           },
-        },
-        { returnDocument: 'after', session },
-      ).exec();
+          { returnDocument: 'after', session },
+        )
+        .exec();
       if (!cancelled) {
-        const current = await this.loans.findOne({ id: loanId }).session(session).exec();
-        if (current?.status === 'FUNDED') return { loan: current, batch: null, transitioned: false };
-        if (current?.status === 'STOPPED' && current.cancellationReason === reason) {
+        const current = await this.loans
+          .findOne({ id: loanId })
+          .session(session)
+          .exec();
+        if (current?.status === 'FUNDED')
+          return { loan: current, batch: null, transitioned: false };
+        if (
+          current?.status === 'STOPPED' &&
+          current.cancellationReason === reason
+        ) {
           const batch = await this.ensureRefundBatch(current, reason, session);
           return { loan: current, batch, transitioned: false };
         }
@@ -379,21 +498,35 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       // can safely retry the still-FUNDING loan.
       await this.capacity.releaseApplication(loanId, { session });
       await this.auditLogs.create(
-        [{
-          action: reason === 'FUNDING_EXPIRED' ? 'LOAN_FUNDING_EXPIRED' : 'LOAN_FUNDING_CANCELLED',
-          actorUserId,
-          result: 'SUCCESS',
-          targetId: loanId,
-          targetType: 'LOAN',
-          metadata: { reason, refundBatchId: batch.id, fundedAmount: decimalToSafeNumber(cancelled.fundedAmount), note },
-        }],
+        [
+          {
+            action:
+              reason === 'FUNDING_EXPIRED'
+                ? 'LOAN_FUNDING_EXPIRED'
+                : 'LOAN_FUNDING_CANCELLED',
+            actorUserId,
+            result: 'SUCCESS',
+            targetId: loanId,
+            targetType: 'LOAN',
+            metadata: {
+              reason,
+              refundBatchId: batch.id,
+              fundedAmount: decimalToSafeNumber(cancelled.fundedAmount),
+              note,
+            },
+          },
+        ],
         { session, ordered: true },
       );
       return { loan: cancelled, batch, transitioned: true };
     });
 
     if (result.transitioned) {
-      await this.notifyLoanExpiredOrCancelled(result.loan, result.batch, reason);
+      await this.notifyLoanExpiredOrCancelled(
+        result.loan,
+        result.batch,
+        reason,
+      );
     }
     if (result.batch) {
       await this.notifyRefundStarted(result.batch);
@@ -404,7 +537,11 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       : result.loan;
   }
 
-  private async ensureRefundBatch(loan: Loan, reason: RefundReason, session: any) {
+  private async ensureRefundBatch(
+    loan: Loan,
+    reason: RefundReason,
+    session: any,
+  ) {
     let batch = await this.batches
       .findOne({ loanId: loan.id, reason })
       .session(session)
@@ -439,7 +576,9 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
 
       // Reconcile the legacy per-investment refund key before creating a new
       // batch item, so a timeout after an old successful transfer is not paid twice.
-      const previousMovement = await this.movements.get(`investment-refund:${investment.id}`);
+      const previousMovement = await this.movements.get(
+        `investment-refund:${investment.id}`,
+      );
       if (previousMovement?.status === 'COMPLETED') {
         investment.refundMovementId = previousMovement.id;
         investment.refundedAmount = investment.amount;
@@ -449,42 +588,55 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         investment.refundBatchId = batch.id;
         investment.refundReason = reason;
         await investment.save({ session });
-        const currentLoan = await this.loans.findOne({ id: loan.id }).session(session).exec();
+        const currentLoan = await this.loans
+          .findOne({ id: loan.id })
+          .session(session)
+          .exec();
         if (currentLoan) {
-          const loanFunded = decimalToScaledInteger(currentLoan.fundedAmount ?? toDecimal128(0));
-          currentLoan.fundedAmount = scaledIntegerToDecimal(loanFunded > amount ? loanFunded - amount : 0n);
+          const loanFunded = decimalToScaledInteger(
+            currentLoan.fundedAmount ?? toDecimal128(0),
+          );
+          currentLoan.fundedAmount = scaledIntegerToDecimal(
+            loanFunded > amount ? loanFunded - amount : 0n,
+          );
           await currentLoan.save({ session });
         }
         continue;
       }
 
-      await this.items.updateOne(
-        { batchId: batch.id, investmentId: investment.id },
-        {
-          $setOnInsert: {
-            batchId: batch.id,
-            loanId: loan.id,
-            investmentId: investment.id,
-            investorId: investment.investorId,
-            sourceAccountId: this.fineract.getSettlementSavingsAccountId(),
-            destinationAccountId: null,
-            preferredDestinationAccountId: investment.sourceSavingsAccountId ?? null,
-            currency: loan.currency ?? 'VND',
-            amount: scaledIntegerToDecimal(refundAmount),
-            externalReference: `FUNDING_REFUND:${loan.id}:${investment.id}`,
-            status: 'PENDING',
-            retryCount: 0,
+      await this.items
+        .updateOne(
+          { batchId: batch.id, investmentId: investment.id },
+          {
+            $setOnInsert: {
+              batchId: batch.id,
+              loanId: loan.id,
+              investmentId: investment.id,
+              investorId: investment.investorId,
+              sourceAccountId: this.fineract.getSettlementSavingsAccountId(),
+              destinationAccountId: null,
+              preferredDestinationAccountId:
+                investment.sourceSavingsAccountId ?? null,
+              currency: loan.currency ?? 'VND',
+              amount: scaledIntegerToDecimal(refundAmount),
+              externalReference: `FUNDING_REFUND:${loan.id}:${investment.id}`,
+              status: 'PENDING',
+              retryCount: 0,
+            },
           },
-        },
-        { upsert: true, session },
-      ).exec();
+          { upsert: true, session },
+        )
+        .exec();
       investment.status = 'CANCELLED';
       investment.refundState = 'PENDING';
       investment.refundBatchId = batch.id;
       investment.refundReason = reason;
       await investment.save({ session });
     }
-    const items = await this.items.find({ batchId: batch.id }).session(session).exec();
+    const items = await this.items
+      .find({ batchId: batch.id })
+      .session(session)
+      .exec();
     let total = 0n;
     let refundedTotal = 0n;
     let failedTotal = 0n;
@@ -497,7 +649,10 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       if (item.status === 'COMPLETED') {
         refundedTotal += itemAmount;
         completedItems += 1;
-      } else if (item.status === 'FAILED' || item.status === 'RECONCILIATION_REQUIRED') {
+      } else if (
+        item.status === 'FAILED' ||
+        item.status === 'RECONCILIATION_REQUIRED'
+      ) {
         failedTotal += itemAmount;
         failedItems += 1;
       } else pendingTotal += itemAmount;
@@ -534,62 +689,94 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       { status: 'FAILED', retryCount: { $lt: MAX_REFUND_ATTEMPTS } },
       { status: 'PROCESSING', updatedAt: { $lt: staleBefore } },
     ];
-    if (forceReconciliation) retryStatuses.push({ status: 'RECONCILIATION_REQUIRED' });
+    if (forceReconciliation)
+      retryStatuses.push({ status: 'RECONCILIATION_REQUIRED' });
     const retryable = await this.items
       .find({ batchId: batch.id, $or: retryStatuses })
       .sort({ createdAt: 1 })
       .limit(100)
       .exec();
-    for (const item of retryable) await this.processRefundItem(item.id, forceReconciliation);
+    for (const item of retryable)
+      await this.processRefundItem(item.id, forceReconciliation);
     await this.refreshBatch(batch.id);
   }
 
-  private async processRefundItem(itemId: string, forceReconciliation: boolean) {
+  private async processRefundItem(
+    itemId: string,
+    forceReconciliation: boolean,
+  ) {
     const staleBefore = new Date(Date.now() - REFUND_CLAIM_STALE_MS);
     const retryable: any[] = [
       { status: 'PENDING' },
       { status: 'FAILED', retryCount: { $lt: MAX_REFUND_ATTEMPTS } },
       { status: 'PROCESSING', updatedAt: { $lt: staleBefore } },
     ];
-    if (forceReconciliation) retryable.push({ status: 'RECONCILIATION_REQUIRED' });
-    const item = await this.items.findOneAndUpdate(
-      { id: itemId, $or: retryable },
-      { $set: { status: 'PROCESSING', errorCode: null, errorMessage: null }, $inc: { retryCount: 1 } },
-      { returnDocument: 'after' },
-    ).exec();
+    if (forceReconciliation)
+      retryable.push({ status: 'RECONCILIATION_REQUIRED' });
+    const item = await this.items
+      .findOneAndUpdate(
+        { id: itemId, $or: retryable },
+        {
+          $set: { status: 'PROCESSING', errorCode: null, errorMessage: null },
+          $inc: { retryCount: 1 },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
     if (!item) return;
 
-    const destination = await this.resolveDestination(item.investorId, item.preferredDestinationAccountId ?? '');
+    const destination = await this.resolveDestination(
+      item.investorId,
+      item.preferredDestinationAccountId ?? '',
+    );
     if (!destination) {
-      await this.items.updateOne(
-        { id: item.id, status: 'PROCESSING' },
-        {
-          $set: {
-            status: 'RECONCILIATION_REQUIRED',
-            errorCode: 'NO_ACTIVE_OWNED_INVESTOR_ACCOUNT',
-            errorMessage: 'No active savings account owned by the investor is available',
+      await this.items
+        .updateOne(
+          { id: item.id, status: 'PROCESSING' },
+          {
+            $set: {
+              status: 'RECONCILIATION_REQUIRED',
+              errorCode: 'NO_ACTIVE_OWNED_INVESTOR_ACCOUNT',
+              errorMessage:
+                'No active savings account owned by the investor is available',
+            },
           },
-        },
-      ).exec();
-      await this.investments.updateOne(
-        { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
-        { $set: { status: 'CANCELLED', refundState: 'RECONCILIATION_REQUIRED' } },
-      ).exec();
-      await this.notifications.createOnce(
-        `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
-        item.investorId,
-        'Hoàn tiền đang được đối soát',
-        'Khoản hoàn cần được kiểm tra thêm. Tiền của bạn chưa được đánh dấu là đã mất.',
-        'INVESTMENT_REFUND',
-        { loanId: item.loanId, batchId: item.batchId, investmentId: item.investmentId },
-      ).catch(() => undefined);
+        )
+        .exec();
+      await this.investments
+        .updateOne(
+          { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
+          {
+            $set: {
+              status: 'CANCELLED',
+              refundState: 'RECONCILIATION_REQUIRED',
+            },
+          },
+        )
+        .exec();
+      await this.notifications
+        .createOnce(
+          `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
+          item.investorId,
+          'Hoàn tiền đang được đối soát',
+          'Khoản hoàn cần được kiểm tra thêm. Tiền của bạn chưa được đánh dấu là đã mất.',
+          'INVESTMENT_REFUND',
+          {
+            loanId: item.loanId,
+            batchId: item.batchId,
+            investmentId: item.investmentId,
+          },
+        )
+        .catch(() => undefined);
       await this.refreshBatch(item.batchId);
       return;
     }
-    await this.items.updateOne(
-      { id: item.id, status: 'PROCESSING' },
-      { $set: { destinationAccountId: destination.id } },
-    ).exec();
+    await this.items
+      .updateOne(
+        { id: item.id, status: 'PROCESSING' },
+        { $set: { destinationAccountId: destination.id } },
+      )
+      .exec();
     try {
       await this.movements.createPending({
         amount: decimalToSafeNumber(item.amount),
@@ -604,88 +791,173 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         type: 'INVESTMENT_REFUND',
       });
       const result = await this.movements.execute(item.externalReference);
-      if (!result.completed) throw new AppException(ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION);
-      await this.completeRefundItem(item.id, result.movement.id, destination.id);
+      if (!result.completed)
+        throw new AppException(
+          ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
+        );
+      await this.completeRefundItem(
+        item.id,
+        result.movement.id,
+        destination.id,
+      );
     } catch (error) {
-      const movement = await this.movements.get(item.externalReference).catch(() => null);
+      const movement = await this.movements
+        .get(item.externalReference)
+        .catch(() => null);
       if (movement?.status === 'COMPLETED') {
         await this.completeRefundItem(item.id, movement.id, destination.id);
       } else {
         const reconciliation = item.retryCount >= MAX_REFUND_ATTEMPTS;
-        await this.items.updateOne(
-          { id: item.id, status: 'PROCESSING' },
-          {
-            $set: {
-              status: reconciliation ? 'RECONCILIATION_REQUIRED' : 'FAILED',
-              errorCode: error instanceof AppException ? error.code : ErrorCode.FINANCIAL_TRANSFER_FAILED,
-              errorMessage: error instanceof AppException ? error.code : 'Refund transfer failed',
+        await this.items
+          .updateOne(
+            { id: item.id, status: 'PROCESSING' },
+            {
+              $set: {
+                status: reconciliation ? 'RECONCILIATION_REQUIRED' : 'FAILED',
+                errorCode:
+                  error instanceof AppException
+                    ? error.code
+                    : ErrorCode.FINANCIAL_TRANSFER_FAILED,
+                errorMessage:
+                  error instanceof AppException
+                    ? error.code
+                    : 'Refund transfer failed',
+              },
             },
-          },
-        ).exec();
+          )
+          .exec();
         if (reconciliation) {
-          await this.investments.updateOne(
-            { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
-            { $set: { status: 'CANCELLED', refundState: 'RECONCILIATION_REQUIRED' } },
-          ).exec();
-          await this.notifications.createOnce(
-            `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
-            item.investorId,
-            'Hoàn tiền đang được đối soát',
-            'Khoản hoàn cần được kiểm tra thêm. Tiền của bạn chưa được đánh dấu là đã mất.',
-            'INVESTMENT_REFUND',
-            { loanId: item.loanId, batchId: item.batchId, investmentId: item.investmentId },
-          ).catch(() => undefined);
+          await this.investments
+            .updateOne(
+              { id: item.investmentId, refundState: { $ne: 'REFUNDED' } },
+              {
+                $set: {
+                  status: 'CANCELLED',
+                  refundState: 'RECONCILIATION_REQUIRED',
+                },
+              },
+            )
+            .exec();
+          await this.notifications
+            .createOnce(
+              `funding-refund-reconciliation:${item.batchId}:${item.investmentId}`,
+              item.investorId,
+              'Hoàn tiền đang được đối soát',
+              'Khoản hoàn cần được kiểm tra thêm. Tiền của bạn chưa được đánh dấu là đã mất.',
+              'INVESTMENT_REFUND',
+              {
+                loanId: item.loanId,
+                batchId: item.batchId,
+                investmentId: item.investmentId,
+              },
+            )
+            .catch(() => undefined);
         }
       }
     }
     await this.refreshBatch(item.batchId);
   }
 
-  private async resolveDestination(investorId: string, preferredAccountId: string) {
+  private async resolveDestination(
+    investorId: string,
+    preferredAccountId: string,
+  ) {
     const client = await this.fineract.findClient(investorId).catch(() => null);
     if (!client) return null;
-    const fallback = await this.banking.getDefaultBankAccount(investorId).catch(() => null);
-    const candidates = [...new Set([preferredAccountId, fallback?.id].filter(Boolean) as string[])];
+    const fallback = await this.banking
+      .getDefaultBankAccount(investorId)
+      .catch(() => null);
+    const candidates = [
+      ...new Set(
+        [preferredAccountId, fallback?.id].filter(Boolean) as string[],
+      ),
+    ];
     for (const id of candidates) {
-      const account = await this.fineract.getSavingsAccount(id).catch(() => null);
-      if (!account || (account.active !== true && account.status?.toUpperCase() !== 'ACTIVE')) continue;
-      const owned = account.clientId === String(client.id) || await this.fineract
-        .verifySavingsAccountOwnership(String(client.id), id)
-        .catch(() => false);
+      const account = await this.fineract
+        .getSavingsAccount(id)
+        .catch(() => null);
+      if (
+        !account ||
+        (account.active !== true && account.status?.toUpperCase() !== 'ACTIVE')
+      )
+        continue;
+      const owned =
+        account.clientId === String(client.id) ||
+        (await this.fineract
+          .verifySavingsAccountOwnership(String(client.id), id)
+          .catch(() => false));
       if (owned) return account;
     }
     return null;
   }
 
-  private async completeRefundItem(itemId: string, movementId: string, destinationAccountId: string) {
+  private async completeRefundItem(
+    itemId: string,
+    movementId: string,
+    destinationAccountId: string,
+  ) {
     let investorId: string | null = null;
     await this.transactions.runInTransaction(async (session) => {
-      const item = await this.items.findOne({ id: itemId, status: 'PROCESSING' }).session(session).exec();
+      const item = await this.items
+        .findOne({ id: itemId, status: 'PROCESSING' })
+        .session(session)
+        .exec();
       if (!item) return;
-      const investment = await this.investments.findOne({ id: item.investmentId }).session(session).exec();
+      const investment = await this.investments
+        .findOne({ id: item.investmentId })
+        .session(session)
+        .exec();
       if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
       if (investment.refundState !== 'REFUNDED') {
-        const refunded = decimalToScaledInteger(investment.refundedAmount ?? toDecimal128(0));
+        const refunded = decimalToScaledInteger(
+          investment.refundedAmount ?? toDecimal128(0),
+        );
         const amount = decimalToScaledInteger(item.amount);
         investment.refundedAmount = scaledIntegerToDecimal(refunded + amount);
         investment.refundedAt = new Date();
         investment.refundMovementId = movementId;
         investment.refundBatchId = item.batchId;
-        const batch = await this.batches.findOne({ id: item.batchId }).session(session).exec();
+        const batch = await this.batches
+          .findOne({ id: item.batchId })
+          .session(session)
+          .exec();
         investment.refundReason = batch?.reason ?? 'FUNDING_EXPIRED';
-        if (decimalToScaledInteger(investment.refundedAmount) >= decimalToScaledInteger(investment.amount)) {
+        if (
+          decimalToScaledInteger(investment.refundedAmount) >=
+          decimalToScaledInteger(investment.amount)
+        ) {
           investment.status = 'CANCELLED';
           investment.refundState = 'REFUNDED';
         }
         await investment.save({ session });
-        const loan = await this.loans.findOne({ id: item.loanId }).session(session).exec();
+        const loan = await this.loans
+          .findOne({ id: item.loanId })
+          .session(session)
+          .exec();
         if (loan) {
-          const funded = decimalToScaledInteger(loan.fundedAmount ?? toDecimal128(0));
-          loan.fundedAmount = scaledIntegerToDecimal(funded > amount ? funded - amount : 0n);
+          const funded = decimalToScaledInteger(
+            loan.fundedAmount ?? toDecimal128(0),
+          );
+          loan.fundedAmount = scaledIntegerToDecimal(
+            funded > amount ? funded - amount : 0n,
+          );
           await loan.save({ session });
         }
         await this.auditLogs.create(
-          [{ action: 'INVESTMENT_REFUNDED', actorUserId: 'SYSTEM', result: 'SUCCESS', targetId: investment.id, targetType: 'INVESTMENT', metadata: { batchId: item.batchId, movementId, externalReference: item.externalReference } }],
+          [
+            {
+              action: 'INVESTMENT_REFUNDED',
+              actorUserId: 'SYSTEM',
+              result: 'SUCCESS',
+              targetId: investment.id,
+              targetType: 'INVESTMENT',
+              metadata: {
+                batchId: item.batchId,
+                movementId,
+                externalReference: item.externalReference,
+              },
+            },
+          ],
           { session, ordered: true },
         );
       }
@@ -701,14 +973,21 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     if (investorId) {
       const item = await this.items.findOne({ id: itemId }).lean().exec();
       if (item) {
-        await this.notifications.createOnce(
-          `funding-refund-completed:${item.batchId}:${item.investmentId}`,
-          investorId,
-          'Đã hoàn tiền đầu tư',
-          `Khoản hoàn ${decimalToSafeNumber(item.amount).toLocaleString('vi-VN')} ₫ đã được chuyển về tài khoản tiết kiệm.`,
-          'INVESTMENT_REFUND',
-          { loanId: item.loanId, batchId: item.batchId, investmentId: item.investmentId, movementId },
-        ).catch(() => undefined);
+        await this.notifications
+          .createOnce(
+            `funding-refund-completed:${item.batchId}:${item.investmentId}`,
+            investorId,
+            'Đã hoàn tiền đầu tư',
+            `Khoản hoàn ${decimalToSafeNumber(item.amount).toLocaleString('vi-VN')} ₫ đã được chuyển về tài khoản tiết kiệm.`,
+            'INVESTMENT_REFUND',
+            {
+              loanId: item.loanId,
+              batchId: item.batchId,
+              investmentId: item.investmentId,
+              movementId,
+            },
+          )
+          .catch(() => undefined);
       }
     }
   }
@@ -728,10 +1007,17 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     let requiresReconciliation = false;
     for (const item of items) {
       const amount = decimalToScaledInteger(item.amount);
-      if (item.status === 'COMPLETED') { refunded += amount; completedItems += 1; }
-      else if (item.status === 'FAILED' || item.status === 'RECONCILIATION_REQUIRED') {
-        failed += amount; failedItems += 1;
-        if (item.status === 'RECONCILIATION_REQUIRED') requiresReconciliation = true;
+      if (item.status === 'COMPLETED') {
+        refunded += amount;
+        completedItems += 1;
+      } else if (
+        item.status === 'FAILED' ||
+        item.status === 'RECONCILIATION_REQUIRED'
+      ) {
+        failed += amount;
+        failedItems += 1;
+        if (item.status === 'RECONCILIATION_REQUIRED')
+          requiresReconciliation = true;
       } else {
         pending += amount;
         if (item.status === 'PROCESSING') processing = true;
@@ -755,103 +1041,152 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     await batch.save();
   }
 
-  private async notifyLoanExpiredOrCancelled(loan: Loan, batch: RefundBatch | null, reason: RefundReason) {
+  private async notifyLoanExpiredOrCancelled(
+    loan: Loan,
+    batch: RefundBatch | null,
+    reason: RefundReason,
+  ) {
     const expired = reason === 'FUNDING_EXPIRED';
-    const title = expired ? 'Gọi vốn không thành công' : 'Khoản vay đã được hủy';
+    const title = expired
+      ? 'Gọi vốn không thành công'
+      : 'Khoản vay đã được hủy';
     const body = expired
       ? `Khoản vay không đạt đủ số vốn trong thời hạn ${loan.fundingDurationDays || 30} ngày.`
       : 'Khoản vay gọi vốn đã được hủy. Khoản đầu tư đủ điều kiện đang được hoàn trả.';
-    await this.notifications.createOnce(
-      `funding-expired-borrower:${loan.id}`,
-      loan.borrowerId,
-      title,
-      body,
-      'LOAN_FUNDING',
-      { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
-    ).catch(() => undefined);
-    if (expired) {
-      await this.notifications.createOnce(
-        `funding-cancelled-borrower:${loan.id}`,
+    await this.notifications
+      .createOnce(
+        `funding-expired-borrower:${loan.id}`,
         loan.borrowerId,
-        'Khoản vay đã bị hủy',
-        'Khoản vay đã hết thời hạn gọi vốn và không được giải ngân.',
+        title,
+        body,
         'LOAN_FUNDING',
         { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
-      ).catch(() => undefined);
+      )
+      .catch(() => undefined);
+    if (expired) {
+      await this.notifications
+        .createOnce(
+          `funding-cancelled-borrower:${loan.id}`,
+          loan.borrowerId,
+          'Khoản vay đã bị hủy',
+          'Khoản vay đã hết thời hạn gọi vốn và không được giải ngân.',
+          'LOAN_FUNDING',
+          { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
+        )
+        .catch(() => undefined);
     }
     const investors = await this.investments
       .find({ loanId: loan.id, status: { $in: [...COMMITTED, 'CANCELLED'] } })
       .distinct('investorId')
       .exec();
-    await Promise.all(investors.map((investorId: string) =>
-      this.notifications.createOnce(
-        `funding-expired-investor:${loan.id}:${investorId}`,
-        investorId,
-        'Khoản vay không gọi đủ vốn',
-        'Khoản vay đã hết hạn gọi vốn. Tiền đầu tư đang được hoàn về tài khoản của bạn.',
-        'LOAN_FUNDING',
-        { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
-      ).catch(() => undefined),
-    ));
+    await Promise.all(
+      investors.map((investorId: string) =>
+        this.notifications
+          .createOnce(
+            `funding-expired-investor:${loan.id}:${investorId}`,
+            investorId,
+            'Khoản vay không gọi đủ vốn',
+            'Khoản vay đã hết hạn gọi vốn. Tiền đầu tư đang được hoàn về tài khoản của bạn.',
+            'LOAN_FUNDING',
+            { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
+          )
+          .catch(() => undefined),
+      ),
+    );
   }
 
   private async notifyRefundStarted(batch: RefundBatch) {
-    const investorIds = await this.items.find({ batchId: batch.id }).distinct('investorId').exec();
-    await Promise.all(investorIds.map((investorId: string) =>
-      this.notifications.createOnce(
-        `funding-refund-started:${batch.id}:${investorId}`,
-        investorId,
-        'Đang hoàn tiền đầu tư',
-        'Yêu cầu hoàn tiền đang được xử lý. Tiến độ hoàn tiền được cập nhật trong khoản đầu tư.',
-        'INVESTMENT_REFUND',
-        { loanId: batch.loanId, batchId: batch.id },
-      ).catch(() => undefined),
-    ));
+    const investorIds = await this.items
+      .find({ batchId: batch.id })
+      .distinct('investorId')
+      .exec();
+    await Promise.all(
+      investorIds.map((investorId: string) =>
+        this.notifications
+          .createOnce(
+            `funding-refund-started:${batch.id}:${investorId}`,
+            investorId,
+            'Đang hoàn tiền đầu tư',
+            'Yêu cầu hoàn tiền đang được xử lý. Tiến độ hoàn tiền được cập nhật trong khoản đầu tư.',
+            'INVESTMENT_REFUND',
+            { loanId: batch.loanId, batchId: batch.id },
+          )
+          .catch(() => undefined),
+      ),
+    );
   }
 
   private async sendFundingWarnings(now: Date) {
     const threeDays = new Date(now.getTime() + 3 * DAY_MS);
     const oneDay = new Date(now.getTime() + DAY_MS);
-    const urgent = await this.loans.find({
-      status: 'FUNDING', fundingStartedAt: { $ne: null },
-      fundingExpiresAt: { $gt: now, $lte: oneDay },
-      fundingOneDayNoticeSentAt: null,
-    }).select('id borrowerId fundingExpiresAt fundingDurationDays').limit(100).exec();
+    const urgent = await this.loans
+      .find({
+        status: 'FUNDING',
+        fundingStartedAt: { $ne: null },
+        fundingExpiresAt: { $gt: now, $lte: oneDay },
+        fundingOneDayNoticeSentAt: null,
+      })
+      .select('id borrowerId fundingExpiresAt fundingDurationDays')
+      .limit(100)
+      .exec();
     for (const loan of urgent) {
-      const claimed = await this.loans.updateOne(
-        { id: loan.id, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundingOneDayNoticeSentAt: null },
-        { $set: { fundingOneDayNoticeSentAt: now } },
-      ).exec();
+      const claimed = await this.loans
+        .updateOne(
+          {
+            id: loan.id,
+            status: 'FUNDING',
+            fundingStartedAt: { $ne: null },
+            fundingOneDayNoticeSentAt: null,
+          },
+          { $set: { fundingOneDayNoticeSentAt: now } },
+        )
+        .exec();
       if ((claimed.modifiedCount ?? 0) > 0) {
-        await this.notifications.createOnce(
-          `funding-warning-1d:${loan.id}`,
-          loan.borrowerId,
-          'Gọi vốn còn 1 ngày',
-          'Khoản vay của bạn còn 1 ngày để đạt đủ vốn.',
-          'LOAN_FUNDING',
-          { loanId: loan.id, fundingExpiresAt: loan.fundingExpiresAt },
-        ).catch(() => undefined);
+        await this.notifications
+          .createOnce(
+            `funding-warning-1d:${loan.id}`,
+            loan.borrowerId,
+            'Gọi vốn còn 1 ngày',
+            'Khoản vay của bạn còn 1 ngày để đạt đủ vốn.',
+            'LOAN_FUNDING',
+            { loanId: loan.id, fundingExpiresAt: loan.fundingExpiresAt },
+          )
+          .catch(() => undefined);
       }
     }
-    const upcoming = await this.loans.find({
-      status: 'FUNDING', fundingStartedAt: { $ne: null },
-      fundingExpiresAt: { $gt: oneDay, $lte: threeDays },
-      fundingThreeDayNoticeSentAt: null,
-    }).select('id borrowerId fundingExpiresAt').limit(100).exec();
+    const upcoming = await this.loans
+      .find({
+        status: 'FUNDING',
+        fundingStartedAt: { $ne: null },
+        fundingExpiresAt: { $gt: oneDay, $lte: threeDays },
+        fundingThreeDayNoticeSentAt: null,
+      })
+      .select('id borrowerId fundingExpiresAt')
+      .limit(100)
+      .exec();
     for (const loan of upcoming) {
-      const claimed = await this.loans.updateOne(
-        { id: loan.id, status: 'FUNDING', fundingStartedAt: { $ne: null }, fundingThreeDayNoticeSentAt: null },
-        { $set: { fundingThreeDayNoticeSentAt: now } },
-      ).exec();
+      const claimed = await this.loans
+        .updateOne(
+          {
+            id: loan.id,
+            status: 'FUNDING',
+            fundingStartedAt: { $ne: null },
+            fundingThreeDayNoticeSentAt: null,
+          },
+          { $set: { fundingThreeDayNoticeSentAt: now } },
+        )
+        .exec();
       if ((claimed.modifiedCount ?? 0) > 0) {
-        await this.notifications.createOnce(
-          `funding-warning-3d:${loan.id}`,
-          loan.borrowerId,
-          'Gọi vốn còn 3 ngày',
-          'Khoản vay của bạn còn 3 ngày để đạt đủ vốn.',
-          'LOAN_FUNDING',
-          { loanId: loan.id, fundingExpiresAt: loan.fundingExpiresAt },
-        ).catch(() => undefined);
+        await this.notifications
+          .createOnce(
+            `funding-warning-3d:${loan.id}`,
+            loan.borrowerId,
+            'Gọi vốn còn 3 ngày',
+            'Khoản vay của bạn còn 3 ngày để đạt đủ vốn.',
+            'LOAN_FUNDING',
+            { loanId: loan.id, fundingExpiresAt: loan.fundingExpiresAt },
+          )
+          .catch(() => undefined);
       }
     }
   }

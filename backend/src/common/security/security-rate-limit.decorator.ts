@@ -1,10 +1,7 @@
 import { SetMetadata } from '@nestjs/common';
 
 export type RateLimitIdentifier =
-  | 'ip'
-  | 'user'
-  | `body.${string}`
-  | `param.${string}`;
+  'ip' | 'user' | `body.${string}` | `param.${string}`;
 
 export interface SecurityRateLimitBucket {
   identifiers: RateLimitIdentifier[];

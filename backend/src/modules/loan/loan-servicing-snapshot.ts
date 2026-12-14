@@ -4,10 +4,7 @@ export const DEFAULT_SERVICING_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 export const SERVICING_SNAPSHOT_MAX_AGE_CYCLES = 3;
 export const UPCOMING_DUE_WINDOW_DAYS = 3;
 
-export const LOAN_SERVICING_STATUSES = [
-  'ACTIVE',
-  'OVERDUE',
-] as const;
+export const LOAN_SERVICING_STATUSES = ['ACTIVE', 'OVERDUE'] as const;
 
 export const LOAN_DUE_SERVICING_STATUSES = ['ACTIVE'] as const;
 

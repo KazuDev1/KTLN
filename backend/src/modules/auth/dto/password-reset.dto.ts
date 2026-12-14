@@ -1,4 +1,10 @@
-import { IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MinLength,
+} from 'class-validator';
 
 export class PasswordResetRequestDto {
   @IsString()

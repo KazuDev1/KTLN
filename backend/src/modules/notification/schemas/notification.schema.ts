@@ -43,5 +43,8 @@ export const NotificationSchema = configureSchema(
 NotificationSchema.index({ userId: 1, readAt: 1, createdAt: -1 });
 NotificationSchema.index(
   { deduplicationKey: 1 },
-  { unique: true, partialFilterExpression: { deduplicationKey: { $type: 'string' } } },
+  {
+    unique: true,
+    partialFilterExpression: { deduplicationKey: { $type: 'string' } },
+  },
 );

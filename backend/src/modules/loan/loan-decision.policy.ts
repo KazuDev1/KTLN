@@ -1,7 +1,11 @@
 export const LOAN_DECISION_MODES = ['AUTO', 'ASSISTED', 'MANUAL'] as const;
 export type LoanDecisionMode = (typeof LOAN_DECISION_MODES)[number];
 
-export const LOAN_DECISION_OUTCOMES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export const LOAN_DECISION_OUTCOMES = [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+] as const;
 export type LoanDecisionOutcome = (typeof LOAN_DECISION_OUTCOMES)[number];
 
 export const LOAN_DECISION_SOURCES = ['SYSTEM_POLICY', 'STAFF'] as const;

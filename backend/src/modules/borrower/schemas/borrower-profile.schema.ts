@@ -69,7 +69,14 @@ export class BorrowerProfile extends PublicDocument {
 
   @Prop({ default: null, type: Number })
   debtGroup!: number | null;
+
+  @Prop({ default: false, type: Boolean })
+  debtGroupVerificationPending!: boolean;
 }
 export const BorrowerProfileSchema = configureSchema(
   SchemaFactory.createForClass(BorrowerProfile),
+);
+BorrowerProfileSchema.index(
+  { debtGroupVerificationPending: 1, userId: 1 },
+  { partialFilterExpression: { debtGroupVerificationPending: true } },
 );

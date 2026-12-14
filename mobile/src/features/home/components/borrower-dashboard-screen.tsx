@@ -106,7 +106,7 @@ export function BorrowerDashboardScreen() {
         ['ACTIVE', 'OVERDUE'].includes(loan.status),
       );
       const scheduleResults = await Promise.allSettled(
-        activeLoans.map((loan) => financeApi.officialSchedule(loan.id)),
+        activeLoans.map((loan) => financeApi.scheduleSummary(loan)),
       );
       const scheduleByLoanId = Object.fromEntries(
         activeLoans.map((loan, index) => [

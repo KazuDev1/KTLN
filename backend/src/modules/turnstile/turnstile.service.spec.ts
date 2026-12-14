@@ -65,7 +65,7 @@ describe('TurnstileService', () => {
   it('defaults to disabled and skips Cloudflare calls completely when disabled', async () => {
     const { service } = buildHarness();
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const pub = await service.getPublicConfiguration();
     expect(pub.enabled).toBe(false);
@@ -92,7 +92,12 @@ describe('TurnstileService', () => {
         size: 'flexible',
         language: 'vi',
         verificationTimeoutMs: 5_000,
-        enabledActions: { login: true, register: true, forgotPassword: false, sendOtp: false },
+        enabledActions: {
+          login: true,
+          register: true,
+          forgotPassword: false,
+          sendOtp: false,
+        },
       },
       'admin-1',
     );
@@ -132,13 +137,19 @@ describe('TurnstileService', () => {
     expect(JSON.stringify(auditCall)).not.toContain(rawSecret);
 
     // Disabling must preserve Site Key & Secret Key so re-enabling does not require re-entry
-    const disabled = await service.updateConfiguration({ enabled: false }, 'admin-1');
+    const disabled = await service.updateConfiguration(
+      { enabled: false },
+      'admin-1',
+    );
     expect(disabled.enabled).toBe(false);
     expect(disabled.siteKey).toBe(siteKey);
     expect(disabled.hasSecretKey).toBe(true);
     expect(disabled.maskedSecretKey).toBe('1x0000...00AA');
 
-    const reEnabled = await service.updateConfiguration({ enabled: true }, 'admin-1');
+    const reEnabled = await service.updateConfiguration(
+      { enabled: true },
+      'admin-1',
+    );
     expect(reEnabled.enabled).toBe(true);
     expect(reEnabled.hasSecretKey).toBe(true);
   });
@@ -151,15 +162,22 @@ describe('TurnstileService', () => {
         siteKey: '1x00000000000000000000AA',
         secretKey: '1x0000000000000000000000000000000AA',
         failurePolicy: 'fail_closed',
-        enabledActions: { login: true, register: false, forgotPassword: true, sendOtp: false },
+        enabledActions: {
+          login: true,
+          register: false,
+          forgotPassword: true,
+          sendOtp: false,
+        },
       },
       'admin-1',
     );
 
     // 1. Per-action toggle: register is disabled -> bypasses without fetch
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
-    await expect(service.enforceForAction('register', undefined)).resolves.toBeUndefined();
+    global.fetch = fetchMock;
+    await expect(
+      service.enforceForAction('register', undefined),
+    ).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
 
     // 2. Missing token on enabled login -> rejects TURNSTILE_REQUIRED
@@ -199,7 +217,9 @@ describe('TurnstileService', () => {
       }),
     });
     await expect(
-      service.enforceForAction('login', 'stale-token', { expectedAction: 'login' }),
+      service.enforceForAction('login', 'stale-token', {
+        expectedAction: 'login',
+      }),
     ).rejects.toMatchObject({
       code: ErrorCode.TURNSTILE_VERIFICATION_FAILED,
     });
@@ -256,7 +276,7 @@ describe('TurnstileService', () => {
     );
 
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     // 1. Direct API login call with missing token while Cloudflare is healthy -> MUST block (TURNSTILE_REQUIRED)
     fetchMock.mockResolvedValueOnce({
@@ -290,7 +310,9 @@ describe('TurnstileService', () => {
     // 2. Cloudflare network outage with missing token -> probe detects outage -> allows login safely
     await service.updateConfiguration({ enabled: true }, 'admin-1');
     fetchMock.mockRejectedValueOnce(new Error('ETIMEDOUT'));
-    await expect(service.enforceForAction('login', '')).resolves.toBeUndefined();
+    await expect(
+      service.enforceForAction('login', ''),
+    ).resolves.toBeUndefined();
 
     // 3. Deleted/broken Secret Key on Cloudflare (invalid-input-secret) -> probe unlocks login safely
     await service.updateConfiguration({ enabled: true }, 'admin-1');
@@ -302,7 +324,9 @@ describe('TurnstileService', () => {
         'error-codes': ['invalid-input-secret'],
       }),
     });
-    await expect(service.enforceForAction('login', '')).resolves.toBeUndefined();
+    await expect(
+      service.enforceForAction('login', ''),
+    ).resolves.toBeUndefined();
 
     // 4. Cloudflare HTTP 503 during token verify -> allows login via fail-open
     await service.updateConfiguration({ enabled: true }, 'admin-1');

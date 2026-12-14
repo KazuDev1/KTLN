@@ -32,7 +32,11 @@ function matches(filter: any, row: any): boolean {
     }
     if (expected && typeof expected === 'object' && '$lt' in expected) {
       if (key === 'postingAt') {
-        return row.postingAt && new Date(row.postingAt).getTime() < new Date((expected as any).$lt).getTime();
+        return (
+          row.postingAt &&
+          new Date(row.postingAt).getTime() <
+            new Date((expected as any).$lt).getTime()
+        );
       }
       return Number(row[key]) < Number((expected as any).$lt);
     }
@@ -47,9 +51,11 @@ function createLedgerHarness(initialRows: any[]) {
   const rows = initialRows.map((row) => ({ ...row }));
   const ledger = {
     find: jest.fn((filter: any) =>
-      dynamicQuery(() => rows.filter((row) => matches(filter, row)))),
+      dynamicQuery(() => rows.filter((row) => matches(filter, row))),
+    ),
     exists: jest.fn((filter: any) =>
-      dynamicQuery(() => rows.some((row) => matches(filter, row)))),
+      dynamicQuery(() => rows.some((row) => matches(filter, row))),
+    ),
     findOneAndUpdate: jest.fn((filter: any, update: any) =>
       dynamicQuery(() => {
         let row = rows.find((candidate) => matches(filter, candidate));
@@ -65,13 +71,15 @@ function createLedgerHarness(initialRows: any[]) {
           Object.assign(row, update.$set);
         }
         return row ? { ...row } : null;
-      })),
+      }),
+    ),
     updateOne: jest.fn((filter: any, update: any) =>
       dynamicQuery(() => {
         const row = rows.find((candidate) => matches(filter, candidate));
         if (row && update?.$set) Object.assign(row, update.$set);
         return { modifiedCount: row ? 1 : 0 };
-      })),
+      }),
+    ),
   };
   return { ledger, rows };
 }
@@ -118,19 +126,23 @@ function createDemoOverdueFixture() {
   const fineract = {
     listLoanCharges: jest.fn().mockImplementation(async () => providerCharges),
     getOverdueChargeId: jest.fn().mockReturnValue('2'),
-    listCharges: jest.fn().mockResolvedValue([
-      { id: 2, penalty: true, active: true, chargeAppliesTo: 'Loan' },
-    ]),
-    createLoanCharge: jest.fn().mockImplementation(async (_loanId: string, payload: any) => {
-      const charge = {
-        id: 200,
-        penalty: true,
-        ...payload,
-        amountOutstanding: payload.amount,
-      };
-      providerCharges.push(charge);
-      return charge;
-    }),
+    listCharges: jest
+      .fn()
+      .mockResolvedValue([
+        { id: 2, penalty: true, active: true, chargeAppliesTo: 'Loan' },
+      ]),
+    createLoanCharge: jest
+      .fn()
+      .mockImplementation(async (_loanId: string, payload: any) => {
+        const charge = {
+          id: 200,
+          penalty: true,
+          ...payload,
+          amountOutstanding: payload.amount,
+        };
+        providerCharges.push(charge);
+        return charge;
+      }),
   };
   const service = new OverdueServicingService(
     harness.ledger as any,
@@ -151,14 +163,16 @@ function createDemoOverdueFixture() {
   };
   const coreLoan: any = {
     repaymentSchedule: {
-      periods: [{
-        period: 1,
-        dueDate: [2026, 1, 1],
-        principalDue: 779_754,
-        interestDue: 120_000,
-        principalPaid: 0,
-        interestPaid: 0,
-      }],
+      periods: [
+        {
+          period: 1,
+          dueDate: [2026, 1, 1],
+          principalDue: 779_754,
+          interestDue: 120_000,
+          principalPaid: 0,
+          interestPaid: 0,
+        },
+      ],
     },
   };
   return { asOf, harness, fineract, service, loan, coreLoan };
@@ -189,7 +203,11 @@ describe('OverdueServicingService', () => {
       overduePolicySnapshot: legacySnapshot,
     } as any);
 
-    expect(result).toMatchObject({ revision: 1, enabled: true, penaltyEnabled: true });
+    expect(result).toMatchObject({
+      revision: 1,
+      enabled: true,
+      penaltyEnabled: true,
+    });
     expect(policies.getOverdueConfiguration).not.toHaveBeenCalled();
     expect(policies.getOverdueConfigurationByVersion).not.toHaveBeenCalled();
   });
@@ -227,9 +245,9 @@ describe('OverdueServicingService', () => {
     const fineract = {
       listLoanCharges: jest.fn().mockResolvedValue([]),
       getOverdueChargeId: jest.fn().mockReturnValue('2'),
-      listCharges: jest.fn().mockResolvedValue([
-        { id: 2, penalty: true, active: true },
-      ]),
+      listCharges: jest
+        .fn()
+        .mockResolvedValue([{ id: 2, penalty: true, active: true }]),
       createLoanCharge: jest.fn().mockResolvedValue({
         id: 200,
         externalId,
@@ -316,9 +334,14 @@ describe('OverdueServicingService', () => {
       fineractExternalId: externalId,
     };
     const ledger = {
-      find: jest.fn().mockReturnValueOnce(query([pendingCharge])).mockReturnValueOnce(query([pendingCharge])),
+      find: jest
+        .fn()
+        .mockReturnValueOnce(query([pendingCharge]))
+        .mockReturnValueOnce(query([pendingCharge])),
       exists: jest.fn(() => query(true)),
-      findOneAndUpdate: jest.fn(() => query({ ...pendingCharge, collectionStatus: 'POSTING' })),
+      findOneAndUpdate: jest.fn(() =>
+        query({ ...pendingCharge, collectionStatus: 'POSTING' }),
+      ),
       updateOne: jest.fn(() => query({ modifiedCount: 1 })),
     };
     const fineract = {
@@ -351,18 +374,24 @@ describe('OverdueServicingService', () => {
     };
     const coreLoan: any = {
       repaymentSchedule: {
-        periods: [{
-          period: 1,
-          dueDate: [2026, 1, 1],
-          principalDue: 1_000_000,
-          interestDue: 100_000,
-          principalPaid: 1_000_000,
-          interestPaid: 100_000,
-        }],
+        periods: [
+          {
+            period: 1,
+            dueDate: [2026, 1, 1],
+            principalDue: 1_000_000,
+            interestDue: 100_000,
+            principalPaid: 1_000_000,
+            interestPaid: 100_000,
+          },
+        ],
       },
     };
 
-    await service.reconcile(loan, coreLoan, new Date('2026-01-03T12:00:00.000Z'));
+    await service.reconcile(
+      loan,
+      coreLoan,
+      new Date('2026-01-03T12:00:00.000Z'),
+    );
 
     expect(fineract.createLoanCharge).toHaveBeenCalledWith('core-loan-1', {
       chargeId: '2',
@@ -400,7 +429,8 @@ describe('OverdueServicingService', () => {
       fineractExternalId: externalId,
     };
     const ledger = {
-      find: jest.fn()
+      find: jest
+        .fn()
         .mockReturnValueOnce(query([pendingCharge]))
         .mockReturnValueOnce(query([pendingCharge])),
       exists: jest.fn(() => query(true)),
@@ -432,18 +462,24 @@ describe('OverdueServicingService', () => {
     };
     const coreLoan: any = {
       repaymentSchedule: {
-        periods: [{
-          period: 1,
-          dueDate: [2026, 1, 1],
-          principalDue: 1_000_000,
-          interestDue: 100_000,
-          principalPaid: 1_000_000,
-          interestPaid: 100_000,
-        }],
+        periods: [
+          {
+            period: 1,
+            dueDate: [2026, 1, 1],
+            principalDue: 1_000_000,
+            interestDue: 100_000,
+            principalPaid: 1_000_000,
+            interestPaid: 100_000,
+          },
+        ],
       },
     };
 
-    await service.reconcile(loan, coreLoan, new Date('2026-01-03T12:00:00.000Z'));
+    await service.reconcile(
+      loan,
+      coreLoan,
+      new Date('2026-01-03T12:00:00.000Z'),
+    );
 
     expect(fineract.createLoanCharge).not.toHaveBeenCalled();
     expect(ledger.updateOne).toHaveBeenCalledWith(
@@ -476,21 +512,26 @@ describe('OverdueServicingService', () => {
       fineractExternalId: 'overdue:loan-1:core-loan-1:1:2026-01-02',
     };
     const ledger = {
-      find: jest.fn()
+      find: jest
+        .fn()
         .mockReturnValueOnce(query([]))
         .mockReturnValueOnce(query([pendingCharge])),
       exists: jest.fn(() => query(false)),
-      findOneAndUpdate: jest.fn(() => query({
-        ...pendingCharge,
-        collectionStatus: 'PROJECTED',
-        accruedDelta: 0,
-      })),
+      findOneAndUpdate: jest.fn(() =>
+        query({
+          ...pendingCharge,
+          collectionStatus: 'PROJECTED',
+          accruedDelta: 0,
+        }),
+      ),
       updateOne: jest.fn(() => query({ modifiedCount: 1 })),
     };
     const fineract = {
       listLoanCharges: jest.fn().mockResolvedValue([]),
       getOverdueChargeId: jest.fn().mockReturnValue('2'),
-      listCharges: jest.fn().mockResolvedValue([{ id: 2, penalty: true, active: true }]),
+      listCharges: jest
+        .fn()
+        .mockResolvedValue([{ id: 2, penalty: true, active: true }]),
       createLoanCharge: jest.fn(),
     };
     const scores = { applyTierTransition: jest.fn() };
@@ -517,14 +558,16 @@ describe('OverdueServicingService', () => {
     };
     const coreLoan: any = {
       repaymentSchedule: {
-        periods: [{
-          period: 1,
-          dueDate: [2026, 1, 1],
-          principalDue: 1_000_000,
-          interestDue: 100_000,
-          principalPaid: 0,
-          interestPaid: 0,
-        }],
+        periods: [
+          {
+            period: 1,
+            dueDate: [2026, 1, 1],
+            principalDue: 1_000_000,
+            interestDue: 100_000,
+            principalPaid: 0,
+            interestPaid: 0,
+          },
+        ],
       },
     };
 
@@ -565,7 +608,11 @@ describe('OverdueServicingService', () => {
   it('does not double-charge a repaired checkpoint on a same-day rerun', async () => {
     const fixture = createDemoOverdueFixture();
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
     const retry = await fixture.service.reconcile(
       fixture.loan,
       fixture.coreLoan,
@@ -582,12 +629,18 @@ describe('OverdueServicingService', () => {
   it('recovers a provider-committed charge by external idempotency reference', async () => {
     const fixture = createDemoOverdueFixture();
     const originalCreate = fixture.fineract.createLoanCharge;
-    fixture.fineract.createLoanCharge = jest.fn().mockImplementation(async (...args: any[]) => {
-      await originalCreate(...args);
-      throw new Error('provider response lost after commit');
-    });
+    fixture.fineract.createLoanCharge = jest
+      .fn()
+      .mockImplementation(async (...args: any[]) => {
+        await originalCreate(...args);
+        throw new Error('provider response lost after commit');
+      });
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
     await fixture.service.reconcile(
       fixture.loan,
       fixture.coreLoan,
@@ -618,7 +671,9 @@ describe('OverdueServicingService', () => {
       collectionStatus: 'NOT_READY',
       accruedAmount: 1_482,
       outstandingAmount: 1_482,
-      reconciliationError: expect.stringContaining('FINERACT_OVERDUE_CHARGE_ID'),
+      reconciliationError: expect.stringContaining(
+        'FINERACT_OVERDUE_CHARGE_ID',
+      ),
     });
 
     const retry = await fixture.service.project(
@@ -631,9 +686,15 @@ describe('OverdueServicingService', () => {
 
   it('retries a NOT_READY checkpoint after the charge ID is configured', async () => {
     const fixture = createDemoOverdueFixture();
-    fixture.fineract.getOverdueChargeId.mockReturnValueOnce(null).mockReturnValue('2');
+    fixture.fineract.getOverdueChargeId
+      .mockReturnValueOnce(null)
+      .mockReturnValue('2');
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
     expect(fixture.harness.rows[0].collectionStatus).toBe('NOT_READY');
 
     await fixture.service.reconcile(
@@ -660,7 +721,11 @@ describe('OverdueServicingService', () => {
       penalty: true,
     });
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
 
     expect(fixture.harness.rows[0]).toMatchObject({
       collectionStatus: 'NOT_READY',
@@ -680,7 +745,11 @@ describe('OverdueServicingService', () => {
       },
     });
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
 
     expect(fixture.harness.rows[0]).toMatchObject({
       collectionStatus: 'NOT_READY',
@@ -693,7 +762,11 @@ describe('OverdueServicingService', () => {
     const fixture = createDemoOverdueFixture();
     fixture.fineract.listCharges.mockRejectedValue(new Error('HTTP 401'));
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
 
     expect(fixture.fineract.createLoanCharge).toHaveBeenCalledTimes(1);
     expect(fixture.harness.rows[0]).toMatchObject({
@@ -705,15 +778,21 @@ describe('OverdueServicingService', () => {
 
   it('keeps provider penalty in the reconciliation path when it is already present', async () => {
     const fixture = createDemoOverdueFixture();
-    fixture.fineract.listLoanCharges.mockResolvedValue([{
-      id: 200,
-      externalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-04',
-      amount: 1_482,
-      amountOutstanding: 1_482,
-      penalty: true,
-    }]);
+    fixture.fineract.listLoanCharges.mockResolvedValue([
+      {
+        id: 200,
+        externalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-04',
+        amount: 1_482,
+        amountOutstanding: 1_482,
+        penalty: true,
+      },
+    ]);
 
-    await fixture.service.reconcile(fixture.loan, fixture.coreLoan, fixture.asOf);
+    await fixture.service.reconcile(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
 
     expect(fixture.fineract.createLoanCharge).not.toHaveBeenCalled();
     expect(fixture.harness.rows[0]).toMatchObject({
@@ -727,7 +806,7 @@ describe('OverdueServicingService', () => {
     const fixture = createDemoOverdueFixture();
     fixture.coreLoan.summary = { principalOutstanding: 10_000_000 };
     const projection = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       fixture.asOf,
     );
@@ -746,14 +825,26 @@ describe('OverdueServicingService', () => {
       principalPaid: 0,
       interestPaid: 0,
     });
-    const installment = await fixture.service.project(fixture.loan as any, fixture.coreLoan, fixture.asOf);
+    const installment = await fixture.service.project(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
     expect(installment.overdueType).toBe('INSTALLMENT_OVERDUE');
 
-    fixture.coreLoan.repaymentSchedule.periods = [fixture.coreLoan.repaymentSchedule.periods[0]];
-    const maturity = await fixture.service.project(fixture.loan as any, fixture.coreLoan, fixture.asOf);
+    fixture.coreLoan.repaymentSchedule.periods = [
+      fixture.coreLoan.repaymentSchedule.periods[0],
+    ];
+    const maturity = await fixture.service.project(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
     expect(maturity.overdueType).toBe('LOAN_MATURITY_OVERDUE');
 
-    const defaultedTiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    const defaultedTiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({
+      ...tier,
+    }));
     defaultedTiers[defaultedTiers.length - 1].minOverdueDays = 2;
     fixture.loan.overduePolicySnapshot = {
       ...DEFAULT_OVERDUE_CONFIGURATION,
@@ -763,7 +854,7 @@ describe('OverdueServicingService', () => {
     };
     fixture.coreLoan.repaymentSchedule.periods[0].dueDate = [2025, 12, 30];
     const defaulted = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       fixture.asOf,
     );
@@ -777,7 +868,7 @@ describe('OverdueServicingService', () => {
     fixture.coreLoan.repaymentSchedule.periods[0].principalPaid = 779_754;
     fixture.coreLoan.repaymentSchedule.periods[0].interestPaid = 120_000;
     const projection = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       fixture.asOf,
     );
@@ -788,7 +879,9 @@ describe('OverdueServicingService', () => {
 
   it('uses the DEFAULTED tier start instead of a conflicting snapshot defaultAfterDays', async () => {
     const fixture = createDemoOverdueFixture();
-    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({
+      ...tier,
+    }));
     tiers[3].maxOverdueDays = 119;
     tiers[4].minOverdueDays = 120;
     fixture.loan.overduePolicySnapshot = {
@@ -799,7 +892,7 @@ describe('OverdueServicingService', () => {
     };
     fixture.coreLoan.summary = { principalOutstanding: 10_000_000 };
     const projection = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-04-11T00:00:00.000Z'),
     );
@@ -810,7 +903,7 @@ describe('OverdueServicingService', () => {
     expect(projection.overdueType).toBe('LOAN_MATURITY_OVERDUE');
 
     const atDefaultThreshold = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-05-01T00:00:00.000Z'),
     );
@@ -821,7 +914,9 @@ describe('OverdueServicingService', () => {
 
   it('preserves accrued penalty and stops new penalty on the first DEFAULTED day', async () => {
     const fixture = createDemoOverdueFixture();
-    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier }));
+    const tiers = DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({
+      ...tier,
+    }));
     tiers[0].maxOverdueDays = 2;
     tiers[4].minOverdueDays = 3;
     fixture.loan.overduePolicySnapshot = {
@@ -860,11 +955,12 @@ describe('OverdueServicingService', () => {
       legalPolicyVersion: DEFAULT_OVERDUE_CONFIGURATION.legalPolicyVersion,
       tierId: 'tier-1',
       collectionStatus: 'POSTED',
-      fineractExternalId: 'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-03',
+      fineractExternalId:
+        'overdue:loan-demo-overdue:core-demo-overdue:1:2026-01-03',
     });
 
     const projection = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-01-04T00:00:00.000Z'),
     );
@@ -884,20 +980,22 @@ describe('OverdueServicingService', () => {
       stopPenaltyAtDefault: true,
       tiers: DEFAULT_OVERDUE_CONFIGURATION.tiers.map((tier) => ({ ...tier })),
     };
-    fixture.loan.overdueAccrualEffectiveAt = new Date('2026-01-01T00:00:00.000Z');
+    fixture.loan.overdueAccrualEffectiveAt = new Date(
+      '2026-01-01T00:00:00.000Z',
+    );
 
     const dpd90 = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-04-01T00:00:00.000Z'),
     );
     const dpd91 = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-04-02T00:00:00.000Z'),
     );
     const dpd92 = await fixture.service.project(
-      fixture.loan as any,
+      fixture.loan,
       fixture.coreLoan,
       new Date('2026-04-03T00:00:00.000Z'),
     );
@@ -938,8 +1036,19 @@ describe('OverdueServicingService', () => {
         interestPaid: 0,
       },
     ];
-    const projection = await fixture.service.project(fixture.loan as any, fixture.coreLoan, fixture.asOf);
-    expect(projection.installments.map((item) => item.penaltyBaseAmount)).toEqual([5_000_000, 5_000_000]);
-    expect(projection.installments.reduce((sum, item) => sum + item.penaltyBaseAmount, 0)).toBe(10_000_000);
+    const projection = await fixture.service.project(
+      fixture.loan,
+      fixture.coreLoan,
+      fixture.asOf,
+    );
+    expect(
+      projection.installments.map((item) => item.penaltyBaseAmount),
+    ).toEqual([5_000_000, 5_000_000]);
+    expect(
+      projection.installments.reduce(
+        (sum, item) => sum + item.penaltyBaseAmount,
+        0,
+      ),
+    ).toBe(10_000_000);
   });
 });

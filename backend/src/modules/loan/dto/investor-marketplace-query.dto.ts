@@ -17,7 +17,8 @@ export class InvestorMarketplaceQueryDto {
 
   @IsIn(['createdAt', 'amount', 'annualInterestRate', 'aiProbabilityOfDefault'])
   @IsOptional()
-  sortBy?: 'createdAt' | 'amount' | 'annualInterestRate' | 'aiProbabilityOfDefault';
+  sortBy?:
+    'createdAt' | 'amount' | 'annualInterestRate' | 'aiProbabilityOfDefault';
 
   @IsIn(['asc', 'desc'])
   @IsOptional()

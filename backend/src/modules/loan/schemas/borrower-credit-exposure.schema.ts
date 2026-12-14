@@ -1,5 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 @Schema({ _id: false })
 export class BorrowerCreditExposureReservation {
@@ -26,6 +29,7 @@ export class BorrowerCreditExposure extends PublicDocument {
   reservations!: BorrowerCreditExposureReservation[];
 }
 
-export const BorrowerCreditExposureSchema =
-  SchemaFactory.createForClass(BorrowerCreditExposure);
+export const BorrowerCreditExposureSchema = SchemaFactory.createForClass(
+  BorrowerCreditExposure,
+);
 configureSchema(BorrowerCreditExposureSchema);

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { createConnection } from 'mongoose';
-import { S3Client, ListObjectsV2Command, DeleteObjectsCommand } from '@aws-sdk/client-s3';
+import { S3Client, ListObjectsV2Command, type ListObjectsV2CommandOutput, DeleteObjectsCommand } from '@aws-sdk/client-s3';
 
 const APPLICATION_COLLECTIONS = [
   'users',
@@ -189,7 +189,7 @@ async function wipeMinio() {
     let deletedCount = 0;
 
     while (isTruncated) {
-      const { Contents, IsTruncated, NextContinuationToken } = await s3.send(
+      const { Contents, IsTruncated, NextContinuationToken }: ListObjectsV2CommandOutput = await s3.send(
         new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: continuationToken })
       );
 

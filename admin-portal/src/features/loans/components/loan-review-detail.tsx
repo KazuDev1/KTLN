@@ -331,7 +331,9 @@ export function LoanReviewDetail() {
   const mutationLock = useRef(false);
   const params = useParams<{ id: string }>();
   const id = decodeURIComponent(params.id);
-  const canReview = Boolean(user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE"));
+  const canReview = hasPermission("FINANCIAL_DATA_READ") && Boolean(user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE"));
+  const canMakeDecision = canReview && hasPermission("LOAN_DECIDE");
+  const canViewIdentityImages = hasPermission("USER_READ") && hasPermission("EKYC_CITIZEN_ID_READ");
 
   const [detail, setDetail] = useState<LoanReviewDetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -370,6 +372,12 @@ export function LoanReviewDetail() {
   }, [accessToken, canReview, id, t]);
 
   useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("pera:copilot-change", refresh);
+    return () => window.removeEventListener("pera:copilot-change", refresh);
+  }, [load]);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -394,7 +402,7 @@ export function LoanReviewDetail() {
   }, [detail?.aiAssessment.scoringStatus, accessToken, id, t]);
 
   const decide = async (decision: "approve" | "reject") => {
-    if (!accessToken || pending || mutationLock.current) return;
+    if (!accessToken || !canMakeDecision || pending || mutationLock.current) return;
     mutationLock.current = true;
     setPending(true);
     try {
@@ -539,7 +547,7 @@ export function LoanReviewDetail() {
       detail.applicationSignatureStatus !== "SIGNED");
   const canDecide =
     !awaitingBorrowerSignature &&
-    canReview &&
+    canMakeDecision &&
     detail.status === "APPLICATION" &&
     detail.applicationStep === "REVIEW" &&
     detail.applicationSignatureStatus === "SIGNED" &&
@@ -854,7 +862,7 @@ export function LoanReviewDetail() {
                         ? "Đang chờ người vay hoàn tất ký hợp đồng số trước khi thẩm định."
                         : canDecide
                           ? "Có thể duyệt thủ công hoặc từ chối hồ sơ. Kết quả AI là thông tin hỗ trợ thẩm định."
-                          : "Chưa đủ dữ liệu thẩm định."}
+                          : !canMakeDecision ? "Bạn chỉ có quyền xem hồ sơ này." : "Chưa đủ dữ liệu thẩm định."}
                     </p>
                     {canDecide ? (
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -976,7 +984,7 @@ export function LoanReviewDetail() {
                 </div>
 
                 {/* Danh sách ảnh eKYC */}
-                {detail.ekyc.images.length ? (
+                {canViewIdentityImages && detail.ekyc.images.length ? (
                   <div className="border-t border-border/50 pt-3">
                     <p className="mb-3 text-sm font-semibold text-muted-foreground">
                       Ảnh tài liệu eKYC bảo mật
@@ -1467,7 +1475,7 @@ export function LoanReviewDetail() {
 
       {/* Modal Xem ảnh tài liệu eKYC */}
       <Dialog
-        open={Boolean(previewDocument)}
+        open={Boolean(canViewIdentityImages && previewDocument)}
         onOpenChange={(open) => {
           if (!open) setPreviewDocument(null);
         }}

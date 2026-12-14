@@ -29,9 +29,18 @@ export class Payment extends PublicDocument {
   earlySettlementFeeAmount!: Types.Decimal128;
 
   @Prop({ type: SchemaTypes.Mixed, default: null })
-  settlementAllocations!: { investmentId: string; principal: string; interest: string; compensation: string;
-    beneficiaryInvestorId?: string; beneficiarySavingsAccountId?: string;
-    allocationVersion?: number; createdAt?: string }[] | null;
+  settlementAllocations!:
+    | {
+        investmentId: string;
+        principal: string;
+        interest: string;
+        compensation: string;
+        beneficiaryInvestorId?: string;
+        beneficiarySavingsAccountId?: string;
+        allocationVersion?: number;
+        createdAt?: string;
+      }[]
+    | null;
 
   @Prop({ type: Date, default: null })
   providerSubmissionStartedAt!: Date | null;
@@ -85,7 +94,13 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, type: String })
   providerTransactionId!: string | null;
 
-  @Prop({ default: null, index: true, type: String, unique: true, sparse: true })
+  @Prop({
+    default: null,
+    index: true,
+    type: String,
+    unique: true,
+    sparse: true,
+  })
   idempotencyKey!: string | null;
 
   // Preserves the client intent separately from the scoped provider reference.
@@ -103,7 +118,11 @@ export class Payment extends PublicDocument {
   @Prop({ default: null, index: true, type: Number })
   installmentNumber!: number | null;
 
-  @Prop({ default: 'INSTALLMENT', enum: ['INSTALLMENT', 'FULL_PAYOFF'], type: String })
+  @Prop({
+    default: 'INSTALLMENT',
+    enum: ['INSTALLMENT', 'FULL_PAYOFF'],
+    type: String,
+  })
   repaymentMode!: 'INSTALLMENT' | 'FULL_PAYOFF';
 
   @Prop({ default: null, type: String })
@@ -159,7 +178,16 @@ export const PaymentSchema = configureSchema(
   SchemaFactory.createForClass(Payment),
 );
 PaymentSchema.index({ userId: 1, status: 1, createdAt: -1 });
-PaymentSchema.index({ payoffQuoteId: 1 }, { unique: true, partialFilterExpression: { payoffQuoteId: { $type: 'string' }, type: 'REPAYMENT' } });
+PaymentSchema.index(
+  { payoffQuoteId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      payoffQuoteId: { $type: 'string' },
+      type: 'REPAYMENT',
+    },
+  },
+);
 PaymentSchema.index({ loanId: 1, dueAt: 1 });
 PaymentSchema.index(
   { externalReference: 1 },

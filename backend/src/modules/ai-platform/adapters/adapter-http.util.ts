@@ -15,7 +15,9 @@ export async function fetchWithTimeout(
   try {
     return await fetch(url, {
       ...init,
-      signal: controller.signal,
+      signal: init.signal
+        ? AbortSignal.any([init.signal, controller.signal])
+        : controller.signal,
     });
   } finally {
     clearTimeout(timer);

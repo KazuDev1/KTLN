@@ -29,7 +29,11 @@ import {
 } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 
 @Module({
-  controllers: [PaymentController, PaymentStaffController, BorrowerPayoffController],
+  controllers: [
+    PaymentController,
+    PaymentStaffController,
+    BorrowerPayoffController,
+  ],
   exports: [PaymentService],
   imports: [
     AuthModule,

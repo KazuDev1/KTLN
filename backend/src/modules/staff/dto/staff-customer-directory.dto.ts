@@ -12,7 +12,10 @@ import {
 import { EKYC_STATUSES } from '@infra/database/schemas/database.enums';
 import { P2P_CREDIT_RATINGS } from '@modules/credit-score/policies/credit-score.policy';
 
-export const STAFF_CUSTOMER_ACCOUNT_FILTER_STATUSES = ['ACTIVE', 'LOCKED'] as const;
+export const STAFF_CUSTOMER_ACCOUNT_FILTER_STATUSES = [
+  'ACTIVE',
+  'LOCKED',
+] as const;
 export const STAFF_CUSTOMER_SORT_FIELDS = ['createdAt', 'creditScore'] as const;
 export const STAFF_CUSTOMER_SORT_ORDERS = ['asc', 'desc'] as const;
 

@@ -24,7 +24,10 @@ export class FineractService {
     @Optional() private readonly config?: ConfigService,
   ) {}
 
-  private readonly clientResolutionInFlight = new Map<string, Promise<any>>();
+  private readonly clientResolutionInFlight = new Map<
+    string,
+    ReturnType<FineractService['ensureClient']>
+  >();
   private readonly loanHydrationInFlight = new Map<string, Promise<any>>();
 
   findClient(userId: string) {
@@ -197,7 +200,10 @@ export class FineractService {
       'integrations.fineractPlatformRevenueSavingsAccountId',
     );
     if (configured) return configured;
-    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+    if (
+      this.config?.get<string>('integrations.fineractProvider') ===
+      'development'
+    ) {
       return 'dev-platform-revenue-savings';
     }
     throw new AppException(ErrorCode.SETTLEMENT_ACCOUNT_NOT_CONFIGURED, {
@@ -210,7 +216,10 @@ export class FineractService {
       'integrations.fineractPlatformFeeChargeId',
     );
     if (configured) return String(configured);
-    if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+    if (
+      this.config?.get<string>('integrations.fineractProvider') ===
+      'development'
+    ) {
       return '1';
     }
     return null;
@@ -240,7 +249,8 @@ export class FineractService {
   private ensureDevelopmentLoanHydrated(loanId: string) {
     if (
       !this.isDevelopmentProvider() ||
-      typeof (this.client as { hydrateLoan?: unknown }).hydrateLoan !== 'function'
+      typeof (this.client as { hydrateLoan?: unknown }).hydrateLoan !==
+        'function'
     ) {
       return Promise.resolve(null);
     }
@@ -269,7 +279,10 @@ export class FineractService {
       0,
       Math.round(Number(loanDoc.amount?.toString() ?? 0)),
     );
-    const termMonths = Math.max(1, Math.trunc(Number(loanDoc.termMonths ?? 12)));
+    const termMonths = Math.max(
+      1,
+      Math.trunc(Number(loanDoc.termMonths ?? 12)),
+    );
     const annualRate = Number(loanDoc.annualInterestRate?.toString() ?? 15);
     const monthlyRate = Number(
       loanDoc.acceptedInterestRatePerPeriod?.toString() ?? annualRate / 12,
@@ -300,7 +313,10 @@ export class FineractService {
         ? Math.max(0, principal - allocatedPrincipal)
         : Math.max(0, Math.round(Number(period.principalDue ?? 0)));
       allocatedPrincipal += principalDue;
-      const interestDue = Math.max(0, Math.round(Number(period.interestDue ?? 0)));
+      const interestDue = Math.max(
+        0,
+        Math.round(Number(period.interestDue ?? 0)),
+      );
       const feeChargesDue = Math.max(
         0,
         Math.round(Number(period.feeChargesDue ?? 0)),
@@ -353,9 +369,10 @@ export class FineractService {
     } else {
       for (const payment of completedPayments) {
         const instNum = Number(payment.installmentNumber);
-        const period = Number.isInteger(instNum) && instNum > 0
-          ? periods.find((item: any) => Number(item.period) === instNum)
-          : periods.find((item: any) => !item.complete);
+        const period =
+          Number.isInteger(instNum) && instNum > 0
+            ? periods.find((item: any) => Number(item.period) === instNum)
+            : periods.find((item: any) => !item.complete);
         if (!period) continue;
         const paidPrincipal = Math.round(
           Number(payment.principalAmount?.toString() ?? period.principalDue),
@@ -442,12 +459,12 @@ export class FineractService {
         transactionDate: Number.isNaN(completedDate.getTime())
           ? disbursedDateStr
           : completedDate.toISOString().slice(0, 10),
-        type:
-          payment.type === 'EARLY_SETTLEMENT' ? 'foreclosure' : 'repayment',
+        type: payment.type === 'EARLY_SETTLEMENT' ? 'foreclosure' : 'repayment',
       };
     });
 
-    const isClosed = settledInDb || hasEarlySettlement || principalOutstanding <= 0;
+    const isClosed =
+      settledInDb || hasEarlySettlement || principalOutstanding <= 0;
     const totalInterestCharged = periods.reduce(
       (sum: number, p: any) => sum + p.interestDue,
       0,
@@ -513,12 +530,18 @@ export class FineractService {
     return this.client.getLoan(loanId);
   }
 
-  createLoanReschedule(input: Parameters<FineractClientApi['createLoanReschedule']>[0]) {
+  createLoanReschedule(
+    input: Parameters<FineractClientApi['createLoanReschedule']>[0],
+  ) {
     return this.client.createLoanReschedule(input);
   }
 
-  getLoanReschedule(requestId: string) { return this.client.getLoanReschedule(requestId); }
-  previewLoanReschedule(requestId: string) { return this.client.previewLoanReschedule(requestId); }
+  getLoanReschedule(requestId: string) {
+    return this.client.getLoanReschedule(requestId);
+  }
+  previewLoanReschedule(requestId: string) {
+    return this.client.previewLoanReschedule(requestId);
+  }
   approveLoanReschedule(requestId: string, approvedOnDate: string) {
     return this.client.approveLoanReschedule(requestId, approvedOnDate);
   }
@@ -527,8 +550,11 @@ export class FineractService {
   }
 
   getLoanRescheduleReasonId(): number {
-    const configured = this.config?.get<string>('integrations.fineractLoanRescheduleReasonId');
-    if (configured && Number.isInteger(Number(configured))) return Number(configured);
+    const configured = this.config?.get<string>(
+      'integrations.fineractLoanRescheduleReasonId',
+    );
+    if (configured && Number.isInteger(Number(configured)))
+      return Number(configured);
     if (this.isDevelopmentProvider()) return 1;
     throw new Error('FINERACT_LOAN_RESCHEDULE_REASON_ID is not configured');
   }
@@ -562,7 +588,9 @@ export class FineractService {
     return this.client.forecloseLoan(loanId, input);
   }
 
-  async listLoanTransactions(loanId: string): Promise<FineractLoanTransaction[]> {
+  async listLoanTransactions(
+    loanId: string,
+  ): Promise<FineractLoanTransaction[]> {
     await this.ensureDevelopmentLoanHydrated(loanId);
     return this.client.listLoanTransactions(loanId);
   }

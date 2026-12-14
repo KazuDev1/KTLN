@@ -13,7 +13,8 @@ describe('SmartCA NestJS environment injection', () => {
       SMART_CA_CLIENT_SECRET: 'unit-test-secret',
       SMART_CA_BASE_URL: 'https://rmgateway.vnptit.vn/sca/sp769',
       SMART_CA_TOKEN_URL: 'https://rmgateway-mobile.vnptit.vn/auth/token',
-      SMART_CA_OAUTH_REDIRECT_URI: 'http://localhost:3000/api/v1/smart-ca/callback',
+      SMART_CA_OAUTH_REDIRECT_URI:
+        'http://localhost:3000/api/v1/smart-ca/callback',
     };
     const previous = Object.fromEntries(
       Object.keys(fixtures).map((key) => [key, process.env[key]]),
@@ -45,7 +46,8 @@ describe('SmartCA NestJS environment injection', () => {
           fixtures.SMART_CA_OAUTH_REDIRECT_URI,
         );
         expect(
-          new VnptSmartCaSigningProvider(config, module.get(SmartCaHttpClient)).name,
+          new VnptSmartCaSigningProvider(config, module.get(SmartCaHttpClient))
+            .name,
         ).toBe('VNPT_SMART_CA');
       } finally {
         await module.close();

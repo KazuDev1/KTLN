@@ -3,7 +3,10 @@ import {
   PublicDocument,
   configureSchema,
 } from '@infra/database/schemas/base/base.schema';
-import type { AiNormalizedErrorCategory, AiTaskKey } from '../ai-platform.types';
+import type {
+  AiNormalizedErrorCategory,
+  AiTaskKey,
+} from '../ai-platform.types';
 
 @Schema({
   collection: 'ai_usage_logs',

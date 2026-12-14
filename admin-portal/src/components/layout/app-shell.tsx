@@ -30,10 +30,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             >
               <RoutePermissionGate>{children}</RoutePermissionGate>
+              <AiChatWidget />
             </div>
           </SidebarInset>
         </SidebarProvider>
-        <AiChatWidget />
       </BreadcrumbProvider>
     </ProtectedRoute>
   );

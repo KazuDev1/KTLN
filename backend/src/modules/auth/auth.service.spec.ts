@@ -1,35 +1,33 @@
-/* eslint-disable @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
-// These unit tests exercise private registration helpers with partial Mongoose models.
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { Model } from 'mongoose';
+import { createAuthFixture } from './auth-test.fixture';
+import { ErrorCode } from '@common/constants/error-code.constant';
 import type { PasswordHasher } from '@common/utils/password-hasher.interface';
-import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
-import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
-import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
-import { RefreshToken } from './schemas/refresh-token.schema';
-import { User } from '../users/schemas/user.schema';
-import { RegistrationJob } from './schemas/registration-job.schema';
-import { UserDevice } from './schemas/user-device.schema';
-import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
 import { AuditLog } from '@infra/database/schemas/database.schemas';
-import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
-import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import type {
   FineractClientApi,
   IdentityProviderClient,
 } from '@integrations/integration.types';
-import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { KeycloakAccessTokenService } from '@integrations/keycloak-access-token.service';
-import { PermissionService } from './permission.service';
-import { AuthService } from './auth.service';
-import { RegistrationRole } from './dto/register.dto';
-import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
-import { StaffRefreshToken } from '@modules/staff/schemas/staff-refresh-token.schema';
-import { ErrorCode } from '@common/constants/error-code.constant';
-import { StaffAuthorizationService } from './staff-authorization.service';
+import { FirebaseAuthService } from '@modules/firebase/firebase-auth.service';
 import { staffPermissions } from '@modules/staff/constants/staff.constants';
+import { StaffRefreshToken } from '@modules/staff/schemas/staff-refresh-token.schema';
+import { StaffUser } from '@modules/staff/schemas/staff-user.schema';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { Model } from 'mongoose';
+import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
+import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
+import { SavingsAccount } from '../fineract/schemas/savings-account.schema';
+import { InvestorProfile } from '../investor/schemas/investor-profile.schema';
+import { User } from '../users/schemas/user.schema';
+import { RegisterDto, RegistrationRole } from './dto/register.dto';
+import { PermissionService } from './permission.service';
+import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
+import { RefreshToken } from './schemas/refresh-token.schema';
+import { RegistrationJob } from './schemas/registration-job.schema';
+import { SmartOtpCredential } from './schemas/smart-otp-credential.schema';
+import { UserDevice } from './schemas/user-device.schema';
+import { StaffAuthorizationService } from './staff-authorization.service';
 
 function model<T>(): Model<T> {
   return {} as Model<T>;
@@ -61,7 +59,7 @@ function createService(overrides?: {
     hash: jest.fn(),
   };
 
-  return new AuthService(
+  return createAuthFixture(
     config,
     new JwtService({ secret: 'test-secret' }),
     overrides?.transactions ?? ({} as TransactionManagerService),
@@ -88,7 +86,8 @@ function createService(overrides?: {
     undefined,
     overrides?.staffRefreshTokens,
     {
-      permissions: async (role: 'ADMIN' | 'EMPLOYEE') => staffPermissions(role),
+      permissions: (role: 'ADMIN' | 'EMPLOYEE') =>
+        Promise.resolve(staffPermissions(role)),
     } as StaffAuthorizationService,
   );
 }
@@ -106,7 +105,7 @@ const validRegistration = {
 
 describe('AuthService registration', () => {
   it('rejects an invalid development OTP before accessing persistence', async () => {
-    const service = createService();
+    const { service } = createService();
 
     await expect(
       service.register({
@@ -117,32 +116,34 @@ describe('AuthService registration', () => {
   });
 
   it('accepts OTP 123456 and proceeds to persistence', async () => {
+    const runInTransaction = jest
+      .fn()
+      .mockRejectedValue(new Error('persistence marker'));
     const transactions = {
-      runInTransaction: jest
-        .fn()
-        .mockRejectedValue(new Error('persistence marker')),
+      runInTransaction,
     } as unknown as TransactionManagerService;
     const users = {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
     } as unknown as Model<User>;
-    const service = createService({ transactions, users });
+    const { service } = createService({ transactions, users });
 
     await expect(service.register(validRegistration)).rejects.toThrow(
       'persistence marker',
     );
-    expect(transactions.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('accepts the explicitly configured test OTP when NODE_ENV is production', async () => {
+    const runInTransaction = jest
+      .fn()
+      .mockRejectedValue(new Error('persistence marker'));
     const transactions = {
-      runInTransaction: jest
-        .fn()
-        .mockRejectedValue(new Error('persistence marker')),
+      runInTransaction,
     } as unknown as TransactionManagerService;
     const users = {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
     } as unknown as Model<User>;
-    const service = createService({
+    const { service } = createService({
       configValues: { 'app.environment': 'production' },
       transactions,
       users,
@@ -151,13 +152,15 @@ describe('AuthService registration', () => {
     await expect(service.register(validRegistration)).rejects.toThrow(
       'persistence marker',
     );
-    expect(transactions.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('keeps exactly one canonical public role through registration', () => {
-    const service = createService();
+    const { identity } = createService();
     const resolveRoles = (input: object) =>
-      (service as any).resolveRegistrationRoles(input);
+      identity.resolveRegistrationRoles(
+        Object.assign(new RegisterDto(), input),
+      );
 
     expect(resolveRoles({ role: RegistrationRole.BORROWER })).toEqual({
       primaryRole: RegistrationRole.BORROWER,
@@ -179,29 +182,32 @@ describe('AuthService registration', () => {
   });
 
   it('creates only the profile associated with the canonical role', async () => {
+    const updateBorrower = jest.fn().mockResolvedValue({});
     const borrowerProfiles = {
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: updateBorrower,
     } as unknown as Model<BorrowerProfile>;
+    const updateInvestor = jest.fn().mockResolvedValue({});
     const investorProfiles = {
-      updateOne: jest.fn().mockResolvedValue({}),
+      updateOne: updateInvestor,
     } as unknown as Model<InvestorProfile>;
-    const service = createService({ borrowerProfiles, investorProfiles });
+    const { identity } = createService({ borrowerProfiles, investorProfiles });
 
-    await (service as any).ensureRoleProfiles({} as never, 'user-id', [
+    await identity.ensureRoleProfiles({} as never, 'user-id', [
       RegistrationRole.BORROWER,
     ]);
-    expect(borrowerProfiles.updateOne).toHaveBeenCalledTimes(1);
-    expect(investorProfiles.updateOne).not.toHaveBeenCalled();
+    expect(updateBorrower).toHaveBeenCalledTimes(1);
+    expect(updateInvestor).not.toHaveBeenCalled();
 
-    await (service as any).ensureRoleProfiles({} as never, 'investor-id', [
+    await identity.ensureRoleProfiles({} as never, 'investor-id', [
       RegistrationRole.INVESTOR,
     ]);
-    expect(investorProfiles.updateOne).toHaveBeenCalledTimes(1);
+    expect(updateInvestor).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an active account even when the request supplies an idempotency key', async () => {
+    const runInTransaction = jest.fn();
     const transactions = {
-      runInTransaction: jest.fn(),
+      runInTransaction,
     } as unknown as TransactionManagerService;
     const users = {
       findOne: jest.fn(() => ({
@@ -211,7 +217,11 @@ describe('AuthService registration', () => {
     const registrationJobs = {
       findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
     } as unknown as Model<RegistrationJob>;
-    const service = createService({ registrationJobs, transactions, users });
+    const { service } = createService({
+      registrationJobs,
+      transactions,
+      users,
+    });
 
     await expect(
       service.register({
@@ -219,7 +229,7 @@ describe('AuthService registration', () => {
         idempotencyKey: 'retry-key-123',
       }),
     ).rejects.toMatchObject({ status: 409 });
-    expect(transactions.runInTransaction).not.toHaveBeenCalled();
+    expect(runInTransaction).not.toHaveBeenCalled();
   });
 });
 
@@ -241,7 +251,7 @@ describe('AuthService staff session validation', () => {
     const staffRefreshTokens = {
       exists,
     } as unknown as Model<StaffRefreshToken>;
-    const service = createService({ staffRefreshTokens, staffUsers });
+    const { service } = createService({ staffRefreshTokens, staffUsers });
     const accessToken = await jwt.signAsync({
       actorType: 'STAFF',
       role: 'ADMIN',

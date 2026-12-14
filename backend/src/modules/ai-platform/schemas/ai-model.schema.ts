@@ -52,7 +52,11 @@ export class AiModelEntity extends PublicDocument {
   @Prop({ type: Number, default: 1 })
   priority!: number;
 
-  @Prop({ type: String, default: 'manual', enum: ['synced', 'manual', 'preset'] })
+  @Prop({
+    type: String,
+    default: 'manual',
+    enum: ['synced', 'manual', 'preset'],
+  })
   source!: 'synced' | 'manual' | 'preset';
 
   @Prop({ type: String, default: 'free', enum: ['free', 'paid'] })

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_EARLY_SETTLEMENT_POLICY, normalizeEarlySettlementPolicy } from '@modules/loan/early-settlement.policy';
+import {
+  DEFAULT_EARLY_SETTLEMENT_POLICY,
+  normalizeEarlySettlementPolicy,
+} from '@modules/loan/early-settlement.policy';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
@@ -141,7 +144,12 @@ export class SystemSettingsService {
 
   private normalizeFundingValue(value: Record<string, unknown>) {
     const duration = this.parseThreshold(value.fundingDurationDays);
-    if (duration === null || !Number.isInteger(duration) || duration < 1 || duration > 365) {
+    if (
+      duration === null ||
+      !Number.isInteger(duration) ||
+      duration < 1 ||
+      duration > 365
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'fundingDurationDays must be an integer from 1 to 365',
       });
@@ -156,7 +164,10 @@ export class SystemSettingsService {
   }
 
   private normalizeCreditScoreLimitsValue(value: Record<string, unknown>) {
-    if (!Array.isArray(value.bands) || value.bands.length !== P2P_CREDIT_BANDS.length) {
+    if (
+      !Array.isArray(value.bands) ||
+      value.bands.length !== P2P_CREDIT_BANDS.length
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: `bands must contain exactly ${P2P_CREDIT_BANDS.length} score bands`,
       });
@@ -214,7 +225,10 @@ export class SystemSettingsService {
         section: 'funding',
         value: {
           fundingDurationDays:
-            duration !== null && Number.isInteger(duration) && duration >= 1 && duration <= 365
+            duration !== null &&
+            Number.isInteger(duration) &&
+            duration >= 1 &&
+            duration <= 365
               ? duration
               : DEFAULT_FUNDING_DURATION_DAYS,
           allowFundingExtension: this.parseBoolean(
@@ -235,9 +249,9 @@ export class SystemSettingsService {
             ? { bands: P2P_CREDIT_BANDS }
             : normalized === 'platform-fee-policy'
               ? DEFAULT_PLATFORM_FEE_POLICY
-            : normalized === 'early-settlement-policy'
-              ? DEFAULT_EARLY_SETTLEMENT_POLICY
-            : {}),
+              : normalized === 'early-settlement-policy'
+                ? DEFAULT_EARLY_SETTLEMENT_POLICY
+                : {}),
         updatedAt: record?.updatedAt ?? null,
         updatedBy: record?.updatedBy ?? null,
       };
@@ -315,26 +329,34 @@ export class SystemSettingsService {
       });
     }
     const previousPlatformPolicy =
-      (normalized === 'platform-fee-policy' || normalized === 'early-settlement-policy')
+      normalized === 'platform-fee-policy' ||
+      normalized === 'early-settlement-policy'
         ? await this.settings.findOne({ section: normalized }).exec()
         : null;
     const normalizedValue =
       normalized === 'early-settlement-policy'
-        ? normalizeEarlySettlementPolicy(value, Number(previousPlatformPolicy?.value?.policyVersion ?? DEFAULT_EARLY_SETTLEMENT_POLICY.policyVersion))
+        ? normalizeEarlySettlementPolicy(
+            value,
+            Number(
+              previousPlatformPolicy?.value?.policyVersion ??
+                DEFAULT_EARLY_SETTLEMENT_POLICY.policyVersion,
+            ),
+          )
         : normalized === 'loan-risk'
-        ? this.normalizeLoanRiskValue(value)
-        : normalized === 'disbursement'
-          ? this.normalizeDisbursementValue(value)
-          : normalized === 'credit-score-limits'
-            ? this.normalizeCreditScoreLimitsValue(value)
-            : normalized === 'platform-fee-policy'
-              ? normalizePlatformFeePolicy(
-                  value,
-                  previousPlatformPolicy?.value as unknown as PlatformFeePolicy | undefined,
-                )
-          : normalized === 'funding'
-            ? this.normalizeFundingValue(value)
-          : value;
+          ? this.normalizeLoanRiskValue(value)
+          : normalized === 'disbursement'
+            ? this.normalizeDisbursementValue(value)
+            : normalized === 'credit-score-limits'
+              ? this.normalizeCreditScoreLimitsValue(value)
+              : normalized === 'platform-fee-policy'
+                ? normalizePlatformFeePolicy(
+                    value,
+                    previousPlatformPolicy?.value as unknown as
+                      PlatformFeePolicy | undefined,
+                  )
+                : normalized === 'funding'
+                  ? this.normalizeFundingValue(value)
+                  : value;
     const record = await this.settings
       .findOneAndUpdate(
         { section: normalized },
@@ -398,11 +420,10 @@ export class SystemSettingsService {
     const value = section.value as Record<string, unknown>;
     const threshold = this.parseThreshold(value.autoDisbursementThreshold);
     return {
-      autoDisbursementEnabled:
-        this.parseBoolean(
-          value.autoDisbursementEnabled,
-          DEFAULT_AUTO_DISBURSEMENT_ENABLED,
-        ),
+      autoDisbursementEnabled: this.parseBoolean(
+        value.autoDisbursementEnabled,
+        DEFAULT_AUTO_DISBURSEMENT_ENABLED,
+      ),
       autoDisbursementThreshold:
         threshold !== null && threshold > 0
           ? threshold

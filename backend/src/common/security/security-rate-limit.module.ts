@@ -12,7 +12,10 @@ import { SecurityRateLimitService } from './security-rate-limit.service';
   exports: [SecurityRateLimitGuard, SecurityRateLimitService],
   imports: [
     MongooseModule.forFeature([
-      { name: SecurityRateLimitRecord.name, schema: SecurityRateLimitRecordSchema },
+      {
+        name: SecurityRateLimitRecord.name,
+        schema: SecurityRateLimitRecordSchema,
+      },
     ]),
   ],
   providers: [SecurityRateLimitGuard, SecurityRateLimitService],

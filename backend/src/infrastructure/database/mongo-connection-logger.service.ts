@@ -12,9 +12,9 @@ export class MongoConnectionLogger implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('MongoDB');
   private readonly onConnected = () => this.logger.log('MongoDB connected');
   private readonly onDisconnected = () =>
-    this.logger.warn("MongoDB disconnected");
+    this.logger.warn('MongoDB disconnected');
   private readonly onError = () =>
-    this.logger.error("MongoDB connection failed: [redacted]");
+    this.logger.error('MongoDB connection failed: [redacted]');
 
   constructor(@InjectConnection() private readonly connection: Connection) {}
 

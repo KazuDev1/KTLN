@@ -223,7 +223,10 @@ export class ContractController {
     @Res() res: Response,
   ) {
     this.assertLoanId(loanId);
-    const document = await this.service.streamFinalContractForBorrower(user.id, loanId);
+    const document = await this.service.streamFinalContractForBorrower(
+      user.id,
+      loanId,
+    );
     res.setHeader('Content-Type', document.contentType);
     res.setHeader('Content-Length', document.body.byteLength);
     res.setHeader('Cache-Control', 'private, no-store');

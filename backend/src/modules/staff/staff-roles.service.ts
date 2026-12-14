@@ -30,6 +30,11 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   USER_CREATE:
     'Create staff accounts; the endpoint also requires the ADMIN role.',
   USER_READ: 'Read staff accounts; the endpoint also requires the ADMIN role.',
+  EKYC_CITIZEN_ID_READ:
+    'Reveal the full citizen ID on an eKYC review. Requires USER_READ.',
+  EKYC_DECIDE: 'Claim, approve or reject eKYC reviews. Requires USER_READ.',
+  LOAN_DECIDE:
+    'Approve or reject a single loan application. Requires FINANCIAL_DATA_READ.',
   USER_UPDATE:
     'Change staff roles and account status; the endpoints also require the ADMIN role.',
   USER_MANAGE:

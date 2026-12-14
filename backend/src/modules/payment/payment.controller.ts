@@ -14,9 +14,7 @@ import { SecurityRateLimit } from '@common/security/security-rate-limit.decorato
 @ApiTags('Payments')
 @Controller({ path: 'payments', version: '1' })
 export class PaymentController {
-  constructor(
-    private readonly service: PaymentService,
-  ) {}
+  constructor(private readonly service: PaymentService) {}
 
   @Get()
   list(@CurrentUser() user: AuthenticatedUser) {
@@ -24,7 +22,12 @@ export class PaymentController {
   }
 
   @Post('repayments')
-  @SecurityRateLimit({ identifiers: ['user', 'body.loanId'], key: 'repayment-create', limit: 8, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'body.loanId'],
+    key: 'repayment-create',
+    limit: 8,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)

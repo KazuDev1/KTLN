@@ -1,46 +1,54 @@
-import 'dotenv/config';
+import { Permission } from '@common/constants/permission.constant';
+import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@common/guards/permissions.guard';
+import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
+import { RolesGuard } from '@common/guards/roles.guard';
+import { createTestService } from '@common/service-test.fixture';
+import {
+  AuditLog,
+  AuditLogSchema,
+} from '@infra/database/schemas/audit/audit-log.schema';
+import { AUTH_PROVIDERS } from '@modules/auth/auth.providers';
+import { AuthService } from '@modules/auth/auth.service';
+import {
+  StaffRolePolicy,
+  StaffRolePolicySchema,
+} from '@modules/auth/schemas/staff-role-policy.schema';
+import {
+  ADMIN_PROTECTED_PERMISSIONS,
+  StaffAuthorizationService,
+} from '@modules/auth/staff-authorization.service';
+import { EkycAdminController } from '@modules/ekyc/ekyc-admin.controller';
+import { EkycService } from '@modules/ekyc/ekyc.service';
+import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
+import { LoanService } from '@modules/loan/loan.service';
+import { StaffLoanController } from '@modules/loan/staff-loan.controller';
 import {
   INestApplication,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
-import { createConnection, Connection, Model } from 'mongoose';
-import request from 'supertest';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test } from '@nestjs/testing';
+import 'dotenv/config';
 import type { Server } from 'http';
-import {
-  StaffRolePolicy,
-  StaffRolePolicySchema,
-} from '@modules/auth/schemas/staff-role-policy.schema';
-import {
-  StaffAuthorizationService,
-  ADMIN_PROTECTED_PERMISSIONS,
-} from '@modules/auth/staff-authorization.service';
-import { AuthService } from '@modules/auth/auth.service';
-import {
-  AuditLog,
-  AuditLogSchema,
-} from '@infra/database/schemas/audit/audit-log.schema';
-import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
-import { RolesGuard } from '@common/guards/roles.guard';
-import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
-import { PermissionsGuard } from '@common/guards/permissions.guard';
-import { StaffUser, StaffUserSchema } from './schemas/staff-user.schema';
+import { Connection, createConnection, Model } from 'mongoose';
+import request from 'supertest';
+import { staffPermissions } from './constants/staff.constants';
 import {
   StaffRefreshToken,
   StaffRefreshTokenSchema,
 } from './schemas/staff-refresh-token.schema';
-import { StaffRolesService } from './staff-roles.service';
-import { StaffRolesController } from './staff-roles.controller';
-import { StaffUserController } from './staff-user.controller';
-import { StaffUserService } from './staff-user.service';
+import { StaffUser, StaffUserSchema } from './schemas/staff-user.schema';
+import { StaffAuthService } from './staff-auth.service';
 import { StaffDashboardController } from './staff-dashboard.controller';
 import { StaffDashboardService } from './staff-dashboard.service';
-import { StaffAuthService } from './staff-auth.service';
-import { Permission } from '@common/constants/permission.constant';
-import { staffPermissions } from './constants/staff.constants';
+import { StaffRolesController } from './staff-roles.controller';
+import { StaffRolesService } from './staff-roles.service';
+import { StaffUserController } from './staff-user.controller';
+import { StaffUserService } from './staff-user.service';
 
 const enabled =
   process.env.STAFF_RBAC_MONGO_TEST === '1' ? describe : describe.skip;
@@ -59,6 +67,7 @@ enabled(
     let employeeToken: string;
     let adminToken: string;
     const create = jest.fn();
+    const write = jest.fn().mockResolvedValue({ ok: true });
     const jwt = new JwtService({ secret: 'isolated-staff-rbac-test-secret' });
     const endpoint = '/api/v1/staff/roles';
     const databaseName = `staff_rbac_test_${Date.now()}_${process.pid}`;
@@ -116,19 +125,43 @@ enabled(
         },
       ]);
       // Use the production token validation method with actual persisted staff/policies.
-      const auth = Object.assign(Object.create(AuthService.prototype), {
-        jwtService: jwt,
-        staffUsers: users,
-        staffRefreshTokens: refresh,
-        staffAuthorization: authorization,
-      }) as AuthService;
+      const auth = await createTestService(
+        AuthService,
+        { StaffUser: users, StaffRefreshToken: refresh },
+        [
+          ...AUTH_PROVIDERS,
+          { provide: JwtService, useValue: jwt },
+          { provide: StaffAuthorizationService, useValue: authorization },
+        ],
+      );
       const module = await Test.createTestingModule({
         controllers: [
           StaffRolesController,
           StaffUserController,
           StaffDashboardController,
+          EkycAdminController,
+          StaffLoanController,
         ],
         providers: [
+          { provide: getModelToken(AuditLog.name), useValue: audit },
+          { provide: FundingLifecycleService, useValue: {} },
+          {
+            provide: EkycService,
+            useValue: {
+              adminList: () => [],
+              startReview: write,
+              revealCitizenId: write,
+              decide: write,
+            },
+          },
+          {
+            provide: LoanService,
+            useValue: {
+              getReviewableLoans: () => [],
+              approveLoan: write,
+              rejectLoan: write,
+            },
+          },
           { provide: StaffAuthorizationService, useValue: authorization },
           {
             provide: StaffRolesService,
@@ -171,6 +204,7 @@ enabled(
     beforeEach(async () => {
       jest.restoreAllMocks();
       create.mockReset();
+      write.mockClear();
       await policies.deleteMany({});
       await audit.deleteMany({});
     });
@@ -188,6 +222,54 @@ enabled(
         .put(`${endpoint}/${role}/permissions`)
         .auth(token ?? adminToken, { type: 'bearer' })
         .send({ permissions, revision });
+
+    it('enforces separate review permissions on the same session after grants and revocation', async () => {
+      const read = [Permission.USER_READ, Permission.FINANCIAL_DATA_READ];
+      const ekyc = '/api/v1/admin/ekyc/reviews';
+      const loans = '/api/v1/staff/loans';
+      const post = (url: string, token = employeeToken) =>
+        request(server)
+          .post(url)
+          .auth(token, { type: 'bearer' })
+          .send(
+            url.endsWith('/decision')
+              ? { action: 'APPROVE', reason: 'Reviewed documents' }
+              : url.endsWith('/reject')
+                ? { reason: 'Incomplete documents' }
+                : {},
+          );
+      const reveal = ekyc + '/profile/citizen-id';
+      const decisions = [
+        ekyc + '/profile/claim',
+        ekyc + '/profile/decision',
+        loans + '/loan/approve',
+        loans + '/loan/reject',
+      ];
+      for (const path of [ekyc, loans + '/review'])
+        await request(server)
+          .get(path)
+          .auth(employeeToken, { type: 'bearer' })
+          .expect(200);
+      for (const path of [reveal, ...decisions]) await post(path).expect(403);
+      expect(write).not.toHaveBeenCalled();
+
+      await save([...read, Permission.EKYC_CITIZEN_ID_READ]).expect(200);
+      await post(reveal).expect(201);
+      for (const path of decisions) await post(path).expect(403);
+      await save(
+        [...read, Permission.EKYC_DECIDE, Permission.LOAN_DECIDE],
+        1,
+      ).expect(200);
+      await post(reveal).expect(403);
+      for (const path of decisions) await post(path).expect(201);
+      await post(loans + '/auto-approval-batch').expect(403);
+      await save(read, 2).expect(200);
+      for (const path of decisions) await post(path).expect(403);
+      expect(write).toHaveBeenCalledTimes(5);
+      for (const path of [reveal, ...decisions])
+        await post(path, adminToken).expect(201);
+      expect(write).toHaveBeenCalledTimes(10);
+    });
 
     it('reads defaults without creating policies and saves/reloads real role permissions', async () => {
       const initial = await request(server)
@@ -305,7 +387,7 @@ enabled(
     it('rolls back the permission write if the audit cannot be persisted', async () => {
       jest
         .spyOn(audit, 'create')
-        .mockRejectedValueOnce(new Error('test audit failure') as never);
+        .mockRejectedValueOnce(new Error('test audit failure'));
       await save([Permission.USER_READ]).expect(500);
       expect((await authorization.policy('EMPLOYEE')).revision).toBe(0);
       expect((await authorization.policy('EMPLOYEE')).permissions).toEqual(

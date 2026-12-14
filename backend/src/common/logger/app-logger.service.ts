@@ -15,8 +15,6 @@ export class AppLogger extends Logger {
     const contextName = typeof context === 'function' ? context.name : context;
     return new AppLogger(contextName);
   }
-
-
 }
 
 export function createLogger(context: string | Function): AppLogger {

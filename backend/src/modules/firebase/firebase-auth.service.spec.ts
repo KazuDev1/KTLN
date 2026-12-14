@@ -1,7 +1,3 @@
-import {
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getAuth } from 'firebase-admin/auth';
 import { FirebaseAuthService } from './firebase-auth.service';

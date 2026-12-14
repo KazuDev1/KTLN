@@ -325,7 +325,11 @@ describe('BlockchainService', () => {
         updateOne: jest.fn((filter: any, update: any) => ({
           exec: async () => {
             const existing = store.get(filter.eventId) ?? {};
-            const next = { ...existing, ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) };
+            const next = {
+              ...existing,
+              ...(update.$setOnInsert ?? {}),
+              ...(update.$set ?? {}),
+            };
             store.set(filter.eventId, next);
             return { acknowledged: true };
           },
@@ -334,7 +338,10 @@ describe('BlockchainService', () => {
           lean: () => ({
             exec: async () => {
               for (const row of store.values()) {
-                if (filter.status.$in.includes(row.status) && (!row.nextAttemptAt || row.nextAttemptAt <= new Date())) {
+                if (
+                  filter.status.$in.includes(row.status) &&
+                  (!row.nextAttemptAt || row.nextAttemptAt <= new Date())
+                ) {
                   const updated = { ...row, ...(update.$set ?? {}) };
                   store.set(row.eventId, updated);
                   return updated;
@@ -349,10 +356,16 @@ describe('BlockchainService', () => {
             const match = pipeline[0]?.$match ?? {};
             const counts = new Map<string, number>();
             for (const row of store.values()) {
-              const matches = Object.entries(match).every(([k, v]) => row[k] === v);
-              if (matches) counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
+              const matches = Object.entries(match).every(
+                ([k, v]) => row[k] === v,
+              );
+              if (matches)
+                counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
             }
-            return [...counts.entries()].map(([_id, count]) => ({ _id, count }));
+            return [...counts.entries()].map(([_id, count]) => ({
+              _id,
+              count,
+            }));
           },
         })),
       };
@@ -439,20 +452,33 @@ describe('BlockchainService', () => {
       saved.nextAttemptAt = new Date(Date.now() - 1000);
 
       jest.spyOn(global, 'fetch').mockResolvedValueOnce(
-        gatewayResponse({
-          transactionId: 'a'.repeat(64),
-          blockNumber: '12',
-          result: { recordedAt: '2026-09-10T00:01:00.000Z' },
-        }, 201),
+        gatewayResponse(
+          {
+            transactionId: 'a'.repeat(64),
+            blockNumber: '12',
+            result: { recordedAt: '2026-09-10T00:01:00.000Z' },
+          },
+          201,
+        ),
       );
 
       const processed = await service.processPendingOutboxBatch(10);
       expect(processed).toBe(1);
       expect(outbox.store.get(failedAttempt.eventId).status).toBe('CONFIRMED');
-      expect(outbox.store.get(failedAttempt.eventId).transactionId).toBe('a'.repeat(64));
+      expect(outbox.store.get(failedAttempt.eventId).transactionId).toBe(
+        'a'.repeat(64),
+      );
 
-      const summary = await service.getOutboxSummaryForCustomer('brw-1', 'BORROWER');
-      expect(summary).toEqual({ pending: 0, retrying: 0, failed: 0, confirmed: 1 });
+      const summary = await service.getOutboxSummaryForCustomer(
+        'brw-1',
+        'BORROWER',
+      );
+      expect(summary).toEqual({
+        pending: 0,
+        retrying: 0,
+        failed: 0,
+        confirmed: 1,
+      });
     });
 
     it('marks non-retryable 400 validation errors as FAILED immediately and recovers timed-out commits via ledger reconciliation', async () => {
@@ -460,7 +486,9 @@ describe('BlockchainService', () => {
       const service = new BlockchainService(outbox as any);
       jest
         .spyOn(global, 'fetch')
-        .mockResolvedValueOnce(gatewayResponse({ error: 'INVALID_FIELD' }, 400));
+        .mockResolvedValueOnce(
+          gatewayResponse({ error: 'INVALID_FIELD' }, 400),
+        );
 
       const invalidRes = await service.recordWorkflowEvent({
         aggregateType: 'LOAN',
@@ -470,7 +498,12 @@ describe('BlockchainService', () => {
         actorId: 'brw-1',
         subjectId: 'brw-1',
         idempotencyKey: 'bad',
-        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+        details: {
+          amount: '100',
+          currency: 'VND',
+          termMonths: '12',
+          annualInterestRate: '12',
+        },
       });
       expect(invalidRes.status).toBe('FAILED');
       expect(outbox.store.get(invalidRes.eventId).nextAttemptAt).toBeNull();
@@ -483,7 +516,9 @@ describe('BlockchainService', () => {
       });
       jest
         .spyOn(global, 'fetch')
-        .mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        .mockRejectedValueOnce(
+          Object.assign(new Error('aborted'), { name: 'AbortError' }),
+        )
         .mockResolvedValueOnce(
           gatewayResponse([
             {
@@ -501,7 +536,12 @@ describe('BlockchainService', () => {
         actorRole: 'BORROWER',
         actorId: 'brw-1',
         idempotencyKey: 'timeout',
-        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+        details: {
+          amount: '100',
+          currency: 'VND',
+          termMonths: '12',
+          annualInterestRate: '12',
+        },
       });
       expect(recovered.status).toBe('CONFIRMED');
       expect(recovered.transactionId).toBe('c'.repeat(64));
@@ -522,33 +562,48 @@ describe('BlockchainService', () => {
         actorRole: 'BORROWER',
         actorId: 'brw-1',
         idempotencyKey: 'no-tx',
-        details: { amount: '100', currency: 'VND', termMonths: '12', annualInterestRate: '12' },
+        details: {
+          amount: '100',
+          currency: 'VND',
+          termMonths: '12',
+          annualInterestRate: '12',
+        },
       });
       expect(unconfirmed.status).toBe('RETRYING');
       expect(unconfirmed.errorCode).toBe('BLOCKCHAIN_UNCONFIRMED_COMMIT');
 
-      const fetchSpy = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValueOnce(
-          gatewayResponse({
-            items: [{ eventId: 'e'.repeat(64), subjectRef: 'f'.repeat(64) }],
-            nextBookmark: 'bm-next',
-            pageSize: 25,
-            hasMore: true,
-            fetchedCount: 1,
-          }),
-        );
-      const page = await service.getWorkflowEventsBySubjectPaginated('brw-1', 25, 'bm-1');
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        gatewayResponse({
+          items: [{ eventId: 'e'.repeat(64), subjectRef: 'f'.repeat(64) }],
+          nextBookmark: 'bm-next',
+          pageSize: 25,
+          hasMore: true,
+          fetchedCount: 1,
+        }),
+      );
+      const page = await service.getWorkflowEventsBySubjectPaginated(
+        'brw-1',
+        25,
+        'bm-1',
+      );
       expect(page.hasMore).toBe(true);
       expect(page.nextBookmark).toBe('bm-next');
-      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain('pageSize=25&bookmark=bm-1');
+      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain(
+        'pageSize=25&bookmark=bm-1',
+      );
 
       // Falls back to legacy non-paginated chaincode read on upstream 502 (pre-upgrade 1.2)
       jest
         .spyOn(global, 'fetch')
-        .mockResolvedValueOnce(gatewayResponse({ error: 'GATEWAY_UPSTREAM_ERROR' }, 502))
+        .mockResolvedValueOnce(
+          gatewayResponse({ error: 'GATEWAY_UPSTREAM_ERROR' }, 502),
+        )
         .mockResolvedValueOnce(gatewayResponse([{ eventId: 'd'.repeat(64) }]));
-      const fallback = await service.getWorkflowEventsBySubjectPaginated('brw-1', 25, '');
+      const fallback = await service.getWorkflowEventsBySubjectPaginated(
+        'brw-1',
+        25,
+        '',
+      );
       expect(fallback.items).toHaveLength(1);
       expect(fallback.hasMore).toBe(false);
     });

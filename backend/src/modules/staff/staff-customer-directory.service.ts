@@ -3,6 +3,7 @@ import {
   toDirectoryNumber as toNumber,
 } from './staff-customer-directory.mapper';
 import { Injectable, Optional } from '@nestjs/common';
+import { verifiedDebtGroup } from '@modules/loan/loan-debt-group';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
 import { AppException } from '@common/exceptions/app.exception';
@@ -16,7 +17,10 @@ import { InvestorProfile } from '@modules/investor/schemas/investor-profile.sche
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { Investment } from '@modules/investment/schemas/investment.schema';
-import { PRIMARY_COMMITTED_FILTER, PRIMARY_VOLUME_CONDITION } from '@modules/investment/investment-source';
+import {
+  PRIMARY_COMMITTED_FILTER,
+  PRIMARY_VOLUME_CONDITION,
+} from '@modules/investment/investment-source';
 import { FineractClientMapping } from '@modules/fineract/schemas/fineract-client.schema';
 import { SavingsAccount } from '@modules/fineract/schemas/savings-account.schema';
 import type { StaffCustomerDirectoryQueryDto } from './dto/staff-customer-directory.dto';
@@ -60,7 +64,7 @@ function escapeRegex(value: string): string {
 export class StaffCustomerDirectoryService {
   constructor(
     private readonly creditScoreService: CreditScoreService,
-    private readonly capacityService: BorrowingCapacityService,
+    _capacityService: BorrowingCapacityService,
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(BorrowerProfile.name)
     private readonly borrowerProfiles: Model<BorrowerProfile>,
@@ -112,7 +116,10 @@ export class StaffCustomerDirectoryService {
       return this.sortedWorkflowEvents(events);
     }
 
-    const pageSize = Math.min(100, Math.max(1, Number(query?.pageSize ?? 25) || 25));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(query?.pageSize ?? 25) || 25),
+    );
     const bookmark = query?.bookmark?.trim() ?? '';
     const eventTypeFilter = query?.eventType?.trim().toUpperCase() || '';
     const emptySummary: WorkflowDeliverySummary = {
@@ -123,8 +130,9 @@ export class StaffCustomerDirectoryService {
     };
 
     const deliverySummary =
-      (await this.blockchain?.getOutboxSummaryForCustomer(userId, role).catch(() => emptySummary)) ??
-      emptySummary;
+      (await this.blockchain
+        ?.getOutboxSummaryForCustomer(userId, role)
+        .catch(() => emptySummary)) ?? emptySummary;
 
     if (!this.blockchain || !this.blockchain.isEnabled()) {
       return {
@@ -140,8 +148,16 @@ export class StaffCustomerDirectoryService {
     try {
       const page =
         role === 'BORROWER'
-          ? await this.blockchain.getWorkflowEventsBySubjectPaginated(userId, pageSize, bookmark)
-          : await this.blockchain.getWorkflowEventsByActorPaginated(userId, pageSize, bookmark);
+          ? await this.blockchain.getWorkflowEventsBySubjectPaginated(
+              userId,
+              pageSize,
+              bookmark,
+            )
+          : await this.blockchain.getWorkflowEventsByActorPaginated(
+              userId,
+              pageSize,
+              bookmark,
+            );
       const sorted = this.sortedWorkflowEvents(page.items);
       const filtered = eventTypeFilter
         ? sorted.filter((event) => event.eventType === eventTypeFilter)
@@ -167,7 +183,11 @@ export class StaffCustomerDirectoryService {
   }
 
   private async assertCustomerExists(userId: string) {
-    const user = await this.users.findOne({ id: userId }).select('id').lean().exec();
+    const user = await this.users
+      .findOne({ id: userId })
+      .select('id')
+      .lean()
+      .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
   }
 
@@ -199,7 +219,8 @@ export class StaffCustomerDirectoryService {
     kind: CustomerKind,
     query: StaffCustomerDirectoryQueryDto,
   ) {
-    const bands = kind === 'borrower' ? await this.creditScoreService.getActiveBands() : [];
+    const bands =
+      kind === 'borrower' ? await this.creditScoreService.getActiveBands() : [];
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 7)));
     const profileCollection =
@@ -240,9 +261,7 @@ export class StaffCustomerDirectoryService {
       pipeline.push({ $match: { resolvedEkycStatus: query.ekycStatus } });
     }
     if (kind === 'borrower' && query.creditRating) {
-      const band = bands.find(
-        (item) => item.rating === query.creditRating,
-      );
+      const band = bands.find((item) => item.rating === query.creditRating);
       if (band) {
         pipeline.push({
           $match: {
@@ -304,11 +323,7 @@ export class StaffCustomerDirectoryService {
                 },
                 totalInvestedAmount: {
                   $sum: {
-                    $cond: [
-                      PRIMARY_VOLUME_CONDITION,
-                      '$amount',
-                      0,
-                    ],
+                    $cond: [PRIMARY_VOLUME_CONDITION, '$amount', 0],
                   },
                 },
               },
@@ -339,6 +354,7 @@ export class StaffCustomerDirectoryService {
             ekycStatus: '$resolvedEkycStatus',
             creditScore: `$${profileAlias}.creditScore`,
             debtGroup: `$${profileAlias}.debtGroup`,
+            debtGroupVerificationPending: `$${profileAlias}.debtGroupVerificationPending`,
             loanCount: {
               $ifNull: [{ $arrayElemAt: [`$${statsAlias}.loanCount`, 0] }, 0],
             },
@@ -424,7 +440,11 @@ export class StaffCustomerDirectoryService {
     };
   }
 
-  private mapListItem(kind: CustomerKind, item: Record<string, unknown>, bands: readonly P2pCreditBand[]) {
+  private mapListItem(
+    kind: CustomerKind,
+    item: Record<string, unknown>,
+    bands: readonly P2pCreditBand[],
+  ) {
     if (kind === 'borrower') {
       const creditScore = toNumber(item.creditScore);
       const band = bands.find(
@@ -442,7 +462,7 @@ export class StaffCustomerDirectoryService {
         creditScore,
         creditRating: band?.rating ?? null,
         creditLimit: band?.maxLoanAmount ?? null,
-        debtGroup: toNumber(item.debtGroup),
+        debtGroup: verifiedDebtGroup(item),
         loanCount: Number(item.loanCount ?? 0),
         activeLoanCount: Number(item.activeLoanCount ?? 0),
         totalBorrowedAmount: toNumber(item.totalBorrowedAmount) ?? 0,
@@ -588,15 +608,15 @@ export class StaffCustomerDirectoryService {
       .lean()
       .exec();
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND);
-    user.phoneNumber = (user.phoneNumber as string | null) ?? "";
-    user.email = (user.email as string | null) ?? null;
+    user.phoneNumber = user.phoneNumber ?? '';
+    user.email = user.email ?? null;
 
     const [profile, ekyc, fineractClient, savingsAccounts] = await Promise.all([
       kind === 'borrower'
         ? this.borrowerProfiles
             .findOne({ userId })
             .select(
-              'userId employmentStatus employerName monthlyIncome creditScore creditScoreUpdatedAt debtGroup createdAt updatedAt',
+              'userId employmentStatus employerName monthlyIncome creditScore creditScoreUpdatedAt createdAt updatedAt',
             )
             .lean()
             .exec()
@@ -665,7 +685,8 @@ export class StaffCustomerDirectoryService {
           ])
           .exec(),
       ]);
-      const creditProfile = await this.creditScoreService.getCreditProfile(userId);
+      const creditProfile =
+        await this.creditScoreService.getCreditProfile(userId);
       // Operational capacity reads reconcile reservations and persist core balances.
       // Directory GET must not trigger those writes; no authoritative read snapshot exists.
       const capacity = null;
@@ -676,6 +697,7 @@ export class StaffCustomerDirectoryService {
         profile: borrowerProfile
           ? {
               ...borrowerProfile,
+              debtGroup: creditProfile.debtGroup,
               monthlyIncome: toNumber(borrowerProfile.monthlyIncome),
               creditScore: score,
             }
@@ -685,7 +707,7 @@ export class StaffCustomerDirectoryService {
           score,
           rating: band?.rating ?? null,
           creditLimit: band?.maxLoanAmount ?? null,
-          debtGroup: borrowerProfile?.debtGroup ?? null,
+          debtGroup: creditProfile.debtGroup,
           updatedAt: borrowerProfile?.creditScoreUpdatedAt ?? null,
         },
         capacity,
@@ -735,11 +757,7 @@ export class StaffCustomerDirectoryService {
               },
               totalAmount: {
                 $sum: {
-                  $cond: [
-                    PRIMARY_VOLUME_CONDITION,
-                    '$amount',
-                    0,
-                  ],
+                  $cond: [PRIMARY_VOLUME_CONDITION, '$amount', 0],
                 },
               },
             },

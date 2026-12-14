@@ -24,20 +24,33 @@ describe('CreditScoreService', () => {
   it('resolves current limits from the admin score-band configuration', async () => {
     const configuredBands = P2P_CREDIT_BANDS.map((band) =>
       band.rating === 'FAIR'
-        ? { ...band, maxLoanAmount: 25_000_000, totalBorrowingLimit: 35_000_000, maxConcurrentLoans: 3 }
+        ? {
+            ...band,
+            maxLoanAmount: 25_000_000,
+            totalBorrowingLimit: 35_000_000,
+            maxConcurrentLoans: 3,
+          }
         : band,
     );
     model.findOne.mockReturnValue({
       select: () => ({
-        lean: () => ({ exec: async () => ({ creditScore: 500, debtGroup: 1 }) }),
+        lean: () => ({
+          exec: async () => ({ creditScore: 500, debtGroup: 1 }),
+        }),
       }),
     });
     const settings = {
       findOne: () => ({
-        lean: () => ({ exec: async () => ({ value: { bands: configuredBands } }) }),
+        lean: () => ({
+          exec: async () => ({ value: { bands: configuredBands } }),
+        }),
       }),
     } as any;
-    const configuredService = new CreditScoreService(model, undefined, settings);
+    const configuredService = new CreditScoreService(
+      model,
+      undefined,
+      settings,
+    );
     const result = await configuredService.getCreditProfile('u1');
     expect(result.maxLoanAmount).toBe(25_000_000);
     expect(result.band?.totalBorrowingLimit).toBe(35_000_000);
@@ -54,6 +67,31 @@ describe('CreditScoreService', () => {
     const summary = await service.getCreditSummary('new-user');
     expect(summary.eligibleForNewLoan).toBe(true);
   });
+  it.each([1, 4, null])(
+    'never presents a pending group %s as verified',
+    async (debtGroup) => {
+      model.findOne.mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: async () => ({
+              creditScore: 600,
+              debtGroup,
+              debtGroupVerificationPending: true,
+            }),
+          }),
+        }),
+      });
+      await expect(service.getCreditProfile('u1')).resolves.toMatchObject({
+        debtGroup: null,
+        riskDataAvailable: false,
+      });
+      await expect(service.getCreditSummary('u1')).resolves.toMatchObject({
+        debtGroup: null,
+        eligibleForNewLoan: false,
+      });
+    },
+  );
+
   it('does not offer a new loan while an open loan is DEFAULTED', async () => {
     const loans = {
       countDocuments: jest.fn((filter: Record<string, unknown>) => ({

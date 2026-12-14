@@ -1,9 +1,8 @@
+import { getEncryptionKey } from '@common/utils/encryption-key';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { ErrorCode } from '@common/constants/error-code.constant';
-import { AppException } from '@common/exceptions/app.exception';
 import { decryptAes256Gcm, encryptAes256Gcm } from '@common/utils/aes-256-gcm';
 import {
   computeSecretFingerprint,
@@ -37,15 +36,7 @@ export class CredentialManagerService {
   ) {}
 
   getEncryptionKey(): string {
-    const configured =
-      this.config.get<string>('auth.smartOtpEncryptionKey')?.trim() ||
-      process.env.SMART_OTP_ENCRYPTION_KEY?.trim();
-    if (!configured) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Thiếu khóa mã hóa SMART_OTP_ENCRYPTION_KEY trên máy chủ.',
-      });
-    }
-    return configured;
+    return getEncryptionKey(this.config);
   }
 
   encryptSecret(plaintext: string): {
@@ -219,10 +210,8 @@ export class CredentialManagerService {
       return [...credentials].sort((a, b) => {
         const sDiff = score(a) - score(b);
         if (sDiff !== 0) return sDiff;
-        const rateA =
-          a.requestCount > 0 ? a.failedCount / a.requestCount : 0;
-        const rateB =
-          b.requestCount > 0 ? b.failedCount / b.requestCount : 0;
+        const rateA = a.requestCount > 0 ? a.failedCount / a.requestCount : 0;
+        const rateB = b.requestCount > 0 ? b.failedCount / b.requestCount : 0;
         if (rateA !== rateB) return rateA - rateB;
         return a.priority - b.priority;
       });

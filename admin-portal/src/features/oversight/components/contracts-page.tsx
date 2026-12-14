@@ -1,4 +1,6 @@
 "use client";
+
+import { registerChatFilters } from "@/features/ai-chat/ai-chat-context";
 import { formatDate } from "@/lib/business-format";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -53,11 +55,11 @@ function statusClass(status: string) {
   return semanticBadgeClass(status);
 }
 
-export function ContractsPage({ loanId }: { loanId?: string }) {
+export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string; initialSearch?: string }) {
   const t = useTranslations("oversight.contracts");
   const tSection = useTranslations("oversight");
   const { accessToken } = useAuth();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState("");
   const [scope, setScope] = useState("");
   const [page, setPage] = useState(1);
@@ -66,6 +68,7 @@ export function ContractsPage({ loanId }: { loanId?: string }) {
   const [error, setError] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
   const requests = useRef(createLatestRequest());
+  useEffect(() => registerChatFilters("/contracts", { scope, status }), [scope, status]);
 
   const load = useCallback(async () => {
     if (!accessToken) return;

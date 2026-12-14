@@ -25,7 +25,8 @@ export class LegalLendingPolicyService {
     if (
       !Number.isFinite(multiplier) ||
       multiplier < 0 ||
-      multiplier > DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax
+      multiplier >
+        DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax
     ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Mức lãi quá hạn vượt giới hạn cho phép.',
@@ -56,10 +57,7 @@ export class LegalLendingPolicyService {
         message: 'Giới hạn tiền quá hạn không hợp lệ.',
       });
     }
-    if (
-      amount !== null &&
-      (!Number.isSafeInteger(amount) || amount < 0)
-    ) {
+    if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0)) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Giới hạn tiền quá hạn không hợp lệ.',
       });

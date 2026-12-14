@@ -1,17 +1,28 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { generateCanonicalId } from '@common/utils/id-generator';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 export const PLATFORM_FEE_TRANSACTION_STATUSES = [
-  'PENDING', 'POSTED', 'FAILED', 'RECONCILIATION_REQUIRED',
+  'PENDING',
+  'POSTED',
+  'FAILED',
+  'RECONCILIATION_REQUIRED',
 ] as const;
 
 @Schema({ collection: 'platform_fee_transactions', timestamps: true })
 export class PlatformFeeTransaction extends PublicDocument {
   // Canonical id prefixes are limited to eight characters. The old
   // "platformfee" prefix made every new settlement document fail validation.
-  @Prop({ default: () => generateCanonicalId('plfee'), required: true, unique: true, index: true })
+  @Prop({
+    default: () => generateCanonicalId('plfee'),
+    required: true,
+    unique: true,
+    index: true,
+  })
   id!: string;
 
   @Prop({ required: true, unique: true, index: true, type: String })
@@ -41,7 +52,13 @@ export class PlatformFeeTransaction extends PublicDocument {
   @Prop({ default: null, type: String })
   externalTransactionId!: string | null;
 
-  @Prop({ enum: PLATFORM_FEE_TRANSACTION_STATUSES, default: 'PENDING', index: true, required: true, type: String })
+  @Prop({
+    enum: PLATFORM_FEE_TRANSACTION_STATUSES,
+    default: 'PENDING',
+    index: true,
+    required: true,
+    type: String,
+  })
   status!: (typeof PLATFORM_FEE_TRANSACTION_STATUSES)[number];
 
   @Prop({ default: null, type: Date })

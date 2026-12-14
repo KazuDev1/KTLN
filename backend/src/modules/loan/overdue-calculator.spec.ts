@@ -25,8 +25,13 @@ describe('calculateOverdueInstallment', () => {
     const a = calculateOverdueInstallment(basic(), 12, first, asOf);
     const b = calculateOverdueInstallment(basic(), 12, changed, asOf);
     expect(a.tier?.id).not.toBe(b.tier?.id);
-    for (const key of ['annualOverduePrincipalRate', 'annualLateInterestRate',
-      'overduePrincipalInterest', 'lateInterestOnUnpaidInterest', 'accruedAmount'] as const) {
+    for (const key of [
+      'annualOverduePrincipalRate',
+      'annualLateInterestRate',
+      'overduePrincipalInterest',
+      'lateInterestOnUnpaidInterest',
+      'accruedAmount',
+    ] as const) {
       expect(a[key]).toBe(b[key]);
     }
   });
@@ -120,7 +125,9 @@ describe('calculateOverdueInstallment', () => {
     expect(result.overdueDays).toBe(1);
     expect(result.tier?.id).toBe('tier-1');
     expect(result.annualOverduePrincipalRate).toBe(0.18);
-    expect(result.overduePrincipalInterest).toBe(Math.floor(1_000_000 * 0.18 / 365));
+    expect(result.overduePrincipalInterest).toBe(
+      Math.floor((1_000_000 * 0.18) / 365),
+    );
   });
 
   it('crosses to tier 2 on day 6', () => {
@@ -144,7 +151,9 @@ describe('calculateOverdueInstallment', () => {
     expect(result.principalRemaining).toBe(400_000);
     expect(result.interestRemaining).toBe(0);
     expect(result.remainingBase).toBe(400_000);
-    expect(result.overduePrincipalInterest).toBe(Math.floor(400_000 * 0.18 / 365));
+    expect(result.overduePrincipalInterest).toBe(
+      Math.floor((400_000 * 0.18) / 365),
+    );
   });
 
   it('uses the remaining interval base after an earlier checkpoint', () => {
@@ -163,7 +172,9 @@ describe('calculateOverdueInstallment', () => {
     );
     expect(result.overdueDays).toBe(21);
     expect(result.accrualDays).toBe(20);
-    expect(result.accruedAmount).toBe(1_000 + Math.floor(400_000 * 0.18 * 10 / 365));
+    expect(result.accruedAmount).toBe(
+      1_000 + Math.floor((400_000 * 0.18 * 10) / 365),
+    );
   });
 
   it('stops monetary accrual at the configured cap while days continue', () => {
@@ -195,7 +206,12 @@ describe('calculateOverdueInstallment', () => {
   it('uses at most 10% annual rate on unpaid interest', () => {
     const policy = { ...config(), lateInterestAnnualRate: 0.1 };
     const result = calculateOverdueInstallment(
-      basic({ principalDue: 0, interestDue: 100_000, principalPaid: 0, interestPaid: 0 }),
+      basic({
+        principalDue: 0,
+        interestDue: 100_000,
+        principalPaid: 0,
+        interestPaid: 0,
+      }),
       12,
       policy,
       new Date('2026-01-02T00:00:00.000Z'),
@@ -216,8 +232,10 @@ describe('calculateOverdueInstallment', () => {
         principalDue: 1_000,
         interestDue: 0,
         previouslyAccrued: firstDay.accruedAmount,
-        previouslyAccruedPrincipalInterestExact: firstDay.overduePrincipalInterestExact,
-        previouslyAccruedLateInterestExact: firstDay.lateInterestOnUnpaidInterestExact,
+        previouslyAccruedPrincipalInterestExact:
+          firstDay.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact:
+          firstDay.lateInterestOnUnpaidInterestExact,
         previouslyAccrualDays: firstDay.accrualDays,
         accrualDays: 2,
       }),
@@ -230,8 +248,10 @@ describe('calculateOverdueInstallment', () => {
         principalDue: 1_000,
         interestDue: 0,
         previouslyAccrued: secondDay.accruedAmount,
-        previouslyAccruedPrincipalInterestExact: secondDay.overduePrincipalInterestExact,
-        previouslyAccruedLateInterestExact: secondDay.lateInterestOnUnpaidInterestExact,
+        previouslyAccruedPrincipalInterestExact:
+          secondDay.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact:
+          secondDay.lateInterestOnUnpaidInterestExact,
         previouslyAccrualDays: secondDay.accrualDays,
         accrualDays: 3,
       }),
@@ -288,8 +308,10 @@ describe('calculateOverdueInstallment', () => {
         previouslyAccrued: first.accruedAmount,
         previouslyAccruedPrincipalInterest: first.overduePrincipalInterest,
         previouslyAccruedLateInterest: first.lateInterestOnUnpaidInterest,
-        previouslyAccruedPrincipalInterestExact: first.overduePrincipalInterestExact,
-        previouslyAccruedLateInterestExact: first.lateInterestOnUnpaidInterestExact,
+        previouslyAccruedPrincipalInterestExact:
+          first.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact:
+          first.lateInterestOnUnpaidInterestExact,
         previouslyAccrualDays: 3,
         accrualDays: 3,
       }),
@@ -299,8 +321,12 @@ describe('calculateOverdueInstallment', () => {
     );
 
     expect(sameDay.accruedAmount).toBe(first.accruedAmount);
-    expect(sameDay.overduePrincipalInterestExact).toBe(first.overduePrincipalInterestExact);
-    expect(sameDay.lateInterestOnUnpaidInterestExact).toBe(first.lateInterestOnUnpaidInterestExact);
+    expect(sameDay.overduePrincipalInterestExact).toBe(
+      first.overduePrincipalInterestExact,
+    );
+    expect(sameDay.lateInterestOnUnpaidInterestExact).toBe(
+      first.lateInterestOnUnpaidInterestExact,
+    );
   });
 
   it('accrues only the next interval on the following day', () => {
@@ -317,8 +343,10 @@ describe('calculateOverdueInstallment', () => {
         previouslyAccrued: first.accruedAmount,
         previouslyAccruedPrincipalInterest: first.overduePrincipalInterest,
         previouslyAccruedLateInterest: first.lateInterestOnUnpaidInterest,
-        previouslyAccruedPrincipalInterestExact: first.overduePrincipalInterestExact,
-        previouslyAccruedLateInterestExact: first.lateInterestOnUnpaidInterestExact,
+        previouslyAccruedPrincipalInterestExact:
+          first.overduePrincipalInterestExact,
+        previouslyAccruedLateInterestExact:
+          first.lateInterestOnUnpaidInterestExact,
         previouslyAccrualDays: 3,
         accrualDays: 4,
       }),
@@ -362,16 +390,25 @@ describe('calculateOverdueInstallment', () => {
   });
 
   it('uses actual loan principal when the policy explicitly selects that base', () => {
-    const policy = { ...config(), penaltyBase: 'LOAN_PRINCIPAL_OUTSTANDING' as const };
+    const policy = {
+      ...config(),
+      penaltyBase: 'LOAN_PRINCIPAL_OUTSTANDING' as const,
+    };
     const result = calculateOverdueInstallment(
-      basic({ principalDue: 1_000_000, interestDue: 0, loanPrincipalOutstanding: 10_000_000 }),
+      basic({
+        principalDue: 1_000_000,
+        interestDue: 0,
+        loanPrincipalOutstanding: 10_000_000,
+      }),
       14.4,
       policy,
       new Date('2026-01-02T00:00:00.000Z'),
     );
     expect(result.principalRemaining).toBe(1_000_000);
     expect(result.penaltyBaseAmount).toBe(10_000_000);
-    expect(result.overduePrincipalInterest).toBe(Math.floor(10_000_000 * 0.216 / 365));
+    expect(result.overduePrincipalInterest).toBe(
+      Math.floor((10_000_000 * 0.216) / 365),
+    );
   });
 
   it('freezes penalty accrual after default when stopPenaltyAtDefault is enabled', () => {

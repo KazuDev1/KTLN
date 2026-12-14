@@ -57,8 +57,18 @@ export class AuthController {
   @Public()
   @Post('password-reset/request')
   @SecurityRateLimit(
-    { identifiers: ['ip'], key: 'password-reset-request-ip', limit: 12, ttlSeconds: 900 },
-    { identifiers: ['body.phoneNumber'], key: 'password-reset-request-phone', limit: 3, ttlSeconds: 900 },
+    {
+      identifiers: ['ip'],
+      key: 'password-reset-request-ip',
+      limit: 12,
+      ttlSeconds: 900,
+    },
+    {
+      identifiers: ['body.phoneNumber'],
+      key: 'password-reset-request-phone',
+      limit: 3,
+      ttlSeconds: 900,
+    },
   )
   async requestPasswordReset(
     @Body() input: PasswordResetRequestDto,
@@ -75,8 +85,18 @@ export class AuthController {
   @Public()
   @Post('password-reset/confirm')
   @SecurityRateLimit(
-    { identifiers: ['ip'], key: 'password-reset-confirm-ip', limit: 15, ttlSeconds: 900 },
-    { identifiers: ['body.phoneNumber'], key: 'password-reset-confirm-phone', limit: 5, ttlSeconds: 900 },
+    {
+      identifiers: ['ip'],
+      key: 'password-reset-confirm-ip',
+      limit: 15,
+      ttlSeconds: 900,
+    },
+    {
+      identifiers: ['body.phoneNumber'],
+      key: 'password-reset-confirm-phone',
+      limit: 5,
+      ttlSeconds: 900,
+    },
   )
   async confirmPasswordReset(
     @Body() input: PasswordResetConfirmDto,
@@ -94,7 +114,12 @@ export class AuthController {
   @Post('login')
   @SecurityRateLimit(
     { identifiers: ['ip'], key: 'app-login-ip', limit: 1000, ttlSeconds: 900 },
-    { identifiers: ['body.phoneNumber'], key: 'app-login-phone', limit: 1000, ttlSeconds: 900 },
+    {
+      identifiers: ['body.phoneNumber'],
+      key: 'app-login-phone',
+      limit: 1000,
+      ttlSeconds: 900,
+    },
   )
   @ApiOkResponse({ type: AuthTokenResponseDto })
   async login(@Body() input: LoginDto, @Req() request: Request) {
@@ -150,7 +175,12 @@ export class AuthController {
 
   @Post('transaction-pin/verify')
   @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'transaction-pin-verify', limit: 8, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'transaction-pin-verify',
+    limit: 8,
+    ttlSeconds: 300,
+  })
   verifyTransactionPin(
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: VerifyTransactionPinDto,
@@ -160,14 +190,27 @@ export class AuthController {
 
   @Post('smart-otp/activate')
   @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-activate', limit: 5, ttlSeconds: 300 })
-  activateSmartOtp(@CurrentUser() user: AuthenticatedUser, @Body() input: ActivateSmartOtpDto) {
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smart-otp-activate',
+    limit: 5,
+    ttlSeconds: 300,
+  })
+  activateSmartOtp(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: ActivateSmartOtpDto,
+  ) {
     return this.authService.activateSmartOtp(user.id, input.currentPassword);
   }
 
   @Post('smart-otp/verify')
   @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'smart-otp-verify', limit: 8, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'smart-otp-verify',
+    limit: 8,
+    ttlSeconds: 300,
+  })
   verifySmartOtp(
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: VerifySmartOtpDto,
@@ -177,7 +220,12 @@ export class AuthController {
 
   @Post('biometric/enroll')
   @ApiBearerAuth()
-  @SecurityRateLimit({ identifiers: ['user'], key: 'biometric-enroll', limit: 5, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'biometric-enroll',
+    limit: 5,
+    ttlSeconds: 900,
+  })
   enrollBiometric(
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: BiometricEnrollDto,
@@ -187,7 +235,12 @@ export class AuthController {
 
   @Public()
   @Post('biometric/login')
-  @SecurityRateLimit({ identifiers: ['ip', 'body.deviceId'], key: 'biometric-login', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['ip', 'body.deviceId'],
+    key: 'biometric-login',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   loginBiometric(@Body() input: BiometricLoginDto) {
     return this.authService.biometricLogin(input);

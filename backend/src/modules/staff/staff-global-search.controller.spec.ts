@@ -8,11 +8,12 @@ import { StaffGlobalSearchController } from './staff-global-search.controller';
 
 describe('StaffGlobalSearchController access policy', () => {
   it('requires staff identity, admin/employee role, and both data-read permissions', () => {
-    expect(Reflect.getMetadata(STAFF_ONLY_KEY, StaffGlobalSearchController)).toBe(true);
-    expect(Reflect.getMetadata(ROLES_KEY, StaffGlobalSearchController)).toEqual([
-      Role.ADMIN,
-      Role.EMPLOYEE,
-    ]);
+    expect(
+      Reflect.getMetadata(STAFF_ONLY_KEY, StaffGlobalSearchController),
+    ).toBe(true);
+    expect(Reflect.getMetadata(ROLES_KEY, StaffGlobalSearchController)).toEqual(
+      [Role.ADMIN, Role.EMPLOYEE],
+    );
     expect(
       Reflect.getMetadata(PERMISSIONS_KEY, StaffGlobalSearchController),
     ).toEqual([Permission.USER_READ, Permission.FINANCIAL_DATA_READ]);

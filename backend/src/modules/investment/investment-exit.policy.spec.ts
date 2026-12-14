@@ -27,7 +27,9 @@ describe('investor exit business policy', () => {
 
   it('rejects a partial exit and allows an omitted amount to mean full exit', () => {
     expect(requestedAmountIsFullExit(1_000_000n, 2_200_000_000n)).toBe(false);
-    expect(requestedAmountIsFullExit(2_200_000_000n, 2_200_000_000n)).toBe(true);
+    expect(requestedAmountIsFullExit(2_200_000_000n, 2_200_000_000n)).toBe(
+      true,
+    );
     expect(requestedAmountIsFullExit(undefined, 2_200_000_000n)).toBe(true);
   });
 
@@ -36,39 +38,89 @@ describe('investor exit business policy', () => {
   });
 
   it('blocks overdue loans', () => {
-    expect(investmentExitEligibilityError({ ...eligible, loanStatus: 'OVERDUE' })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN);
-    expect(investmentExitEligibilityError({ ...eligible, loanOverdueDays: 1 })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN);
+    expect(
+      investmentExitEligibilityError({ ...eligible, loanStatus: 'OVERDUE' }),
+    ).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN);
+    expect(
+      investmentExitEligibilityError({ ...eligible, loanOverdueDays: 1 }),
+    ).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_OVERDUE_LOAN);
   });
 
   it('blocks defaulted loans even when the lifecycle status is still active', () => {
-    expect(investmentExitEligibilityError({ ...eligible, loanOverdueType: 'DEFAULTED' })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
-    expect(investmentExitEligibilityError({ ...eligible, loanDefaultedAt: new Date() })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
-    expect(investmentExitEligibilityError({ ...eligible, loanRepaymentStatus: 'DEFAULTED' })).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        loanOverdueType: 'DEFAULTED',
+      }),
+    ).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        loanDefaultedAt: new Date(),
+      }),
+    ).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        loanRepaymentStatus: 'DEFAULTED',
+      }),
+    ).toBe(ErrorCode.INVESTMENT_TRANSFER_NOT_ALLOWED_FOR_DEFAULTED_LOAN);
   });
 
-  it.each(['COMPLETED', 'STOPPED'])('blocks a closed loan with state %s', (loanStatus) => {
-    expect(investmentExitEligibilityError({ ...eligible, loanStatus })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
-  });
+  it.each(['COMPLETED', 'STOPPED'])(
+    'blocks a closed loan with state %s',
+    (loanStatus) => {
+      expect(investmentExitEligibilityError({ ...eligible, loanStatus })).toBe(
+        ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE,
+      );
+    },
+  );
 
   it('blocks completed, transferred, and cancelled investment positions', () => {
     for (const investmentStatus of ['COMPLETED', 'TRANSFERRED', 'CANCELLED']) {
-      expect(investmentExitEligibilityError({ ...eligible, investmentStatus })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
+      expect(
+        investmentExitEligibilityError({ ...eligible, investmentStatus }),
+      ).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
     }
   });
 
   it('blocks direct borrower funding, reversed funding and zero ownership', () => {
-    expect(investmentExitEligibilityError({ ...eligible, investmentFundingPath: 'DIRECT_SINGLE_INVESTOR' })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
-    expect(investmentExitEligibilityError({ ...eligible, refundMovementId: 'refund-1' })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
-    expect(investmentExitEligibilityError({ ...eligible, outstandingOwnershipCents: 0n })).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        investmentFundingPath: 'DIRECT_SINGLE_INVESTOR',
+      }),
+    ).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        refundMovementId: 'refund-1',
+      }),
+    ).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        outstandingOwnershipCents: 0n,
+      }),
+    ).toBe(ErrorCode.INVESTMENT_EXIT_NOT_ELIGIBLE);
   });
 
   it('fails closed for a negative owner balance', () => {
-    expect(investmentExitEligibilityError({ ...eligible, outstandingOwnershipCents: -1n })).toBe(ErrorCode.INVESTMENT_OWNERSHIP_RECONCILIATION_FAILED);
+    expect(
+      investmentExitEligibilityError({
+        ...eligible,
+        outstandingOwnershipCents: -1n,
+      }),
+    ).toBe(ErrorCode.INVESTMENT_OWNERSHIP_RECONCILIATION_FAILED);
   });
 
   it('requires active position ownership to reconcile with loan outstanding principal', () => {
-    expect(ownershipReconciles([2_200_000_000n, 4_000_000_000n], 6_200_000_000n)).toBe(true);
-    expect(ownershipReconciles([2_200_000_000n, 4_000_000_000n], 6_300_000_000n)).toBe(false);
+    expect(
+      ownershipReconciles([2_200_000_000n, 4_000_000_000n], 6_200_000_000n),
+    ).toBe(true);
+    expect(
+      ownershipReconciles([2_200_000_000n, 4_000_000_000n], 6_300_000_000n),
+    ).toBe(false);
     expect(ownershipReconciles([-1n], 0n)).toBe(false);
   });
 
@@ -78,19 +130,43 @@ describe('investor exit business policy', () => {
   });
 
   it('blocks the seller and borrower from buying the same listing', () => {
-    const base = { buyerId: 'buyer', sellerId: 'seller', borrowerId: 'borrower', enabled: true, userStatus: 'ACTIVE', ekycStatus: 'APPROVED', primaryRole: 'INVESTOR' };
+    const base = {
+      buyerId: 'buyer',
+      sellerId: 'seller',
+      borrowerId: 'borrower',
+      enabled: true,
+      userStatus: 'ACTIVE',
+      ekycStatus: 'APPROVED',
+      primaryRole: 'INVESTOR',
+    };
     expect(isEligibleTransferBuyer(base)).toBe(true);
     expect(isEligibleTransferBuyer({ ...base, buyerId: 'seller' })).toBe(false);
-    expect(isEligibleTransferBuyer({ ...base, buyerId: 'borrower' })).toBe(false);
+    expect(isEligibleTransferBuyer({ ...base, buyerId: 'borrower' })).toBe(
+      false,
+    );
   });
 
   it('requires an active enabled eKYC-approved investor account', () => {
-    const base = { buyerId: 'buyer', sellerId: 'seller', borrowerId: 'borrower', enabled: true, userStatus: 'ACTIVE', ekycStatus: 'APPROVED', roles: ['INVESTOR'] };
+    const base = {
+      buyerId: 'buyer',
+      sellerId: 'seller',
+      borrowerId: 'borrower',
+      enabled: true,
+      userStatus: 'ACTIVE',
+      ekycStatus: 'APPROVED',
+      roles: ['INVESTOR'],
+    };
     expect(isEligibleTransferBuyer(base)).toBe(true);
     expect(isEligibleTransferBuyer({ ...base, enabled: false })).toBe(false);
-    expect(isEligibleTransferBuyer({ ...base, userStatus: 'SUSPENDED' })).toBe(false);
-    expect(isEligibleTransferBuyer({ ...base, ekycStatus: 'PENDING' })).toBe(false);
-    expect(isEligibleTransferBuyer({ ...base, roles: ['BORROWER'] })).toBe(false);
+    expect(isEligibleTransferBuyer({ ...base, userStatus: 'SUSPENDED' })).toBe(
+      false,
+    );
+    expect(isEligibleTransferBuyer({ ...base, ekycStatus: 'PENDING' })).toBe(
+      false,
+    );
+    expect(isEligibleTransferBuyer({ ...base, roles: ['BORROWER'] })).toBe(
+      false,
+    );
   });
 
   it('keeps buyer debit and seller payout idempotency keys stable across retries', () => {
@@ -102,7 +178,10 @@ describe('investor exit business policy', () => {
   });
 
   it('keeps borrower loan and repayment terms outside transfer policy inputs', () => {
-    const changedPosition = { ...eligible, outstandingOwnershipCents: 1_700_000_000n };
+    const changedPosition = {
+      ...eligible,
+      outstandingOwnershipCents: 1_700_000_000n,
+    };
     expect(investmentExitEligibilityError(changedPosition)).toBeNull();
     expect(eligible.loanStatus).toBe('ACTIVE');
   });

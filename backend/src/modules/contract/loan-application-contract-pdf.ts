@@ -451,19 +451,21 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
 
   doc.sectionHeading('BÊN VAY (BÊN B)', 'II');
-  const borrowerRows: Array<{ label: string; value: string | null | undefined }> =
-    [
-      { label: 'Họ và tên:', value: data.borrower.fullName },
-      {
-        label: 'Ngày sinh:',
-        value: data.borrower.dateOfBirth
-          ? formatDate(data.borrower.dateOfBirth)
-          : null,
-      },
-      { label: 'Số CCCD/CMND:', value: data.borrower.citizenIdMasked },
-      { label: 'Địa chỉ liên hệ:', value: data.borrower.address },
-      { label: 'Số điện thoại:', value: data.borrower.phoneNumber },
-    ];
+  const borrowerRows: Array<{
+    label: string;
+    value: string | null | undefined;
+  }> = [
+    { label: 'Họ và tên:', value: data.borrower.fullName },
+    {
+      label: 'Ngày sinh:',
+      value: data.borrower.dateOfBirth
+        ? formatDate(data.borrower.dateOfBirth)
+        : null,
+    },
+    { label: 'Số CCCD/CMND:', value: data.borrower.citizenIdMasked },
+    { label: 'Địa chỉ liên hệ:', value: data.borrower.address },
+    { label: 'Số điện thoại:', value: data.borrower.phoneNumber },
+  ];
   if (data.borrower.email) {
     borrowerRows.push({ label: 'Email:', value: data.borrower.email });
   }
@@ -590,6 +592,9 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     'Bên B xác nhận đã đọc đầy đủ thông tin khoản vay, đã xem lịch trả nợ dự kiến tại Phụ lục A và đồng ý sử dụng các thông tin trên cho mục đích thẩm định hồ sơ.',
   );
 
+  // Keep the closing paragraph (43pt), notice (69pt) and signature block
+  // (10pt gap + 150pt reservation) together on longer agreements.
+  doc.ensure(43 + 69 + 10 + 150);
   doc.gap(4);
   doc.paragraph(
     'Hợp đồng này có hiệu lực kể từ ngày ký và được lập thành 02 (hai) bản chính có giá trị pháp lý như nhau, mỗi bên giữ 01 (một) bản để thực hiện.',
@@ -626,10 +631,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
         ),
       ],
       ['Tiền gốc', formatCurrency(data.repaymentSummary.principal, currency)],
-      [
-        'Số tiền thực nhận sau phí',
-        formatCurrency(netDisbursement, currency),
-      ],
+      ['Số tiền thực nhận sau phí', formatCurrency(netDisbursement, currency)],
       [
         'Tổng tiền lãi dự kiến',
         formatCurrency(data.repaymentSummary.totalInterest, currency),
@@ -682,14 +684,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     );
 
     doc.table({
-      headers: [
-        'Kỳ',
-        'Ngày đến hạn',
-        'Tiền gốc',
-        'Tiền lãi',
-        'Phí',
-        'Tổng kỳ',
-      ],
+      headers: ['Kỳ', 'Ngày đến hạn', 'Tiền gốc', 'Tiền lãi', 'Phí', 'Tổng kỳ'],
       rows: data.repaymentSchedule.map((row) => [
         String(row.installmentNumber),
         formatDate(row.dueDate),

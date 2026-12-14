@@ -5,11 +5,14 @@ describe('BorrowerLoanListQueryDto', () => {
   const pipe = new ValidationPipe({ transform: true, whitelist: true });
 
   it('uses page 1 and limit 10 by default', async () => {
-    const result = await pipe.transform({}, {
-      type: 'query',
-      metatype: BorrowerLoanListQueryDto,
-      data: '',
-    } as any);
+    const result = await pipe.transform(
+      {},
+      {
+        type: 'query',
+        metatype: BorrowerLoanListQueryDto,
+        data: '',
+      },
+    );
     expect(result).toMatchObject({ page: 1, limit: 10 });
   });
 
@@ -24,7 +27,7 @@ describe('BorrowerLoanListQueryDto', () => {
         type: 'query',
         metatype: BorrowerLoanListQueryDto,
         data: '',
-      } as any),
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -35,7 +38,7 @@ describe('BorrowerLoanListQueryDto', () => {
         type: 'query',
         metatype: BorrowerLoanListQueryDto,
         data: '',
-      } as any,
+      },
     );
     expect(result).toMatchObject({ page: 2, limit: 50, status: 'ACTIVE' });
   });

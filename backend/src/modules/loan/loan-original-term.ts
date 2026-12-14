@@ -7,7 +7,9 @@ export type OriginalTermSnapshot = {
 
 function providerDate(value: unknown): Date | null {
   if (Array.isArray(value) && value.length >= 3) {
-    const date = new Date(Date.UTC(Number(value[0]), Number(value[1]) - 1, Number(value[2])));
+    const date = new Date(
+      Date.UTC(Number(value[0]), Number(value[1]) - 1, Number(value[2])),
+    );
     return Number.isFinite(date.getTime()) ? date : null;
   }
   if (!value) return null;
@@ -24,9 +26,17 @@ export function captureOriginalTermSnapshot(
 ): OriginalTermSnapshot | null {
   if (existing) return existing;
   const periods = coreLoan.repaymentSchedule?.periods ?? [];
-  const maturity = providerDate(coreLoan.timeline?.expectedMaturityDate ??
-    coreLoan.timeline?.maturityDate ?? periods[periods.length - 1]?.dueDate);
-  if (!actualDisbursementDate || !maturity || maturity.getTime() <= actualDisbursementDate.getTime()) return null;
+  const maturity = providerDate(
+    coreLoan.timeline?.expectedMaturityDate ??
+      coreLoan.timeline?.maturityDate ??
+      periods[periods.length - 1]?.dueDate,
+  );
+  if (
+    !actualDisbursementDate ||
+    !maturity ||
+    maturity.getTime() <= actualDisbursementDate.getTime()
+  )
+    return null;
   return {
     actualDisbursementAt: actualDisbursementDate.toISOString(),
     originalMaturityAt: maturity.toISOString(),

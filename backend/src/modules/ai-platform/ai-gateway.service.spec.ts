@@ -75,11 +75,16 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
       findOne: jest.fn((filter: Record<string, unknown>) =>
         chainQuery(credDocs.find((c) => c.id === filter.id) ?? null),
       ),
-      updateOne: jest.fn((filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) => {
-        const target = credDocs.find((c) => c.id === filter.id);
-        if (target && update.$set) Object.assign(target, update.$set);
-        return { exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }) };
-      }),
+      updateOne: jest.fn(
+        (
+          filter: Record<string, unknown>,
+          update: { $set?: Record<string, unknown> },
+        ) => {
+          const target = credDocs.find((c) => c.id === filter.id);
+          if (target && update.$set) Object.assign(target, update.$set);
+          return { exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }) };
+        },
+      ),
     } as unknown as Model<AiCredentialEntity>;
 
     const credentialManager = new CredentialManagerService(
@@ -141,7 +146,9 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
     } as unknown as Model<AiUsageLogEntity>;
 
     const migration = {
-      ensureMigrated: jest.fn().mockResolvedValue({ status: 'already_migrated' }),
+      ensureMigrated: jest
+        .fn()
+        .mockResolvedValue({ status: 'already_migrated' }),
     } as unknown as AiConfigMigrationService;
 
     const gateway = new AiGatewayService(
@@ -183,7 +190,8 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           code: 'cloudflare',
           name: 'Cloudflare Workers AI',
           adapterType: 'cloudflare',
-          baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
+          baseUrl:
+            'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
           authType: 'bearer',
           customHeaders: {},
           defaultModelId: '@cf/openai/gpt-oss-20b',
@@ -198,8 +206,20 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
         },
       ],
       credentials: [
-        { id: 'g1', providerId: 'gemini', label: 'Gemini 1', secret: 'AIzaSyGeminiKeyOne11111', priority: 1 },
-        { id: 'g2', providerId: 'gemini', label: 'Gemini 2', secret: 'AIzaSyGeminiKeyTwo22222', priority: 2 },
+        {
+          id: 'g1',
+          providerId: 'gemini',
+          label: 'Gemini 1',
+          secret: 'AIzaSyGeminiKeyOne11111',
+          priority: 1,
+        },
+        {
+          id: 'g2',
+          providerId: 'gemini',
+          label: 'Gemini 2',
+          secret: 'AIzaSyGeminiKeyTwo22222',
+          priority: 2,
+        },
         {
           id: 'cf1',
           providerId: 'cloudflare',
@@ -216,7 +236,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           modelId: 'gemini-3.5-flash-lite',
           enabled: true,
           billingTier: 'free',
-          capabilities: { streaming: true, vision: true, toolCalling: true, structuredOutput: true },
+          capabilities: {
+            streaming: true,
+            vision: true,
+            toolCalling: true,
+            structuredOutput: true,
+          },
         },
         {
           id: 'm2',
@@ -224,7 +249,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           modelId: '@cf/openai/gpt-oss-20b',
           enabled: true,
           billingTier: 'free',
-          capabilities: { streaming: true, vision: false, toolCalling: true, structuredOutput: true },
+          capabilities: {
+            streaming: true,
+            vision: false,
+            toolCalling: true,
+            structuredOutput: true,
+          },
         },
       ],
       rule: {
@@ -247,17 +277,27 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
 
     const fetchMock = jest
       .fn()
-      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => 'quota 1' })
-      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => 'quota 2' })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => 'quota 1',
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => 'quota 2',
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
         json: async () => ({
-          choices: [{ message: { content: 'Khuyến nghị sinh bởi Cloudflare.' } }],
+          choices: [
+            { message: { content: 'Khuyến nghị sinh bởi Cloudflare.' } },
+          ],
           usage: { prompt_tokens: 30, completion_tokens: 15, total_tokens: 45 },
         }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const res = await gateway.execute({
       taskKey: 'loan_recommendation',
@@ -270,12 +310,21 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
       modelId: '@cf/openai/gpt-oss-20b',
       credentialLabel: 'CF Token 1',
       text: 'Khuyến nghị sinh bởi Cloudflare.',
-      usage: { promptTokens: 30, completionTokens: 15, totalTokens: 45, available: true },
+      usage: {
+        promptTokens: 30,
+        completionTokens: 15,
+        totalTokens: 45,
+        available: true,
+      },
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(loggedCalls).toHaveLength(3);
-    expect(JSON.stringify(loggedCalls)).not.toContain('AIzaSyGeminiKeyOne11111');
-    expect(JSON.stringify(loggedCalls)).not.toContain('cf_token_live_1234567890');
+    expect(JSON.stringify(loggedCalls)).not.toContain(
+      'AIzaSyGeminiKeyOne11111',
+    );
+    expect(JSON.stringify(loggedCalls)).not.toContain(
+      'cf_token_live_1234567890',
+    );
   });
 
   it('skips sibling Cloudflare tokens on the same Account ID after 429 and jumps to a different Account ID', async () => {
@@ -286,7 +335,8 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           code: 'cloudflare',
           name: 'Cloudflare Workers AI',
           adapterType: 'cloudflare',
-          baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
+          baseUrl:
+            'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
           authType: 'bearer',
           customHeaders: {},
           defaultModelId: '@cf/openai/gpt-oss-20b',
@@ -301,9 +351,30 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
         },
       ],
       credentials: [
-        { id: 'cf-a1', providerId: 'cloudflare', label: 'AccA Token1', secret: 'cf_a1_secret_1111', accountId: 'account_aaaa1111', priority: 1 },
-        { id: 'cf-a2', providerId: 'cloudflare', label: 'AccA Token2', secret: 'cf_a2_secret_2222', accountId: 'account_aaaa1111', priority: 2 },
-        { id: 'cf-b1', providerId: 'cloudflare', label: 'AccB Token1', secret: 'cf_b1_secret_3333', accountId: 'account_bbbb2222', priority: 3 },
+        {
+          id: 'cf-a1',
+          providerId: 'cloudflare',
+          label: 'AccA Token1',
+          secret: 'cf_a1_secret_1111',
+          accountId: 'account_aaaa1111',
+          priority: 1,
+        },
+        {
+          id: 'cf-a2',
+          providerId: 'cloudflare',
+          label: 'AccA Token2',
+          secret: 'cf_a2_secret_2222',
+          accountId: 'account_aaaa1111',
+          priority: 2,
+        },
+        {
+          id: 'cf-b1',
+          providerId: 'cloudflare',
+          label: 'AccB Token1',
+          secret: 'cf_b1_secret_3333',
+          accountId: 'account_bbbb2222',
+          priority: 3,
+        },
       ],
       models: [],
       rule: {
@@ -320,7 +391,11 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
 
     const fetchMock = jest
       .fn()
-      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => 'account quota' })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => 'account quota',
+      })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -328,7 +403,7 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           choices: [{ message: { content: 'Handled by Account B' } }],
         }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const res = await gateway.execute({
       taskKey: 'general',
@@ -386,7 +461,8 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           code: 'cloudflare',
           name: 'Cloudflare Workers AI',
           adapterType: 'cloudflare',
-          baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
+          baseUrl:
+            'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
           authType: 'bearer',
           customHeaders: {},
           defaultModelId: '@cf/openai/gpt-oss-20b',
@@ -401,9 +477,28 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
         },
       ],
       credentials: [
-        { id: 'g1', providerId: 'gemini', label: 'G1', secret: 'AIzaSyKeyOne11111111', priority: 1 },
-        { id: 'o1', providerId: 'openai', label: 'Paid1', secret: 'sk-paidkey1234567890', priority: 1 },
-        { id: 'c1', providerId: 'cloudflare', label: 'CF1', secret: 'cf_token1234567890', accountId: 'acc_free1234', priority: 1 },
+        {
+          id: 'g1',
+          providerId: 'gemini',
+          label: 'G1',
+          secret: 'AIzaSyKeyOne11111111',
+          priority: 1,
+        },
+        {
+          id: 'o1',
+          providerId: 'openai',
+          label: 'Paid1',
+          secret: 'sk-paidkey1234567890',
+          priority: 1,
+        },
+        {
+          id: 'c1',
+          providerId: 'cloudflare',
+          label: 'CF1',
+          secret: 'cf_token1234567890',
+          accountId: 'acc_free1234',
+          priority: 1,
+        },
       ],
       models: [
         {
@@ -412,7 +507,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           modelId: 'gemini-3.5-flash-lite',
           enabled: true,
           billingTier: 'free',
-          capabilities: { streaming: true, vision: true, toolCalling: true, structuredOutput: true },
+          capabilities: {
+            streaming: true,
+            vision: true,
+            toolCalling: true,
+            structuredOutput: true,
+          },
         },
         {
           id: 'm-o',
@@ -420,7 +520,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           modelId: 'gpt-4o-mini',
           enabled: true,
           billingTier: 'paid',
-          capabilities: { streaming: true, vision: true, toolCalling: true, structuredOutput: true },
+          capabilities: {
+            streaming: true,
+            vision: true,
+            toolCalling: true,
+            structuredOutput: true,
+          },
         },
         {
           id: 'm-c',
@@ -428,7 +533,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
           modelId: '@cf/openai/gpt-oss-20b',
           enabled: true,
           billingTier: 'free',
-          capabilities: { streaming: true, vision: false, toolCalling: true, structuredOutput: true },
+          capabilities: {
+            streaming: true,
+            vision: false,
+            toolCalling: true,
+            structuredOutput: true,
+          },
         },
       ],
       rule: {
@@ -447,10 +557,12 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
       },
     });
 
-    const fetchMock = jest
-      .fn()
-      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => 'quota' });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    const fetchMock = jest.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      text: async () => 'quota',
+    });
+    global.fetch = fetchMock;
 
     const res = await gateway.execute({
       taskKey: 'general',
@@ -460,5 +572,219 @@ describe('AiGatewayService (Rotation, Shared-Account Pool, Fallback & Guards)', 
     // Paid OpenAI was skipped (allowPaidFallback=false), Cloudflare skipped (vision=false)
     expect(res.ok).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('executes multi-step tool loop, accumulates usage across rounds, and falls back to plain text when no model has toolCalling', async () => {
+    const { gateway } = buildHarness({
+      providers: [
+        {
+          id: 'gemini',
+          code: 'gemini',
+          name: 'Google Gemini',
+          adapterType: 'gemini',
+          baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+          authType: 'api_key',
+          customHeaders: {},
+          defaultModelId: 'gemini-3.5-flash-lite',
+          priority: 1,
+          timeoutMs: 8_000,
+          maxRetries: 0,
+          rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
+          billingMode: 'free',
+          allowPaidFallback: false,
+          enabled: true,
+          providerConfig: {},
+        },
+      ],
+      credentials: [
+        {
+          id: 'g1',
+          providerId: 'gemini',
+          label: 'G1',
+          secret: 'AIzaSyKeyOne11111111',
+          priority: 1,
+        },
+      ],
+      models: [
+        {
+          id: 'm-g',
+          providerId: 'gemini',
+          modelId: 'gemini-3.5-flash-lite',
+          enabled: true,
+          billingTier: 'free',
+          capabilities: {
+            streaming: true,
+            vision: true,
+            toolCalling: true,
+            structuredOutput: true,
+          },
+        },
+      ],
+      rule: {
+        taskKey: 'staff_chatbot',
+        enabled: true,
+        primaryProviderId: 'gemini',
+        primaryModelId: 'gemini-3.5-flash-lite',
+        fallbackTargets: [],
+        rotationStrategy: 'priority',
+        allowPaidFallback: false,
+        requiredCapabilities: {},
+        maxRetries: 0,
+      },
+    });
+
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      name: 'get_high_risk_loans',
+                      args: { limit: 3 },
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 25,
+            candidatesTokenCount: 8,
+            totalTokenCount: 33,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: 'Tìm thấy 1 khoản vay rủi ro cao.' }],
+              },
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 40,
+            candidatesTokenCount: 15,
+            totalTokenCount: 55,
+          },
+        }),
+      });
+    global.fetch = fetchMock;
+
+    const executeTool = jest
+      .fn()
+      .mockResolvedValue({ count: 1, loans: [{ id: 'loan-9' }] });
+    const result = await gateway.executeToolLoop({
+      taskKey: 'staff_chatbot',
+      messages: [{ role: 'user', content: 'Tìm hồ sơ vay rủi ro cao' }],
+      tools: [
+        {
+          name: 'get_high_risk_loans',
+          description: 'Find high-risk loans',
+          parameters: {
+            type: 'object',
+            properties: { limit: { type: 'number' } },
+          },
+        },
+      ],
+      executeTool,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.text).toBe('Tìm thấy 1 khoản vay rủi ro cao.');
+    expect(result.executedTools).toEqual(['get_high_risk_loans']);
+    expect(result.toolRounds).toBe(1);
+    expect(result.usage).toEqual({
+      promptTokens: 65,
+      completionTokens: 23,
+      totalTokens: 88,
+      available: true,
+    });
+    expect(executeTool).toHaveBeenCalledTimes(1);
+
+    // Non-tool-capable fallback test
+    const plainHarness = buildHarness({
+      providers: [
+        {
+          id: 'local',
+          code: 'ollama',
+          name: 'Ollama',
+          adapterType: 'openai_compatible',
+          baseUrl: 'http://localhost:11434/v1',
+          authType: 'none',
+          customHeaders: {},
+          defaultModelId: 'basic-chat',
+          priority: 1,
+          timeoutMs: 8_000,
+          maxRetries: 0,
+          rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
+          billingMode: 'free',
+          allowPaidFallback: false,
+          enabled: true,
+          providerConfig: {},
+        },
+      ],
+      credentials: [],
+      models: [
+        {
+          id: 'm-local',
+          providerId: 'local',
+          modelId: 'basic-chat',
+          enabled: true,
+          billingTier: 'free',
+          capabilities: {
+            streaming: true,
+            vision: false,
+            toolCalling: false,
+            structuredOutput: false,
+          },
+        },
+      ],
+      rule: {
+        taskKey: 'staff_chatbot',
+        enabled: true,
+        primaryProviderId: 'local',
+        primaryModelId: 'basic-chat',
+        fallbackTargets: [],
+        rotationStrategy: 'priority',
+        allowPaidFallback: false,
+        requiredCapabilities: {},
+        maxRetries: 0,
+      },
+    });
+    const plainFetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: 'Trả lời văn bản thuần.' } }],
+      }),
+    });
+    global.fetch = plainFetch;
+
+    const fallbackRes = await plainHarness.gateway.executeToolLoop({
+      taskKey: 'staff_chatbot',
+      messages: [{ role: 'user', content: 'Xin chào' }],
+      tools: [
+        {
+          name: 'get_high_risk_loans',
+          description: 'Find high-risk loans',
+          parameters: { type: 'object' },
+        },
+      ],
+      executeTool: jest.fn(),
+    });
+
+    expect(fallbackRes.ok).toBe(true);
+    expect(fallbackRes.text).toBe('Trả lời văn bản thuần.');
+    expect(fallbackRes.executedTools).toEqual([]);
   });
 });

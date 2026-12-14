@@ -1,3 +1,4 @@
+import { formatFineractDate } from './fineract-date';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -59,7 +60,10 @@ function needsAccrualReconciliation(
     isAccrualFieldBehind(checkpoint.accruedDelta, expectedAccruedDelta) ||
     isAccrualFieldBehind(checkpoint.overdueDays, calculation.overdueDays) ||
     isAccrualFieldBehind(checkpoint.accrualDays, calculation.accrualDays) ||
-    isAccrualFieldBehind(checkpoint.calculationBase, calculation.penaltyBaseAmount) ||
+    isAccrualFieldBehind(
+      checkpoint.calculationBase,
+      calculation.penaltyBaseAmount,
+    ) ||
     isAccrualFieldBehind(
       checkpoint.overduePrincipalInterestExact,
       calculation.overduePrincipalInterestExact,
@@ -84,45 +88,55 @@ export class OverdueServicingService {
   ) {}
 
   async configurationForLoan(loan: Loan): Promise<OverdueConfiguration> {
-    const snapshot = loan.overduePolicySnapshot as OverdueConfiguration | null;
+    const snapshot = loan.overduePolicySnapshot;
     if (snapshot?.tiers?.length) {
       // Older loan snapshots predate these switches and monotonic revisions.
       // Treat absent switches as enabled to preserve their existing behavior.
       const revisionFromVersion = /^overdue-v(\d+)$/.exec(
         snapshot.tierRuleVersion,
       )?.[1];
-      const gracePeriodDays = Number.isSafeInteger(snapshot.gracePeriodDays) && snapshot.gracePeriodDays >= 0
-        ? snapshot.gracePeriodDays
-        : DEFAULT_OVERDUE_CONFIGURATION.gracePeriodDays;
+      const gracePeriodDays =
+        Number.isSafeInteger(snapshot.gracePeriodDays) &&
+        snapshot.gracePeriodDays >= 0
+          ? snapshot.gracePeriodDays
+          : DEFAULT_OVERDUE_CONFIGURATION.gracePeriodDays;
       const defaultedTierStart = snapshot.tiers.find(
         (tier) => tier.resultingStatus === 'DEFAULTED',
       )?.minOverdueDays;
       return {
         ...snapshot,
-        revision: Number.isSafeInteger(snapshot.revision) && snapshot.revision > 0
-          ? snapshot.revision
-          : Number(revisionFromVersion) || 1,
-        enabled: typeof snapshot.enabled === 'boolean' ? snapshot.enabled : true,
-        penaltyEnabled: typeof snapshot.penaltyEnabled === 'boolean'
-          ? snapshot.penaltyEnabled
-          : true,
+        revision:
+          Number.isSafeInteger(snapshot.revision) && snapshot.revision > 0
+            ? snapshot.revision
+            : Number(revisionFromVersion) || 1,
+        enabled:
+          typeof snapshot.enabled === 'boolean' ? snapshot.enabled : true,
+        penaltyEnabled:
+          typeof snapshot.penaltyEnabled === 'boolean'
+            ? snapshot.penaltyEnabled
+            : true,
         tiers: snapshot.tiers.map((tier) => ({ ...tier })),
         gracePeriodDays,
         penaltyStartAfterDays: gracePeriodDays + 1,
         // Older snapshots may contain an independently edited threshold. Use
         // the DEFAULTED tier start and ignore that stale duplicate value.
-        defaultAfterDays: Number.isSafeInteger(defaultedTierStart) && Number(defaultedTierStart) > 1
-          ? Number(defaultedTierStart)
-          : DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays,
-        penaltyBase: snapshot.penaltyBase === 'LOAN_PRINCIPAL_OUTSTANDING'
-          ? 'LOAN_PRINCIPAL_OUTSTANDING'
-          : 'INSTALLMENT_REMAINING',
-        stopNormalInterestAtDefault: typeof snapshot.stopNormalInterestAtDefault === 'boolean'
-          ? snapshot.stopNormalInterestAtDefault
-          : DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault,
-        stopPenaltyAtDefault: typeof snapshot.stopPenaltyAtDefault === 'boolean'
-          ? snapshot.stopPenaltyAtDefault
-          : DEFAULT_OVERDUE_CONFIGURATION.stopPenaltyAtDefault,
+        defaultAfterDays:
+          Number.isSafeInteger(defaultedTierStart) &&
+          Number(defaultedTierStart) > 1
+            ? Number(defaultedTierStart)
+            : DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays,
+        penaltyBase:
+          snapshot.penaltyBase === 'LOAN_PRINCIPAL_OUTSTANDING'
+            ? 'LOAN_PRINCIPAL_OUTSTANDING'
+            : 'INSTALLMENT_REMAINING',
+        stopNormalInterestAtDefault:
+          typeof snapshot.stopNormalInterestAtDefault === 'boolean'
+            ? snapshot.stopNormalInterestAtDefault
+            : DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault,
+        stopPenaltyAtDefault:
+          typeof snapshot.stopPenaltyAtDefault === 'boolean'
+            ? snapshot.stopPenaltyAtDefault
+            : DEFAULT_OVERDUE_CONFIGURATION.stopPenaltyAtDefault,
       };
     }
     if (loan.penaltyRuleVersion && loan.legalPolicyVersion) {
@@ -156,11 +170,16 @@ export class OverdueServicingService {
       .flatMap((period) => {
         const dueDate = dateFromCore(period.dueDate);
         if (!dueDate) return [];
-        const remainingBase = Math.max(0, amount(period.principalDue) - amount(period.principalPaid)) +
+        const remainingBase =
+          Math.max(
+            0,
+            amount(period.principalDue) - amount(period.principalPaid),
+          ) +
           Math.max(0, amount(period.interestDue) - amount(period.interestPaid));
         if (remainingBase <= 0) return [];
         const transitionDate = new Date(
-          utcDay(dueDate) + (config.gracePeriodDays + defaultAfterDays) * DAY_MS,
+          utcDay(dueDate) +
+            (config.gracePeriodDays + defaultAfterDays) * DAY_MS,
         );
         return transitionDate.getTime() <= asOfDay ? [transitionDate] : [];
       })
@@ -170,12 +189,16 @@ export class OverdueServicingService {
 
   async project(
     loan: Loan,
-    coreLoan: { summary?: { principalOutstanding?: number }; repaymentSchedule?: { periods?: Period[] } },
+    coreLoan: {
+      summary?: { principalOutstanding?: number };
+      repaymentSchedule?: { periods?: Period[] };
+    },
     asOf = new Date(),
   ) {
     const config = await this.configurationForLoan(loan);
-    const periods = (coreLoan.repaymentSchedule?.periods ?? [])
-      .filter((period) => Number(period.period) > 0);
+    const periods = (coreLoan.repaymentSchedule?.periods ?? []).filter(
+      (period) => Number(period.period) > 0,
+    );
     const ledgerRows = await this.ledger
       .find({ loanId: loan.id })
       .sort({ asOfDate: -1 })
@@ -188,7 +211,7 @@ export class OverdueServicingService {
       const entryDay = utcDay(new Date(entry.asOfDate));
       if (entryDay === asOfDay) {
         if (!currentCheckpoints.has(entry.installmentNumber)) {
-          currentCheckpoints.set(entry.installmentNumber, entry as OverdueLedger);
+          currentCheckpoints.set(entry.installmentNumber, entry);
         }
         continue;
       }
@@ -197,7 +220,7 @@ export class OverdueServicingService {
       // makes intervalDays zero forever when that row was written with stale
       // values. Only an earlier checkpoint can be the calculation baseline.
       if (entryDay < asOfDay && !checkpoints.has(entry.installmentNumber)) {
-        checkpoints.set(entry.installmentNumber, entry as OverdueLedger);
+        checkpoints.set(entry.installmentNumber, entry);
       }
     }
     const annualRate = Number(loan.annualInterestRate?.toString() ?? 0);
@@ -215,19 +238,29 @@ export class OverdueServicingService {
     const overduePrincipalRemainingTotal = periods.reduce((total, period) => {
       const dueDate = dateFromCore(period.dueDate);
       if (!dueDate || utcDay(asOf) <= utcDay(dueDate)) return total;
-      return total + Math.max(0, amount(period.principalDue) - amount(period.principalPaid));
-    }, 0);
-    const defaultThresholdReached = config.enabled && periods.some((period) => {
-      const dueDate = dateFromCore(period.dueDate);
-      if (!dueDate) return false;
-      const overdueDays = Math.max(
-        0,
-        Math.floor((asOfDay - utcDay(dueDate)) / DAY_MS) - config.gracePeriodDays,
+      return (
+        total +
+        Math.max(0, amount(period.principalDue) - amount(period.principalPaid))
       );
-      const remainingBase = Math.max(0, amount(period.principalDue) - amount(period.principalPaid)) +
-        Math.max(0, amount(period.interestDue) - amount(period.interestPaid));
-      return overdueDays >= defaultAfterDays && remainingBase > 0;
-    });
+    }, 0);
+    const defaultThresholdReached =
+      config.enabled &&
+      periods.some((period) => {
+        const dueDate = dateFromCore(period.dueDate);
+        if (!dueDate) return false;
+        const overdueDays = Math.max(
+          0,
+          Math.floor((asOfDay - utcDay(dueDate)) / DAY_MS) -
+            config.gracePeriodDays,
+        );
+        const remainingBase =
+          Math.max(
+            0,
+            amount(period.principalDue) - amount(period.principalPaid),
+          ) +
+          Math.max(0, amount(period.interestDue) - amount(period.interestPaid));
+        return overdueDays >= defaultAfterDays && remainingBase > 0;
+      });
     // The first observation at DPD 91 must still calculate the freeze from
     // the last day at DPD 90. Without this pre-default view, the calculator
     // sees `defaulted=true` with no prior ledger checkpoint and returns zero,
@@ -236,12 +269,24 @@ export class OverdueServicingService {
       .filter((period) => {
         const dueDate = dateFromCore(period.dueDate);
         if (!dueDate) return false;
-        return Math.max(0, amount(period.principalDue) - amount(period.principalPaid)) +
-          Math.max(0, amount(period.interestDue) - amount(period.interestPaid)) > 0;
+        return (
+          Math.max(
+            0,
+            amount(period.principalDue) - amount(period.principalPaid),
+          ) +
+            Math.max(
+              0,
+              amount(period.interestDue) - amount(period.interestPaid),
+            ) >
+          0
+        );
       })
       .map((period) => {
         const dueDate = dateFromCore(period.dueDate)!;
-        return new Date(utcDay(dueDate) + (config.gracePeriodDays + defaultAfterDays) * DAY_MS);
+        return new Date(
+          utcDay(dueDate) +
+            (config.gracePeriodDays + defaultAfterDays) * DAY_MS,
+        );
       })
       .filter((candidate) => candidate.getTime() <= asOfDay)
       .sort((left, right) => left.getTime() - right.getTime());
@@ -249,14 +294,17 @@ export class OverdueServicingService {
     const firstDefaultObservation = Boolean(
       defaultThresholdReached && !loan.defaultDebtSnapshot,
     );
-    const calculationAsOf = firstDefaultObservation && defaultTransitionDate
-      ? new Date(defaultTransitionDate.getTime() - DAY_MS)
-      : asOf;
+    const calculationAsOf =
+      firstDefaultObservation && defaultTransitionDate
+        ? new Date(defaultTransitionDate.getTime() - DAY_MS)
+        : asOf;
     const calculationAsOfDay = utcDay(calculationAsOf);
     // On the first synchronization that reaches the DEFAULTED tier, do not
     // accrue another penalty interval when policy says to stop at default.
     const defaulted = Boolean(
-      loan.defaultedAt || loan.repaymentStatus === 'DEFAULTED' || defaultThresholdReached,
+      loan.defaultedAt ||
+      loan.repaymentStatus === 'DEFAULTED' ||
+      defaultThresholdReached,
     );
     const calculationDefaulted = defaulted && !firstDefaultObservation;
     const installments = periods.flatMap((period) => {
@@ -269,16 +317,20 @@ export class OverdueServicingService {
         0,
         amount(period.principalDue) - amount(period.principalPaid),
       );
-      const allocatedLoanPrincipalOutstanding = overduePrincipalRemainingTotal > 0
-        ? actualPrincipalOutstanding * principalRemainingForAllocation / overduePrincipalRemainingTotal
-        : actualPrincipalOutstanding;
+      const allocatedLoanPrincipalOutstanding =
+        overduePrincipalRemainingTotal > 0
+          ? (actualPrincipalOutstanding * principalRemainingForAllocation) /
+            overduePrincipalRemainingTotal
+          : actualPrincipalOutstanding;
       const policyEffectiveAt = loan.overdueAccrualEffectiveAt ?? asOf;
-      const chargeStart = utcDay(policyEffectiveAt) > utcDay(dueDate)
-        ? policyEffectiveAt
-        : dueDate;
+      const chargeStart =
+        utcDay(policyEffectiveAt) > utcDay(dueDate)
+          ? policyEffectiveAt
+          : dueDate;
       const rawAccrualDays = Math.max(
         0,
-        Math.floor((calculationAsOfDay - utcDay(chargeStart)) / DAY_MS) - config.gracePeriodDays,
+        Math.floor((calculationAsOfDay - utcDay(chargeStart)) / DAY_MS) -
+          config.gracePeriodDays,
       );
       const accrualDays = Math.max(
         0,
@@ -293,12 +345,18 @@ export class OverdueServicingService {
           principalPaid: amount(period.principalPaid),
           interestPaid: amount(period.interestPaid),
           previouslyAccrued: previous?.accruedAmount ?? 0,
-          previouslyAccruedPrincipalInterest: previous?.overduePrincipalInterest ?? 0,
-          previouslyAccruedLateInterest: previous?.lateInterestOnUnpaidInterest ?? 0,
+          previouslyAccruedPrincipalInterest:
+            previous?.overduePrincipalInterest ?? 0,
+          previouslyAccruedLateInterest:
+            previous?.lateInterestOnUnpaidInterest ?? 0,
           previouslyAccruedPrincipalInterestExact:
-            previous?.overduePrincipalInterestExact ?? previous?.overduePrincipalInterest ?? 0,
+            previous?.overduePrincipalInterestExact ??
+            previous?.overduePrincipalInterest ??
+            0,
           previouslyAccruedLateInterestExact:
-            previous?.lateInterestOnUnpaidInterestExact ?? previous?.lateInterestOnUnpaidInterest ?? 0,
+            previous?.lateInterestOnUnpaidInterestExact ??
+            previous?.lateInterestOnUnpaidInterest ??
+            0,
           accrualDays,
           previouslyAccrualDays: previous?.accrualDays ?? 0,
           originalOverdueBase: previous?.originalOverdueBase,
@@ -313,16 +371,24 @@ export class OverdueServicingService {
       );
       const currentOverdueDays = Math.max(
         0,
-        Math.floor((asOfDay - utcDay(dueDate)) / DAY_MS) - config.gracePeriodDays,
+        Math.floor((asOfDay - utcDay(dueDate)) / DAY_MS) -
+          config.gracePeriodDays,
       );
-      const remainingBase = Math.max(0, amount(period.principalDue) - amount(period.principalPaid)) +
+      const remainingBase =
+        Math.max(
+          0,
+          amount(period.principalDue) - amount(period.principalPaid),
+        ) +
         Math.max(0, amount(period.interestDue) - amount(period.interestPaid));
-      const currentTier = config.enabled && remainingBase > 0
-        ? config.tiers.find(
-          (candidate) => currentOverdueDays >= candidate.minOverdueDays &&
-            (candidate.maxOverdueDays === null || currentOverdueDays <= candidate.maxOverdueDays),
-        ) ?? null
-        : null;
+      const currentTier =
+        config.enabled && remainingBase > 0
+          ? (config.tiers.find(
+              (candidate) =>
+                currentOverdueDays >= candidate.minOverdueDays &&
+                (candidate.maxOverdueDays === null ||
+                  currentOverdueDays <= candidate.maxOverdueDays),
+            ) ?? null)
+          : null;
       const providerPenaltyOutstanding = Math.max(
         0,
         amount(period.penaltyChargesDue) - amount(period.penaltyChargesPaid),
@@ -338,11 +404,14 @@ export class OverdueServicingService {
         ? needsAccrualReconciliation(current, calculation, expectedAccruedDelta)
         : false;
       const localOutstanding = installmentLedger.reduce((sum, entry) => {
-        const isCurrentCheckpoint = current && (
-          entry === current || (entry.id && entry.id === current.id)
-        );
+        const isCurrentCheckpoint =
+          current &&
+          (entry === current || (entry.id && entry.id === current.id));
         if (isCurrentCheckpoint && currentNeedsReconciliation) return sum;
-        if (entry.collectionStatus === 'POSTED' || entry.collectionStatus === 'PAID') {
+        if (
+          entry.collectionStatus === 'POSTED' ||
+          entry.collectionStatus === 'PAID'
+        ) {
           return sum + amount(entry.outstandingAmount);
         }
         if (
@@ -354,94 +423,109 @@ export class OverdueServicingService {
         }
         return sum;
       }, 0);
-      const unpostedOutstanding = installmentLedger.reduce(
-        (sum, entry) => {
-          const isCurrentCheckpoint = current && (
-            entry === current || (entry.id && entry.id === current.id)
-          );
-          if (isCurrentCheckpoint && currentNeedsReconciliation) return sum;
-          return sum + (
-            entry.collectionStatus === 'PROJECTED' ||
-            entry.collectionStatus === 'NOT_READY' ||
-            entry.collectionStatus === 'POSTING'
-              ? amount(entry.accruedDelta)
-              : 0
-          );
-        },
-        0,
-      );
+      const unpostedOutstanding = installmentLedger.reduce((sum, entry) => {
+        const isCurrentCheckpoint =
+          current &&
+          (entry === current || (entry.id && entry.id === current.id));
+        if (isCurrentCheckpoint && currentNeedsReconciliation) return sum;
+        return (
+          sum +
+          (entry.collectionStatus === 'PROJECTED' ||
+          entry.collectionStatus === 'NOT_READY' ||
+          entry.collectionStatus === 'POSTING'
+            ? amount(entry.accruedDelta)
+            : 0)
+        );
+      }, 0);
       // A valid same-day checkpoint contributes no new delta on rerun. A stale
       // same-day row (including the historical zero checkpoint) contributes
       // the interval delta so reconcile() can repair it exactly once.
-      const newAccrualDelta = current && !currentNeedsReconciliation
-        ? 0
-        : expectedAccruedDelta;
-      return [{
-        ...calculation,
-        overdueDays: currentOverdueDays,
-        tier: currentTier,
-        dueDate,
-        previous,
-        current,
-        providerPenaltyOutstanding,
-        // Local accrual remains projected until it is posted to Fineract.
-        remainingOverdueCharges: localOutstanding + newAccrualDelta,
-        unpostedOverdueCharges: unpostedOutstanding + newAccrualDelta,
-        overdueChargeCollectionStatus: unpostedOutstanding + newAccrualDelta > 0
-          ? current?.collectionStatus === 'NOT_READY'
-            ? 'NOT_READY'
-            : 'PROJECTED'
-          : installmentLedger.some((entry) => entry.collectionStatus === 'POSTED')
-            ? 'POSTED'
-            : installmentLedger.some((entry) => entry.collectionStatus === 'PAID')
-              ? 'PAID'
-              : 'NONE',
-      }];
+      const newAccrualDelta =
+        current && !currentNeedsReconciliation ? 0 : expectedAccruedDelta;
+      return [
+        {
+          ...calculation,
+          overdueDays: currentOverdueDays,
+          tier: currentTier,
+          dueDate,
+          previous,
+          current,
+          providerPenaltyOutstanding,
+          // Local accrual remains projected until it is posted to Fineract.
+          remainingOverdueCharges: localOutstanding + newAccrualDelta,
+          unpostedOverdueCharges: unpostedOutstanding + newAccrualDelta,
+          overdueChargeCollectionStatus:
+            unpostedOutstanding + newAccrualDelta > 0
+              ? current?.collectionStatus === 'NOT_READY'
+                ? 'NOT_READY'
+                : 'PROJECTED'
+              : installmentLedger.some(
+                    (entry) => entry.collectionStatus === 'POSTED',
+                  )
+                ? 'POSTED'
+                : installmentLedger.some(
+                      (entry) => entry.collectionStatus === 'PAID',
+                    )
+                  ? 'PAID'
+                  : 'NONE',
+        },
+      ];
     });
     const active = installments.filter(
       (item) => item.remainingBase > 0 && item.overdueDays > 0,
     );
     const overdueDays = Math.max(0, ...active.map((item) => item.overdueDays));
     const configuredTier = config.enabled
-      ? config.tiers.find(
+      ? (config.tiers.find(
           (item) =>
             overdueDays >= item.minOverdueDays &&
-            (item.maxOverdueDays === null || overdueDays <= item.maxOverdueDays),
-        ) ?? null
+            (item.maxOverdueDays === null ||
+              overdueDays <= item.maxOverdueDays),
+        ) ?? null)
       : null;
     // A legacy/custom tier may label the tail DEFAULTED earlier than the
     // explicit business threshold. Keep the risk tier observable, but do not
     // transition the loan or emit a DEFAULTED semantic before defaultAfterDays.
-    const tier = configuredTier?.resultingStatus === 'DEFAULTED' &&
+    const tier =
+      configuredTier?.resultingStatus === 'DEFAULTED' &&
       overdueDays < defaultAfterDays
-      ? { ...configuredTier, resultingStatus: 'CRITICAL' as const, allowNewLoan: true }
-      : configuredTier;
+        ? {
+            ...configuredTier,
+            resultingStatus: 'CRITICAL' as const,
+            allowNewLoan: true,
+          }
+        : configuredTier;
     const priorStatus = loan.repaymentStatus;
     const closed = loan.status === 'COMPLETED';
-    const defaultedByPolicy = config.enabled && overdueDays >= defaultAfterDays && active.length > 0;
+    const defaultedByPolicy =
+      config.enabled && overdueDays >= defaultAfterDays && active.length > 0;
     const repaymentStatus: OverdueRepaymentStatus | null = closed
       ? null
       : !config.enabled
-        ? priorStatus ?? null
+        ? (priorStatus ?? null)
         : priorStatus === 'DEFAULTED' || defaulted || defaultedByPolicy
-        ? 'DEFAULTED'
-        : tier?.resultingStatus ?? null;
+          ? 'DEFAULTED'
+          : (tier?.resultingStatus ?? null);
     const hasFutureUnpaidInstallment = periods.some((period) => {
       const dueDate = dateFromCore(period.dueDate);
       return Boolean(
         dueDate &&
-          utcDay(dueDate) > asOfDay &&
-          amount(period.principalDue) + amount(period.interestDue) -
-            amount(period.principalPaid) - amount(period.interestPaid) > 0,
+        utcDay(dueDate) > asOfDay &&
+        amount(period.principalDue) +
+          amount(period.interestDue) -
+          amount(period.principalPaid) -
+          amount(period.interestPaid) >
+          0,
       );
     });
-    const overdueType: LoanOverdueType | null = repaymentStatus === 'DEFAULTED'
-      ? 'DEFAULTED'
-      : active.length === 0
-        ? null
-        : hasFutureUnpaidInstallment
-          ? 'INSTALLMENT_OVERDUE'
-          : 'LOAN_MATURITY_OVERDUE';
+    const overdueType: LoanOverdueType | null =
+      repaymentStatus === 'DEFAULTED'
+        ? 'DEFAULTED'
+        : active.length === 0
+          ? null
+          : hasFutureUnpaidInstallment
+            ? 'INSTALLMENT_OVERDUE'
+            : 'LOAN_MATURITY_OVERDUE';
     return {
       config,
       installments,
@@ -461,7 +545,11 @@ export class OverdueServicingService {
     };
   }
 
-  async reconcile(loan: Loan, coreLoan: { repaymentSchedule?: { periods?: Period[] } }, asOf = new Date()) {
+  async reconcile(
+    loan: Loan,
+    coreLoan: { repaymentSchedule?: { periods?: Period[] } },
+    asOf = new Date(),
+  ) {
     const projection = await this.project(loan, coreLoan, asOf);
     if (loan.status === 'COMPLETED') return projection;
     const { config } = projection;
@@ -469,21 +557,28 @@ export class OverdueServicingService {
       ? config.defaultAfterDays
       : DEFAULT_OVERDUE_CONFIGURATION.defaultAfterDays;
     const asOfDate = new Date(utcDay(asOf));
-    const hasPostedOverdueCharge = await this.ledger.exists({
-      loanId: loan.id,
-      collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING', 'POSTED', 'PAID'] },
-    }).exec();
+    const hasPostedOverdueCharge = await this.ledger
+      .exists({
+        loanId: loan.id,
+        collectionStatus: {
+          $in: ['PROJECTED', 'NOT_READY', 'POSTING', 'POSTED', 'PAID'],
+        },
+      })
+      .exec();
     const hasCurrentOverdue = projection.installments.some(
       (item) => item.overdueDays > 0 && item.remainingBase > 0,
     );
-    const fineractCharges = hasCurrentOverdue || hasPostedOverdueCharge
-      ? await this.fineract.listLoanCharges(loan.fineractLoanId!).catch(() => {
-          this.logger.warn(
-            'Fineract loan charges unavailable for [redacted]: [redacted]',
-          );
-          return [];
-        })
-      : [];
+    const fineractCharges =
+      hasCurrentOverdue || hasPostedOverdueCharge
+        ? await this.fineract
+            .listLoanCharges(loan.fineractLoanId!)
+            .catch(() => {
+              this.logger.warn(
+                'Fineract loan charges unavailable for [redacted]: [redacted]',
+              );
+              return [];
+            })
+        : [];
     for (const item of projection.installments) {
       if (item.overdueDays <= 0 || item.remainingBase <= 0) {
         await this.sendDueReminder(loan, item, asOfDate);
@@ -502,7 +597,11 @@ export class OverdueServicingService {
           amount(item.current.accruedDelta) < accruedDelta ||
           amount(item.current.accrualDays) < amount(item.accrualDays)),
       );
-      const key = { loanId: loan.id, installmentNumber: item.installmentNumber, asOfDate };
+      const key = {
+        loanId: loan.id,
+        installmentNumber: item.installmentNumber,
+        asOfDate,
+      };
       const setFields: Record<string, unknown> = {
         endDate: asOfDate,
         overdueDays: item.overdueDays,
@@ -514,7 +613,8 @@ export class OverdueServicingService {
         overduePrincipalInterest: item.overduePrincipalInterest,
         lateInterestOnUnpaidInterest: item.lateInterestOnUnpaidInterest,
         overduePrincipalInterestExact: item.overduePrincipalInterestExact,
-        lateInterestOnUnpaidInterestExact: item.lateInterestOnUnpaidInterestExact,
+        lateInterestOnUnpaidInterestExact:
+          item.lateInterestOnUnpaidInterestExact,
         accruedAmount: item.accruedAmount,
         accruedDelta,
         legalCap: item.legalCap,
@@ -529,13 +629,14 @@ export class OverdueServicingService {
           item.installmentNumber,
           asOfDate,
         ),
-        ...(currentNeedsRepair && ['POSTED', 'PAID'].includes(String(item.current?.collectionStatus))
+        ...(currentNeedsRepair &&
+        ['POSTED', 'PAID'].includes(String(item.current?.collectionStatus))
           ? {
-            collectionStatus: 'PROJECTED',
-            postingAt: null,
-            fineractChargeId: null,
-            postedAmount: 0,
-          }
+              collectionStatus: 'PROJECTED',
+              postingAt: null,
+              fineractChargeId: null,
+              postedAmount: 0,
+            }
           : {}),
       };
       // Do not overwrite provider-confirmed balances. For a new or still
@@ -550,18 +651,20 @@ export class OverdueServicingService {
       ) {
         setFields.outstandingAmount = item.remainingOverdueCharges;
       }
-      const checkpoint = await this.ledger.findOneAndUpdate(
-        key,
-        {
-          $set: setFields,
-          $setOnInsert: {
-            borrowerId: loan.borrowerId,
-            startDate: lastDate,
-            paidAmount: item.previous?.paidAmount ?? 0,
+      const checkpoint = await this.ledger
+        .findOneAndUpdate(
+          key,
+          {
+            $set: setFields,
+            $setOnInsert: {
+              borrowerId: loan.borrowerId,
+              startDate: lastDate,
+              paidAmount: item.previous?.paidAmount ?? 0,
+            },
           },
-        },
-        { upsert: true, returnDocument: 'after' },
-      ).exec();
+          { upsert: true, returnDocument: 'after' },
+        )
+        .exec();
       if (!checkpoint) continue;
       await this.refreshPostedCharge(checkpoint, fineractCharges);
       await this.verifyPostedChargeAssociation(checkpoint, item, coreLoan);
@@ -596,25 +699,28 @@ export class OverdueServicingService {
       if (
         checkpoint.collectionStatus === 'NOT_READY' &&
         String(checkpoint.reconciliationError ?? '').includes('amount mismatch')
-      ) continue;
+      )
+        continue;
       if (
         hasUntrackedProviderPenalty &&
         (checkpoint.collectionStatus === 'PROJECTED' ||
           checkpoint.collectionStatus === 'NOT_READY')
       ) {
-        await this.ledger.updateOne(
-          {
-            id: checkpoint.id,
-            collectionStatus: { $in: ['PROJECTED', 'NOT_READY'] },
-          },
-          {
-            $set: {
-              collectionStatus: 'PROVIDER_MANAGED',
-              outstandingAmount: 0,
-              reconciliationError: null,
+        await this.ledger
+          .updateOne(
+            {
+              id: checkpoint.id,
+              collectionStatus: { $in: ['PROJECTED', 'NOT_READY'] },
             },
-          },
-        ).exec();
+            {
+              $set: {
+                collectionStatus: 'PROVIDER_MANAGED',
+                outstandingAmount: 0,
+                reconciliationError: null,
+              },
+            },
+          )
+          .exec();
         checkpoint.collectionStatus = 'PROVIDER_MANAGED';
         checkpoint.outstandingAmount = 0;
         continue;
@@ -637,13 +743,18 @@ export class OverdueServicingService {
     if (config.enabled && projection.overdueDays > 0) {
       for (const tier of config.tiers) {
         if (tier.minOverdueDays > projection.overdueDays) break;
-        if (tier.resultingStatus === 'DEFAULTED' && projection.overdueDays < defaultAfterDays) continue;
+        if (
+          tier.resultingStatus === 'DEFAULTED' &&
+          projection.overdueDays < defaultAfterDays
+        )
+          continue;
         await this.scores.applyTierTransition({
           borrowerId: loan.borrowerId,
           loanId: loan.id,
-          installmentId: projection.installments.find(
-            (item) => item.overdueDays === projection.overdueDays,
-          )?.installmentNumber.toString() ?? null,
+          installmentId:
+            projection.installments
+              .find((item) => item.overdueDays === projection.overdueDays)
+              ?.installmentNumber.toString() ?? null,
           tierId: tier.id,
           delta: tier.creditScorePenalty,
           appliedAt: asOfDate,
@@ -659,7 +770,11 @@ export class OverdueServicingService {
             ? 'Khoản vay đã chuyển sang trạng thái thu hồi nợ.'
             : `Khoản vay đã quá hạn ${tier.minOverdueDays} ngày và chuyển sang mức ${tier.resultingStatus}.`,
           'OVERDUE',
-          { loanId: loan.id, tierId: tier.id, overdueDays: projection.overdueDays },
+          {
+            loanId: loan.id,
+            tierId: tier.id,
+            overdueDays: projection.overdueDays,
+          },
         );
       }
     }
@@ -685,47 +800,60 @@ export class OverdueServicingService {
     if (!charge) return;
     const expectedAmount = amount(checkpoint.accruedDelta);
     const actualAmount = Number(charge.amount);
-    if (!Number.isFinite(actualAmount) || amount(actualAmount) !== expectedAmount) {
-      const reconciliationError =
-        `Fineract overdue charge amount mismatch: expected ${expectedAmount}, received ${Number.isFinite(actualAmount) ? amount(actualAmount) : 'unknown'}`;
-      await this.ledger.updateOne(
-        { id: checkpoint.id },
-        {
-          $set: {
-            collectionStatus: 'NOT_READY',
-            postingAt: null,
-            fineractChargeId: charge.id ?? null,
-            postedAmount: Number.isFinite(actualAmount) ? amount(actualAmount) : 0,
-            outstandingAmount: expectedAmount,
-            reconciliationError,
+    if (
+      !Number.isFinite(actualAmount) ||
+      amount(actualAmount) !== expectedAmount
+    ) {
+      const reconciliationError = `Fineract overdue charge amount mismatch: expected ${expectedAmount}, received ${Number.isFinite(actualAmount) ? amount(actualAmount) : 'unknown'}`;
+      await this.ledger
+        .updateOne(
+          { id: checkpoint.id },
+          {
+            $set: {
+              collectionStatus: 'NOT_READY',
+              postingAt: null,
+              fineractChargeId: charge.id ?? null,
+              postedAmount: Number.isFinite(actualAmount)
+                ? amount(actualAmount)
+                : 0,
+              outstandingAmount: expectedAmount,
+              reconciliationError,
+            },
           },
-        },
-      ).exec();
+        )
+        .exec();
       checkpoint.collectionStatus = 'NOT_READY';
       checkpoint.postingAt = null;
       checkpoint.fineractChargeId = charge.id ?? null;
-      checkpoint.postedAmount = Number.isFinite(actualAmount) ? amount(actualAmount) : 0;
+      checkpoint.postedAmount = Number.isFinite(actualAmount)
+        ? amount(actualAmount)
+        : 0;
       checkpoint.outstandingAmount = expectedAmount;
       checkpoint.reconciliationError = reconciliationError;
       return;
     }
     const outstandingAmount = amount(charge.amountOutstanding ?? charge.amount);
-    await this.ledger.updateOne(
-      { id: checkpoint.id },
-      {
-        $set: {
-          fineractChargeId: charge.id,
-          postedAmount: amount(charge.amount),
-          paidAmount: Math.max(0, amount(charge.amount) - outstandingAmount),
-          outstandingAmount,
-          collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
-          reconciliationError: null,
+    await this.ledger
+      .updateOne(
+        { id: checkpoint.id },
+        {
+          $set: {
+            fineractChargeId: charge.id,
+            postedAmount: amount(charge.amount),
+            paidAmount: Math.max(0, amount(charge.amount) - outstandingAmount),
+            outstandingAmount,
+            collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
+            reconciliationError: null,
+          },
         },
-      },
-    ).exec();
+      )
+      .exec();
     checkpoint.fineractChargeId = charge.id;
     checkpoint.postedAmount = amount(charge.amount);
-    checkpoint.paidAmount = Math.max(0, amount(charge.amount) - outstandingAmount);
+    checkpoint.paidAmount = Math.max(
+      0,
+      amount(charge.amount) - outstandingAmount,
+    );
     checkpoint.outstandingAmount = outstandingAmount;
     checkpoint.collectionStatus = outstandingAmount > 0 ? 'POSTED' : 'PAID';
     checkpoint.reconciliationError = null;
@@ -733,12 +861,15 @@ export class OverdueServicingService {
 
   private async verifyPostedChargeAssociation(
     checkpoint: any,
-    item: any,
+    _item: any,
     coreLoan: { repaymentSchedule?: { periods?: Period[] } },
   ) {
-    if (!['POSTED', 'PAID'].includes(String(checkpoint.collectionStatus))) return;
-    const providerPeriod = (coreLoan.repaymentSchedule?.periods ?? [])
-      .find((period) => Number(period.period) === Number(checkpoint.installmentNumber));
+    if (!['POSTED', 'PAID'].includes(String(checkpoint.collectionStatus)))
+      return;
+    const providerPeriod = (coreLoan.repaymentSchedule?.periods ?? []).find(
+      (period) =>
+        Number(period.period) === Number(checkpoint.installmentNumber),
+    );
     // Lightweight test adapters may omit provider penalty fields. A real
     // Fineract repayment period includes penaltyChargesDue, so only enforce
     // the association when the provider actually exposes that authority.
@@ -748,17 +879,19 @@ export class OverdueServicingService {
     const reconciliationError =
       `Fineract penalty installment mismatch: expected installment ${checkpoint.installmentNumber}, ` +
       `provider charge is not present on that repayment period`;
-    await this.ledger.updateOne(
-      { id: checkpoint.id },
-      {
-        $set: {
-          collectionStatus: 'NOT_READY',
-          postingAt: null,
-          outstandingAmount: expectedAmount,
-          reconciliationError,
+    await this.ledger
+      .updateOne(
+        { id: checkpoint.id },
+        {
+          $set: {
+            collectionStatus: 'NOT_READY',
+            postingAt: null,
+            outstandingAmount: expectedAmount,
+            reconciliationError,
+          },
         },
-      },
-    ).exec();
+      )
+      .exec();
     checkpoint.collectionStatus = 'NOT_READY';
     checkpoint.postingAt = null;
     checkpoint.outstandingAmount = expectedAmount;
@@ -780,20 +913,22 @@ export class OverdueServicingService {
     if (!chargeId) {
       const reconciliationError =
         'FINERACT_OVERDUE_CHARGE_ID is not configured; configure an active VND Loan penalty charge before posting overdue penalties';
-      await this.ledger.updateOne(
-        {
-          id: checkpoint.id,
-          collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] },
-        },
-        {
-          $set: {
-            collectionStatus: 'NOT_READY',
-            postingAt: null,
-            outstandingAmount: amount(checkpoint.accruedDelta),
-            reconciliationError,
+      await this.ledger
+        .updateOne(
+          {
+            id: checkpoint.id,
+            collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] },
           },
-        },
-      ).exec();
+          {
+            $set: {
+              collectionStatus: 'NOT_READY',
+              postingAt: null,
+              outstandingAmount: amount(checkpoint.accruedDelta),
+              reconciliationError,
+            },
+          },
+        )
+        .exec();
       checkpoint.collectionStatus = 'NOT_READY';
       checkpoint.postingAt = null;
       checkpoint.outstandingAmount = amount(checkpoint.accruedDelta);
@@ -804,26 +939,30 @@ export class OverdueServicingService {
       return;
     }
     const hasUntrackedProviderPenalty = charges.some(
-        (charge) =>
+      (charge) =>
         charge.penalty &&
-        !String(charge.externalId ?? '').startsWith(`overdue:${checkpoint.loanId}:`) &&
+        !String(charge.externalId ?? '').startsWith(
+          `overdue:${checkpoint.loanId}:`,
+        ) &&
         amount(charge.amountOutstanding) > 0,
     );
     if (hasUntrackedProviderPenalty) {
-      await this.ledger.updateOne(
-        {
-          id: checkpoint.id,
-          collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] },
-        },
-        {
-          $set: {
-            collectionStatus: 'PROVIDER_MANAGED',
-            postingAt: null,
-            outstandingAmount: 0,
-            reconciliationError: null,
+      await this.ledger
+        .updateOne(
+          {
+            id: checkpoint.id,
+            collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] },
           },
-        },
-      ).exec();
+          {
+            $set: {
+              collectionStatus: 'PROVIDER_MANAGED',
+              postingAt: null,
+              outstandingAmount: 0,
+              reconciliationError: null,
+            },
+          },
+        )
+        .exec();
       checkpoint.collectionStatus = 'PROVIDER_MANAGED';
       checkpoint.outstandingAmount = 0;
       return;
@@ -856,12 +995,22 @@ export class OverdueServicingService {
             chargeDefinition.chargeAppliesTo,
           )))
     ) {
-      const reconciliationError =
-        `Configured Fineract overdue charge ${chargeId} is not an active VND Loan penalty charge`;
-      await this.ledger.updateOne(
-        { id: checkpoint.id, collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] } },
-        { $set: { collectionStatus: 'NOT_READY', postingAt: null, reconciliationError } },
-      ).exec();
+      const reconciliationError = `Configured Fineract overdue charge ${chargeId} is not an active VND Loan penalty charge`;
+      await this.ledger
+        .updateOne(
+          {
+            id: checkpoint.id,
+            collectionStatus: { $in: ['PROJECTED', 'NOT_READY', 'POSTING'] },
+          },
+          {
+            $set: {
+              collectionStatus: 'NOT_READY',
+              postingAt: null,
+              reconciliationError,
+            },
+          },
+        )
+        .exec();
       checkpoint.collectionStatus = 'NOT_READY';
       checkpoint.postingAt = null;
       checkpoint.reconciliationError = reconciliationError;
@@ -869,20 +1018,26 @@ export class OverdueServicingService {
     }
 
     const now = new Date();
-    const claimed = await this.ledger.findOneAndUpdate(
-      {
-        id: checkpoint.id,
-        $or: [
-          { collectionStatus: 'PROJECTED' },
-          { collectionStatus: 'NOT_READY' },
-          { collectionStatus: 'POSTING', postingAt: { $lt: new Date(now.getTime() - 120_000) } },
-        ],
-      },
-      { $set: { collectionStatus: 'POSTING', postingAt: now } },
-      { returnDocument: 'after' },
-    ).exec();
+    const claimed = await this.ledger
+      .findOneAndUpdate(
+        {
+          id: checkpoint.id,
+          $or: [
+            { collectionStatus: 'PROJECTED' },
+            { collectionStatus: 'NOT_READY' },
+            {
+              collectionStatus: 'POSTING',
+              postingAt: { $lt: new Date(now.getTime() - 120_000) },
+            },
+          ],
+        },
+        { $set: { collectionStatus: 'POSTING', postingAt: now } },
+        { returnDocument: 'after' },
+      )
+      .exec();
     if (!claimed) return;
-    const externalId = checkpoint.fineractExternalId ??
+    const externalId =
+      checkpoint.fineractExternalId ??
       this.externalId(
         checkpoint.loanId,
         fineractLoanId,
@@ -890,55 +1045,79 @@ export class OverdueServicingService {
         checkpoint.asOfDate,
       );
     try {
-      let charge = charges.find((candidate) => candidate.externalId === externalId);
+      let charge = charges.find(
+        (candidate) => candidate.externalId === externalId,
+      );
       if (!charge) {
         charge = await this.fineract.createLoanCharge(fineractLoanId, {
           chargeId,
           amount: checkpoint.accruedDelta,
-          dueDate: this.formatFineractDate(item.dueDate),
+          dueDate: formatFineractDate(item.dueDate, 'UTC'),
           externalId,
           expectedInstallmentNumber: checkpoint.installmentNumber,
         });
       }
       if (!charge.id || charge.externalId !== externalId) {
-        throw new Error('Fineract did not confirm the overdue charge idempotency reference');
+        throw new Error(
+          'Fineract did not confirm the overdue charge idempotency reference',
+        );
       }
       const expectedAmount = amount(checkpoint.accruedDelta);
       const actualAmount = Number(charge.amount);
-      if (!Number.isFinite(actualAmount) || amount(actualAmount) !== expectedAmount) {
+      if (
+        !Number.isFinite(actualAmount) ||
+        amount(actualAmount) !== expectedAmount
+      ) {
         throw new Error(
           `Fineract overdue charge amount mismatch: expected ${expectedAmount}, received ${Number.isFinite(actualAmount) ? amount(actualAmount) : 'unknown'}`,
         );
       }
-      const providerLoan = typeof (this.fineract as any).getLoan === 'function'
-        ? await (this.fineract as any).getLoan(fineractLoanId).catch(() => null)
-        : null;
+      const providerLoan =
+        typeof (this.fineract as any).getLoan === 'function'
+          ? await (this.fineract as any)
+              .getLoan(fineractLoanId)
+              .catch(() => null)
+          : null;
       if (providerLoan?.repaymentSchedule?.periods) {
-        const expectedPeriod = (providerLoan.repaymentSchedule.periods as any[])
-          .find((period) => Number(period.period) === Number(checkpoint.installmentNumber));
-        const beforePeriod = (beforeLoan?.repaymentSchedule?.periods ?? [])
-          .find((period: any) => Number(period.period) === Number(checkpoint.installmentNumber));
+        const expectedPeriod = (
+          providerLoan.repaymentSchedule.periods as any[]
+        ).find(
+          (period) =>
+            Number(period.period) === Number(checkpoint.installmentNumber),
+        );
+        const beforePeriod = (
+          beforeLoan?.repaymentSchedule?.periods ?? []
+        ).find(
+          (period: any) =>
+            Number(period.period) === Number(checkpoint.installmentNumber),
+        );
         const providerPenaltyDelta = Math.max(
           0,
-          amount(expectedPeriod?.penaltyChargesDue) - amount(beforePeriod?.penaltyChargesDue),
+          amount(expectedPeriod?.penaltyChargesDue) -
+            amount(beforePeriod?.penaltyChargesDue),
         );
         const providerPenaltyPresentOnExpectedPeriod =
           amount(expectedPeriod?.penaltyChargesDue) >= expectedAmount;
-        if (providerPenaltyDelta < expectedAmount && !providerPenaltyPresentOnExpectedPeriod) {
+        if (
+          providerPenaltyDelta < expectedAmount &&
+          !providerPenaltyPresentOnExpectedPeriod
+        ) {
           const reconciliationError =
             `Fineract penalty installment mismatch: expected installment ${checkpoint.installmentNumber}, ` +
             `provider did not attach ${expectedAmount} VND to that repayment period`;
-          await this.ledger.updateOne(
-            { id: checkpoint.id, collectionStatus: 'POSTING' },
-            {
-              $set: {
-                collectionStatus: 'NOT_READY',
-                postingAt: null,
-                outstandingAmount: expectedAmount,
-                reconciliationError,
+          await this.ledger
+            .updateOne(
+              { id: checkpoint.id, collectionStatus: 'POSTING' },
+              {
+                $set: {
+                  collectionStatus: 'NOT_READY',
+                  postingAt: null,
+                  outstandingAmount: expectedAmount,
+                  reconciliationError,
+                },
               },
-            },
-          ).exec();
+            )
+            .exec();
           checkpoint.collectionStatus = 'NOT_READY';
           checkpoint.postingAt = null;
           checkpoint.outstandingAmount = expectedAmount;
@@ -949,29 +1128,40 @@ export class OverdueServicingService {
           return;
         }
       }
-      const outstandingAmount = amount(charge.amountOutstanding ?? charge.amount);
-      await this.ledger.updateOne(
-        { id: checkpoint.id, collectionStatus: 'POSTING' },
-        {
-          $set: {
-            collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
-            postingAt: null,
-            fineractChargeId: charge.id,
-            fineractExternalId: externalId,
-            postedAmount: amount(charge.amount ?? checkpoint.accruedDelta),
-            paidAmount: Math.max(0, amount(charge.amount ?? checkpoint.accruedDelta) - outstandingAmount),
-            outstandingAmount,
-            legalPolicyVersion: config.legalPolicyVersion,
-            reconciliationError: null,
+      const outstandingAmount = amount(
+        charge.amountOutstanding ?? charge.amount,
+      );
+      await this.ledger
+        .updateOne(
+          { id: checkpoint.id, collectionStatus: 'POSTING' },
+          {
+            $set: {
+              collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
+              postingAt: null,
+              fineractChargeId: charge.id,
+              fineractExternalId: externalId,
+              postedAmount: amount(charge.amount ?? checkpoint.accruedDelta),
+              paidAmount: Math.max(
+                0,
+                amount(charge.amount ?? checkpoint.accruedDelta) -
+                  outstandingAmount,
+              ),
+              outstandingAmount,
+              legalPolicyVersion: config.legalPolicyVersion,
+              reconciliationError: null,
+            },
           },
-        },
-      ).exec();
+        )
+        .exec();
     } catch (error) {
       // Keep the accrued amount visible as projected. A retry first searches
       // Fineract by externalId, so a timeout after provider commit is safe.
-      const recovered = await this.fineract.listLoanCharges(fineractLoanId)
+      const recovered = await this.fineract
+        .listLoanCharges(fineractLoanId)
         .catch(() => [] as FineractLoanCharge[]);
-      const charge = recovered.find((candidate) => candidate.externalId === externalId);
+      const charge = recovered.find(
+        (candidate) => candidate.externalId === externalId,
+      );
       const expectedAmount = amount(checkpoint.accruedDelta);
       const recoveredAmount = charge ? Number(charge.amount) : NaN;
       if (
@@ -979,58 +1169,69 @@ export class OverdueServicingService {
         Number.isFinite(recoveredAmount) &&
         amount(recoveredAmount) === expectedAmount
       ) {
-        const outstandingAmount = amount(charge.amountOutstanding ?? charge.amount);
-        await this.ledger.updateOne(
-          { id: checkpoint.id },
-          { $set: {
-            collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
-            postingAt: null,
-            fineractChargeId: charge.id,
-            fineractExternalId: externalId,
-            postedAmount: amount(charge.amount),
-            paidAmount: Math.max(0, amount(charge.amount) - outstandingAmount),
-            outstandingAmount,
-            reconciliationError: null,
-          } },
-        ).exec();
+        const outstandingAmount = amount(
+          charge.amountOutstanding ?? charge.amount,
+        );
+        await this.ledger
+          .updateOne(
+            { id: checkpoint.id },
+            {
+              $set: {
+                collectionStatus: outstandingAmount > 0 ? 'POSTED' : 'PAID',
+                postingAt: null,
+                fineractChargeId: charge.id,
+                fineractExternalId: externalId,
+                postedAmount: amount(charge.amount),
+                paidAmount: Math.max(
+                  0,
+                  amount(charge.amount) - outstandingAmount,
+                ),
+                outstandingAmount,
+                reconciliationError: null,
+              },
+            },
+          )
+          .exec();
       } else if (charge?.id) {
-        const reconciliationError =
-          `Fineract overdue charge amount mismatch: expected ${expectedAmount}, received ${Number.isFinite(recoveredAmount) ? amount(recoveredAmount) : 'unknown'}`;
-        await this.ledger.updateOne(
-          { id: checkpoint.id },
-          { $set: {
-            collectionStatus: 'NOT_READY',
-            postingAt: null,
-            fineractChargeId: charge.id,
-            postedAmount: Number.isFinite(recoveredAmount) ? amount(recoveredAmount) : 0,
-            outstandingAmount: expectedAmount,
-            reconciliationError,
-          } },
-        ).exec();
+        const reconciliationError = `Fineract overdue charge amount mismatch: expected ${expectedAmount}, received ${Number.isFinite(recoveredAmount) ? amount(recoveredAmount) : 'unknown'}`;
+        await this.ledger
+          .updateOne(
+            { id: checkpoint.id },
+            {
+              $set: {
+                collectionStatus: 'NOT_READY',
+                postingAt: null,
+                fineractChargeId: charge.id,
+                postedAmount: Number.isFinite(recoveredAmount)
+                  ? amount(recoveredAmount)
+                  : 0,
+                outstandingAmount: expectedAmount,
+                reconciliationError,
+              },
+            },
+          )
+          .exec();
       } else {
-        const errorMessage = error instanceof Error ? error.message : String(error);
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
         const amountMismatch = errorMessage.includes('amount mismatch');
-        await this.ledger.updateOne(
-          { id: checkpoint.id, collectionStatus: 'POSTING' },
-          { $set: {
-            collectionStatus: amountMismatch ? 'NOT_READY' : 'PROJECTED',
-            postingAt: null,
-            reconciliationError: errorMessage,
-          } },
-        ).exec();
+        await this.ledger
+          .updateOne(
+            { id: checkpoint.id, collectionStatus: 'POSTING' },
+            {
+              $set: {
+                collectionStatus: amountMismatch ? 'NOT_READY' : 'PROJECTED',
+                postingAt: null,
+                reconciliationError: errorMessage,
+              },
+            },
+          )
+          .exec();
         this.logger.warn(
           'Could not post overdue charge for loan [redacted]: [redacted]',
         );
       }
     }
-  }
-
-  private formatFineractDate(date: Date) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
   }
 
   private async sendDueReminder(
@@ -1042,15 +1243,16 @@ export class OverdueServicingService {
     const daysUntilDue = Math.floor(
       (utcDay(item.dueDate) - utcDay(asOfDate)) / DAY_MS,
     );
-    const body = daysUntilDue === 3
-      ? 'Kỳ thanh toán sẽ đến hạn sau 3 ngày.'
-      : daysUntilDue === 1
-        ? 'Kỳ thanh toán sẽ đến hạn vào ngày mai.'
-        : daysUntilDue === 0
-          ? 'Kỳ thanh toán đến hạn hôm nay.'
-          : daysUntilDue === -1
-            ? 'Kỳ thanh toán đã quá hạn 1 ngày.'
-            : null;
+    const body =
+      daysUntilDue === 3
+        ? 'Kỳ thanh toán sẽ đến hạn sau 3 ngày.'
+        : daysUntilDue === 1
+          ? 'Kỳ thanh toán sẽ đến hạn vào ngày mai.'
+          : daysUntilDue === 0
+            ? 'Kỳ thanh toán đến hạn hôm nay.'
+            : daysUntilDue === -1
+              ? 'Kỳ thanh toán đã quá hạn 1 ngày.'
+              : null;
     if (!body) return;
     await this.notifications.createOnce(
       `repayment-due:${loan.id}:${item.installmentNumber}:${daysUntilDue}`,

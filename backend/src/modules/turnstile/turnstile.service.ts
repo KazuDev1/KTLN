@@ -1,3 +1,4 @@
+import { getEncryptionKey } from '@common/utils/encryption-key';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -84,18 +85,6 @@ export class TurnstileService {
     return this.getEnvironment().toLowerCase() === 'production';
   }
 
-  private getEncryptionKey(): string {
-    const configured =
-      this.config.get<string>('auth.smartOtpEncryptionKey')?.trim() ||
-      process.env.SMART_OTP_ENCRYPTION_KEY?.trim();
-    if (!configured) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Thiếu khóa mã hóa SMART_OTP_ENCRYPTION_KEY trên máy chủ.',
-      });
-    }
-    return configured;
-  }
-
   invalidateCache(): void {
     this.cache = null;
     this.probeCache = null;
@@ -130,7 +119,9 @@ export class TurnstileService {
 
     const rawTimeout = Number(val.verificationTimeoutMs);
     const verificationTimeoutMs =
-      Number.isInteger(rawTimeout) && rawTimeout >= 2_000 && rawTimeout <= 15_000
+      Number.isInteger(rawTimeout) &&
+      rawTimeout >= 2_000 &&
+      rawTimeout <= 15_000
         ? rawTimeout
         : DEFAULT_TURNSTILE_TIMEOUT_MS;
 
@@ -183,9 +174,7 @@ export class TurnstileService {
       .exec();
 
     const record: CachedTurnstileRecord = {
-      stored: this.normalizeStoredRecord(
-        doc?.value as Record<string, unknown> | undefined,
-      ),
+      stored: this.normalizeStoredRecord(doc?.value),
       updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
       updatedBy: doc?.updatedBy ?? null,
       expiresAtMs: Date.now() + CACHE_TTL_MS,
@@ -264,7 +253,8 @@ export class TurnstileService {
   }): void {
     if (!VALID_MODES.has(params.widgetMode)) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Widget Mode không hợp lệ (managed, non-interactive, invisible).',
+        message:
+          'Widget Mode không hợp lệ (managed, non-interactive, invisible).',
       });
     }
     if (!VALID_THEMES.has(params.theme)) {
@@ -300,7 +290,10 @@ export class TurnstileService {
         message: 'Verification Timeout phải là số nguyên từ 2000 đến 15000 ms.',
       });
     }
-    if (params.siteKey && (params.siteKey.length < 10 || /\s/.test(params.siteKey))) {
+    if (
+      params.siteKey &&
+      (params.siteKey.length < 10 || /\s/.test(params.siteKey))
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Site Key Cloudflare Turnstile không hợp lệ.',
       });
@@ -397,11 +390,16 @@ export class TurnstileService {
     });
 
     // If enabling with an existing saved secret on Production, verify the saved secret isn't a test secret
-    if (enabled && !plainSecret && current.encryptedSecretKey && this.isProduction()) {
+    if (
+      enabled &&
+      !plainSecret &&
+      current.encryptedSecretKey &&
+      this.isProduction()
+    ) {
       try {
         const decrypted = decryptAes256Gcm(
           current.encryptedSecretKey,
-          this.getEncryptionKey(),
+          getEncryptionKey(this.config),
         );
         if (isCloudflareTestSecretKey(decrypted)) {
           throw new AppException(ErrorCode.VALIDATION_ERROR, {
@@ -415,7 +413,7 @@ export class TurnstileService {
     }
 
     const encryptedSecretKey = plainSecret
-      ? encryptAes256Gcm(plainSecret, this.getEncryptionKey())
+      ? encryptAes256Gcm(plainSecret, getEncryptionKey(this.config))
       : current.encryptedSecretKey;
     const maskedSecretKey = plainSecret
       ? maskTurnstileSecret(plainSecret)
@@ -524,7 +522,7 @@ export class TurnstileService {
       try {
         secret = decryptAes256Gcm(
           stored.encryptedSecretKey,
-          this.getEncryptionKey(),
+          getEncryptionKey(this.config),
         ).trim();
       } catch {
         this.logger.error('[Turnstile] Failed to decrypt stored Secret Key.');
@@ -561,7 +559,9 @@ export class TurnstileService {
       15_000,
       Math.max(
         2_000,
-        params.overrideTimeoutMs ?? stored.verificationTimeoutMs ?? DEFAULT_TURNSTILE_TIMEOUT_MS,
+        params.overrideTimeoutMs ??
+          stored.verificationTimeoutMs ??
+          DEFAULT_TURNSTILE_TIMEOUT_MS,
       ),
     );
     const startedAt = Date.now();
@@ -711,7 +711,7 @@ export class TurnstileService {
       try {
         secret = decryptAes256Gcm(
           stored.encryptedSecretKey,
-          this.getEncryptionKey(),
+          getEncryptionKey(this.config),
         ).trim();
       } catch {
         const res = {
@@ -894,7 +894,8 @@ export class TurnstileService {
         isCloudflareTestSecretKey(secretOverride))
     ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Không được sử dụng Cloudflare Test Keys trên môi trường Production.',
+        message:
+          'Không được sử dụng Cloudflare Test Keys trên môi trường Production.',
       });
     }
 

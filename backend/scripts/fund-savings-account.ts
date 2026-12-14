@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createConnection, Model, Types } from 'mongoose';
+import { createConnection } from 'mongoose';
 import { generateCanonicalId } from '../src/common/utils/id-generator';
 import { User, UserSchema } from '../src/modules/users/schemas/user.schema';
 import {
@@ -257,7 +257,7 @@ class FineractClient {
 
 
 async function main() {
-  const { targetUser, amount, isAddMode, isTargetMode } = parseCommandLineArgs();
+  const { targetUser, amount, isAddMode } = parseCommandLineArgs();
 
   console.log('===============================================================');
   console.log('💰 P2P LENDING - NẠP TIỀN VÀO TÀI KHOẢN TIẾT KIỆM (SAVINGS ACC)');

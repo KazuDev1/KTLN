@@ -37,7 +37,11 @@ export class AutoInvestMatchingService {
 
   async matchLoan(loanId: string) {
     const loan = await this.loans
-      .findOne({ id: loanId, status: 'FUNDING', fundingStartedAt: { $ne: null } })
+      .findOne({
+        id: loanId,
+        status: 'FUNDING',
+        fundingStartedAt: { $ne: null },
+      })
       .exec();
     if (!loan) return [];
     const riskLevel = loan.aiRiskLevel;
@@ -110,10 +114,7 @@ export class AutoInvestMatchingService {
     return Boolean(unresolved);
   }
 
-  private async availableCapacity(
-    config: AutoInvestConfig,
-    loan: Loan,
-  ) {
+  private async availableCapacity(config: AutoInvestConfig, loan: Loan) {
     const borrowerInvestments = await this.investmentModel
       .find({
         borrowerId: loan.borrowerId,

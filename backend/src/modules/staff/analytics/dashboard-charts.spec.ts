@@ -1,22 +1,11 @@
+import { createAnalyticsFixture } from '@modules/staff/analytics/analytics-test.fixture';
 import { Connection } from 'mongoose';
 import { AnalyticsQueryDto, resolvePeriod } from './analytics-query.dto';
-import { StaffAnalyticsService } from './staff-analytics.service';
 
-type ChartQueries = {
-  userGrowth(query: AnalyticsQueryDto): Promise<
-    { date: string; borrowers: string; investors: string }[]
-  >;
-  cashflow(query: AnalyticsQueryDto): Promise<
-    { date: string; disbursement: string; repayment: string; principalCollected: string; payout: string }[]
-  >;
-  risk(): Promise<Record<string, unknown>[]>;
-};
 type PipelineStage = Record<string, unknown> & {
   $match?: Record<string, unknown>;
 };
 
-const queries = (service: StaffAnalyticsService) =>
-  service as unknown as ChartQueries;
 const connection = { db: { collection: () => ({}) } } as unknown as Connection;
 const query = Object.assign(new AnalyticsQueryDto(), {
   from: '2026-10-01',
@@ -26,27 +15,25 @@ const query = Object.assign(new AnalyticsQueryDto(), {
 
 describe('Dashboard chart data queries', () => {
   it('counts one completed activation per user and zero-fills the selected period', async () => {
-    const service = new StaffAnalyticsService(connection);
-    const aggregate = jest
-      .spyOn(service as any, 'aggregate')
-      .mockResolvedValue([
-        {
-          _id: {
-            date: new Date('2026-09-30T17:00:00.000Z'),
-            role: 'BORROWER',
-          },
-          count: 2,
+    const service = createAnalyticsFixture(connection);
+    const aggregate = jest.spyOn(service.db, 'aggregate').mockResolvedValue([
+      {
+        _id: {
+          date: new Date('2026-09-30T17:00:00.000Z'),
+          role: 'BORROWER',
         },
-        {
-          _id: {
-            date: new Date('2026-09-30T17:00:00.000Z'),
-            role: 'INVESTOR',
-          },
-          count: 1,
+        count: 2,
+      },
+      {
+        _id: {
+          date: new Date('2026-09-30T17:00:00.000Z'),
+          role: 'INVESTOR',
         },
-      ]);
+        count: 1,
+      },
+    ]);
 
-    await expect(queries(service).userGrowth(query)).resolves.toEqual([
+    await expect(service.analyticsSeries.userGrowth(query)).resolves.toEqual([
       { date: '2026-10-01', borrowers: '2', investors: '1' },
       { date: '2026-10-02', borrowers: '0', investors: '0' },
     ]);
@@ -65,8 +52,21 @@ describe('Dashboard chart data queries', () => {
     });
     expect(pipeline).toEqual(
       expect.arrayContaining([
-        { $lookup: { from: 'users', localField: 'userId', foreignField: 'id', as: 'customer' } },
-        expect.objectContaining({ $group: { _id: '$userId', role: expect.anything(), completedAt: expect.anything() } }),
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: 'id',
+            as: 'customer',
+          },
+        },
+        expect.objectContaining({
+          $group: {
+            _id: '$userId',
+            role: { $first: '$__analyticsRole' },
+            completedAt: { $max: '$updatedAt' },
+          },
+        }),
       ]),
     );
     expect(JSON.stringify(pipeline)).toContain('primaryRole');
@@ -75,33 +75,35 @@ describe('Dashboard chart data queries', () => {
   });
 
   it('returns zero registration counts for an empty customer population', async () => {
-    const service = new StaffAnalyticsService(connection);
-    jest.spyOn(service as any, 'aggregate').mockResolvedValue([]);
-    await expect(queries(service).userGrowth(query)).resolves.toEqual([
+    const service = createAnalyticsFixture(connection);
+    jest.spyOn(service.db, 'aggregate').mockResolvedValue([]);
+    await expect(service.analyticsSeries.userGrowth(query)).resolves.toEqual([
       { date: '2026-10-01', borrowers: '0', investors: '0' },
       { date: '2026-10-02', borrowers: '0', investors: '0' },
     ]);
   });
 
   it('uses completed repayment principal separately from total repayment and payout', async () => {
-    const service = new StaffAnalyticsService(connection);
+    const service = createAnalyticsFixture(connection);
     const series = jest
-      .spyOn(service, 'series')
-      .mockImplementation(async (_collection, match, _field, amount) => [
-        {
-          date: '2026-10-01',
-          value:
-            match.type === 'BORROWER_DISBURSEMENT'
-              ? '900'
-              : match.type === 'INVESTOR_RETURN'
-                ? '50'
-                : amount === 'principalAmount'
-                  ? '70'
-                  : '100',
-        },
-      ]);
+      .spyOn(service.analyticsSeries, 'series')
+      .mockImplementation((_collection, match, _field, amount) =>
+        Promise.resolve([
+          {
+            date: '2026-10-01',
+            value:
+              match.type === 'BORROWER_DISBURSEMENT'
+                ? '900'
+                : match.type === 'INVESTOR_RETURN'
+                  ? '50'
+                  : amount === 'principalAmount'
+                    ? '70'
+                    : '100',
+          },
+        ]),
+      );
 
-    await expect(queries(service).cashflow(query)).resolves.toEqual([
+    await expect(service.analyticsSeries.cashflow(query)).resolves.toEqual([
       {
         date: '2026-10-01',
         disbursement: '900',
@@ -111,22 +113,21 @@ describe('Dashboard chart data queries', () => {
       },
     ]);
     expect(series).toHaveBeenCalledTimes(4);
-    expect(series.mock.calls.some((call) => call[3] === 'principalAmount')).toBe(
-      true,
-    );
+    expect(
+      series.mock.calls.some((call) => call[3] === 'principalAmount'),
+    ).toBe(true);
     expect(series.mock.calls.every((call) => call[4] === query)).toBe(true);
+    series.mockRestore();
   });
 
   it('counts overdue loans by the latest stored overdue-day bucket without balances or date filters', async () => {
-    const service = new StaffAnalyticsService(connection);
-    const aggregate = jest
-      .spyOn(service as any, 'aggregate')
-      .mockResolvedValue([
-        { bucket: '1–7 ngày', count: 2, status: 'COUNT_ONLY' },
-        { bucket: 'Chưa phân nhóm', count: 1, status: 'COUNT_ONLY' },
-      ]);
+    const service = createAnalyticsFixture(connection);
+    const aggregate = jest.spyOn(service.db, 'aggregate').mockResolvedValue([
+      { bucket: '1–7 ngày', count: 2, status: 'COUNT_ONLY' },
+      { bucket: 'Chưa phân nhóm', count: 1, status: 'COUNT_ONLY' },
+    ]);
 
-    await expect(queries(service).risk()).resolves.toEqual([
+    await expect(service.analyticsSeries.risk()).resolves.toEqual([
       { bucket: '1–7 ngày', count: 2, status: 'COUNT_ONLY' },
       { bucket: 'Chưa phân nhóm', count: 1, status: 'COUNT_ONLY' },
     ]);

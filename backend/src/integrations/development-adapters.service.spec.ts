@@ -6,18 +6,48 @@ import {
 describe('development integration adapters', () => {
   it('atomically rejects a second 22M debit from a 30M savings account', async () => {
     const fineract = new DevelopmentFineractClient();
-    const client = await fineract.createClient({ externalId: 'buyer-race', fullName: 'Buyer', phoneNumber: '+84399614018' });
-    const account = await fineract.createSavingsAccount({ clientId: client.id, productId: 'dev-hdbp-vnd' });
-    await fineract.approveSavingsAccount(account.id); await fineract.activateSavingsAccount(account.id);
+    const client = await fineract.createClient({
+      externalId: 'buyer-race',
+      fullName: 'Buyer',
+      phoneNumber: '+84399614018',
+    });
+    const account = await fineract.createSavingsAccount({
+      clientId: client.id,
+      productId: 'dev-hdbp-vnd',
+    });
+    await fineract.approveSavingsAccount(account.id);
+    await fineract.activateSavingsAccount(account.id);
     const source = await fineract.getSavingsAccount(account.id);
-    source!.availableBalance = 30_000_000; source!.balance = 30_000_000;
-    const input = { amount: 22_000_000, fromClientId: client.id, fromSavingsAccountId: account.id,
-      toClientId: 'dev-settlement-client', toSavingsAccountId: 'dev-settlement-savings', transactionDate: '2026-01-02' };
-    const results = await Promise.allSettled([fineract.transferSavingsFunds({ ...input, externalReference: 'purchase-1' }),
-      fineract.transferSavingsFunds({ ...input, externalReference: 'purchase-2' })]);
-    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect((await fineract.getSavingsAccount(account.id))!.availableBalance).toBe(8_000_000);
-    expect((await fineract.getSavingsAccount('dev-settlement-savings'))!.availableBalance).toBe(22_000_000);
+    source!.availableBalance = 30_000_000;
+    source!.balance = 30_000_000;
+    const input = {
+      amount: 22_000_000,
+      fromClientId: client.id,
+      fromSavingsAccountId: account.id,
+      toClientId: 'dev-settlement-client',
+      toSavingsAccountId: 'dev-settlement-savings',
+      transactionDate: '2026-01-02',
+    };
+    const results = await Promise.allSettled([
+      fineract.transferSavingsFunds({
+        ...input,
+        externalReference: 'purchase-1',
+      }),
+      fineract.transferSavingsFunds({
+        ...input,
+        externalReference: 'purchase-2',
+      }),
+    ]);
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(
+      (await fineract.getSavingsAccount(account.id))!.availableBalance,
+    ).toBe(8_000_000);
+    expect(
+      (await fineract.getSavingsAccount('dev-settlement-savings'))!
+        .availableBalance,
+    ).toBe(22_000_000);
   });
   it('reuses identity and Fineract records for retry-safe requests', async () => {
     const identity = new DevelopmentIdentityProviderClient();

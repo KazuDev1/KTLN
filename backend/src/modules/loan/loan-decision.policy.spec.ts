@@ -15,14 +15,22 @@ describe('evaluateLoanDecision', () => {
         { probabilityOfDefault: 0.0999, loanAmount: 20_000_000 },
         policy,
       ),
-    ).toMatchObject({ mode: 'AUTO', outcome: 'APPROVED', requiresHumanDecision: false });
+    ).toMatchObject({
+      mode: 'AUTO',
+      outcome: 'APPROVED',
+      requiresHumanDecision: false,
+    });
 
     expect(
       evaluateLoanDecision(
         { probabilityOfDefault: 0.1, loanAmount: 20_000_000 },
         policy,
       ),
-    ).toMatchObject({ mode: 'ASSISTED', outcome: 'PENDING', requiresHumanDecision: true });
+    ).toMatchObject({
+      mode: 'ASSISTED',
+      outcome: 'PENDING',
+      requiresHumanDecision: true,
+    });
   });
 
   it('fails safe when AI output is missing or malformed', () => {
@@ -31,7 +39,11 @@ describe('evaluateLoanDecision', () => {
         { probabilityOfDefault: undefined, loanAmount: 20_000_000 },
         policy,
       ),
-    ).toMatchObject({ mode: 'MANUAL', outcome: 'PENDING', requiresHumanDecision: true });
+    ).toMatchObject({
+      mode: 'MANUAL',
+      outcome: 'PENDING',
+      requiresHumanDecision: true,
+    });
   });
 
   it('routes hard blockers to human review even with low PD', () => {
@@ -44,7 +56,11 @@ describe('evaluateLoanDecision', () => {
         },
         policy,
       ),
-    ).toMatchObject({ mode: 'MANUAL', outcome: 'PENDING', requiresHumanDecision: true });
+    ).toMatchObject({
+      mode: 'MANUAL',
+      outcome: 'PENDING',
+      requiresHumanDecision: true,
+    });
   });
 
   it('routes amount above the automatic limit to assisted review', () => {
@@ -53,7 +69,10 @@ describe('evaluateLoanDecision', () => {
         { probabilityOfDefault: 0.05, loanAmount: 40_000_000 },
         policy,
       ),
-    ).toMatchObject({ mode: 'ASSISTED', outcome: 'PENDING', requiresHumanDecision: true });
+    ).toMatchObject({
+      mode: 'ASSISTED',
+      outcome: 'PENDING',
+      requiresHumanDecision: true,
+    });
   });
 });
-

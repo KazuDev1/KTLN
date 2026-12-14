@@ -230,17 +230,31 @@ export interface FineractLoanRescheduleInput {
   rescheduleReasonId: number;
   rescheduleReasonComment: string;
   correlationKey: string;
-  proposedSchedule?: Array<{ installmentNumber: number; dueDate: string; principal: number; interest: number; total: number }>;
+  proposedSchedule?: Array<{
+    installmentNumber: number;
+    dueDate: string;
+    principal: number;
+    interest: number;
+    total: number;
+  }>;
 }
 
 export interface FineractClientApi {
-  createLoanReschedule(input: FineractLoanRescheduleInput): Promise<{ resourceId: string }>;
+  createLoanReschedule(
+    input: FineractLoanRescheduleInput,
+  ): Promise<{ resourceId: string }>;
   getLoanReschedule(requestId: string): Promise<any>;
   previewLoanReschedule(requestId: string): Promise<any>;
-  approveLoanReschedule(requestId: string, approvedOnDate: string): Promise<any>;
+  approveLoanReschedule(
+    requestId: string,
+    approvedOnDate: string,
+  ): Promise<any>;
   rejectLoanReschedule(requestId: string, rejectedOnDate: string): Promise<any>;
   calculateLoanSchedule(input: any): Promise<FineractLoanSchedule>;
-  activateClient(clientId: string, activationDate?: string): Promise<FineractClient>;
+  activateClient(
+    clientId: string,
+    activationDate?: string,
+  ): Promise<FineractClient>;
   createSavingsAccount(input: {
     clientId: string;
     productId: string;
@@ -370,6 +384,7 @@ export interface ExtractedEkycData {
   dateOfBirth: Date | null;
   fullName: string | null;
   gender: string | null;
+  expiryDate?: Date | null;
   issueDate: Date | null;
   issuePlace: string | null;
   nationality: string | null;

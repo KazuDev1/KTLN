@@ -58,9 +58,10 @@ export class OverduePolicyService {
       tier.maxOverdueDays,
       'maxOverdueDays',
     );
-    const preservedTierRule = preservedTierRules?.find((item) => item.id === id)
-      ?? preservedTierRules?.[index]
-      ?? DEFAULT_OVERDUE_CONFIGURATION.tiers[
+    const preservedTierRule =
+      preservedTierRules?.find((item) => item.id === id) ??
+      preservedTierRules?.[index] ??
+      DEFAULT_OVERDUE_CONFIGURATION.tiers[
         Math.min(index, DEFAULT_OVERDUE_CONFIGURATION.tiers.length - 1)
       ];
     const creditScorePenalty = preservedTierRules
@@ -96,20 +97,28 @@ export class OverduePolicyService {
       creditScorePenalty,
       allowNewLoan: preservedTierRules
         ? preservedTierRule.allowNewLoan
-        : tier.allowNewLoan as boolean,
-      resultingStatus: tier.resultingStatus as OverdueTierRule['resultingStatus'],
+        : (tier.allowNewLoan as boolean),
+      resultingStatus:
+        tier.resultingStatus as OverdueTierRule['resultingStatus'],
     };
   }
 
   private normalize(
     value: unknown,
     preservedTierRules?: readonly OverdueTierRule[],
-  ): Omit<OverdueConfiguration, 'revision' | 'tierRuleVersion' | 'legalPolicyVersion'> {
+  ): Omit<
+    OverdueConfiguration,
+    'revision' | 'tierRuleVersion' | 'legalPolicyVersion'
+  > {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       this.fail('Cấu hình quá hạn phải là một JSON object.');
     }
     const source = value as Record<string, unknown>;
-    if (!Array.isArray(source.tiers) || source.tiers.length < 1 || source.tiers.length > 20) {
+    if (
+      !Array.isArray(source.tiers) ||
+      source.tiers.length < 1 ||
+      source.tiers.length > 20
+    ) {
       this.fail('Cần cấu hình từ 1 đến 20 tier quá hạn.');
     }
     const tiers = source.tiers.map((tier, index) =>
@@ -130,7 +139,9 @@ export class OverduePolicyService {
       if (ids.has(tier.id)) this.fail('Mã tier quá hạn bị trùng.');
       ids.add(tier.id);
       if (tier.minOverdueDays !== nextMin) {
-        this.fail('Các tier quá hạn phải liên tục, không chồng lấn hoặc bỏ trống ngày.');
+        this.fail(
+          'Các tier quá hạn phải liên tục, không chồng lấn hoặc bỏ trống ngày.',
+        );
       }
       if (index === tiers.length - 1) {
         if (
@@ -138,11 +149,18 @@ export class OverduePolicyService {
           tier.resultingStatus !== 'DEFAULTED' ||
           tier.allowNewLoan
         ) {
-          this.fail('Tier cuối phải không giới hạn ngày, có trạng thái DEFAULTED và chặn vay mới.');
+          this.fail(
+            'Tier cuối phải không giới hạn ngày, có trạng thái DEFAULTED và chặn vay mới.',
+          );
         }
       } else {
-        if (tier.maxOverdueDays === null || tier.resultingStatus === 'DEFAULTED') {
-          this.fail('Chỉ tier cuối được có trạng thái DEFAULTED và ngày kết thúc không giới hạn.');
+        if (
+          tier.maxOverdueDays === null ||
+          tier.resultingStatus === 'DEFAULTED'
+        ) {
+          this.fail(
+            'Chỉ tier cuối được có trạng thái DEFAULTED và ngày kết thúc không giới hạn.',
+          );
         }
         nextMin = tier.maxOverdueDays + 1;
       }
@@ -164,8 +182,15 @@ export class OverduePolicyService {
       source.maxOverdueChargeAmount,
       'maxOverdueChargeAmount',
     );
-    const gracePeriodDays = this.number(source.gracePeriodDays, 'gracePeriodDays');
-    if (!Number.isSafeInteger(gracePeriodDays) || gracePeriodDays < 0 || gracePeriodDays > 365) {
+    const gracePeriodDays = this.number(
+      source.gracePeriodDays,
+      'gracePeriodDays',
+    );
+    if (
+      !Number.isSafeInteger(gracePeriodDays) ||
+      gracePeriodDays < 0 ||
+      gracePeriodDays > 365
+    ) {
       this.fail('gracePeriodDays phải từ 0 đến 365.');
     }
     // The penalty start is derived from grace period. Ignore any client value
@@ -173,14 +198,22 @@ export class OverduePolicyService {
     const penaltyStartAfterDays = gracePeriodDays + 1;
     // DEFAULTED tier start is the single source of truth. Ignore any legacy or
     // client-supplied defaultAfterDays field so the two values cannot diverge.
-    const defaultTier = tiers.find((tier) => tier.resultingStatus === 'DEFAULTED');
-    if (!defaultTier) this.fail('Cần có một tier DEFAULTED để xác định ngày chuyển sang nợ xấu.');
+    const defaultTier = tiers.find(
+      (tier) => tier.resultingStatus === 'DEFAULTED',
+    );
+    if (!defaultTier)
+      this.fail(
+        'Cần có một tier DEFAULTED để xác định ngày chuyển sang nợ xấu.',
+      );
     const defaultAfterDays = defaultTier.minOverdueDays;
-    const penaltyBase = source.penaltyBase ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyBase;
+    const penaltyBase =
+      source.penaltyBase ?? DEFAULT_OVERDUE_CONFIGURATION.penaltyBase;
     const stopNormalInterestAtDefault =
-      source.stopNormalInterestAtDefault ?? DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault;
+      source.stopNormalInterestAtDefault ??
+      DEFAULT_OVERDUE_CONFIGURATION.stopNormalInterestAtDefault;
     const stopPenaltyAtDefault =
-      source.stopPenaltyAtDefault ?? DEFAULT_OVERDUE_CONFIGURATION.stopPenaltyAtDefault;
+      source.stopPenaltyAtDefault ??
+      DEFAULT_OVERDUE_CONFIGURATION.stopPenaltyAtDefault;
     this.legalPolicy.assertOverduePrincipalMultiplier(
       overduePrincipalRateMultiplier,
     );
@@ -189,13 +222,22 @@ export class OverduePolicyService {
       maxOverdueChargePercent,
       maxOverdueChargeAmount,
     );
-    if (!Number.isSafeInteger(defaultAfterDays) || defaultAfterDays < 2 || defaultAfterDays > 3650) {
+    if (
+      !Number.isSafeInteger(defaultAfterDays) ||
+      defaultAfterDays < 2 ||
+      defaultAfterDays > 3650
+    ) {
       this.fail('defaultAfterDays must be between 2 and 3650.');
     }
     if (defaultAfterDays < penaltyStartAfterDays) {
-      this.fail('defaultAfterDays must be greater than or equal to penaltyStartAfterDays.');
+      this.fail(
+        'defaultAfterDays must be greater than or equal to penaltyStartAfterDays.',
+      );
     }
-    if (penaltyBase !== 'INSTALLMENT_REMAINING' && penaltyBase !== 'LOAN_PRINCIPAL_OUTSTANDING') {
+    if (
+      penaltyBase !== 'INSTALLMENT_REMAINING' &&
+      penaltyBase !== 'LOAN_PRINCIPAL_OUTSTANDING'
+    ) {
       this.fail('penaltyBase is invalid.');
     }
     if (typeof stopNormalInterestAtDefault !== 'boolean') {
@@ -215,7 +257,7 @@ export class OverduePolicyService {
       gracePeriodDays,
       penaltyStartAfterDays,
       defaultAfterDays,
-      penaltyBase: penaltyBase as OverdueConfiguration['penaltyBase'],
+      penaltyBase: penaltyBase,
       stopNormalInterestAtDefault,
       stopPenaltyAtDefault,
     };
@@ -240,9 +282,10 @@ export class OverduePolicyService {
     }
     return {
       ...normalized,
-      revision: Number.isSafeInteger(source.revision) && Number(source.revision) > 0
-        ? Number(source.revision)
-        : 1,
+      revision:
+        Number.isSafeInteger(source.revision) && Number(source.revision) > 0
+          ? Number(source.revision)
+          : 1,
       tierRuleVersion: source.tierRuleVersion,
       legalPolicyVersion: source.legalPolicyVersion,
     };
@@ -258,12 +301,16 @@ export class OverduePolicyService {
     legalPolicyVersion: string,
   ): Promise<OverdueConfiguration> {
     if (tierRuleVersion === DEFAULT_OVERDUE_CONFIGURATION.tierRuleVersion) {
-      if (legalPolicyVersion !== DEFAULT_OVERDUE_CONFIGURATION.legalPolicyVersion) {
+      if (
+        legalPolicyVersion !== DEFAULT_OVERDUE_CONFIGURATION.legalPolicyVersion
+      ) {
         this.fail('Phiên bản chính sách pháp lý không khớp.');
       }
       return this.defaults();
     }
-    const snapshot = await this.versions.findOne({ version: tierRuleVersion }).exec();
+    const snapshot = await this.versions
+      .findOne({ version: tierRuleVersion })
+      .exec();
     if (!snapshot || snapshot.legalPolicyVersion !== legalPolicyVersion) {
       this.fail('Không tìm thấy phiên bản cấu hình quá hạn của khoản vay.');
     }
@@ -297,16 +344,21 @@ export class OverduePolicyService {
     // The unique version key also prevents two concurrent admin writes from
     // claiming the same revision. Retry a collision after observing the winner.
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const current = await this.settings.findOne({ section: 'overdue' }).exec();
-      previousValue = current ? this.fromStored(current.value) : this.defaults();
+      const current = await this.settings
+        .findOne({ section: 'overdue' })
+        .exec();
+      previousValue = current
+        ? this.fromStored(current.value)
+        : this.defaults();
       const latest = await this.versions
         .findOne({ revision: { $gt: 0 } })
         .sort({ revision: -1 })
         .exec();
-      const revision = Math.max(
-        current?.revision ?? previousValue.revision,
-        latest?.revision ?? 1,
-      ) + 1;
+      const revision =
+        Math.max(
+          current?.revision ?? previousValue.revision,
+          latest?.revision ?? 1,
+        ) + 1;
       const normalized = this.normalize(value, previousValue.tiers);
       configuration = {
         ...normalized,
@@ -324,31 +376,41 @@ export class OverduePolicyService {
           createdBy: staffId,
         });
       } catch (error) {
-        if ((error as { code?: number })?.code === 11000 && attempt < 3) continue;
+        if ((error as { code?: number })?.code === 11000 && attempt < 3)
+          continue;
         throw error;
       }
 
       try {
-        record = await this.settings.findOneAndUpdate(
-          {
-            section: 'overdue',
-            $or: [
-              { revision: { $lt: revision } },
-              { revision: { $exists: false } },
-              { revision: null },
-            ],
-          },
-          { $set: { value: configuration, updatedBy: staffId, revision } },
-          { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
-        ).exec();
+        record = await this.settings
+          .findOneAndUpdate(
+            {
+              section: 'overdue',
+              $or: [
+                { revision: { $lt: revision } },
+                { revision: { $exists: false } },
+                { revision: null },
+              ],
+            },
+            { $set: { value: configuration, updatedBy: staffId, revision } },
+            {
+              returnDocument: 'after',
+              upsert: true,
+              setDefaultsOnInsert: true,
+            },
+          )
+          .exec();
         break;
       } catch (error) {
-        if ((error as { code?: number })?.code === 11000 && attempt < 3) continue;
+        if ((error as { code?: number })?.code === 11000 && attempt < 3)
+          continue;
         throw error;
       }
     }
     if (!configuration || !record) {
-      this.fail('Cấu hình đã được cập nhật đồng thời. Vui lòng tải lại và thử lại.');
+      this.fail(
+        'Cấu hình đã được cập nhật đồng thời. Vui lòng tải lại và thử lại.',
+      );
     }
 
     await this.auditLogs.create({

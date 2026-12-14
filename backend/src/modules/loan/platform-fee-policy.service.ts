@@ -15,8 +15,12 @@ export class PlatformFeePolicyService {
     const section = await this.settings.getSection('platform-fee-policy');
     const value = section.value as unknown as PlatformFeePolicy;
     return {
-      policyVersion: Number(value?.policyVersion ?? DEFAULT_PLATFORM_FEE_POLICY.policyVersion),
-      tiers: Array.isArray(value?.tiers) ? value.tiers : DEFAULT_PLATFORM_FEE_POLICY.tiers,
+      policyVersion: Number(
+        value?.policyVersion ?? DEFAULT_PLATFORM_FEE_POLICY.policyVersion,
+      ),
+      tiers: Array.isArray(value?.tiers)
+        ? value.tiers
+        : DEFAULT_PLATFORM_FEE_POLICY.tiers,
     };
   }
 

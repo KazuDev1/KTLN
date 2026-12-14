@@ -13,4 +13,3 @@ export const LOCAL_TEST_CUSTOMER_EMAILS = {
   borrower: 'borrower@p2p.local',
   investor: 'investor@p2p.local',
 } as const;
-

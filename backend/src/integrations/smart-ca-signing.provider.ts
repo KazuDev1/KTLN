@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
-import { SmartCaWebApiClient } from './smart-ca-web-api.client';
 import type {
   SmartCaSigningProvider,
   SmartCaSigningTransactionInput,

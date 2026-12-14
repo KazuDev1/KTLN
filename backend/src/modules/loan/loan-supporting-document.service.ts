@@ -26,12 +26,19 @@ const ALLOWED_TYPES = new Map([
 ]);
 
 function normalizeMimeType(mimeType: string | undefined): string {
-  const normalized = String(mimeType ?? '').trim().toLowerCase().split(';')[0] ?? '';
+  const normalized =
+    String(mimeType ?? '')
+      .trim()
+      .toLowerCase()
+      .split(';')[0] ?? '';
   return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
 }
 
 function detectMimeTypeFromMagicBytes(buffer: Buffer): string | null {
-  if (buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
+  if (
+    buffer.length >= 5 &&
+    buffer.subarray(0, 5).toString('ascii') === '%PDF-'
+  ) {
     return 'application/pdf';
   }
   if (
@@ -110,7 +117,13 @@ export class LoanSupportingDocumentService {
       .replace(/^data:[^;]+;base64,/, '');
     const buffer = stripped ? Buffer.from(stripped, 'base64') : Buffer.alloc(0);
     if (!buffer.length) {
-      this.logUploadEvent(loanId, 'none', 'validation', 'failure', 'EMPTY_BASE64');
+      this.logUploadEvent(
+        loanId,
+        'none',
+        'validation',
+        'failure',
+        'EMPTY_BASE64',
+      );
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_INVALID_TYPE);
     }
     const pseudoFile = {
@@ -260,7 +273,11 @@ export class LoanSupportingDocumentService {
             : reason
               ? String(reason)
               : 'UNKNOWN';
-      this.logger.warn({ event: 'loan_document.failed', stage: _stage, reason: detail });
+      this.logger.warn({
+        event: 'loan_document.failed',
+        stage: _stage,
+        reason: detail,
+      });
     }
   }
 
@@ -384,10 +401,16 @@ export class LoanSupportingDocumentService {
   }
 
   private assertMutable(
-    loan: Pick<Loan, 'status' | 'applicationStep' | 'applicationSignatureStatus'>,
+    loan: Pick<
+      Loan,
+      'status' | 'applicationStep' | 'applicationSignatureStatus'
+    >,
   ) {
     if (
-      (loan.status !== 'APPLICATION' || !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')) ||
+      loan.status !== 'APPLICATION' ||
+      !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(
+        loan.applicationStep ?? '',
+      ) ||
       loan.applicationSignatureStatus === 'SIGNED'
     ) {
       throw new AppException(ErrorCode.LOAN_SUPPORTING_DOCUMENT_STATE_INVALID);

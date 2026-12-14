@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createConnection, Model, Types } from 'mongoose';
+import { createConnection, Types } from 'mongoose';
 import { Pbkdf2PasswordHasher } from '../src/common/utils/pbkdf2-password-hasher.service';
 import { encryptAes256Gcm } from '../src/common/utils/aes-256-gcm';
 import { generateTotpSecret } from '../src/common/utils/totp';

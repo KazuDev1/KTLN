@@ -165,11 +165,14 @@ export class CloudflareProviderAdapter implements AiProviderAdapter {
     );
   }
 
-  async listModels(input: AiAdapterListModelsInput): Promise<AiDiscoveredModel[]> {
+  async listModels(
+    input: AiAdapterListModelsInput,
+  ): Promise<AiDiscoveredModel[]> {
     const accountId = this.resolveAccountId(input.provider, input.credential);
     const token = input.credential?.secret?.trim();
     if (!accountId || !token) return [];
-    const timeoutMs = input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
+    const timeoutMs =
+      input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
 
     try {
       const response = await fetchWithTimeout(
@@ -201,7 +204,9 @@ export class CloudflareProviderAdapter implements AiProviderAdapter {
       for (const row of rows) {
         const modelId = String(row.id || row.name || '').trim();
         if (!modelId) continue;
-        const taskName = String(row.task?.name || row.task?.id || '').toLowerCase();
+        const taskName = String(
+          row.task?.name || row.task?.id || '',
+        ).toLowerCase();
         const isEmbedding = taskName.includes('embedding');
         const isTextGen =
           !taskName ||
@@ -247,7 +252,9 @@ export class CloudflareProviderAdapter implements AiProviderAdapter {
     }
   }
 
-  async testConnection(input: AiAdapterTestInput): Promise<AiAdapterTestResult> {
+  async testConnection(
+    input: AiAdapterTestInput,
+  ): Promise<AiAdapterTestResult> {
     const modelId = input.modelId?.trim() || input.provider.defaultModelId;
     const startedAt = Date.now();
     try {
@@ -259,7 +266,8 @@ export class CloudflareProviderAdapter implements AiProviderAdapter {
         messages: [{ role: 'user', content: 'Trả lời đúng 1 từ: OK' }],
         temperature: 0,
         maxTokens: 32,
-        timeoutMs: input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
+        timeoutMs:
+          input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
       });
       const latencyMs = Math.max(1, Date.now() - startedAt);
       const accountId = this.resolveAccountId(input.provider, input.credential);

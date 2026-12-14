@@ -1,11 +1,15 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { randomUUID } from 'crypto';
-import { Model } from 'mongoose';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { SystemSetting } from '@modules/system-settings/schemas/system-setting.schema';
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { randomUUID } from 'crypto';
+import { Model } from 'mongoose';
+import { buildCloudflareBaseUrl } from './adapters/cloudflare-provider.adapter';
+import { ProviderRegistryService } from './adapters/provider-registry.service';
+import { AiConfigMigrationService } from './ai-config-migration.service';
+import { AiGatewayService } from './ai-gateway.service';
 import {
   AI_PROVIDER_PRESETS,
   DEFAULT_RATE_LIMIT_CONFIG,
@@ -24,10 +28,7 @@ import {
   type AiRateLimitConfig,
   type AiTaskKey,
 } from './ai-platform.types';
-import { buildCloudflareBaseUrl } from './adapters/cloudflare-provider.adapter';
-import { ProviderRegistryService } from './adapters/provider-registry.service';
-import { AiConfigMigrationService } from './ai-config-migration.service';
-import { AiGatewayService } from './ai-gateway.service';
+import { AiUsageAnalytics } from './ai-usage-analytics';
 import { CredentialManagerService } from './credential-manager.service';
 import { AiCredentialEntity } from './schemas/ai-credential.schema';
 import { AiModelEntity } from './schemas/ai-model.schema';
@@ -38,6 +39,7 @@ import { AiUsageLogEntity } from './schemas/ai-usage-log.schema';
 @Injectable()
 export class AiConfigService {
   constructor(
+    private readonly usageAnalytics: AiUsageAnalytics,
     @InjectModel(AiProviderEntity.name)
     private readonly providers: Model<AiProviderEntity>,
     @InjectModel(AiCredentialEntity.name)
@@ -75,14 +77,18 @@ export class AiConfigService {
       requestCount: doc.requestCount ?? 0,
       successCount: doc.successCount ?? 0,
       failedCount: doc.failedCount ?? 0,
-      todayRequests: sameDay ? doc.todayRequests ?? 0 : 0,
-      todayTokens: sameDay ? doc.todayTokens ?? 0 : 0,
+      todayRequests: sameDay ? (doc.todayRequests ?? 0) : 0,
+      todayTokens: sameDay ? (doc.todayTokens ?? 0) : 0,
       totalTokens: doc.totalTokens ?? 0,
       promptTokens: doc.promptTokens ?? 0,
       completionTokens: doc.completionTokens ?? 0,
       lastUsedAt: doc.lastUsedAt ?? null,
       lastError: doc.lastError ?? null,
-      runtimeStatus: inCooldown ? doc.lastStatus : doc.lastStatus === 'OK' ? 'OK' : 'IDLE',
+      runtimeStatus: inCooldown
+        ? doc.lastStatus
+        : doc.lastStatus === 'OK'
+          ? 'OK'
+          : 'IDLE',
       cooldownUntil: inCooldown ? doc.cooldownUntil : null,
       createdAt: doc.createdAt ?? null,
     };
@@ -92,7 +98,11 @@ export class AiConfigService {
     await this.migration.ensureMigrated();
     const [providerDocs, credentialDocs, modelDocs, routingDocs, usage] =
       await Promise.all([
-        this.providers.find({}).sort({ priority: 1, createdAt: 1 }).lean().exec(),
+        this.providers
+          .find({})
+          .sort({ priority: 1, createdAt: 1 })
+          .lean()
+          .exec(),
         this.credentials
           .find({})
           .sort({ providerId: 1, priority: 1, createdAt: 1 })
@@ -104,7 +114,7 @@ export class AiConfigService {
           .lean()
           .exec(),
         this.routingRules.find({}).lean().exec(),
-        this.getUsageAnalytics(),
+        this.usageAnalytics.getUsageAnalytics(),
       ]);
 
     const credCounts = new Map<string, { total: number; enabled: number }>();
@@ -141,228 +151,8 @@ export class AiConfigService {
     };
   }
 
-  async getUsageAnalytics() {
-    await this.migration.ensureMigrated();
-    const logs = await this.usageLogs
-      .find({})
-      .sort({ createdAt: -1 })
-      .limit(1000)
-      .lean()
-      .exec();
-
-    const today = getAiUsageDateKey();
-    let totalRequests = 0;
-    let successCount = 0;
-    let errorCount = 0;
-    let latencySum = 0;
-    let promptTokens = 0;
-    let completionTokens = 0;
-    let totalTokens = 0;
-    let todayRequests = 0;
-    let todayTokens = 0;
-
-    const byProviderMap = new Map<
-      string,
-      {
-        providerId: string;
-        providerCode: string;
-        providerName: string;
-        requests: number;
-        successCount: number;
-        errorCount: number;
-        latencySum: number;
-        promptTokens: number;
-        completionTokens: number;
-        totalTokens: number;
-      }
-    >();
-
-    const byModelMap = new Map<
-      string,
-      {
-        providerId: string;
-        providerName: string;
-        modelId: string;
-        requests: number;
-        successCount: number;
-        errorCount: number;
-        latencySum: number;
-        promptTokens: number;
-        completionTokens: number;
-        totalTokens: number;
-        lastUsedAt: string | null;
-      }
-    >();
-
-    const dailyMap = new Map<
-      string,
-      {
-        date: string;
-        requests: number;
-        successCount: number;
-        errorCount: number;
-        totalTokens: number;
-        promptTokens: number;
-        completionTokens: number;
-      }
-    >();
-
-    for (const row of logs) {
-      totalRequests += 1;
-      if (row.ok) successCount += 1;
-      else errorCount += 1;
-      latencySum += row.latencyMs ?? 0;
-      promptTokens += row.promptTokens ?? 0;
-      completionTokens += row.completionTokens ?? 0;
-      totalTokens += row.totalTokens ?? 0;
-      if (row.dateKey === today) {
-        todayRequests += 1;
-        todayTokens += row.totalTokens ?? 0;
-      }
-
-      const pCur = byProviderMap.get(row.providerId) ?? {
-        providerId: row.providerId,
-        providerCode: row.providerCode,
-        providerName: row.providerName,
-        requests: 0,
-        successCount: 0,
-        errorCount: 0,
-        latencySum: 0,
-        promptTokens: 0,
-        completionTokens: 0,
-        totalTokens: 0,
-      };
-      pCur.requests += 1;
-      if (row.ok) pCur.successCount += 1;
-      else pCur.errorCount += 1;
-      pCur.latencySum += row.latencyMs ?? 0;
-      pCur.promptTokens += row.promptTokens ?? 0;
-      pCur.completionTokens += row.completionTokens ?? 0;
-      pCur.totalTokens += row.totalTokens ?? 0;
-      byProviderMap.set(row.providerId, pCur);
-
-      const mKey = `${row.providerId}::${row.modelId}`;
-      const mCur = byModelMap.get(mKey) ?? {
-        providerId: row.providerId,
-        providerName: row.providerName,
-        modelId: row.modelId,
-        requests: 0,
-        successCount: 0,
-        errorCount: 0,
-        latencySum: 0,
-        promptTokens: 0,
-        completionTokens: 0,
-        totalTokens: 0,
-        lastUsedAt: null,
-      };
-      mCur.requests += 1;
-      if (row.ok) mCur.successCount += 1;
-      else mCur.errorCount += 1;
-      mCur.latencySum += row.latencyMs ?? 0;
-      mCur.promptTokens += row.promptTokens ?? 0;
-      mCur.completionTokens += row.completionTokens ?? 0;
-      mCur.totalTokens += row.totalTokens ?? 0;
-      const ts = row.createdAt ? new Date(row.createdAt).toISOString() : null;
-      if (ts && (!mCur.lastUsedAt || ts > mCur.lastUsedAt)) {
-        mCur.lastUsedAt = ts;
-      }
-      byModelMap.set(mKey, mCur);
-
-      const dCur = dailyMap.get(row.dateKey) ?? {
-        date: row.dateKey,
-        requests: 0,
-        successCount: 0,
-        errorCount: 0,
-        totalTokens: 0,
-        promptTokens: 0,
-        completionTokens: 0,
-      };
-      dCur.requests += 1;
-      if (row.ok) dCur.successCount += 1;
-      else dCur.errorCount += 1;
-      dCur.totalTokens += row.totalTokens ?? 0;
-      dCur.promptTokens += row.promptTokens ?? 0;
-      dCur.completionTokens += row.completionTokens ?? 0;
-      dailyMap.set(row.dateKey, dCur);
-    }
-
-    return {
-      summary: {
-        usageDate: today,
-        totalRequests,
-        successCount,
-        errorCount,
-        successRate:
-          totalRequests > 0
-            ? Math.round((successCount / totalRequests) * 1000) / 10
-            : 0,
-        errorRate:
-          totalRequests > 0
-            ? Math.round((errorCount / totalRequests) * 1000) / 10
-            : 0,
-        avgLatencyMs:
-          totalRequests > 0 ? Math.round(latencySum / totalRequests) : 0,
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        todayRequests,
-        todayTokens,
-        lastUsedAt: logs[0]?.createdAt
-          ? new Date(logs[0].createdAt).toISOString()
-          : null,
-      },
-      byProvider: Array.from(byProviderMap.values()).map((p) => ({
-        ...p,
-        avgLatencyMs:
-          p.requests > 0 ? Math.round(p.latencySum / p.requests) : 0,
-      })),
-      byModel: Array.from(byModelMap.values())
-        .map((m) => ({
-          ...m,
-          avgLatencyMs:
-            m.requests > 0 ? Math.round(m.latencySum / m.requests) : 0,
-        }))
-        .sort((a, b) => b.requests - a.requests || b.totalTokens - a.totalTokens),
-      dailyStats: Array.from(dailyMap.values())
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-30),
-      recentLogs: logs.slice(0, 60).map((l) => ({
-        id: l.id,
-        dateKey: l.dateKey,
-        taskKey: l.taskKey,
-        providerId: l.providerId,
-        providerCode: l.providerCode,
-        providerName: l.providerName,
-        modelId: l.modelId,
-        credentialLabel: l.credentialLabel,
-        ok: l.ok,
-        errorCategory: l.errorCategory,
-        httpStatus: l.httpStatus,
-        latencyMs: l.latencyMs,
-        promptTokens: l.promptTokens,
-        completionTokens: l.completionTokens,
-        totalTokens: l.totalTokens,
-        tokenUsageAvailable: l.tokenUsageAvailable,
-        errorMessage: l.errorMessage,
-        isTest: l.isTest,
-        createdAt: l.createdAt ? new Date(l.createdAt).toISOString() : null,
-      })),
-      errorLogs: logs
-        .filter((l) => !l.ok)
-        .slice(0, 40)
-        .map((l) => ({
-          id: l.id,
-          taskKey: l.taskKey,
-          providerName: l.providerName,
-          modelId: l.modelId,
-          credentialLabel: l.credentialLabel,
-          errorCategory: l.errorCategory,
-          httpStatus: l.httpStatus,
-          latencyMs: l.latencyMs,
-          errorMessage: l.errorMessage,
-          createdAt: l.createdAt ? new Date(l.createdAt).toISOString() : null,
-        })),
-    };
+  getUsageAnalytics() {
+    return this.usageAnalytics.getUsageAnalytics();
   }
 
   private normalizeProviderInput(
@@ -386,7 +176,9 @@ export class AiConfigService {
     fallbackCode?: string,
   ) {
     const adapter = this.registry.getAdapter(input.adapterType);
-    const name = String(input.name ?? '').trim().slice(0, 80);
+    const name = String(input.name ?? '')
+      .trim()
+      .slice(0, 80);
     if (!name) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Tên nhà cung cấp AI không được để trống.',
@@ -407,7 +199,8 @@ export class AiConfigService {
     if (input.adapterType === 'cloudflare') {
       baseUrl = accountId
         ? buildCloudflareBaseUrl(accountId)
-        : baseUrl || 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1';
+        : baseUrl ||
+          'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1';
     } else if (!baseUrl) {
       const preset = AI_PROVIDER_PRESETS.find(
         (p) => p.adapterType === input.adapterType || p.code === rawCode,
@@ -480,7 +273,11 @@ export class AiConfigService {
 
   async createProvider(
     input: Parameters<AiConfigService['normalizeProviderInput']>[0] & {
-      initialCredential?: { label?: string; secret?: string; accountId?: string };
+      initialCredential?: {
+        label?: string;
+        secret?: string;
+        accountId?: string;
+      };
     },
     staffId: string,
   ) {
@@ -490,7 +287,9 @@ export class AiConfigService {
       .findOne({ $or: [{ id: norm.code }, { code: norm.code }] })
       .lean()
       .exec();
-    const id = existing ? `${norm.code}-${randomUUID().slice(0, 6)}` : norm.code;
+    const id = existing
+      ? `${norm.code}-${randomUUID().slice(0, 6)}`
+      : norm.code;
     const code = existing ? id : norm.code;
 
     const created = await this.providers.create({
@@ -506,66 +305,69 @@ export class AiConfigService {
     const seedModels = preset?.defaultModels ?? [];
     for (let i = 0; i < seedModels.length; i += 1) {
       const m = seedModels[i];
-      await this.models.updateOne(
-        { providerId: created.id, modelId: m.modelId },
-        {
-          $setOnInsert: {
-            id: randomUUID(),
-            providerId: created.id,
-            modelId: m.modelId,
-            name: m.name,
-            modelType: m.modelType,
-            contextWindow: m.contextWindow,
-            maxOutputTokens: m.maxOutputTokens,
-            defaultTemperature: 0.3,
-            capabilities: m.capabilities,
-            enabled: true,
-            isDefault: m.modelId === norm.defaultModelId,
-            priority: i + 1,
-            source: 'preset',
-            billingTier: m.billingTier,
+      await this.models
+        .updateOne(
+          { providerId: created.id, modelId: m.modelId },
+          {
+            $setOnInsert: {
+              id: randomUUID(),
+              providerId: created.id,
+              modelId: m.modelId,
+              name: m.name,
+              modelType: m.modelType,
+              contextWindow: m.contextWindow,
+              maxOutputTokens: m.maxOutputTokens,
+              defaultTemperature: 0.3,
+              capabilities: m.capabilities,
+              enabled: true,
+              isDefault: m.modelId === norm.defaultModelId,
+              priority: i + 1,
+              source: 'preset',
+              billingTier: m.billingTier,
+            },
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
     }
 
     if (!seedModels.some((m) => m.modelId === norm.defaultModelId)) {
-      await this.models.updateOne(
-        { providerId: created.id, modelId: norm.defaultModelId },
-        {
-          $setOnInsert: {
-            id: randomUUID(),
-            providerId: created.id,
-            modelId: norm.defaultModelId,
-            name: norm.defaultModelId,
-            modelType: 'chat',
-            contextWindow: 128_000,
-            maxOutputTokens: 4_096,
-            defaultTemperature: 0.3,
-            capabilities: {
-              streaming: true,
-              vision: norm.adapterType === 'gemini',
-              toolCalling: true,
-              structuredOutput: true,
+      await this.models
+        .updateOne(
+          { providerId: created.id, modelId: norm.defaultModelId },
+          {
+            $setOnInsert: {
+              id: randomUUID(),
+              providerId: created.id,
+              modelId: norm.defaultModelId,
+              name: norm.defaultModelId,
+              modelType: 'chat',
+              contextWindow: 128_000,
+              maxOutputTokens: 4_096,
+              defaultTemperature: 0.3,
+              capabilities: {
+                streaming: true,
+                vision: norm.adapterType === 'gemini',
+                toolCalling: true,
+                structuredOutput: true,
+              },
+              enabled: true,
+              isDefault: true,
+              priority: 1,
+              source: 'manual',
+              billingTier: norm.billingMode === 'paid' ? 'paid' : 'free',
             },
-            enabled: true,
-            isDefault: true,
-            priority: 1,
-            source: 'manual',
-            billingTier: norm.billingMode === 'paid' ? 'paid' : 'free',
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
     }
 
     if (input.initialCredential?.secret?.trim()) {
       await this.createCredential(
         {
           providerId: created.id,
-          label:
-            input.initialCredential.label?.trim() || `${norm.name} Key 1`,
+          label: input.initialCredential.label?.trim() || `${norm.name} Key 1`,
           secret: input.initialCredential.secret.trim(),
           accountId:
             input.initialCredential.accountId?.trim() ||
@@ -624,45 +426,42 @@ export class AiConfigService {
     );
 
     const updated = await this.providers
-      .findOneAndUpdate(
-        { id },
-        { $set: merged },
-        { returnDocument: 'after' },
-      )
+      .findOneAndUpdate({ id }, { $set: merged }, { returnDocument: 'after' })
       .exec();
 
     if (merged.defaultModelId) {
-      await this.models.updateMany(
-        { providerId: id },
-        { $set: { isDefault: false } },
-      ).exec();
-      await this.models.updateOne(
-        { providerId: id, modelId: merged.defaultModelId },
-        {
-          $set: { isDefault: true },
-          $setOnInsert: {
-            id: randomUUID(),
-            providerId: id,
-            modelId: merged.defaultModelId,
-            name: merged.defaultModelId,
-            modelType: 'chat',
-            contextWindow: 128_000,
-            maxOutputTokens: 4_096,
-            defaultTemperature: 0.3,
-            capabilities: {
-              streaming: true,
-              vision: merged.adapterType === 'gemini',
-              toolCalling: true,
-              structuredOutput: true,
+      await this.models
+        .updateMany({ providerId: id }, { $set: { isDefault: false } })
+        .exec();
+      await this.models
+        .updateOne(
+          { providerId: id, modelId: merged.defaultModelId },
+          {
+            $set: { isDefault: true },
+            $setOnInsert: {
+              id: randomUUID(),
+              providerId: id,
+              modelId: merged.defaultModelId,
+              name: merged.defaultModelId,
+              modelType: 'chat',
+              contextWindow: 128_000,
+              maxOutputTokens: 4_096,
+              defaultTemperature: 0.3,
+              capabilities: {
+                streaming: true,
+                vision: merged.adapterType === 'gemini',
+                toolCalling: true,
+                structuredOutput: true,
+              },
+              enabled: true,
+              priority: 1,
+              source: 'manual',
+              billingTier: merged.billingMode === 'paid' ? 'paid' : 'free',
             },
-            enabled: true,
-            priority: 1,
-            source: 'manual',
-            billingTier: merged.billingMode === 'paid' ? 'paid' : 'free',
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
     }
 
     await this.auditLogs.create({
@@ -717,21 +516,23 @@ export class AiConfigService {
           (f) => f.providerId !== id,
         );
         const primaryReplaced = rule.primaryProviderId === id;
-        await this.routingRules.updateOne(
-          { id: rule.id },
-          {
-            $set: {
-              primaryProviderId: primaryReplaced
-                ? nextPrimary.id
-                : rule.primaryProviderId,
-              primaryModelId: primaryReplaced
-                ? nextPrimary.defaultModelId
-                : rule.primaryModelId,
-              fallbackTargets: nextFallbacks,
-              updatedBy: staffId,
+        await this.routingRules
+          .updateOne(
+            { id: rule.id },
+            {
+              $set: {
+                primaryProviderId: primaryReplaced
+                  ? nextPrimary.id
+                  : rule.primaryProviderId,
+                primaryModelId: primaryReplaced
+                  ? nextPrimary.defaultModelId
+                  : rule.primaryModelId,
+                fallbackTargets: nextFallbacks,
+                updatedBy: staffId,
+              },
             },
-          },
-        ).exec();
+          )
+          .exec();
       }
     }
 
@@ -776,14 +577,16 @@ export class AiConfigService {
     if (provider.authType !== 'none') {
       if (trimmedSecret.length < 4 || /\s/.test(trimmedSecret)) {
         throw new AppException(ErrorCode.VALIDATION_ERROR, {
-          message: 'API Key / Token không hợp lệ (tối thiểu 4 ký tự và không chứa khoảng trắng).',
+          message:
+            'API Key / Token không hợp lệ (tối thiểu 4 ký tự và không chứa khoảng trắng).',
         });
       }
     }
 
     if (provider.adapterType === 'cloudflare' && !accountId) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Credential Cloudflare Workers AI bắt buộc phải có Account ID.',
+        message:
+          'Credential Cloudflare Workers AI bắt buộc phải có Account ID.',
       });
     }
 
@@ -959,7 +762,10 @@ export class AiConfigService {
 
   async deleteCredential(id: string, staffId: string) {
     await this.migration.ensureMigrated();
-    const deleted = await this.credentials.findOneAndDelete({ id }).lean().exec();
+    const deleted = await this.credentials
+      .findOneAndDelete({ id })
+      .lean()
+      .exec();
     if (!deleted) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Không tìm thấy Credential.',
@@ -1061,7 +867,8 @@ export class AiConfigService {
       providerRuntime = this.gateway.toProviderRuntime(doc);
       if (input.baseUrl) providerRuntime.baseUrl = input.baseUrl.trim();
       if (input.authType) providerRuntime.authType = input.authType;
-      if (input.customHeaders) providerRuntime.customHeaders = input.customHeaders;
+      if (input.customHeaders)
+        providerRuntime.customHeaders = input.customHeaders;
       if (input.accountId) {
         providerRuntime.providerConfig = {
           ...providerRuntime.providerConfig,
@@ -1094,7 +901,8 @@ export class AiConfigService {
       };
     } else {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Cần cung cấp providerId, credentialId hoặc adapterType để kiểm tra kết nối.',
+        message:
+          'Cần cung cấp providerId, credentialId hoặc adapterType để kiểm tra kết nối.',
       });
     }
 
@@ -1204,16 +1012,21 @@ export class AiConfigService {
     }
 
     if (providerRuntime.id !== 'inline-test') {
-      await this.providers.updateOne(
-        { id: providerRuntime.id },
-        {
-          $set: {
-            lastTestAt: new Date().toISOString(),
-            lastTestStatus: result.status,
-            lastTestMessage: sanitizeAiSecretText(result.message).slice(0, 260),
+      await this.providers
+        .updateOne(
+          { id: providerRuntime.id },
+          {
+            $set: {
+              lastTestAt: new Date().toISOString(),
+              lastTestStatus: result.status,
+              lastTestMessage: sanitizeAiSecretText(result.message).slice(
+                0,
+                260,
+              ),
+            },
           },
-        },
-      ).exec();
+        )
+        .exec();
 
       await this.usageLogs.create({
         id: randomUUID(),
@@ -1282,7 +1095,8 @@ export class AiConfigService {
           label: credDoc.label,
           secret: this.credentialManager.decryptSecret(credDoc.encryptedSecret),
           maskedSecret: credDoc.maskedSecret,
-          accountId: credDoc.accountId?.trim() || provider.providerConfig?.accountId,
+          accountId:
+            credDoc.accountId?.trim() || provider.providerConfig?.accountId,
           priority: credDoc.priority,
           enabled: credDoc.enabled,
           source: 'database',
@@ -1400,7 +1214,10 @@ export class AiConfigService {
       modelId,
       name: (input.name?.trim() || modelId).slice(0, 100),
       modelType: input.modelType ?? 'chat',
-      contextWindow: Math.max(512, Math.round(Number(input.contextWindow ?? 128_000))),
+      contextWindow: Math.max(
+        512,
+        Math.round(Number(input.contextWindow ?? 128_000)),
+      ),
       maxOutputTokens: Math.max(
         64,
         Math.round(Number(input.maxOutputTokens ?? 4_096)),
@@ -1419,18 +1236,24 @@ export class AiConfigService {
       enabled: input.enabled !== false,
       isDefault: Boolean(input.isDefault),
       priority: Math.max(1, Math.round(Number(input.priority ?? 10))),
-      billingTier: input.billingTier ?? (provider.billingMode === 'paid' ? 'paid' : 'free'),
+      billingTier:
+        input.billingTier ??
+        (provider.billingMode === 'paid' ? 'paid' : 'free'),
     };
 
     if (payload.isDefault) {
-      await this.models.updateMany(
-        { providerId: input.providerId },
-        { $set: { isDefault: false } },
-      ).exec();
-      await this.providers.updateOne(
-        { id: input.providerId },
-        { $set: { defaultModelId: modelId } },
-      ).exec();
+      await this.models
+        .updateMany(
+          { providerId: input.providerId },
+          { $set: { isDefault: false } },
+        )
+        .exec();
+      await this.providers
+        .updateOne(
+          { id: input.providerId },
+          { $set: { defaultModelId: modelId } },
+        )
+        .exec();
     }
 
     const filter = input.id
@@ -1528,11 +1351,17 @@ export class AiConfigService {
     const maxOutputChars =
       input.maxOutputChars === undefined
         ? existing.maxOutputChars
-        : Math.min(4_000, Math.max(100, Math.round(Number(input.maxOutputChars))));
+        : Math.min(
+            4_000,
+            Math.max(100, Math.round(Number(input.maxOutputChars))),
+          );
     const timeoutMs =
       input.timeoutMs === undefined
         ? existing.timeoutMs
-        : Math.min(60_000, Math.max(2_000, Math.round(Number(input.timeoutMs))));
+        : Math.min(
+            60_000,
+            Math.max(2_000, Math.round(Number(input.timeoutMs))),
+          );
     const maxRetries =
       input.maxRetries === undefined
         ? existing.maxRetries
@@ -1639,7 +1468,11 @@ export class AiConfigService {
     await this.migration.ensureMigrated();
     const [providerDocs, credDocs] = await Promise.all([
       this.providers.find({}).lean().exec(),
-      this.credentials.find({}).sort({ providerId: 1, priority: 1 }).lean().exec(),
+      this.credentials
+        .find({})
+        .sort({ providerId: 1, priority: 1 })
+        .lean()
+        .exec(),
     ]);
     const providerMap = new Map(providerDocs.map((p) => [p.id, p]));
     const keys: Array<{
@@ -1701,56 +1534,73 @@ export class AiConfigService {
    */
   private async syncLegacySnapshotBestEffort(staffId: string): Promise<void> {
     try {
-      const [geminiProvider, geminiCreds, loanRule, existing] = await Promise.all([
-        this.providers.findOne({ id: 'gemini' }).lean().exec(),
-        this.credentials
-          .find({ providerId: 'gemini' })
-          .sort({ priority: 1 })
-          .lean()
-          .exec(),
-        this.routingRules.findOne({ taskKey: 'loan_recommendation' }).lean().exec(),
-        this.systemSettings.findOne({ section: 'ai-assistant' }).lean().exec(),
-      ]);
+      const [geminiProvider, geminiCreds, loanRule, existing] =
+        await Promise.all([
+          this.providers.findOne({ id: 'gemini' }).lean().exec(),
+          this.credentials
+            .find({ providerId: 'gemini' })
+            .sort({ priority: 1 })
+            .lean()
+            .exec(),
+          this.routingRules
+            .findOne({ taskKey: 'loan_recommendation' })
+            .lean()
+            .exec(),
+          this.systemSettings
+            .findOne({ section: 'ai-assistant' })
+            .lean()
+            .exec(),
+        ]);
       if (!geminiProvider && geminiCreds.length === 0) return;
 
-      const prevValue = (existing?.value ?? {}) as Record<string, unknown>;
-      await this.systemSettings.updateOne(
-        { section: 'ai-assistant' },
-        {
-          $set: {
-            value: {
-              ...prevValue,
-              enabled: geminiProvider?.enabled ?? true,
-              model: geminiProvider?.defaultModelId ?? prevValue.model ?? 'gemini-3.5-flash-lite',
-              timeoutMs: geminiProvider?.timeoutMs ?? prevValue.timeoutMs ?? 12_000,
-              ...(loanRule
-                ? {
-                    systemPrompt: loanRule.systemPrompt,
-                    temperature: loanRule.temperature,
-                    maxOutputChars: loanRule.maxOutputChars,
-                    maxOutputTokens: loanRule.maxTokens,
-                  }
-                : {}),
-              apiKeys: geminiCreds.map((c) => ({
-                id: c.id,
-                label: c.label,
-                encryptedKey: c.encryptedSecret,
-                ...(c.secretFingerprint ? { keyFingerprint: c.secretFingerprint } : {}),
-                maskedKey: c.maskedSecret,
-                enabled: c.enabled,
-                createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : new Date().toISOString(),
-                usageDate: c.todayDate || getAiUsageDateKey(),
-                todayRequests: c.todayRequests ?? 0,
-                todayTokens: c.todayTokens ?? 0,
-                totalRequests: c.requestCount ?? 0,
-                totalTokens: c.totalTokens ?? 0,
-              })),
+      const prevValue = existing?.value ?? {};
+      await this.systemSettings
+        .updateOne(
+          { section: 'ai-assistant' },
+          {
+            $set: {
+              value: {
+                ...prevValue,
+                enabled: geminiProvider?.enabled ?? true,
+                model:
+                  geminiProvider?.defaultModelId ??
+                  prevValue.model ??
+                  'gemini-3.5-flash-lite',
+                timeoutMs:
+                  geminiProvider?.timeoutMs ?? prevValue.timeoutMs ?? 12_000,
+                ...(loanRule
+                  ? {
+                      systemPrompt: loanRule.systemPrompt,
+                      temperature: loanRule.temperature,
+                      maxOutputChars: loanRule.maxOutputChars,
+                      maxOutputTokens: loanRule.maxTokens,
+                    }
+                  : {}),
+                apiKeys: geminiCreds.map((c) => ({
+                  id: c.id,
+                  label: c.label,
+                  encryptedKey: c.encryptedSecret,
+                  ...(c.secretFingerprint
+                    ? { keyFingerprint: c.secretFingerprint }
+                    : {}),
+                  maskedKey: c.maskedSecret,
+                  enabled: c.enabled,
+                  createdAt: c.createdAt
+                    ? new Date(c.createdAt).toISOString()
+                    : new Date().toISOString(),
+                  usageDate: c.todayDate || getAiUsageDateKey(),
+                  todayRequests: c.todayRequests ?? 0,
+                  todayTokens: c.todayTokens ?? 0,
+                  totalRequests: c.requestCount ?? 0,
+                  totalTokens: c.totalTokens ?? 0,
+                })),
+              },
+              updatedBy: staffId,
             },
-            updatedBy: staffId,
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
     } catch {
       // Never break main save if legacy snapshot sync fails
     }

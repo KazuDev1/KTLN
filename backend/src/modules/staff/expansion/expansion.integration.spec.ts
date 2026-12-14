@@ -1,25 +1,26 @@
-import type { Server } from 'node:http';
-import 'reflect-metadata';
-import { createConnection, type Connection, Types } from 'mongoose';
-import { config } from 'dotenv';
-import { resolve } from 'path';
-import { randomUUID } from 'crypto';
-import { Test } from '@nestjs/testing';
+import { PermissionsGuard } from '@common/guards/permissions.guard';
+import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
+import { RolesGuard } from '@common/guards/roles.guard';
+import { createAnalyticsFixture } from '@modules/staff/analytics/analytics-test.fixture';
 import {
   ValidationPipe,
   VersioningType,
   type INestApplication,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { randomUUID } from 'crypto';
+import { config } from 'dotenv';
+import { createConnection, Types, type Connection } from 'mongoose';
+import type { Server } from 'node:http';
+import { resolve } from 'path';
+import 'reflect-metadata';
 import request from 'supertest';
-import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
-import { RolesGuard } from '@common/guards/roles.guard';
-import { PermissionsGuard } from '@common/guards/permissions.guard';
-import { staffPermissions } from '../constants/staff.constants';
 import { StaffAnalyticsService } from '../analytics/staff-analytics.service';
+import { staffPermissions } from '../constants/staff.constants';
 import { ExpansionController } from './expansion.controller';
-import { ExpansionService } from './expansion.service';
 import { CreateSupportDto, ExpansionQueryDto } from './expansion.dto';
+import { ExpansionService } from './expansion.service';
 
 const run =
   process.env.ADMIN_WORKSPACE_MONGO_TEST === '1' ? describe : describe.skip;
@@ -92,11 +93,8 @@ run(
         documentObjectKey: 'private-secret',
         createdAt: new Date(),
       });
-      const analytics = new StaffAnalyticsService(connection);
-      service = new ExpansionService(
-        connection,
-        analytics,
-      );
+      const analytics = createAnalyticsFixture(connection).service;
+      service = new ExpansionService(connection, analytics);
       const module = await Test.createTestingModule({
         controllers: [ExpansionController],
         providers: [{ provide: ExpansionService, useValue: service }],
@@ -359,7 +357,7 @@ run(
           fineractRepaymentTransactionId: 'tx-usd',
         },
       ]);
-      const analytics = new StaffAnalyticsService(connection);
+      const analytics = createAnalyticsFixture(connection).service;
       const summary = await analytics.customerFinancialSummary(
         'summary-borrower',
         'borrower',
@@ -393,9 +391,9 @@ run(
         { ...base, id: 'conflict-a', amount: 10 },
         { ...base, id: 'conflict-b', amount: 11 },
       ]);
-      const summary = await new StaffAnalyticsService(
+      const summary = await createAnalyticsFixture(
         connection,
-      ).customerFinancialSummary('conflict-user', 'borrower');
+      ).service.customerFinancialSummary('conflict-user', 'borrower');
       expect(summary.metrics.find((m) => m.id === 'amount')).toMatchObject({
         value: null,
         status: 'UNAVAILABLE',
@@ -420,9 +418,9 @@ run(
         },
         { ...base, id: 'cancelled-position', status: 'CANCELLED' },
       ]);
-      const summary = await new StaffAnalyticsService(
+      const summary = await createAnalyticsFixture(
         connection,
-      ).customerFinancialSummary('summary-investor', 'investor');
+      ).service.customerFinancialSummary('summary-investor', 'investor');
       expect(
         summary.metrics.find((m) => m.id === 'primaryInvestment')?.value,
       ).toBe('251.00');

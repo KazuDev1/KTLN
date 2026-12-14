@@ -4,10 +4,7 @@ export type TurnstileSize = 'normal' | 'compact' | 'flexible';
 export type TurnstileLanguage = 'auto' | 'vi' | 'en';
 export type TurnstileFailurePolicy = 'fail_closed' | 'fail_open_on_outage';
 export type TurnstileActionKey =
-  | 'login'
-  | 'register'
-  | 'forgotPassword'
-  | 'sendOtp';
+  'login' | 'register' | 'forgotPassword' | 'sendOtp';
 
 export interface TurnstileEnabledActions {
   login: boolean;
@@ -126,17 +123,25 @@ export function isCloudflareTestSiteKey(siteKey?: string | null): boolean {
 }
 
 export function isCloudflareTestSecretKey(secretKey?: string | null): boolean {
-  return Boolean(secretKey && CLOUDFLARE_TEST_SECRET_KEYS.has(secretKey.trim()));
+  return Boolean(
+    secretKey && CLOUDFLARE_TEST_SECRET_KEYS.has(secretKey.trim()),
+  );
 }
 
 export function mapTurnstileErrorCodesToMessage(codes: string[]): string {
   if (codes.includes('timeout-or-duplicate')) {
     return 'Token Cloudflare Turnstile đã hết hạn (quá 300s) hoặc đã được sử dụng. Vui lòng xác minh lại.';
   }
-  if (codes.includes('invalid-input-secret') || codes.includes('missing-input-secret')) {
+  if (
+    codes.includes('invalid-input-secret') ||
+    codes.includes('missing-input-secret')
+  ) {
     return 'Secret Key Cloudflare Turnstile không hợp lệ trên máy chủ.';
   }
-  if (codes.includes('invalid-input-response') || codes.includes('missing-input-response')) {
+  if (
+    codes.includes('invalid-input-response') ||
+    codes.includes('missing-input-response')
+  ) {
     return 'Token Cloudflare Turnstile không hợp lệ hoặc bị thiếu.';
   }
   if (codes.includes('bad-request')) {

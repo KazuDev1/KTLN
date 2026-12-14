@@ -1,7 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { RescheduleAddendum } from './reschedule-addendum.schema';
 import { SchemaTypes, Types } from 'mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
 export const RESCHEDULE_REQUEST_STATUSES = [
@@ -14,7 +17,8 @@ export const RESCHEDULE_REQUEST_STATUSES = [
   'APPLY_FAILED',
   'CANCELLED',
 ] as const;
-export type RescheduleRequestStatus = (typeof RESCHEDULE_REQUEST_STATUSES)[number];
+export type RescheduleRequestStatus =
+  (typeof RESCHEDULE_REQUEST_STATUSES)[number];
 
 export const OPEN_RESCHEDULE_REQUEST_STATUSES: RescheduleRequestStatus[] = [
   'DRAFT',
@@ -38,10 +42,16 @@ export class RescheduleScheduleItemSnapshot {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   interest!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0'),
+    type: SchemaTypes.Decimal128,
+  })
   fees!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0'),
+    type: SchemaTypes.Decimal128,
+  })
   penalties!: Types.Decimal128;
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
@@ -50,9 +60,8 @@ export class RescheduleScheduleItemSnapshot {
   @Prop({ default: null, type: String })
   status!: string | null;
 }
-export const RescheduleScheduleItemSnapshotSchema = SchemaFactory.createForClass(
-  RescheduleScheduleItemSnapshot,
-);
+export const RescheduleScheduleItemSnapshotSchema =
+  SchemaFactory.createForClass(RescheduleScheduleItemSnapshot);
 
 @Schema({ _id: false })
 export class RescheduleOutstandingSnapshot {
@@ -86,14 +95,27 @@ export class RescheduleVoterSnapshot {
   @Prop({ immutable: true, required: true, type: SchemaTypes.Decimal128 })
   votingPrincipal!: Types.Decimal128;
 
-  @Prop({ immutable: true, max: 1, min: 0, required: true, type: SchemaTypes.Decimal128 })
+  @Prop({
+    immutable: true,
+    max: 1,
+    min: 0,
+    required: true,
+    type: SchemaTypes.Decimal128,
+  })
   votingWeight!: Types.Decimal128;
 }
-export const RescheduleVoterSnapshotSchema = SchemaFactory.createForClass(RescheduleVoterSnapshot);
+export const RescheduleVoterSnapshotSchema = SchemaFactory.createForClass(
+  RescheduleVoterSnapshot,
+);
 
 @Schema({ collection: 'reschedule_requests', timestamps: true })
 export class RescheduleRequest extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('resreq'), index: true, required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('resreq'),
+    index: true,
+    required: true,
+    unique: true,
+  })
   id!: string;
 
   @Prop({ index: true, required: true, type: String })
@@ -102,7 +124,12 @@ export class RescheduleRequest extends PublicDocument {
   @Prop({ index: true, required: true, type: String })
   borrowerId!: string;
 
-  @Prop({ default: 'DRAFT', enum: RESCHEDULE_REQUEST_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'DRAFT',
+    enum: RESCHEDULE_REQUEST_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: RescheduleRequestStatus;
 
   @Prop({ required: true, trim: true, type: String })
@@ -208,10 +235,18 @@ RescheduleRequestSchema.index(
   { loanId: 1 },
   {
     name: 'unique_open_reschedule_request_per_loan',
-    partialFilterExpression: { status: { $in: OPEN_RESCHEDULE_REQUEST_STATUSES } },
+    partialFilterExpression: {
+      status: { $in: OPEN_RESCHEDULE_REQUEST_STATUSES },
+    },
     unique: true,
   },
 );
 
-RescheduleRequestSchema.index({ 'addendum.id': 1 }, { unique: true, sparse: true });
-RescheduleRequestSchema.index({ 'addendum.documentHash': 1 }, { unique: true, sparse: true });
+RescheduleRequestSchema.index(
+  { 'addendum.id': 1 },
+  { unique: true, sparse: true },
+);
+RescheduleRequestSchema.index(
+  { 'addendum.documentHash': 1 },
+  { unique: true, sparse: true },
+);

@@ -93,6 +93,12 @@ export function DashboardOverview() {
     }
   }, [allowed, from, to, bucket]);
 
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("pera:copilot-change", refresh);
+    return () => window.removeEventListener("pera:copilot-change", refresh);
+  }, [load]);
+
   const cancelRequests = useCallback(() => {
     sequence.current++;
   }, []);

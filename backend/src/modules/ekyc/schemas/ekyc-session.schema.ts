@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { EKYC_STATUSES } from '@infra/database/schemas/database.enums';
-import type { EkycDocumentSide, EkycStatus } from '@infra/database/schemas/database.enums';
+import type {
+  EkycDocumentSide,
+  EkycStatus,
+} from '@infra/database/schemas/database.enums';
 import {
   PublicDocument,
   configureSchema,

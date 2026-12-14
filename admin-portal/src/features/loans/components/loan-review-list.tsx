@@ -459,6 +459,12 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("pera:copilot-change", refresh);
+    return () => window.removeEventListener("pera:copilot-change", refresh);
+  }, [load]);
+
+  useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
 

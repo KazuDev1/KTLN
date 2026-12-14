@@ -33,7 +33,12 @@ export class InvestorSettlementStaffController {
 
   @Post(':requestId/reconcile')
   @Permissions(Permission.INVESTOR_RETURN_RECONCILE)
-  @SecurityRateLimit({ identifiers: ['user', 'param.requestId'], key: 'staff-investor-settlement-reconcile', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.requestId'],
+    key: 'staff-investor-settlement-reconcile',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   reconcile(
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId') requestId: string,

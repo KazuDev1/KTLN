@@ -101,10 +101,11 @@ export class AiConfigMigrationService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     if (process.env.NODE_ENV === 'test') return;
-    await this.ensureMigrated().catch((error) => {
-      this.logger.warn(
-        `[AI Migration] Deferred migration on boot: ${error instanceof Error ? error.message : 'unknown'}`,
-      );
+    await this.ensureMigrated().catch(() => {
+      this.logger.warn({
+        event: 'ai.migration_deferred',
+        code: 'AI_MIGRATION_FAILED',
+      });
     });
   }
 
@@ -138,7 +139,8 @@ export class AiConfigMigrationService implements OnModuleInit {
       .findOne({ section: 'ai-assistant' })
       .lean()
       .exec();
-    const legacy = (legacyRecord?.value ?? {}) as Partial<StoredAiAssistantSettings>;
+    const legacy = (legacyRecord?.value ??
+      {}) as Partial<StoredAiAssistantSettings>;
 
     const legacyModel =
       typeof legacy.model === 'string' && legacy.model.trim()
@@ -157,55 +159,59 @@ export class AiConfigMigrationService implements OnModuleInit {
       (p) => p.code === 'cloudflare',
     )!;
 
-    await this.providers.updateOne(
-      { id: 'gemini' },
-      {
-        $setOnInsert: {
-          id: 'gemini',
-          code: 'gemini',
-          name: geminiPreset.name,
-          adapterType: geminiPreset.adapterType,
-          baseUrl: geminiPreset.defaultBaseUrl,
-          authType: geminiPreset.authType,
-          customHeaders: {},
-          defaultModelId: legacyModel,
-          priority: 1,
-          timeoutMs: legacyTimeout,
-          maxRetries: 2,
-          rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
-          billingMode: 'free',
-          allowPaidFallback: false,
-          enabled: legacyEnabled,
-          providerConfig: { presetCode: 'gemini' },
+    await this.providers
+      .updateOne(
+        { id: 'gemini' },
+        {
+          $setOnInsert: {
+            id: 'gemini',
+            code: 'gemini',
+            name: geminiPreset.name,
+            adapterType: geminiPreset.adapterType,
+            baseUrl: geminiPreset.defaultBaseUrl,
+            authType: geminiPreset.authType,
+            customHeaders: {},
+            defaultModelId: legacyModel,
+            priority: 1,
+            timeoutMs: legacyTimeout,
+            maxRetries: 2,
+            rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
+            billingMode: 'free',
+            allowPaidFallback: false,
+            enabled: legacyEnabled,
+            providerConfig: { presetCode: 'gemini' },
+          },
         },
-      },
-      { upsert: true },
-    ).exec();
+        { upsert: true },
+      )
+      .exec();
 
-    await this.providers.updateOne(
-      { id: 'cloudflare' },
-      {
-        $setOnInsert: {
-          id: 'cloudflare',
-          code: 'cloudflare',
-          name: cloudflarePreset.name,
-          adapterType: cloudflarePreset.adapterType,
-          baseUrl: cloudflarePreset.defaultBaseUrl,
-          authType: cloudflarePreset.authType,
-          customHeaders: {},
-          defaultModelId: cloudflarePreset.defaultModelId,
-          priority: 2,
-          timeoutMs: legacyTimeout,
-          maxRetries: 1,
-          rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
-          billingMode: 'free',
-          allowPaidFallback: false,
-          enabled: false,
-          providerConfig: { presetCode: 'cloudflare' },
+    await this.providers
+      .updateOne(
+        { id: 'cloudflare' },
+        {
+          $setOnInsert: {
+            id: 'cloudflare',
+            code: 'cloudflare',
+            name: cloudflarePreset.name,
+            adapterType: cloudflarePreset.adapterType,
+            baseUrl: cloudflarePreset.defaultBaseUrl,
+            authType: cloudflarePreset.authType,
+            customHeaders: {},
+            defaultModelId: cloudflarePreset.defaultModelId,
+            priority: 2,
+            timeoutMs: legacyTimeout,
+            maxRetries: 1,
+            rateLimitConfig: DEFAULT_RATE_LIMIT_CONFIG,
+            billingMode: 'free',
+            allowPaidFallback: false,
+            enabled: false,
+            providerConfig: { presetCode: 'cloudflare' },
+          },
         },
-      },
-      { upsert: true },
-    ).exec();
+        { upsert: true },
+      )
+      .exec();
 
     let migratedModels = 0;
     const seedModelSet = [
@@ -245,28 +251,30 @@ export class AiConfigMigrationService implements OnModuleInit {
     ];
 
     for (const item of seedModelSet) {
-      await this.models.updateOne(
-        { providerId: item.providerId, modelId: item.modelId },
-        {
-          $setOnInsert: {
-            id: randomUUID(),
-            providerId: item.providerId,
-            modelId: item.modelId,
-            name: item.name,
-            modelType: item.modelType,
-            contextWindow: item.contextWindow,
-            maxOutputTokens: item.maxOutputTokens,
-            defaultTemperature: 0.3,
-            capabilities: item.capabilities,
-            enabled: true,
-            isDefault: item.isDefault,
-            priority: item.priority,
-            source: 'preset',
-            billingTier: item.billingTier,
+      await this.models
+        .updateOne(
+          { providerId: item.providerId, modelId: item.modelId },
+          {
+            $setOnInsert: {
+              id: randomUUID(),
+              providerId: item.providerId,
+              modelId: item.modelId,
+              name: item.name,
+              modelType: item.modelType,
+              contextWindow: item.contextWindow,
+              maxOutputTokens: item.maxOutputTokens,
+              defaultTemperature: 0.3,
+              capabilities: item.capabilities,
+              enabled: true,
+              isDefault: item.isDefault,
+              priority: item.priority,
+              source: 'preset',
+              billingTier: item.billingTier,
+            },
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
       migratedModels += 1;
     }
 
@@ -277,36 +285,38 @@ export class AiConfigMigrationService implements OnModuleInit {
     for (let i = 0; i < legacyKeys.length; i += 1) {
       const k = legacyKeys[i];
       if (!k || !k.id || !k.encryptedKey) continue;
-      await this.credentials.updateOne(
-        { id: k.id },
-        {
-          $setOnInsert: {
-            id: k.id,
-            providerId: 'gemini',
-            label: k.label || `Key Gemini ${i + 1}`,
-            encryptedSecret: k.encryptedKey,
-            secretFingerprint: k.keyFingerprint ?? null,
-            maskedSecret: k.maskedKey || '****',
-            accountId: null,
-            priority: i + 1,
-            enabled: k.enabled !== false,
-            requestCount: k.totalRequests ?? 0,
-            successCount: k.totalRequests ?? 0,
-            failedCount: 0,
-            todayDate: k.usageDate || today,
-            todayRequests: k.todayRequests ?? 0,
-            todayTokens: k.todayTokens ?? 0,
-            totalTokens: k.totalTokens ?? 0,
-            promptTokens: 0,
-            completionTokens: 0,
-            lastUsedAt: null,
-            lastError: null,
-            lastStatus: 'IDLE',
-            cooldownUntil: null,
+      await this.credentials
+        .updateOne(
+          { id: k.id },
+          {
+            $setOnInsert: {
+              id: k.id,
+              providerId: 'gemini',
+              label: k.label || `Key Gemini ${i + 1}`,
+              encryptedSecret: k.encryptedKey,
+              secretFingerprint: k.keyFingerprint ?? null,
+              maskedSecret: k.maskedKey || '****',
+              accountId: null,
+              priority: i + 1,
+              enabled: k.enabled !== false,
+              requestCount: k.totalRequests ?? 0,
+              successCount: k.totalRequests ?? 0,
+              failedCount: 0,
+              todayDate: k.usageDate || today,
+              todayRequests: k.todayRequests ?? 0,
+              todayTokens: k.todayTokens ?? 0,
+              totalTokens: k.totalTokens ?? 0,
+              promptTokens: 0,
+              completionTokens: 0,
+              lastUsedAt: null,
+              lastError: null,
+              lastStatus: 'IDLE',
+              cooldownUntil: null,
+            },
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
       migratedCredentials += 1;
     }
 
@@ -331,45 +341,51 @@ export class AiConfigMigrationService implements OnModuleInit {
     for (const def of DEFAULT_TASK_DEFS) {
       const isLoanOrGeneral =
         def.taskKey === 'general' || def.taskKey === 'loan_recommendation';
-      await this.routingRules.updateOne(
-        { taskKey: def.taskKey },
-        {
-          $setOnInsert: {
-            id: def.taskKey,
-            taskKey: def.taskKey,
-            label: def.label,
-            description: def.description,
-            enabled: legacyEnabled,
-            primaryProviderId: 'gemini',
-            primaryModelId: legacyModel,
-            fallbackTargets: [
-              {
-                providerId: 'cloudflare',
-                modelId: cloudflarePreset.defaultModelId,
-              },
-            ],
-            rotationStrategy: 'priority',
-            temperature: isLoanOrGeneral ? legacyTemp : def.temperature,
-            maxTokens: isLoanOrGeneral ? legacyMaxTokens : def.maxTokens,
-            maxOutputChars: isLoanOrGeneral
-              ? legacyMaxChars
-              : def.maxOutputChars,
-            timeoutMs: legacyTimeout,
-            maxRetries: 2,
-            allowPaidFallback: false,
-            systemPrompt: isLoanOrGeneral ? legacyPrompt : def.systemPrompt,
-            defaultSystemPrompt: def.systemPrompt,
-            requiredCapabilities: {},
-            updatedBy: 'migration-v2',
+      await this.routingRules
+        .updateOne(
+          { taskKey: def.taskKey },
+          {
+            $setOnInsert: {
+              id: def.taskKey,
+              taskKey: def.taskKey,
+              label: def.label,
+              description: def.description,
+              enabled: legacyEnabled,
+              primaryProviderId: 'gemini',
+              primaryModelId: legacyModel,
+              fallbackTargets: [
+                {
+                  providerId: 'cloudflare',
+                  modelId: cloudflarePreset.defaultModelId,
+                },
+              ],
+              rotationStrategy: 'priority',
+              temperature: isLoanOrGeneral ? legacyTemp : def.temperature,
+              maxTokens: isLoanOrGeneral ? legacyMaxTokens : def.maxTokens,
+              maxOutputChars: isLoanOrGeneral
+                ? legacyMaxChars
+                : def.maxOutputChars,
+              timeoutMs: legacyTimeout,
+              maxRetries: 2,
+              allowPaidFallback: false,
+              systemPrompt: isLoanOrGeneral ? legacyPrompt : def.systemPrompt,
+              defaultSystemPrompt: def.systemPrompt,
+              requiredCapabilities: {},
+              updatedBy: 'migration-v2',
+            },
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
       migratedRoutingRules += 1;
     }
 
     // Seed historical aggregate log point from legacy usageSummary if no logs exist yet
-    if (this.usageLogs && legacy.usageSummary && (legacy.usageSummary.totalRequests ?? 0) > 0) {
+    if (
+      this.usageLogs &&
+      legacy.usageSummary &&
+      (legacy.usageSummary.totalRequests ?? 0) > 0
+    ) {
       const existingLogsCount = await this.usageLogs.countDocuments({}).exec();
       if (existingLogsCount === 0) {
         const stats = legacy.usageSummary.modelStats ?? [];
@@ -421,7 +437,9 @@ export class AiConfigMigrationService implements OnModuleInit {
    * Reverts multi-provider structures cleanly back to legacy `ai-assistant` format
    * without discarding encrypted keys or model settings.
    */
-  async rollbackToLegacy(staffId = 'migration-rollback'): Promise<AiMigrationReport> {
+  async rollbackToLegacy(
+    staffId = 'migration-rollback',
+  ): Promise<AiMigrationReport> {
     const geminiProvider = await this.providers
       .findOne({ id: 'gemini' })
       .lean()
@@ -442,7 +460,7 @@ export class AiConfigMigrationService implements OnModuleInit {
       .exec();
 
     if (geminiCreds.length > 0 || geminiProvider) {
-      const legacyValue = (existingLegacy?.value ?? {}) as Record<string, unknown>;
+      const legacyValue = existingLegacy?.value ?? {};
       await this.systemSettings
         .findOneAndUpdate(
           { section: 'ai-assistant' },
@@ -452,7 +470,8 @@ export class AiConfigMigrationService implements OnModuleInit {
                 ...legacyValue,
                 enabled: geminiProvider?.enabled ?? true,
                 model: geminiProvider?.defaultModelId ?? DEFAULT_GEMINI_MODEL,
-                timeoutMs: geminiProvider?.timeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS,
+                timeoutMs:
+                  geminiProvider?.timeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS,
                 systemPrompt:
                   loanRule?.systemPrompt ??
                   (legacyValue.systemPrompt as string) ??

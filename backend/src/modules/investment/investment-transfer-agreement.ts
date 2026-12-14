@@ -24,9 +24,10 @@ function acceptanceEvidence(value: unknown) {
   if (!value || typeof value !== 'object') return null;
   const evidence = value as Record<string, unknown>;
   return {
-    acceptedAt: evidence.acceptedAt instanceof Date
-      ? evidence.acceptedAt.toISOString()
-      : evidence.acceptedAt ?? null,
+    acceptedAt:
+      evidence.acceptedAt instanceof Date
+        ? evidence.acceptedAt.toISOString()
+        : (evidence.acceptedAt ?? null),
     securityMethod: evidence.securityMethod ?? null,
     termsHash: evidence.termsHash ?? null,
     termsVersion: evidence.termsVersion ?? null,
@@ -35,16 +36,21 @@ function acceptanceEvidence(value: unknown) {
 }
 
 /** Builds the immutable, auditable agreement snapshot stored with a transfer. */
-export function buildInvestmentTransferAgreement(input: InvestmentTransferAgreementInput) {
+export function buildInvestmentTransferAgreement(
+  input: InvestmentTransferAgreementInput,
+) {
   const payload = {
     agreementType: 'INVESTMENT_TRANSFER_AGREEMENT',
     agreementVersion: 'INVESTMENT_TRANSFER_MVP_V1',
     accruedInterestHandling: input.accruedInterestHandling ?? 'WAIVED_TO_BUYER',
     sellerAccruedInterestCompensation: 0,
     sellerWaiverAccepted: input.sellerWaiverAccepted === true,
-    interestRule: 'UNPAID_UNALLOCATED_INTEREST_INCLUDING_PRE_TRANSFER_ACCRUAL_PASSES_TO_BUYER',
-    sellerEntitlementBeforeCutoff: 'PERSISTED_HISTORICAL_ALLOCATIONS_REMAIN_PAYABLE_TO_SELLER',
-    buyerEntitlementAfterCutoff: 'PRINCIPAL_AND_ENTIRE_INTEREST_OF_NEW_ALLOCATIONS',
+    interestRule:
+      'UNPAID_UNALLOCATED_INTEREST_INCLUDING_PRE_TRANSFER_ACCRUAL_PASSES_TO_BUYER',
+    sellerEntitlementBeforeCutoff:
+      'PERSISTED_HISTORICAL_ALLOCATIONS_REMAIN_PAYABLE_TO_SELLER',
+    buyerEntitlementAfterCutoff:
+      'PRINCIPAL_AND_ENTIRE_INTEREST_OF_NEW_ALLOCATIONS',
     borrowerObligationChanged: false,
     currency: input.currency,
     effectiveAt: input.effectiveAt.toISOString(),
@@ -62,13 +68,18 @@ export function buildInvestmentTransferAgreement(input: InvestmentTransferAgreem
     paymentMovementId: input.paymentMovementId,
     payoutMovementId: input.payoutMovementId,
     principalTransferred: input.principalTransferred,
-    rightsTransferred: ['FUTURE_PRINCIPAL_REPAYMENTS', 'FUTURE_INTEREST_ENTITLEMENT'],
+    rightsTransferred: [
+      'FUTURE_PRINCIPAL_REPAYMENTS',
+      'FUTURE_INTEREST_ENTITLEMENT',
+    ],
     sellerAcceptance: acceptanceEvidence(input.sellerAcceptance),
     toInvestorId: input.toInvestorId,
     transferId: input.transferId,
     transferPrice: input.transferPrice,
     buyerAcceptance: acceptanceEvidence(input.buyerAcceptance),
   };
-  const agreementHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  const agreementHash = createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('hex');
   return { ...payload, agreementHash };
 }

@@ -21,7 +21,10 @@ function query<T>(value: T) {
 describe('OverduePolicyService', () => {
   function buildService() {
     let current: Record<string, unknown> | null = null;
-    const snapshots = new Map<string, { revision: number; configuration: OverdueConfiguration }>();
+    const snapshots = new Map<
+      string,
+      { revision: number; configuration: OverdueConfiguration }
+    >();
     const settings = {
       findOne: jest.fn(() => query(current)),
       findOneAndUpdate: jest.fn((_, update) => {
@@ -44,20 +47,23 @@ describe('OverduePolicyService', () => {
       }),
       findOne: jest.fn((filter) => {
         if (filter.revision) {
-          const latest = [...snapshots.entries()]
-            .map(([version, snapshot]) => ({ version, ...snapshot }))
-            .sort((left, right) => right.revision - left.revision)[0] ?? null;
+          const latest =
+            [...snapshots.entries()]
+              .map(([version, snapshot]) => ({ version, ...snapshot }))
+              .sort((left, right) => right.revision - left.revision)[0] ?? null;
           return query(latest);
         }
         const snapshot = snapshots.get(filter.version);
-        return query(snapshot
-          ? {
-              version: filter.version,
-              revision: snapshot.revision,
-              legalPolicyVersion: snapshot.configuration.legalPolicyVersion,
-              configuration: snapshot.configuration,
-            }
-          : null);
+        return query(
+          snapshot
+            ? {
+                version: filter.version,
+                revision: snapshot.revision,
+                legalPolicyVersion: snapshot.configuration.legalPolicyVersion,
+                configuration: snapshot.configuration,
+              }
+            : null,
+        );
       }),
     } as unknown as Model<OverduePolicyVersion>;
     const auditLogs = {
@@ -86,15 +92,25 @@ describe('OverduePolicyService', () => {
   it('uses complete default tiers and monetary limits before admin configuration', async () => {
     const { service } = buildService();
     const result = await service.getOverdueConfiguration();
-    expect(result.tiers.map((tier) => [tier.minOverdueDays, tier.maxOverdueDays])).toEqual([
-      [1, 5], [6, 30], [31, 60], [61, 90], [91, null],
+    expect(
+      result.tiers.map((tier) => [tier.minOverdueDays, tier.maxOverdueDays]),
+    ).toEqual([
+      [1, 5],
+      [6, 30],
+      [31, 60],
+      [61, 90],
+      [91, null],
     ]);
     expect(result.tiers.at(-1)).toMatchObject({
       resultingStatus: 'DEFAULTED',
       allowNewLoan: false,
       creditScorePenalty: -100,
     });
-    expect(result).toMatchObject({ revision: 1, enabled: true, penaltyEnabled: true });
+    expect(result).toMatchObject({
+      revision: 1,
+      enabled: true,
+      penaltyEnabled: true,
+    });
     expect(result).toMatchObject({
       penaltyStartAfterDays: 1,
       defaultAfterDays: 91,
@@ -106,27 +122,41 @@ describe('OverduePolicyService', () => {
 
   it('validates overdue and penalty switches as booleans', async () => {
     const { service } = buildService();
-    await expect(service.saveOverdueSettingsSection({ ...draft(), enabled: 'false' }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
-    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyEnabled: 0 }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(
+        { ...draft(), enabled: 'false' },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(
+        { ...draft(), penaltyEnabled: 0 },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it.each([
     [0, 1],
     [3, 4],
     [7, 8],
-  ])('derives penalty start from grace period (%i -> %i) and ignores the client threshold', async (gracePeriodDays, expectedPenaltyStart) => {
-    const { service } = buildService();
-    const saved = await service.saveOverdueSettingsSection({
-      ...draft(),
-      gracePeriodDays,
-      penaltyStartAfterDays: 999,
-      defaultAfterDays: 91,
-    }, 'staff-1');
-    expect(saved.value.penaltyStartAfterDays).toBe(expectedPenaltyStart);
-    expect(saved.value.defaultAfterDays).toBe(91);
-  });
+  ])(
+    'derives penalty start from grace period (%i -> %i) and ignores the client threshold',
+    async (gracePeriodDays, expectedPenaltyStart) => {
+      const { service } = buildService();
+      const saved = await service.saveOverdueSettingsSection(
+        {
+          ...draft(),
+          gracePeriodDays,
+          penaltyStartAfterDays: 999,
+          defaultAfterDays: 91,
+        },
+        'staff-1',
+      );
+      expect(saved.value.penaltyStartAfterDays).toBe(expectedPenaltyStart);
+      expect(saved.value.defaultAfterDays).toBe(91);
+    },
+  );
 
   it('derives defaultAfterDays from the DEFAULTED tier and ignores the client threshold', async () => {
     const { service } = buildService();
@@ -139,42 +169,60 @@ describe('OverduePolicyService', () => {
 
     const unchangedTier = draft();
     unchangedTier.defaultAfterDays = 120;
-    const savedWithStaleClientValue = await service.saveOverdueSettingsSection(unchangedTier, 'staff-1');
+    const savedWithStaleClientValue = await service.saveOverdueSettingsSection(
+      unchangedTier,
+      'staff-1',
+    );
     expect(savedWithStaleClientValue.value.defaultAfterDays).toBe(91);
   });
 
   it('requires the default threshold to be on or after penalty start', async () => {
     const { service } = buildService();
-    await expect(service.saveOverdueSettingsSection({
-      ...draft(),
-      gracePeriodDays: 91,
-    }, 'staff-1')).rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(
+        {
+          ...draft(),
+          gracePeriodDays: 91,
+        },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('validates the explicit penalty base and post-default switches', async () => {
     const { service } = buildService();
-    await expect(service.saveOverdueSettingsSection({ ...draft(), penaltyBase: 'OTHER' }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
-    await expect(service.saveOverdueSettingsSection({ ...draft(), stopPenaltyAtDefault: 'yes' }, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(
+        { ...draft(), penaltyBase: 'OTHER' },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(
+        { ...draft(), stopPenaltyAtDefault: 'yes' },
+        'staff-1',
+      ),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('rejects overdue principal multiplier above 150 percent with Vietnamese error', async () => {
     const { service } = buildService();
     const value = { ...draft(), overduePrincipalRateMultiplier: 2 };
-    await expect(service.saveOverdueSettingsSection(value, 'staff-1'))
-      .rejects.toMatchObject({
-        response: expect.objectContaining({
-          message: 'Mức lãi quá hạn vượt giới hạn cho phép.',
-        }),
-      });
+    await expect(
+      service.saveOverdueSettingsSection(value, 'staff-1'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        message: 'Mức lãi quá hạn vượt giới hạn cho phép.',
+      }),
+    });
   });
 
   it('rejects late interest above 10 percent annually', async () => {
     const { service } = buildService();
     const value = { ...draft(), lateInterestAnnualRate: 0.11 };
-    await expect(service.saveOverdueSettingsSection(value, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(value, 'staff-1'),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it.each([
@@ -184,8 +232,9 @@ describe('OverduePolicyService', () => {
     const { service } = buildService();
     const value = draft();
     value.tiers[1].minOverdueDays = secondTierStart;
-    await expect(service.saveOverdueSettingsSection(value, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(value, 'staff-1'),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('rejects removing every lifetime charge cap', async () => {
@@ -195,8 +244,9 @@ describe('OverduePolicyService', () => {
       maxOverdueChargePercent: null,
       maxOverdueChargeAmount: null,
     };
-    await expect(service.saveOverdueSettingsSection(value, 'staff-1'))
-      .rejects.toBeInstanceOf(AppException);
+    await expect(
+      service.saveOverdueSettingsSection(value, 'staff-1'),
+    ).rejects.toBeInstanceOf(AppException);
   });
 
   it('persists a versioned snapshot and retrieves historical rules', async () => {
@@ -233,7 +283,8 @@ describe('OverduePolicyService', () => {
       saved.value.legalPolicyVersion,
     );
     expect(unchanged.tiers[0].creditScorePenalty).toBe(-5);
-    const auditMetadata = (auditLogs.create as jest.Mock).mock.calls[1][0].metadata;
+    const auditMetadata = (auditLogs.create as jest.Mock).mock.calls[1][0]
+      .metadata;
     expect(auditMetadata).toMatchObject({ oldVersion: 2, newVersion: 3 });
     expect(auditMetadata.oldValue.revision).toBe(2);
     expect(auditMetadata.newValue.revision).toBe(3);

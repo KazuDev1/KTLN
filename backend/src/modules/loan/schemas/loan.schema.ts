@@ -1,8 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { LOAN_APPLICATION_STEPS, LOAN_STATUSES, type LoanApplicationStep } from '@infra/database/schemas/database.enums';
+import {
+  LOAN_APPLICATION_STEPS,
+  LOAN_STATUSES,
+  type LoanApplicationStep,
+} from '@infra/database/schemas/database.enums';
 import type { LoanStatus } from '@infra/database/schemas/database.enums';
-import type { OverdueConfiguration, OverdueRepaymentStatus } from '@modules/system-settings/overdue-policy.types';
+import type {
+  OverdueConfiguration,
+  OverdueRepaymentStatus,
+} from '@modules/system-settings/overdue-policy.types';
 import {
   PublicDocument,
   configureSchema,
@@ -154,7 +161,8 @@ export class Loan extends PublicDocument {
 
   /** Frozen at initial disbursement; servicing maturity must never replace it. */
   @Prop({ default: null, type: SchemaTypes.Mixed })
-  originalTermSnapshot!: import('../loan-original-term').OriginalTermSnapshot | null;
+  originalTermSnapshot!:
+    import('../loan-original-term').OriginalTermSnapshot | null;
 
   @Prop({ default: null, type: String })
   receivingAccountId!: string | null;
@@ -197,7 +205,12 @@ export class Loan extends PublicDocument {
   repaymentStatus!: OverdueRepaymentStatus | null;
 
   /** Collections semantic, kept separate from the risk tier status above. */
-  @Prop({ default: null, enum: [...LOAN_OVERDUE_TYPES, null], index: true, type: String })
+  @Prop({
+    default: null,
+    enum: [...LOAN_OVERDUE_TYPES, null],
+    index: true,
+    type: String,
+  })
   overdueType!: LoanOverdueType | null;
 
   /** Immutable transition marker for the first DEFAULTED observation. */
@@ -220,6 +233,9 @@ export class Loan extends PublicDocument {
 
   @Prop({ default: null, type: Boolean })
   servicingScheduleAvailable!: boolean | null;
+
+  @Prop({ type: Object, default: null })
+  servicingSummary!: Record<string, unknown> | null;
 
   @Prop({ default: null, type: String })
   overdueTierId!: string | null;
@@ -310,8 +326,13 @@ export class Loan extends PublicDocument {
   @Prop({ default: 30, min: 1, max: 365, type: Number })
   fundingDurationDays!: number;
 
-  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
-  cancellationReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+  @Prop({
+    default: null,
+    enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'],
+    type: String,
+  })
+  cancellationReason!:
+    'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
 
   @Prop({ default: null, type: Date })
   cancelledAt!: Date | null;
@@ -484,7 +505,8 @@ export class Loan extends PublicDocument {
   platformFeePolicyVersion!: number | null;
 
   @Prop({ type: SchemaTypes.Mixed, default: null })
-  earlySettlementPolicySnapshot!: import('../early-settlement.policy').EarlySettlementPolicySnapshot | null;
+  earlySettlementPolicySnapshot!:
+    import('../early-settlement.policy').EarlySettlementPolicySnapshot | null;
 
   @Prop({ default: null, type: String })
   platformFeeTierId!: string | null;

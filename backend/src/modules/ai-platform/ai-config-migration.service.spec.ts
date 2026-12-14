@@ -12,33 +12,42 @@ function makeCollectionMock<T extends Record<string, unknown>>() {
     rows,
     model: {
       countDocuments: jest.fn((filter: Record<string, unknown> = {}) => ({
-        exec: jest.fn().mockResolvedValue(
-          rows.filter((r) =>
-            Object.entries(filter).every(([k, v]) => r[k] === v),
-          ).length,
-        ),
+        exec: jest
+          .fn()
+          .mockResolvedValue(
+            rows.filter((r) =>
+              Object.entries(filter).every(([k, v]) => r[k] === v),
+            ).length,
+          ),
       })),
       find: jest.fn((filter: Record<string, unknown> = {}) => ({
         sort: jest.fn().mockReturnThis(),
         lean: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(
-          rows.filter((r) =>
-            Object.entries(filter).every(([k, v]) => r[k] === v),
+        exec: jest
+          .fn()
+          .mockResolvedValue(
+            rows.filter((r) =>
+              Object.entries(filter).every(([k, v]) => r[k] === v),
+            ),
           ),
-        ),
       })),
       findOne: jest.fn((filter: Record<string, unknown> = {}) => ({
         lean: jest.fn().mockReturnThis(),
-        exec: jest.fn().mockResolvedValue(
-          rows.find((r) =>
-            Object.entries(filter).every(([k, v]) => r[k] === v),
-          ) ?? null,
-        ),
+        exec: jest
+          .fn()
+          .mockResolvedValue(
+            rows.find((r) =>
+              Object.entries(filter).every(([k, v]) => r[k] === v),
+            ) ?? null,
+          ),
       })),
       updateOne: jest.fn(
         (
           filter: Record<string, unknown>,
-          update: { $set?: Record<string, unknown>; $setOnInsert?: Record<string, unknown> },
+          update: {
+            $set?: Record<string, unknown>;
+            $setOnInsert?: Record<string, unknown>;
+          },
           opts?: { upsert?: boolean },
         ) => ({
           exec: jest.fn().mockImplementation(async () => {
@@ -162,7 +171,9 @@ describe('AiConfigMigrationService (Safe Migration & Rollback)', () => {
       maskedSecret: 'AIzaSy...1111',
       totalTokens: 1200,
     });
-    expect(routingRules.rows.find((r) => r.taskKey === 'loan_recommendation')).toMatchObject({
+    expect(
+      routingRules.rows.find((r) => r.taskKey === 'loan_recommendation'),
+    ).toMatchObject({
       primaryProviderId: 'gemini',
       primaryModelId: 'gemini-3.8-flash',
       systemPrompt: 'Custom Vietnamese underwriting prompt.',

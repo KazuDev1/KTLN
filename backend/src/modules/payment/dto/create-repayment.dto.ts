@@ -1,11 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsString,
-  Matches,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsInt, IsString, Matches, MaxLength, Min } from 'class-validator';
 import { IsEntityId } from '@common/validators/is-entity-id.decorator';
 
 export class CreateRepaymentDto {
@@ -30,6 +24,8 @@ export class CreateRepaymentDto {
   idempotencyKey!: string;
 
   @IsString()
-  @Matches(/^\d{6}$/, { message: 'Transaction PIN must contain exactly 6 digits' })
+  @Matches(/^\d{6}$/, {
+    message: 'Transaction PIN must contain exactly 6 digits',
+  })
   transactionPin!: string;
 }

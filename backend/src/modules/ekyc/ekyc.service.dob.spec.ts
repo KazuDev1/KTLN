@@ -1,6 +1,12 @@
 import { EkycService } from './ekyc.service';
 
 describe('EkycService verified DOB projection', () => {
+  const reviewer = {
+    id: 'staff-1',
+    actorType: 'STAFF' as const,
+    roles: ['EMPLOYEE'],
+    permissions: ['USER_READ', 'EKYC_DECIDE'],
+  };
   function serviceFor(profile: Record<string, unknown>) {
     const users = { updateOne: jest.fn().mockResolvedValue({}) };
     const profiles = {
@@ -42,7 +48,7 @@ describe('EkycService verified DOB projection', () => {
     });
 
     await expect(
-      service.decide('profile-1', 'staff-1', {
+      service.decide('profile-1', reviewer, {
         action: 'APPROVE',
         reason: 'Verified documents',
       }),
@@ -72,7 +78,7 @@ describe('EkycService verified DOB projection', () => {
       version: 2,
     });
 
-    await service.decide('profile-1', 'staff-1', {
+    await service.decide('profile-1', reviewer, {
       action: 'REJECT',
       reason: 'Documents do not match',
     });
@@ -97,7 +103,7 @@ describe('EkycService verified DOB projection', () => {
       .mockRejectedValueOnce(new Error('database unavailable'));
 
     await expect(
-      service.decide('profile-1', 'staff-1', {
+      service.decide('profile-1', reviewer, {
         action: 'APPROVE',
         reason: 'Verified documents',
       }),

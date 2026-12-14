@@ -101,9 +101,7 @@ export class SmartCaSigningTransaction extends PublicDocument {
     type: String,
   })
   signedDocumentVerificationStatus!:
-    | 'NOT_VERIFIED'
-    | 'STRUCTURALLY_VALID'
-    | 'CRYPTOGRAPHICALLY_VERIFIED';
+    'NOT_VERIFIED' | 'STRUCTURALLY_VALID' | 'CRYPTOGRAPHICALLY_VERIFIED';
 
   @Prop({ default: null, type: Date })
   signedDocumentStorageVerifiedAt!: Date | null;

@@ -27,16 +27,17 @@ export class SignFundedContractDto {
     required: false,
   })
   @ValidateIf(
-    (input: SignFundedContractDto) =>
-      input.signatureMethod === 'HANDWRITTEN',
+    (input: SignFundedContractDto) => input.signatureMethod === 'HANDWRITTEN',
   )
   @IsString()
   @MaxLength(3_000_000)
   signatureData?: string;
 
-  @ApiProperty({ description: 'Optional SmartCA transaction.', required: false })
+  @ApiProperty({
+    description: 'Optional SmartCA transaction.',
+    required: false,
+  })
   @IsOptional()
   @IsEntityId('sca')
   transactionId?: string;
 }
-
