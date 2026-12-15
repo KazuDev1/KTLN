@@ -31,7 +31,8 @@ export class SmartCaSigningTransactionResponseDto {
   @ApiProperty({ nullable: true }) providerStatus!: number | null;
   @ApiProperty({ nullable: true }) providerStatusDescription!: string | null;
   @ApiProperty({
-    description: 'Safe metadata only; signed PDF content and private object key are never returned.',
+    description:
+      'Safe metadata only; signed PDF content and private object key are never returned.',
     type: Object,
   })
   signedDocumentEvidence!: {
@@ -41,11 +42,10 @@ export class SmartCaSigningTransactionResponseDto {
     source: 'DATA_SIGNED' | 'URL' | 'DETACHED_SIGNATURE' | null;
     storageVerifiedAt: Date | null;
     verificationStatus:
-      | 'NOT_VERIFIED'
-      | 'STRUCTURALLY_VALID'
-      | 'CRYPTOGRAPHICALLY_VERIFIED';
+      'NOT_VERIFIED' | 'STRUCTURALLY_VALID' | 'CRYPTOGRAPHICALLY_VERIFIED';
   };
-  @ApiProperty({ nullable: true,
+  @ApiProperty({
+    nullable: true,
     description: 'User-facing next action. No deeplink or secret is returned.',
   })
   guidance!: string | null;

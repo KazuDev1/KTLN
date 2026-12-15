@@ -29,7 +29,8 @@ export class SmartCaReconciliationWorkerService
   ) {}
 
   onModuleInit() {
-    if (this.config.get<string>('integrations.smartCaProvider') !== 'vnpt') return;
+    if (this.config.get<string>('integrations.smartCaProvider') !== 'vnpt')
+      return;
     const interval = Math.max(
       5_000,
       Number(this.config.get('integrations.smartCaPollingIntervalMs')) || 5_000,

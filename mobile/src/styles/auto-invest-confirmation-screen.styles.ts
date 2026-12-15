@@ -170,16 +170,20 @@ export const styles = StyleSheet.create({
 
   // Legal Document Modal
   docModalOverlay: {
+    alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.6)',
     flex: 1,
     justifyContent: 'center',
     padding: 16,
   },
   docModalCard: {
+    alignSelf: 'center',
     backgroundColor: modernBankingColors.surface,
     borderRadius: 18,
     maxHeight: '85%',
+    maxWidth: 560,
     overflow: 'hidden',
+    width: '100%',
   },
   docModalHeader: {
     alignItems: 'center',
@@ -268,6 +272,7 @@ export const styles = StyleSheet.create({
 
   // PIN Sheet Modal
   modalBackdrop: {
+    alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.45)',
     flex: 1,
     justifyContent: 'flex-end',
@@ -278,6 +283,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 28,
     paddingHorizontal: 22,
     paddingTop: 12,
+    width: '100%',
   },
   sheetHandleWrap: {
     alignItems: 'center',
@@ -339,9 +345,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 14,
     borderWidth: 1.5,
+    flex: 1,
     height: 54,
     justifyContent: 'center',
-    width: 46,
+    maxWidth: 46,
   },
   pinDot: {
     borderRadius: 6.5,
@@ -379,11 +386,13 @@ export const styles = StyleSheet.create({
     width: '100%',
   },
   otpModalScrollContent: {
+    alignItems: 'center',
     flexGrow: 1,
     justifyContent: 'center',
     paddingVertical: 20,
   },
   otpCard: {
+    alignSelf: 'center',
     borderRadius: 24,
     maxWidth: 380,
     overflow: 'hidden',
@@ -483,9 +492,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1.5,
+    flex: 1,
     height: 48,
     justifyContent: 'center',
-    width: 44,
+    maxWidth: 44,
   },
   otpDigitText: {
     fontSize: 20,

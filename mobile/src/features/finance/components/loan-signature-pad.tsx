@@ -1,3 +1,5 @@
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSignaturePadHeight } from '@/theme/responsive';
 import { modernBankingColors } from '@/theme/tokens';
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -32,18 +34,22 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
   backgroundColor,
   borderColor,
   strokeColor,
-  height = 150,
+  height,
   placeholder,
   placeholderColor,
 }, ref) {
+  const responsive = useResponsive();
+  const resolvedHeight = height ?? getSignaturePadHeight(responsive);
   const viewShotRef = useRef<ViewShotRef>(null);
   const strokesRef = useRef<Stroke[]>([]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [size, setSize] = useState({ height, width: 340 });
+  const [measuredWidth, setMeasuredWidth] = useState(0);
 
   const updateSize = (event: LayoutChangeEvent) => {
-    const { height: layoutHeight, width } = event.nativeEvent.layout;
-    if (width > 0 && layoutHeight > 0) setSize({ height: layoutHeight, width });
+    const { width } = event.nativeEvent.layout;
+    if (width > 0 && Math.abs(width - measuredWidth) > 1) {
+      setMeasuredWidth(width);
+    }
   };
 
   const beginStroke = (point: Point) => {
@@ -81,8 +87,8 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
   }), []);
 
   return (
-    <ViewShot ref={viewShotRef} options={captureOptions} style={{ backgroundColor, borderColor, borderRadius: 10, borderWidth: 1, overflow: 'hidden' }}>
-      <View onLayout={updateSize} {...panResponder.panHandlers} style={{ backgroundColor, height, width: '100%', position: 'relative' }}>
+    <ViewShot ref={viewShotRef} options={captureOptions} style={{ backgroundColor, borderColor, borderRadius: 10, borderWidth: 1, overflow: 'hidden', width: '100%' }}>
+      <View onLayout={updateSize} {...panResponder.panHandlers} style={{ backgroundColor, height: resolvedHeight, width: '100%', position: 'relative' }}>
         {strokes.length === 0 ? (
           <View
             pointerEvents="none"
@@ -97,7 +103,7 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
               opacity: 0.6,
             }}
           >
-            <View style={{ alignItems: 'center', gap: 6 }}>
+            <View style={{ alignItems: 'center', gap: 6, width: '65%' }}>
               <Text style={{ color: placeholderColor ?? modernBankingColors.textMuted, fontSize: 12, fontWeight: '500' }}>
                 {placeholder ?? 'Ký tên tại đây'}
               </Text>
@@ -106,25 +112,28 @@ export const LoanSignaturePad = forwardRef<LoanSignaturePadHandle, LoanSignature
                   borderBottomColor: placeholderColor ?? modernBankingColors.border,
                   borderBottomWidth: 1,
                   borderStyle: 'dashed',
-                  width: 140,
+                  maxWidth: 140,
+                  width: '100%',
                 }}
               />
             </View>
           </View>
         ) : null}
-        <Svg height={size.height} width={size.width}>
-          {strokes.map((stroke, index) => (
-            <Path
-              key={index}
-              d={stroke.map((point, pointIndex) => `${pointIndex === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')}
-              fill="none"
-              stroke={strokeColor}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={3}
-            />
-          ))}
-        </Svg>
+        {measuredWidth > 0 ? (
+          <Svg height={resolvedHeight} width={measuredWidth}>
+            {strokes.map((stroke, index) => (
+              <Path
+                key={index}
+                d={stroke.map((point, pointIndex) => `${pointIndex === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')}
+                fill="none"
+                stroke={strokeColor}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={3}
+              />
+            ))}
+          </Svg>
+        ) : null}
       </View>
     </ViewShot>
   );

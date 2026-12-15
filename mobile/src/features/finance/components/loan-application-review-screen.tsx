@@ -27,6 +27,8 @@ import { GradientHeader } from '@/components/navigation/app-header';
 import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/finance/components/loan-signature-pad';
 import { formatSigningDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -62,6 +64,7 @@ function smartCaTransactionReference(transaction: ApiSmartCaSigningTransaction):
 export function LoanApplicationReviewScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { modalMaxWidth } = useResponsive();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const { locale, t } = useI18n();
@@ -934,7 +937,7 @@ export function LoanApplicationReviewScreen() {
         visible={signModalVisible}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={getSafeKeyboardBehavior(Platform.OS, true)}
           style={styles.modalBackdrop}
         >
           <View
@@ -943,6 +946,7 @@ export function LoanApplicationReviewScreen() {
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
+                maxWidth: modalMaxWidth,
               },
             ]}
           >

@@ -89,9 +89,13 @@ describe('StaffGlobalSearchService', () => {
     expect(borrowerIdsQuery.limit).toHaveBeenCalledWith(100);
     expect(borrowerResultsQuery.limit).toHaveBeenCalledWith(5);
     expect(loans.find).toHaveBeenCalledWith(
-      expect.objectContaining({ $or: expect.arrayContaining([{ referenceCode: /^TX-001/i }]) }),
+      expect.objectContaining({
+        $or: expect.arrayContaining([{ referenceCode: /^TX-001/i }]),
+      }),
     );
-    expect(borrowerResultsQuery.select).toHaveBeenCalledWith('id fullName email');
+    expect(borrowerResultsQuery.select).toHaveBeenCalledWith(
+      'id fullName email',
+    );
   });
 
   it('escapes search input before constructing a prefix regex', async () => {

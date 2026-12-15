@@ -512,7 +512,7 @@ export function PolicyHistoryPage() {
                       {t("search.noMatch")}
                     </div>
                   ) : (
-                    <div className="space-y-2 max-h-[calc(100vh-280px)] overflow-y-auto pr-1 scrollbar-thin">
+                    <div className="space-y-2 max-h-[280px] lg:max-h-[calc(100vh-280px)] overflow-y-auto pr-1 scrollbar-thin">
                       {filteredVersions.map((v, index) => {
                         const isSelected =
                           selectedVersion?.version === v.version ||

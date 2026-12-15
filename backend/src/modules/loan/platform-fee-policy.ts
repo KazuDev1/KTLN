@@ -43,11 +43,76 @@ const EXAMPLE_CREATED_AT = '2026-01-01T00:00:00.000Z';
 export const DEFAULT_PLATFORM_FEE_POLICY: PlatformFeePolicy = {
   policyVersion: 1,
   tiers: [
-    { id: 'example-0-5m', minLoanAmount: 0, maxLoanAmount: 5_000_000, percentageRate: 0.005, fixedAmount: 30_000, minFee: null, maxFee: null, enabled: true, priority: 1, version: 1, createdAt: EXAMPLE_CREATED_AT, updatedAt: EXAMPLE_CREATED_AT },
-    { id: 'example-5m-20m', minLoanAmount: 5_000_001, maxLoanAmount: 20_000_000, percentageRate: 0.007, fixedAmount: 50_000, minFee: null, maxFee: null, enabled: true, priority: 2, version: 1, createdAt: EXAMPLE_CREATED_AT, updatedAt: EXAMPLE_CREATED_AT },
-    { id: 'example-20m-50m', minLoanAmount: 20_000_001, maxLoanAmount: 50_000_000, percentageRate: 0.009, fixedAmount: 100_000, minFee: null, maxFee: null, enabled: true, priority: 3, version: 1, createdAt: EXAMPLE_CREATED_AT, updatedAt: EXAMPLE_CREATED_AT },
-    { id: 'example-50m-100m', minLoanAmount: 50_000_001, maxLoanAmount: 100_000_000, percentageRate: 0.01, fixedAmount: 200_000, minFee: null, maxFee: null, enabled: true, priority: 4, version: 1, createdAt: EXAMPLE_CREATED_AT, updatedAt: EXAMPLE_CREATED_AT },
-    { id: 'example-over-100m', minLoanAmount: 100_000_001, maxLoanAmount: null, percentageRate: 0.012, fixedAmount: 300_000, minFee: null, maxFee: null, enabled: true, priority: 5, version: 1, createdAt: EXAMPLE_CREATED_AT, updatedAt: EXAMPLE_CREATED_AT },
+    {
+      id: 'example-0-5m',
+      minLoanAmount: 0,
+      maxLoanAmount: 5_000_000,
+      percentageRate: 0.005,
+      fixedAmount: 30_000,
+      minFee: null,
+      maxFee: null,
+      enabled: true,
+      priority: 1,
+      version: 1,
+      createdAt: EXAMPLE_CREATED_AT,
+      updatedAt: EXAMPLE_CREATED_AT,
+    },
+    {
+      id: 'example-5m-20m',
+      minLoanAmount: 5_000_001,
+      maxLoanAmount: 20_000_000,
+      percentageRate: 0.007,
+      fixedAmount: 50_000,
+      minFee: null,
+      maxFee: null,
+      enabled: true,
+      priority: 2,
+      version: 1,
+      createdAt: EXAMPLE_CREATED_AT,
+      updatedAt: EXAMPLE_CREATED_AT,
+    },
+    {
+      id: 'example-20m-50m',
+      minLoanAmount: 20_000_001,
+      maxLoanAmount: 50_000_000,
+      percentageRate: 0.009,
+      fixedAmount: 100_000,
+      minFee: null,
+      maxFee: null,
+      enabled: true,
+      priority: 3,
+      version: 1,
+      createdAt: EXAMPLE_CREATED_AT,
+      updatedAt: EXAMPLE_CREATED_AT,
+    },
+    {
+      id: 'example-50m-100m',
+      minLoanAmount: 50_000_001,
+      maxLoanAmount: 100_000_000,
+      percentageRate: 0.01,
+      fixedAmount: 200_000,
+      minFee: null,
+      maxFee: null,
+      enabled: true,
+      priority: 4,
+      version: 1,
+      createdAt: EXAMPLE_CREATED_AT,
+      updatedAt: EXAMPLE_CREATED_AT,
+    },
+    {
+      id: 'example-over-100m',
+      minLoanAmount: 100_000_001,
+      maxLoanAmount: null,
+      percentageRate: 0.012,
+      fixedAmount: 300_000,
+      minFee: null,
+      maxFee: null,
+      enabled: true,
+      priority: 5,
+      version: 1,
+      createdAt: EXAMPLE_CREATED_AT,
+      updatedAt: EXAMPLE_CREATED_AT,
+    },
   ],
 };
 
@@ -77,26 +142,42 @@ export function normalizePlatformFeePolicy(
     });
   }
   const now = new Date().toISOString();
-  const oldById = new Map((previous?.tiers ?? []).map((tier) => [tier.id, tier]));
+  const oldById = new Map(
+    (previous?.tiers ?? []).map((tier) => [tier.id, tier]),
+  );
   const ids = new Set<string>();
   const tiers = input.tiers.map((raw: any, index): PlatformFeeTier => {
-    const id = typeof raw?.id === 'string' && raw.id.trim() ? raw.id.trim() : randomUUID();
+    const id =
+      typeof raw?.id === 'string' && raw.id.trim()
+        ? raw.id.trim()
+        : randomUUID();
     const minLoanAmount = Number(raw?.minLoanAmount);
-    const maxLoanAmount = raw?.maxLoanAmount == null || raw.maxLoanAmount === '' ? null : Number(raw.maxLoanAmount);
+    const maxLoanAmount =
+      raw?.maxLoanAmount == null || raw.maxLoanAmount === ''
+        ? null
+        : Number(raw.maxLoanAmount);
     const percentageRate = Number(raw?.percentageRate);
     const fixedAmount = Number(raw?.fixedAmount);
-    const minFee = raw?.minFee == null || raw.minFee === '' ? null : Number(raw.minFee);
-    const maxFee = raw?.maxFee == null || raw.maxFee === '' ? null : Number(raw.maxFee);
+    const minFee =
+      raw?.minFee == null || raw.minFee === '' ? null : Number(raw.minFee);
+    const maxFee =
+      raw?.maxFee == null || raw.maxFee === '' ? null : Number(raw.maxFee);
     const priority = Number(raw?.priority ?? index + 1);
     const old = oldById.get(id);
     if (
-      ids.has(id) || !Number.isInteger(minLoanAmount) || minLoanAmount < 0 ||
-      (maxLoanAmount !== null && (!Number.isInteger(maxLoanAmount) || maxLoanAmount < minLoanAmount)) ||
-      !finiteNonNegative(percentageRate) || !finiteNonNegative(fixedAmount) ||
+      ids.has(id) ||
+      !Number.isInteger(minLoanAmount) ||
+      minLoanAmount < 0 ||
+      (maxLoanAmount !== null &&
+        (!Number.isInteger(maxLoanAmount) || maxLoanAmount < minLoanAmount)) ||
+      !finiteNonNegative(percentageRate) ||
+      !finiteNonNegative(fixedAmount) ||
       (minFee !== null && !finiteNonNegative(minFee)) ||
       (maxFee !== null && !finiteNonNegative(maxFee)) ||
       (minFee !== null && maxFee !== null && maxFee < minFee) ||
-      !Number.isInteger(priority) || priority < 0 || typeof raw?.enabled !== 'boolean'
+      !Number.isInteger(priority) ||
+      priority < 0 ||
+      typeof raw?.enabled !== 'boolean'
     ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: `Invalid platform fee tier at index ${index}`,
@@ -104,8 +185,15 @@ export function normalizePlatformFeePolicy(
     }
     ids.add(id);
     const candidate: PlatformFeeTier = {
-      id, minLoanAmount, maxLoanAmount, percentageRate, fixedAmount, minFee, maxFee,
-      enabled: raw.enabled, priority,
+      id,
+      minLoanAmount,
+      maxLoanAmount,
+      percentageRate,
+      fixedAmount,
+      minFee,
+      maxFee,
+      enabled: raw.enabled,
+      priority,
       version: old ? old.version : 1,
       createdAt: old?.createdAt ?? now,
       updatedAt: old?.updatedAt ?? now,
@@ -123,10 +211,15 @@ export function normalizePlatformFeePolicy(
       message: 'At least one platform fee tier must be enabled',
     });
   }
-  const ordered = [...enabled].sort((a, b) => a.minLoanAmount - b.minLoanAmount);
+  const ordered = [...enabled].sort(
+    (a, b) => a.minLoanAmount - b.minLoanAmount,
+  );
   for (let index = 1; index < ordered.length; index += 1) {
     const previousTier = ordered[index - 1];
-    if (previousTier.maxLoanAmount === null || ordered[index].minLoanAmount <= previousTier.maxLoanAmount) {
+    if (
+      previousTier.maxLoanAmount === null ||
+      ordered[index].minLoanAmount <= previousTier.maxLoanAmount
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Enabled platform fee tiers must not overlap',
       });
@@ -146,12 +239,16 @@ export function quotePlatformFee(
     });
   }
   const matching = policy.tiers.filter(
-    (tier) => tier.enabled && principal >= tier.minLoanAmount &&
+    (tier) =>
+      tier.enabled &&
+      principal >= tier.minLoanAmount &&
       (tier.maxLoanAmount === null || principal <= tier.maxLoanAmount),
   );
   if (matching.length !== 1) {
     throw new AppException(ErrorCode.LOAN_PRODUCT_CONFIGURATION_INVALID, {
-      message: matching.length ? 'Platform fee tiers overlap' : 'No enabled platform fee tier covers the loan amount',
+      message: matching.length
+        ? 'Platform fee tiers overlap'
+        : 'No enabled platform fee tier covers the loan amount',
     });
   }
   const tier = matching[0];
@@ -180,20 +277,43 @@ export function quotePlatformFee(
   };
 }
 
-export function snapshotFromRecord(value: any, principal: number): PlatformFeeSnapshot | null {
+export function snapshotFromRecord(
+  value: any,
+  principal: number,
+): PlatformFeeSnapshot | null {
   const snapshot = value?.platformFeeSnapshot ?? value;
   const fee = Number(snapshot?.platformFee ?? snapshot?.platformFeeAmount);
   const gross = Number(snapshot?.grossPrincipal ?? principal);
-  const net = Number(snapshot?.netDisbursementAmount ?? (gross - fee));
-  if (!Number.isFinite(fee) || fee < 0 || gross !== principal || net !== gross - fee) return null;
+  const net = Number(snapshot?.netDisbursementAmount ?? gross - fee);
+  if (
+    !Number.isFinite(fee) ||
+    fee < 0 ||
+    gross !== principal ||
+    net !== gross - fee
+  )
+    return null;
   return {
-    policyVersion: Number(snapshot.policyVersion ?? snapshot.platformFeePolicyVersion ?? 0),
-    tierId: String(snapshot.tierId ?? snapshot.platformFeeTierId ?? 'legacy-snapshot'),
-    percentageRate: Number(snapshot.percentageRate ?? snapshot.platformFeePercentage ?? 0),
+    policyVersion: Number(
+      snapshot.policyVersion ?? snapshot.platformFeePolicyVersion ?? 0,
+    ),
+    tierId: String(
+      snapshot.tierId ?? snapshot.platformFeeTierId ?? 'legacy-snapshot',
+    ),
+    percentageRate: Number(
+      snapshot.percentageRate ?? snapshot.platformFeePercentage ?? 0,
+    ),
     percentageAmount: Number(snapshot.percentageAmount ?? 0),
-    fixedAmount: Number(snapshot.fixedAmount ?? snapshot.platformFeeFixedAmount ?? 0),
-    minFee: snapshot.minFee == null && snapshot.platformFeeMin == null ? null : Number(snapshot.minFee ?? snapshot.platformFeeMin),
-    maxFee: snapshot.maxFee == null && snapshot.platformFeeMax == null ? null : Number(snapshot.maxFee ?? snapshot.platformFeeMax),
+    fixedAmount: Number(
+      snapshot.fixedAmount ?? snapshot.platformFeeFixedAmount ?? 0,
+    ),
+    minFee:
+      snapshot.minFee == null && snapshot.platformFeeMin == null
+        ? null
+        : Number(snapshot.minFee ?? snapshot.platformFeeMin),
+    maxFee:
+      snapshot.maxFee == null && snapshot.platformFeeMax == null
+        ? null
+        : Number(snapshot.maxFee ?? snapshot.platformFeeMax),
     platformFee: fee,
     grossPrincipal: gross,
     netDisbursementAmount: net,

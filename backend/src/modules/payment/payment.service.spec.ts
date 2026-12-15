@@ -17,18 +17,24 @@ describe('PaymentService repayment orchestration', () => {
   function setup(existing: any = null) {
     const payments = { findOne: jest.fn().mockReturnValue(query(existing)) };
     const loans = {
-      findOne: jest.fn().mockReturnValue(query({
-        id: 'loan-1',
-        borrowerId: 'borrower-1',
-      })),
-      findOneAndUpdate: jest.fn().mockReturnValue(query({
-        id: 'loan-1',
-        borrowerId: 'borrower-1',
-      })),
+      findOne: jest.fn().mockReturnValue(
+        query({
+          id: 'loan-1',
+          borrowerId: 'borrower-1',
+        }),
+      ),
+      findOneAndUpdate: jest.fn().mockReturnValue(
+        query({
+          id: 'loan-1',
+          borrowerId: 'borrower-1',
+        }),
+      ),
       updateOne: jest.fn().mockReturnValue(query({ modifiedCount: 1 })),
     };
     const loanService = {
-      getRepaymentAmountForInstallment: jest.fn().mockResolvedValue({ amount: 1200000 }),
+      getRepaymentAmountForInstallment: jest
+        .fn()
+        .mockResolvedValue({ amount: 1200000 }),
       repayFineractLoan: jest.fn().mockResolvedValue({ id: 'repayment-1' }),
     };
     const investorReturns = {
@@ -58,17 +64,15 @@ describe('PaymentService repayment orchestration', () => {
   it('never accepts an amount from the client and resolves the official installment amount', async () => {
     const setupState = setup();
 
-    await setupState.service.requestRepayment('borrower-1', input as any);
+    await setupState.service.requestRepayment('borrower-1', input);
 
     expect(setupState.authService.verifyTransactionPin).toHaveBeenCalledWith(
       'borrower-1',
       '123456',
     );
-    expect(setupState.loanService.getRepaymentAmountForInstallment).toHaveBeenCalledWith(
-      'loan-1',
-      'borrower-1',
-      2,
-    );
+    expect(
+      setupState.loanService.getRepaymentAmountForInstallment,
+    ).toHaveBeenCalledWith('loan-1', 'borrower-1', 2);
     expect(setupState.loanService.repayFineractLoan).toHaveBeenCalledWith(
       'loan-1',
       'borrower-1',
@@ -89,23 +93,43 @@ describe('PaymentService repayment orchestration', () => {
       amount: toDecimal128(1200000),
     });
 
-    await setupState.service.requestRepayment('borrower-1', input as any);
+    await setupState.service.requestRepayment('borrower-1', input);
 
     expect(setupState.authService.verifySmartOtp).not.toHaveBeenCalled();
     expect(setupState.loanService.repayFineractLoan).not.toHaveBeenCalled();
-    expect(setupState.investorReturns.allocateForRepayment).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'repayment-1' }),
-    );
+    expect(
+      setupState.investorReturns.allocateForRepayment,
+    ).toHaveBeenCalledWith(expect.objectContaining({ id: 'repayment-1' }));
   });
   it('recovers missing provider breakdown on the same completed repayment before allocation', async () => {
-    const state = setup({ id: 'repayment-1', userId: 'borrower-1', loanId: 'loan-1',
-      type: 'REPAYMENT', status: 'COMPLETED', installmentNumber: 2,
-      amount: toDecimal128(1200000), principalAmount: null, interestAmount: null });
-    const recovered = { id: 'repayment-1', principalAmount: toDecimal128(1000000), interestAmount: toDecimal128(200000) };
+    const state = setup({
+      id: 'repayment-1',
+      userId: 'borrower-1',
+      loanId: 'loan-1',
+      type: 'REPAYMENT',
+      status: 'COMPLETED',
+      installmentNumber: 2,
+      amount: toDecimal128(1200000),
+      principalAmount: null,
+      interestAmount: null,
+    });
+    const recovered = {
+      id: 'repayment-1',
+      principalAmount: toDecimal128(1000000),
+      interestAmount: toDecimal128(200000),
+    };
     state.loanService.repayFineractLoan.mockResolvedValue(recovered);
-    await state.service.requestRepayment('borrower-1', input as any);
-    expect(state.loanService.repayFineractLoan).toHaveBeenCalledWith('loan-1', 'borrower-1', 1200000, input.idempotencyKey, 2);
-    expect(state.investorReturns.allocateForRepayment).toHaveBeenCalledWith(recovered);
+    await state.service.requestRepayment('borrower-1', input);
+    expect(state.loanService.repayFineractLoan).toHaveBeenCalledWith(
+      'loan-1',
+      'borrower-1',
+      1200000,
+      input.idempotencyKey,
+      2,
+    );
+    expect(state.investorReturns.allocateForRepayment).toHaveBeenCalledWith(
+      recovered,
+    );
     expect(state.authService.verifySmartOtp).not.toHaveBeenCalled();
   });
 });

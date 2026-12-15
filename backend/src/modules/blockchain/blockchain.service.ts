@@ -63,7 +63,8 @@ export const WORKFLOW_EVENT_POLICY: Readonly<
   },
   LOAN_STATUS_CHANGED: {
     allowSelfSubject: false,
-    description: 'Staff/system changes loan lifecycle status (subject=borrower)',
+    description:
+      'Staff/system changes loan lifecycle status (subject=borrower)',
   },
   LOAN_DISBURSED: {
     allowSelfSubject: false,
@@ -117,7 +118,9 @@ export function resolveWorkflowSubjectId(input: {
   actorId: string;
   subjectId?: string;
 }): string {
-  const eventType = String(input.eventType ?? '').trim().toUpperCase();
+  const eventType = String(input.eventType ?? '')
+    .trim()
+    .toUpperCase();
   const policy = WORKFLOW_EVENT_POLICY[eventType];
   if (!policy) {
     throw new Error(`WORKFLOW_EVENT_TYPE_UNSUPPORTED:${eventType}`);
@@ -268,7 +271,7 @@ export class BlockchainService {
     @Optional()
     @InjectModel(BlockchainWorkflowOutbox.name)
     private readonly outbox?: Model<BlockchainWorkflowOutbox>,
-  ) { }
+  ) {}
 
   async explorerOverview() {
     let connection = 'DISABLED';
@@ -280,9 +283,9 @@ export class BlockchainService {
           const result: unknown = await this.gatewayRequest('/health');
           connection =
             result &&
-              typeof result === 'object' &&
-              'status' in result &&
-              result.status === 'ok'
+            typeof result === 'object' &&
+            'status' in result &&
+            result.status === 'ok'
               ? 'GATEWAY_REACHABLE'
               : 'UNAVAILABLE';
         } catch {
@@ -401,7 +404,9 @@ export class BlockchainService {
   }
 
   /** Append one privacy-safe timeline event with durable outbox & commit verification. */
-  async recordWorkflowEvent(input: WorkflowEventInput): Promise<WorkflowEventResult> {
+  async recordWorkflowEvent(
+    input: WorkflowEventInput,
+  ): Promise<WorkflowEventResult> {
     const resolvedSubjectId = resolveWorkflowSubjectId(input);
     const eventType = String(input.eventType).trim().toUpperCase();
     const eventId = sha256Canonical({
@@ -416,33 +421,35 @@ export class BlockchainService {
     const occurredAt = new Date(input.occurredAt ?? new Date()).toISOString();
 
     if (this.outbox) {
-      await this.outbox.updateOne(
-        { eventId },
-        {
-          $setOnInsert: {
-            eventId,
-            aggregateType: input.aggregateType,
-            aggregateId: input.aggregateId,
-            eventType,
-            actorRole: input.actorRole,
-            actorId: input.actorId,
-            subjectId: resolvedSubjectId,
-            idempotencyKey: input.idempotencyKey,
-            details,
-            occurredAt,
-            status: 'PENDING',
-            attempts: 0,
-            maxAttempts: 8,
-            nextAttemptAt: new Date(),
-            lastErrorCode: null,
-            transactionId: null,
-            blockNumber: null,
-            recordedAt: null,
-            confirmedAt: null,
+      await this.outbox
+        .updateOne(
+          { eventId },
+          {
+            $setOnInsert: {
+              eventId,
+              aggregateType: input.aggregateType,
+              aggregateId: input.aggregateId,
+              eventType,
+              actorRole: input.actorRole,
+              actorId: input.actorId,
+              subjectId: resolvedSubjectId,
+              idempotencyKey: input.idempotencyKey,
+              details,
+              occurredAt,
+              status: 'PENDING',
+              attempts: 0,
+              maxAttempts: 8,
+              nextAttemptAt: new Date(),
+              lastErrorCode: null,
+              transactionId: null,
+              blockNumber: null,
+              recordedAt: null,
+              confirmedAt: null,
+            },
           },
-        },
-        { upsert: true },
-      ).exec();
+          { upsert: true },
+        )
+        .exec();
     }
 
     return this.attemptOutboxDelivery({
@@ -473,10 +480,17 @@ export class BlockchainService {
     attempts: number;
     maxAttempts: number;
   }): Promise<WorkflowEventResult> {
-    const normalizedDetails = normalizeWorkflowDetails(entry.eventType, entry.details);
+    const normalizedDetails = normalizeWorkflowDetails(
+      entry.eventType,
+      entry.details,
+    );
     const detailsJson = canonicalSerialize(normalizedDetails);
-    const actorRef = createHash('sha256').update(`actor:${entry.actorId}`).digest('hex');
-    const subjectRef = createHash('sha256').update(`actor:${entry.subjectId}`).digest('hex');
+    const actorRef = createHash('sha256')
+      .update(`actor:${entry.actorId}`)
+      .digest('hex');
+    const subjectRef = createHash('sha256')
+      .update(`actor:${entry.subjectId}`)
+      .digest('hex');
     const detailsHash = createHash('sha256').update(detailsJson).digest('hex');
 
     try {
@@ -496,31 +510,36 @@ export class BlockchainService {
           occurredAt: entry.occurredAt,
         }),
       });
-      const transactionId = typeof result?.transactionId === 'string' ? result.transactionId : '';
-      const blockNumber = result?.blockNumber == null ? undefined : String(result.blockNumber);
+      const transactionId =
+        typeof result?.transactionId === 'string' ? result.transactionId : '';
+      const blockNumber =
+        result?.blockNumber == null ? undefined : String(result.blockNumber);
       if (!transactionId || blockNumber === undefined) {
         throw new Error('BLOCKCHAIN_UNCONFIRMED_COMMIT');
       }
       this.assertTransactionId(transactionId);
-      const recordedAt = typeof result?.result?.recordedAt === 'string'
-        ? result.result.recordedAt
-        : undefined;
+      const recordedAt =
+        typeof result?.result?.recordedAt === 'string'
+          ? result.result.recordedAt
+          : undefined;
       if (this.outbox) {
-        await this.outbox.updateOne(
-          { eventId: entry.eventId },
-          {
-            $set: {
-              status: 'CONFIRMED',
-              attempts: entry.attempts + 1,
-              nextAttemptAt: null,
-              lastErrorCode: null,
-              transactionId,
-              blockNumber,
-              recordedAt: recordedAt ?? null,
-              confirmedAt: new Date(),
+        await this.outbox
+          .updateOne(
+            { eventId: entry.eventId },
+            {
+              $set: {
+                status: 'CONFIRMED',
+                attempts: entry.attempts + 1,
+                nextAttemptAt: null,
+                lastErrorCode: null,
+                transactionId,
+                blockNumber,
+                recordedAt: recordedAt ?? null,
+                confirmedAt: new Date(),
+              },
             },
-          },
-        ).exec();
+          )
+          .exec();
       }
       return {
         status: 'CONFIRMED',
@@ -542,20 +561,22 @@ export class BlockchainService {
         );
         if (recovered) {
           if (this.outbox) {
-            await this.outbox.updateOne(
-              { eventId: entry.eventId },
-              {
-                $set: {
-                  status: 'CONFIRMED',
-                  attempts: entry.attempts + 1,
-                  nextAttemptAt: null,
-                  lastErrorCode: null,
-                  transactionId: recovered.txId,
-                  recordedAt: recovered.recordedAt,
-                  confirmedAt: new Date(),
+            await this.outbox
+              .updateOne(
+                { eventId: entry.eventId },
+                {
+                  $set: {
+                    status: 'CONFIRMED',
+                    attempts: entry.attempts + 1,
+                    nextAttemptAt: null,
+                    lastErrorCode: null,
+                    transactionId: recovered.txId,
+                    recordedAt: recovered.recordedAt,
+                    confirmedAt: new Date(),
+                  },
                 },
-              },
-            ).exec();
+              )
+              .exec();
           }
           return {
             status: 'CONFIRMED',
@@ -569,18 +590,25 @@ export class BlockchainService {
       const nextAttempts = entry.attempts + 1;
       const exhausted = nonRetryable || nextAttempts >= entry.maxAttempts;
       if (this.outbox) {
-        const delayMs = Math.min(300_000, 5_000 * 2 ** Math.max(0, nextAttempts - 1));
-        await this.outbox.updateOne(
-          { eventId: entry.eventId },
-          {
-            $set: {
-              status: exhausted ? 'FAILED' : 'RETRYING',
-              attempts: nextAttempts,
-              nextAttemptAt: exhausted ? null : new Date(Date.now() + delayMs),
-              lastErrorCode: errorCode,
+        const delayMs = Math.min(
+          300_000,
+          5_000 * 2 ** Math.max(0, nextAttempts - 1),
+        );
+        await this.outbox
+          .updateOne(
+            { eventId: entry.eventId },
+            {
+              $set: {
+                status: exhausted ? 'FAILED' : 'RETRYING',
+                attempts: nextAttempts,
+                nextAttemptAt: exhausted
+                  ? null
+                  : new Date(Date.now() + delayMs),
+                lastErrorCode: errorCode,
+              },
             },
-          },
-        ).exec();
+          )
+          .exec();
         this.logger.warn(
           `Workflow event ${entry.eventId} delivery ${exhausted ? 'FAILED' : 'RETRYING'} (${errorCode})`,
         );
@@ -601,7 +629,10 @@ export class BlockchainService {
   ): Promise<WorkflowEvent | null> {
     try {
       const events = await this.getWorkflowEvents(aggregateType, aggregateId);
-      return events.find((item) => item.eventId === eventId && Boolean(item.txId)) ?? null;
+      return (
+        events.find((item) => item.eventId === eventId && Boolean(item.txId)) ??
+        null
+      );
     } catch {
       return null;
     }
@@ -656,7 +687,7 @@ export class BlockchainService {
         actorRole: claimed.actorRole,
         actorId: claimed.actorId,
         subjectId: claimed.subjectId,
-        details: (claimed.details ?? {}) as Record<string, string>,
+        details: claimed.details ?? {},
         occurredAt: claimed.occurredAt,
         attempts: claimed.attempts ?? 0,
         maxAttempts: claimed.maxAttempts ?? 8,
@@ -669,18 +700,26 @@ export class BlockchainService {
     customerId: string,
     role: 'BORROWER' | 'INVESTOR',
   ): Promise<WorkflowDeliverySummary> {
-    const empty: WorkflowDeliverySummary = { pending: 0, retrying: 0, failed: 0, confirmed: 0 };
+    const empty: WorkflowDeliverySummary = {
+      pending: 0,
+      retrying: 0,
+      failed: 0,
+      confirmed: 0,
+    };
     if (!this.outbox) return empty;
     const match =
       role === 'BORROWER'
         ? { subjectId: customerId }
         : { actorId: customerId, actorRole: 'INVESTOR' };
-    const rows = await this.outbox.aggregate<{ _id: string; count: number }>([
-      { $match: match },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
-    ]).exec();
+    const rows = await this.outbox
+      .aggregate<{ _id: string; count: number }>([
+        { $match: match },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ])
+      .exec();
     for (const row of rows) {
-      if (row._id === 'PENDING' || row._id === 'PROCESSING') empty.pending += row.count;
+      if (row._id === 'PENDING' || row._id === 'PROCESSING')
+        empty.pending += row.count;
       else if (row._id === 'RETRYING') empty.retrying += row.count;
       else if (row._id === 'FAILED') empty.failed += row.count;
       else if (row._id === 'CONFIRMED') empty.confirmed += row.count;
@@ -701,20 +740,27 @@ export class BlockchainService {
         hasMore: false,
       };
     }
-    const page = (body && typeof body === 'object' ? body : {}) as Partial<PaginatedWorkflowEvents>;
+    const page = (
+      body && typeof body === 'object' ? body : {}
+    ) as Partial<PaginatedWorkflowEvents>;
     const items = Array.isArray(page.items) ? page.items : [];
-    const nextBookmark = typeof page.nextBookmark === 'string' ? page.nextBookmark : '';
+    const nextBookmark =
+      typeof page.nextBookmark === 'string' ? page.nextBookmark : '';
     return {
       items,
       nextBookmark,
-      pageSize: typeof page.pageSize === 'number' ? page.pageSize : requestedPageSize,
+      pageSize:
+        typeof page.pageSize === 'number' ? page.pageSize : requestedPageSize,
       fetchedCount: items.length,
       hasMore: Boolean(page.hasMore && nextBookmark),
     };
   }
 
   private buildPaginationQuery(pageSize = 25, bookmark = '') {
-    const safeSize = Math.min(100, Math.max(1, Math.trunc(Number(pageSize) || 25)));
+    const safeSize = Math.min(
+      100,
+      Math.max(1, Math.trunc(Number(pageSize) || 25)),
+    );
     const params = new URLSearchParams({ pageSize: String(safeSize) });
     if (bookmark) params.set('bookmark', bookmark);
     return { safeSize, query: params.toString() };
@@ -726,14 +772,23 @@ export class BlockchainService {
     legacyFn: () => Promise<WorkflowEvent[]>,
   ): Promise<PaginatedWorkflowEvents> {
     if (!this.enabled) {
-      return { items: [], nextBookmark: '', pageSize: safeSize, fetchedCount: 0, hasMore: false };
+      return {
+        items: [],
+        nextBookmark: '',
+        pageSize: safeSize,
+        fetchedCount: 0,
+        hasMore: false,
+      };
     }
     try {
       const body = await this.gatewayRequest(paginatedPath);
       return this.normalizePaginatedResponse(body, safeSize);
     } catch (error: unknown) {
       // Live chaincode 1.2 lacks *Paginated methods and fails upstream with 502 until 1.3 is committed.
-      if (error instanceof Error && error.message.startsWith('BLOCKCHAIN_GATEWAY_502')) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith('BLOCKCHAIN_GATEWAY_502')
+      ) {
         return this.normalizePaginatedResponse(await legacyFn(), safeSize);
       }
       throw error;
@@ -748,7 +803,7 @@ export class BlockchainService {
     const events = await this.gatewayRequest(
       `/api/v1/workflow-events/${aggregateType}/${encodeURIComponent(aggregateId)}`,
     );
-    return Array.isArray(events) ? events as WorkflowEvent[] : [];
+    return Array.isArray(events) ? (events as WorkflowEvent[]) : [];
   }
 
   async getWorkflowEventsPaginated(
@@ -767,11 +822,13 @@ export class BlockchainService {
 
   async getWorkflowEventsByActor(actorId: string): Promise<WorkflowEvent[]> {
     if (!this.enabled) return [];
-    const actorRef = createHash('sha256').update(`actor:${actorId}`).digest('hex');
+    const actorRef = createHash('sha256')
+      .update(`actor:${actorId}`)
+      .digest('hex');
     const events = await this.gatewayRequest(
       `/api/v1/workflow-events/actor/${actorRef}`,
     );
-    return Array.isArray(events) ? events as WorkflowEvent[] : [];
+    return Array.isArray(events) ? (events as WorkflowEvent[]) : [];
   }
 
   async getWorkflowEventsByActorPaginated(
@@ -780,7 +837,9 @@ export class BlockchainService {
     bookmark = '',
   ): Promise<PaginatedWorkflowEvents> {
     const { safeSize, query } = this.buildPaginationQuery(pageSize, bookmark);
-    const actorRef = createHash('sha256').update(`actor:${actorId}`).digest('hex');
+    const actorRef = createHash('sha256')
+      .update(`actor:${actorId}`)
+      .digest('hex');
     return this.fetchPaginatedWithLegacyFallback(
       `/api/v1/workflow-events/actor/${actorRef}?${query}`,
       safeSize,
@@ -788,13 +847,17 @@ export class BlockchainService {
     );
   }
 
-  async getWorkflowEventsBySubject(subjectId: string): Promise<WorkflowEvent[]> {
+  async getWorkflowEventsBySubject(
+    subjectId: string,
+  ): Promise<WorkflowEvent[]> {
     if (!this.enabled) return [];
-    const subjectRef = createHash('sha256').update(`actor:${subjectId}`).digest('hex');
+    const subjectRef = createHash('sha256')
+      .update(`actor:${subjectId}`)
+      .digest('hex');
     const events = await this.gatewayRequest(
       `/api/v1/workflow-events/subject/${subjectRef}`,
     );
-    return Array.isArray(events) ? events as WorkflowEvent[] : [];
+    return Array.isArray(events) ? (events as WorkflowEvent[]) : [];
   }
 
   async getWorkflowEventsBySubjectPaginated(
@@ -803,7 +866,9 @@ export class BlockchainService {
     bookmark = '',
   ): Promise<PaginatedWorkflowEvents> {
     const { safeSize, query } = this.buildPaginationQuery(pageSize, bookmark);
-    const subjectRef = createHash('sha256').update(`actor:${subjectId}`).digest('hex');
+    const subjectRef = createHash('sha256')
+      .update(`actor:${subjectId}`)
+      .digest('hex');
     return this.fetchPaginatedWithLegacyFallback(
       `/api/v1/workflow-events/subject/${subjectRef}?${query}`,
       safeSize,
@@ -928,7 +993,7 @@ export function buildLoanApplicationEvidenceInput(
   };
   const preview =
     loan.acceptedRepaymentPreview &&
-      typeof loan.acceptedRepaymentPreview === 'object'
+    typeof loan.acceptedRepaymentPreview === 'object'
       ? loan.acceptedRepaymentPreview
       : {};
 
@@ -944,21 +1009,19 @@ export function buildLoanApplicationEvidenceInput(
     annualInterestRate: String(loan.annualInterestRate ?? ''),
     currency,
     expectedDisbursementDate: toDateOrNull(loan.expectedDisbursementDate),
-    expectedNumberOfRepayments: toNumberOrNull(
-      loan.expectedNumberOfRepayments,
-    ),
+    expectedNumberOfRepayments: toNumberOrNull(loan.expectedNumberOfRepayments),
     loanId: String(loan.id),
     loanProductId: toNumberOrNull(loan.loanProductId),
     preview: {
       fingerprint: String(preview.fingerprint ?? ''),
       installments: Array.isArray(preview.installments)
         ? preview.installments.map((installment: any) => ({
-          dueDate: toDateOrNull(installment?.dueDate),
-          installmentNumber: toNumberOrNull(installment?.installmentNumber),
-          interest: toNumberOrNull(installment?.interest),
-          principal: toNumberOrNull(installment?.principal),
-          total: toNumberOrNull(installment?.total),
-        }))
+            dueDate: toDateOrNull(installment?.dueDate),
+            installmentNumber: toNumberOrNull(installment?.installmentNumber),
+            interest: toNumberOrNull(installment?.interest),
+            principal: toNumberOrNull(installment?.principal),
+            total: toNumberOrNull(installment?.total),
+          }))
         : [],
       platformFee: toNumberOrNull(preview.platformFee),
       totalCost: toNumberOrNull(preview.totalCost),

@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ShieldCheck, X } from 'lucide-react-native';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { Animated, Image, ImageSourcePropType, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, ImageSourcePropType, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
@@ -45,11 +46,13 @@ export function AppActionSheet({
 }: AppActionSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [translateY] = useState(() => new Animated.Value(520));
+  const { height: viewportHeight, horizontalPadding, isCompact, sheetMaxWidth } = useResponsive();
+  const [translateY] = useState(() => new Animated.Value(640));
+  const sheetCloseOffset = Math.max(Math.round(viewportHeight * 0.72), 520);
 
   useEffect(() => {
     if (!visible) return;
-    translateY.setValue(520);
+    translateY.setValue(sheetCloseOffset);
     Animated.spring(translateY, {
       damping: 22,
       mass: 0.82,
@@ -57,7 +60,7 @@ export function AppActionSheet({
       toValue: 0,
       useNativeDriver: true,
     }).start();
-  }, [translateY, visible]);
+  }, [sheetCloseOffset, translateY, visible]);
 
   const panResponder = useMemo(
     () => PanResponder.create({
@@ -76,7 +79,7 @@ export function AppActionSheet({
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dy > 150 || gestureState.vy > 1.2) {
           Animated.timing(translateY, {
-            toValue: 520,
+            toValue: sheetCloseOffset,
             duration: 250,
             useNativeDriver: true,
           }).start(() => {
@@ -93,7 +96,7 @@ export function AppActionSheet({
         }
       },
     }),
-    [onClose, translateY],
+    [onClose, sheetCloseOffset, translateY],
   );
 
   return (
@@ -106,7 +109,10 @@ export function AppActionSheet({
             styles.sheet,
             {
               backgroundColor: theme.surfaceElevated,
+              maxHeight: Math.round(viewportHeight * 0.88),
+              maxWidth: sheetMaxWidth,
               paddingBottom: Math.max(insets.bottom, spacing.sm),
+              paddingHorizontal: Math.max(horizontalPadding + 4, insets.left + 8, insets.right + 8),
               transform: [{ translateY }],
             },
           ]}
@@ -134,7 +140,8 @@ export function AppActionSheet({
             </Pressable>
           </View>
 
-          <View style={styles.actions}>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+            <View style={styles.actions}>
             {actions.map((action) => {
               const tone = action.tone ?? 'primary';
               const accent = tone === 'warning' ? theme.warning : theme.primary;
@@ -173,7 +180,11 @@ export function AppActionSheet({
                         </View>
                       ) : null}
                     </View>
-                    <Image accessibilityIgnoresInvertColors source={action.illustration} style={styles.illustration} />
+                    <Image
+                      accessibilityIgnoresInvertColors
+                      source={action.illustration}
+                      style={[styles.illustration, isCompact && { height: 74, width: 92 }]}
+                    />
                   </LinearGradient>
                 </AnimatedPressable>
               );
@@ -195,6 +206,7 @@ export function AppActionSheet({
               </View>
             </View>
           ) : null}
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -202,7 +214,7 @@ export function AppActionSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { alignItems: 'center', flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,

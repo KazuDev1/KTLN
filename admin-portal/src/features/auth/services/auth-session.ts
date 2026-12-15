@@ -1,3 +1,4 @@
+import {clearChatStorage} from "@/features/ai-chat/ai-chat-storage";
 import type { AuthSession } from "@/types/auth";
 import { browserTokenStorage } from "./token-storage";
 
@@ -45,6 +46,7 @@ export function publishAuthSession(session: AuthSession | null) {
 }
 
 export function clearAuthSession() {
+  clearChatStorage();
   browserTokenStorage.clear();
   publishAuthSession(null);
 }

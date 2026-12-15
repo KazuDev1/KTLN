@@ -12,7 +12,8 @@ export const DEFAULT_AUTO_DISBURSEMENT_THRESHOLD = 30_000_000;
  * Legacy fields are kept on Loan for backwards-compatible reads, but the
  * active flow is always automatic once the funded-loan guards pass.
  */
-export const AUTOMATIC_DISBURSEMENT_POLICY_VERSION = 'automatic-disbursement-v2';
+export const AUTOMATIC_DISBURSEMENT_POLICY_VERSION =
+  'automatic-disbursement-v2';
 
 export const DISBURSEMENT_DECISION_MODES = ['AUTO', 'MANUAL'] as const;
 export type DisbursementDecisionMode =
@@ -40,9 +41,14 @@ export type DisbursementStatus = (typeof DISBURSEMENT_STATUSES)[number];
  * time (for example periodMonths and periodFrequencyType.months). Compare
  * meaning, not provider-specific message-key prefixes.
  */
-export function canonicalizeCoreTerm(value: string | null | undefined): string | null {
+export function canonicalizeCoreTerm(
+  value: string | null | undefined,
+): string | null {
   if (value == null || String(value).trim() === '') return null;
-  const normalized = String(value).trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const normalized = String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
 
   if (normalized.includes('month')) return 'MONTHS';
   if (normalized.includes('week')) return 'WEEKS';
@@ -50,7 +56,10 @@ export function canonicalizeCoreTerm(value: string | null | undefined): string |
   if (normalized.includes('year')) return 'YEARS';
 
   if (normalized.includes('equalprincipal')) return 'EQUAL_PRINCIPAL';
-  if (normalized.includes('equalinstallment') || normalized === 'amortizationequal') {
+  if (
+    normalized.includes('equalinstallment') ||
+    normalized === 'amortizationequal'
+  ) {
     return 'EQUAL_INSTALLMENTS';
   }
   if (normalized.includes('decliningbalance')) return 'DECLINING_BALANCE';

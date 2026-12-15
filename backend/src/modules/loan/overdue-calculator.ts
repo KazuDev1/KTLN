@@ -53,7 +53,11 @@ export interface OverdueInstallmentCalculation {
 }
 
 export function utcDay(value: Date): number {
-  return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+  return Date.UTC(
+    value.getUTCFullYear(),
+    value.getUTCMonth(),
+    value.getUTCDate(),
+  );
 }
 
 export function calculateOverdueInstallment(
@@ -62,9 +66,10 @@ export function calculateOverdueInstallment(
   config: OverdueConfiguration,
   asOf = new Date(),
 ): OverdueInstallmentCalculation {
-  const gracePeriodDays = Number.isSafeInteger(config.gracePeriodDays) && config.gracePeriodDays >= 0
-    ? config.gracePeriodDays
-    : 0;
+  const gracePeriodDays =
+    Number.isSafeInteger(config.gracePeriodDays) && config.gracePeriodDays >= 0
+      ? config.gracePeriodDays
+      : 0;
   // The configured value is an absolute overdue day including grace. This
   // calculator's overdueDays already excludes grace, so translate it back to
   // the post-grace interval (the first day after grace).
@@ -77,13 +82,17 @@ export function calculateOverdueInstallment(
     Math.floor((utcDay(asOf) - utcDay(input.dueDate)) / DAY_MS) -
       gracePeriodDays,
   );
-  const principalRemaining = Math.max(0, input.principalDue - input.principalPaid);
+  const principalRemaining = Math.max(
+    0,
+    input.principalDue - input.principalPaid,
+  );
   const interestRemaining = Math.max(0, input.interestDue - input.interestPaid);
   const remainingBase = principalRemaining + interestRemaining;
-  const principalPenaltyBase = penaltyBase === 'LOAN_PRINCIPAL_OUTSTANDING' &&
+  const principalPenaltyBase =
+    penaltyBase === 'LOAN_PRINCIPAL_OUTSTANDING' &&
     input.loanPrincipalOutstanding != null
-    ? Math.max(0, input.loanPrincipalOutstanding)
-    : principalRemaining;
+      ? Math.max(0, input.loanPrincipalOutstanding)
+      : principalRemaining;
   const penaltyBaseAmount = principalPenaltyBase + interestRemaining;
   const originalOverdueBase = Math.max(
     0,
@@ -91,25 +100,26 @@ export function calculateOverdueInstallment(
   );
   const accrualDays = Math.max(
     0,
-    input.accrualDays ??
-      Math.max(0, overdueDays - penaltyStartAfterDays + 1),
+    input.accrualDays ?? Math.max(0, overdueDays - penaltyStartAfterDays + 1),
   );
   const intervalDays = Math.max(
     0,
     accrualDays - (input.previouslyAccrualDays ?? 0),
   );
-  const tier = config.enabled && remainingBase > 0
-    ? config.tiers.find(
-        (candidate) =>
-          overdueDays >= candidate.minOverdueDays &&
-          (candidate.maxOverdueDays === null ||
-            overdueDays <= candidate.maxOverdueDays),
-      ) ?? null
-    : null;
+  const tier =
+    config.enabled && remainingBase > 0
+      ? (config.tiers.find(
+          (candidate) =>
+            overdueDays >= candidate.minOverdueDays &&
+            (candidate.maxOverdueDays === null ||
+              overdueDays <= candidate.maxOverdueDays),
+        ) ?? null)
+      : null;
   const inTermAnnualRate = Math.max(0, annualInterestRatePercent) / 100;
   const annualOverduePrincipalRate = Math.min(
     inTermAnnualRate * config.overduePrincipalRateMultiplier,
-    inTermAnnualRate * DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax,
+    inTermAnnualRate *
+      DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax,
   );
   const annualLateInterestRate = Math.min(
     config.lateInterestAnnualRate,
@@ -118,39 +128,51 @@ export function calculateOverdueInstallment(
   const previousPrincipalInterest = Math.max(
     0,
     input.previouslyAccruedPrincipalInterestExact ??
-      input.previouslyAccruedPrincipalInterest ?? 0,
+      input.previouslyAccruedPrincipalInterest ??
+      0,
   );
   const previousLateInterest = Math.max(
     0,
     input.previouslyAccruedLateInterestExact ??
-      input.previouslyAccruedLateInterest ?? 0,
+      input.previouslyAccruedLateInterest ??
+      0,
   );
-  const chargeableIntervalDays = config.penaltyEnabled &&
-    !(input.defaulted && stopPenaltyAtDefault)
-    ? intervalDays
-    : 0;
+  const chargeableIntervalDays =
+    config.penaltyEnabled && !(input.defaulted && stopPenaltyAtDefault)
+      ? intervalDays
+      : 0;
   // Keep fractional VND precision in the ledger inputs and round only the
   // cumulative amount. Daily reconciliation then does not lose small balances
   // to repeated per-day rounding.
-  const legalPrincipalExact = previousPrincipalInterest +
+  const legalPrincipalExact =
+    previousPrincipalInterest +
     (principalPenaltyBase *
       inTermAnnualRate *
       DEFAULT_LEGAL_LENDING_POLICY.overduePrincipalRateMultiplierMax *
-      chargeableIntervalDays) / 365;
-  const legalLateExact = previousLateInterest +
+      chargeableIntervalDays) /
+      365;
+  const legalLateExact =
+    previousLateInterest +
     (interestRemaining *
       DEFAULT_LEGAL_LENDING_POLICY.lateInterestOnInterestMaxRate *
-      chargeableIntervalDays) / 365;
+      chargeableIntervalDays) /
+      365;
   const legalCap = Math.floor(legalPrincipalExact + legalLateExact);
-  const rawPrincipalExact = previousPrincipalInterest +
-    (principalPenaltyBase * annualOverduePrincipalRate * chargeableIntervalDays) / 365;
-  const rawLateExact = previousLateInterest +
+  const rawPrincipalExact =
+    previousPrincipalInterest +
+    (principalPenaltyBase *
+      annualOverduePrincipalRate *
+      chargeableIntervalDays) /
+      365;
+  const rawLateExact =
+    previousLateInterest +
     (interestRemaining * annualLateInterestRate * chargeableIntervalDays) / 365;
-  const percentCap = config.maxOverdueChargePercent === null
-    ? null
-    : Math.floor(
-        (originalOverdueBase * config.maxOverdueChargePercent) / 100,
-      );
+  const percentCap =
+    config.maxOverdueChargePercent === null
+      ? null
+      : Math.floor(
+          (originalOverdueBase * config.maxOverdueChargePercent) / 100,
+        );
   const configuredCap = [percentCap, config.maxOverdueChargeAmount]
     .filter((value): value is number => value !== null)
     .reduce<number | null>(
@@ -159,7 +181,9 @@ export function calculateOverdueInstallment(
     );
   const previous = Math.max(0, input.previouslyAccrued ?? 0);
   const calculation =
-    config.penaltyEnabled && remainingBase > 0 && overdueDays >= penaltyStartAfterDays
+    config.penaltyEnabled &&
+    remainingBase > 0 &&
+    overdueDays >= penaltyStartAfterDays
       ? Math.max(previous, Math.floor(rawPrincipalExact + rawLateExact))
       : previous;
   const accruedAmount = Math.min(

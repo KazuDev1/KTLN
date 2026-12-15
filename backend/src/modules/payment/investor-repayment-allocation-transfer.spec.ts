@@ -1,83 +1,129 @@
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { memoryModel } from './financial-test.fixture';
 import { InvestorRepaymentAllocationService } from './investor-repayment-allocation.service';
 
-const query = <T>(value: T) => ({ exec: jest.fn().mockResolvedValue(value) });
+async function setupTransfer() {
+  const loans = memoryModel();
+  const investments = memoryModel();
+  const payments = memoryModel();
+  const loanId = 'loan-1';
+  await loans.create({ id: loanId, currency: 'VND', status: 'ACTIVE' });
+  const seller = await investments.create({
+    id: 'seller-original-position',
+    loanId,
+    investorId: 'seller-1',
+    amount: toDecimal128(40_000_000),
+    principalReturned: toDecimal128(18_000_000),
+    interestReceived: toDecimal128(1_200_000),
+    transferredPrincipal: toDecimal128(22_000_000),
+    status: 'TRANSFERRED',
+  });
+  const buyer = await investments.create({
+    id: 'buyer-transfer-position',
+    loanId,
+    transferOriginId: seller.id,
+    sourceSavingsAccountId: 'buyer-savings',
+    investorId: 'buyer-1',
+    amount: toDecimal128(22_000_000),
+    principalReturned: toDecimal128(0),
+    interestReceived: toDecimal128(0),
+    status: 'ACTIVE',
+  });
+  const repayment = await payments.create({
+    id: 'repayment-1',
+    loanId,
+    type: 'REPAYMENT',
+    status: 'COMPLETED',
+    allocationStatus: 'PENDING',
+    principalAmount: toDecimal128(5_000_000),
+    interestAmount: toDecimal128(500_000),
+    fineractRepaymentTransactionId: 'provider-repayment-1',
+    settlementAllocations: null,
+  });
+  const movement = {
+    id: 'movement-1',
+    status: 'COMPLETED',
+    providerReference: 'transfer-1',
+  };
+  const financialMovements = {
+    createPending: jest.fn().mockResolvedValue({ id: movement.id }),
+    execute: jest.fn().mockResolvedValue({ completed: true, movement }),
+    get: jest.fn().mockResolvedValue(movement),
+  };
+  const subject = new InvestorRepaymentAllocationService(
+    payments,
+    investments,
+    loans,
+    {} as any,
+    {
+      getSavingsAccount: async (id: string) => ({ id }),
+      getSettlementSavingsAccountId: () => 'custody',
+    } as any,
+    financialMovements as any,
+    {
+      runInTransaction: (fn: (session: null) => Promise<unknown>) => fn(null),
+    } as any,
+  );
+  return { subject, repayment, payments, seller, buyer, financialMovements };
+}
 
 describe('repayment allocation after investor transfer', () => {
-  it('routes all future principal and interest to the active buyer position, keeping seller history intact', async () => {
-    const sellerPosition = {
-      id: 'seller-original-position',
-      investorId: 'seller-1',
-      amount: toDecimal128(40_000_000),
-      principalReturned: toDecimal128(18_000_000),
-      interestReceived: toDecimal128(1_200_000),
-      transferredPrincipal: toDecimal128(22_000_000),
-      status: 'TRANSFERRED',
-    };
-    const buyerPosition = {
-      id: 'buyer-transfer-position',
-      sourceSavingsAccountId: 'buyer-savings',
-      investorId: 'buyer-1',
-      amount: toDecimal128(22_000_000),
-      principalReturned: toDecimal128(0),
-      interestReceived: toDecimal128(0),
-      status: 'ACTIVE',
-    };
-    const repayment: any = {
-      id: 'repayment-1',
-      loanId: 'loan-1',
-      type: 'REPAYMENT',
-      status: 'COMPLETED',
-      allocationStatus: 'PENDING',
-      principalAmount: toDecimal128(5_000_000),
-      interestAmount: toDecimal128(500_000),
-      fineractRepaymentTransactionId: 'provider-repayment-1',
-      settlementAllocations: null,
-    };
-    const payments: any = {
-      findOne: jest.fn(() => query(repayment)),
-      updateOne: jest.fn((_filter: any, update: any) => {
-        if (update.$set?.settlementAllocations) repayment.settlementAllocations = update.$set.settlementAllocations;
-        if (update.$set?.allocationStatus) repayment.allocationStatus = update.$set.allocationStatus;
-        return query({ modifiedCount: 1 });
-      }),
-      find: jest.fn(() => ({
-        select: jest.fn(() => ({ lean: jest.fn(() => query([
-          { investmentId: buyerPosition.id, status: 'COMPLETED' },
-        ])) })),
-      })),
-    };
-    const investments: any = {
-      find: jest.fn((filter: any) => {
-        expect(filter.status).toEqual({ $in: ['CONFIRMED', 'ACTIVE'] });
-        return { sort: jest.fn(() => query([buyerPosition])) };
-      }),
-    };
-    const subject = new InvestorRepaymentAllocationService(
-      payments,
-      investments,
-      { findOne: jest.fn(() => query({ id: 'loan-1', currency: 'VND', status: 'ACTIVE' })), findOneAndUpdate: jest.fn(() => query({ id: 'loan-1' })), updateOne: jest.fn(() => query({ modifiedCount: 1 })) } as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-    );
-    const payouts: Array<{ investorId: string; principal: bigint; interest: bigint }> = [];
-    (subject as any).settleInvestorReturn = jest.fn(async (_repayment: any, _loan: any, position: any, principal: bigint, interest: bigint) => {
-      payouts.push({ investorId: position.investorId, principal, interest });
-    });
+  it('pays only the active buyer once and preserves seller history', async () => {
+    const { subject, repayment, seller, buyer, payments, financialMovements } =
+      await setupTransfer();
 
+    const result = await subject.allocateForRepayment(repayment);
+    expect(result.allocationStatus).toBe('COMPLETED');
     await subject.allocateForRepayment(repayment);
 
-    expect(payouts).toEqual([{ investorId: 'buyer-1', principal: 5_000_000n, interest: 500_000n }]);
-    expect(repayment.settlementAllocations).toEqual([expect.objectContaining({
-      investmentId: 'buyer-transfer-position',
-      principal: '5000000',
-      interest: '500000',
-      compensation: '0',
-    })]);
-    expect(sellerPosition.principalReturned).toEqual(toDecimal128(18_000_000));
-    expect(sellerPosition.interestReceived).toEqual(toDecimal128(1_200_000));
-    expect(payouts.some((row) => row.investorId === 'seller-1')).toBe(false);
+    expect(repayment.settlementAllocations).toEqual([
+      expect.objectContaining({
+        investmentId: buyer.id,
+        beneficiaryInvestorId: buyer.investorId,
+        beneficiarySavingsAccountId: buyer.sourceSavingsAccountId,
+        principal: '5000000',
+        interest: '500000',
+        compensation: '0',
+      }),
+    ]);
+    expect(financialMovements.createPending).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toUserId: buyer.investorId,
+        toSavingsAccountId: buyer.sourceSavingsAccountId,
+        amount: 5_500_000,
+      }),
+    );
+    expect(financialMovements.execute).toHaveBeenCalledTimes(1);
+    expect(financialMovements.get).not.toHaveBeenCalled();
+    expect(
+      payments.rows.filter(
+        (row: { type: string }) => row.type === 'INVESTOR_RETURN',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        userId: buyer.investorId,
+        status: 'COMPLETED',
+      }),
+    ]);
+    expect(Number(buyer.principalReturned)).toBe(5_000_000);
+    expect(Number(buyer.interestReceived)).toBe(500_000);
+    expect(Number(seller.principalReturned)).toBe(18_000_000);
+    expect(Number(seller.interestReceived)).toBe(1_200_000);
+    expect(seller.status).toBe('TRANSFERRED');
+  });
+
+  it('requests reconciliation if the provider completed a transfer but its response was lost', async () => {
+    const { subject, repayment, financialMovements, buyer } =
+      await setupTransfer();
+    financialMovements.execute.mockRejectedValueOnce(new Error('Timeout'));
+
+    const result = await subject.allocateForRepayment(repayment);
+
+    expect(financialMovements.get).toHaveBeenCalledWith(
+      'repayment:provider-repayment-1:investment:buyer-transfer-position',
+    );
+    expect(result.allocationStatus).toBe('RECONCILIATION_REQUIRED');
+    expect(Number(buyer.principalReturned)).toBe(0);
+    expect(Number(buyer.interestReceived)).toBe(0);
   });
 });

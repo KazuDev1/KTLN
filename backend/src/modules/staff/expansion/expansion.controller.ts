@@ -117,7 +117,9 @@ export class ExpansionController {
   ) {
     return this.service.notifications(user.id, query);
   }
-  @Post('notifications/read-all') readAll(@CurrentUser() user: AuthenticatedUser) {
+  @Post('notifications/read-all') readAll(
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.service.markAllNotificationsRead(user.id);
   }
   @Post('notifications/:id/read') read(

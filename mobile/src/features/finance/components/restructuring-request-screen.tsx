@@ -17,6 +17,8 @@ import { RestructuringRequestForm } from '@/features/finance/components/restruct
 import { useReschedulePreviewStore } from '@/features/finance/stores/reschedule-preview.store';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 const blockedMessages: Record<string, string> = {
@@ -31,6 +33,7 @@ export function RestructuringRequestScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, mode } = useAppTheme();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const { locale } = useI18n();
   const params = useLocalSearchParams<{ loanId?: string | string[] }>();
   const loanId = Array.isArray(params.loanId) ? params.loanId[0] : params.loanId;
@@ -115,10 +118,23 @@ export function RestructuringRequestScreen() {
     : blockedMessages[eligibility.blockedReason ?? ''] ?? 'Khoản vay hiện không đủ điều kiện cơ cấu.';
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.container, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView behavior={getSafeKeyboardBehavior(Platform.OS)} style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <GradientHeader rightIcon={X} onRightPress={handleBack} subtitle={`Khoản vay ${loanCode}`} title="Yêu cầu cơ cấu" />
-      <ScrollView {...SMOOTH_SCROLL_PROPS} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        {...SMOOTH_SCROLL_PROPS}
+        contentContainerStyle={[
+          styles.content,
+          {
+            alignSelf: 'center',
+            maxWidth: contentMaxWidth,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
+            paddingHorizontal: horizontalPadding,
+            width: '100%',
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
           <View style={styles.cardHeading}><CalendarClock color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Thông tin cơ cấu</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Kỳ bắt đầu</AppText><AppText style={styles.infoValue}>{start ? `Kỳ ${start.installmentNumber}` : '—'}</AppText></View>

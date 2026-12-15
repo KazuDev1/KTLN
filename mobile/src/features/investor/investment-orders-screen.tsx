@@ -21,6 +21,8 @@ useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getGridItemWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { AppPagination } from '@/components/ui/app-pagination';
 import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
@@ -92,7 +94,10 @@ export function InvestmentOrdersScreen() {
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, listColumns, width: viewportWidth } = useResponsive();
   const { locale, t } = useI18n();
+  const listWidth = Math.min(viewportWidth, contentMaxWidth) - horizontalPadding * 2;
+  const tabletCardWidth = listColumns > 1 ? getGridItemWidth(listWidth, listColumns, 10) : undefined;
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [statusCounts, setStatusCounts] = useState<Partial<Record<FilterTab, number>>>({});
@@ -146,7 +151,11 @@ export function InvestmentOrdersScreen() {
 
       {/* Dải bộ lọc trạng thái */}
       <View style={[styles.filterTabsBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <ScrollView contentContainerStyle={styles.filterTabsWrap} horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.filterTabsWrap, { paddingHorizontal: horizontalPadding }]}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+        >
           {filterTabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -211,7 +220,10 @@ export function InvestmentOrdersScreen() {
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { alignSelf: 'center', maxWidth: contentMaxWidth, paddingHorizontal: horizontalPadding, width: '100%' },
+        ]}
         refreshControl={
           <RefreshControl
             colors={[theme.primary]}
@@ -236,7 +248,9 @@ export function InvestmentOrdersScreen() {
         ) : null}
 
         {!resource.error
-          ? investments.map((investment) => {
+          ? (
+            <View style={listColumns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : undefined}>
+              {investments.map((investment) => {
               const status = statusDisplay(investment.status, t);
               const loanCode =
                 investment.loan?.referenceCode || `#${investment.loanId.slice(-4).toUpperCase()}`;
@@ -264,6 +278,7 @@ export function InvestmentOrdersScreen() {
                   style={[
                     styles.orderItem,
                     { backgroundColor: theme.surface, borderColor: theme.border },
+                    tabletCardWidth ? { marginBottom: 0, width: tabletCardWidth } : null,
                   ]}
                 >
                   {/* Hàng trên: Tên khoản vay & Badge trạng thái */}
@@ -321,7 +336,7 @@ export function InvestmentOrdersScreen() {
                       <AppText numberOfLines={1} style={[styles.infoLabel, { color: theme.mutedForeground }]}>
                         SỐ TIỀN ĐẦU TƯ
                       </AppText>
-                      <AppText numberOfLines={1} style={[styles.infoValueAmount, { color: theme.primary }]}>
+                      <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.infoValueAmount, { color: theme.primary }]}>
                         {formatVnd(Number(investment.amount) || 0, locale)}
                       </AppText>
                     </View>
@@ -378,7 +393,9 @@ export function InvestmentOrdersScreen() {
                   </View>
                 </TouchableOpacity>
               );
-            })
+            })}
+            </View>
+          )
           : null}
 
         {!resource.error && investments.length > 0 ? (
@@ -507,6 +524,7 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
   },
   infoLabel: {
     fontSize: 13,

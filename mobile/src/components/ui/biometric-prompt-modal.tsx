@@ -6,6 +6,7 @@ import { Fingerprint, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 
 type BiometricPromptModalProps = {
@@ -31,6 +32,7 @@ export function BiometricPromptModal({
 }: BiometricPromptModalProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { modalMaxWidth } = useResponsive();
   const [scaleAnim] = useState(() => new Animated.Value(0.92));
   const [opacityAnim] = useState(() => new Animated.Value(0));
 
@@ -75,6 +77,7 @@ export function BiometricPromptModal({
             {
               backgroundColor: theme.surfaceElevated,
               borderColor: theme.border,
+              maxWidth: modalMaxWidth,
               opacity: opacityAnim,
               transform: [{ scale: scaleAnim }],
               marginBottom: Math.max(insets.bottom + 12, 16),
@@ -159,8 +162,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    width: '90%',
-    maxWidth: 297,
+    width: '100%',
+    maxWidth: 380,
     borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 18,

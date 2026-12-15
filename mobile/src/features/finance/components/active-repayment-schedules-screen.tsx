@@ -24,7 +24,7 @@ import {
 apiErrorMessage,
 financeApi,
 type ApiLoan,
-type ApiOfficialRepaymentSchedule,
+type ScheduleSummary,
 } from '@/features/finance/api/finance.api';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
 import { useI18n } from '@/i18n/i18n-provider';
@@ -32,7 +32,7 @@ import { useAppTheme } from '@/theme/theme-provider';
 
 type LoanScheduleItem = {
   loan: ApiLoan;
-  schedule: ApiOfficialRepaymentSchedule | null;
+  schedule: ScheduleSummary | null;
 };
 
 const ACTIVE_STATUSES = new Set(['ACTIVE', 'OVERDUE']);
@@ -54,18 +54,18 @@ export function ActiveRepaymentSchedulesScreen() {
     setError(null);
 
     try {
-      const firstPage = await financeApi.borrowerLoans({ page: 1, limit: 50 });
+      const firstPage = await financeApi.borrowerLoans({ page: 1, limit: 50, servicingOnly: true });
       const remainingPages = Array.from(
         { length: Math.max(0, firstPage.pagination.totalPages - 1) },
         (_, index) => index + 2,
       );
       const additionalPages = await Promise.all(
-        remainingPages.map((page) => financeApi.borrowerLoans({ page, limit: 50 })),
+        remainingPages.map((page) => financeApi.borrowerLoans({ page, limit: 50, servicingOnly: true })),
       );
       const loans = [firstPage, ...additionalPages].flatMap((page) => page.items);
       const activeLoans = loans.filter((loan) => ACTIVE_STATUSES.has(loan.status));
       const schedules = await Promise.allSettled(
-        activeLoans.map((loan) => financeApi.officialSchedule(loan.id)),
+        activeLoans.map((loan) => financeApi.scheduleSummary(loan, isRefresh)),
       );
 
       if (generation !== generationRef.current) return;
@@ -277,6 +277,11 @@ export function ActiveRepaymentSchedulesScreen() {
                     </AppText>
                   </View>
 
+                  {schedule?.syncedAt && (
+                    <AppText color="mutedForeground" style={styles.scheduleWarning}>
+                      Cập nhật lúc {new Date(schedule.syncedAt).toLocaleString(locale)}
+                    </AppText>
+                  )}
                   {!schedule ? (
                     <AppText color="mutedForeground" style={styles.scheduleWarning}>
                       Chưa đồng bộ được lịch chi tiết. Kéo xuống để thử lại.

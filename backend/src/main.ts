@@ -1,10 +1,15 @@
+import {
+  ApplicationConsoleLogger,
+  assignRequestId,
+} from '@common/logger/application-console-logger';
+import { observeRequests } from './modules/health/operations';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { config as loadEnvironment } from 'dotenv';
 import helmet from 'helmet';
-import { json, urlencoded } from 'express';
+import { requestBodyParser } from '@common/security/request-body-parser';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
@@ -35,11 +40,11 @@ async function bootstrap() {
   loadAndValidateEnvironment();
   // Delay module evaluation until configuration has been validated.
   const { AppModule } = await import('./app.module.js');
-  // Mobile selfie fallback sends three compact Base64 JPEGs as JSON.
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    logger: new ApplicationConsoleLogger(),
+  });
   const mode = acceptanceMode();
-  app.use(json({ limit: '16mb' }));
-  app.use(urlencoded({ extended: true, limit: '10mb' }));
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
   const corsOrigin = configService.get<string>('app.corsOrigin', '*');
@@ -55,6 +60,8 @@ async function bootstrap() {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
+  app.use(assignRequestId);
+  app.use(observeRequests);
   app.use(helmet());
   app.enableCors({
     allowedHeaders: ['Authorization', 'Content-Type', 'X-P2P-CSRF'],
@@ -62,6 +69,11 @@ async function bootstrap() {
     methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
     origin: corsOrigins.includes('*') ? '*' : corsOrigins,
   });
+  app.use(
+    requestBodyParser(
+      configService.get<number>('storage.maxSupportingDocumentSizeBytes'),
+    ),
+  );
   if (mode !== 'off')
     app.use((req: Request, res: Response, next: NextFunction) => {
       if (!acceptanceRequestAllowed(mode, req.method, req.path)) {

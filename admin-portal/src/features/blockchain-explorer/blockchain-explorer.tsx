@@ -343,7 +343,7 @@ export function BlockchainExplorer() {
               >
                 <div className="flex items-center justify-between">
                   <step.icon className="size-5 text-primary" />
-                  <span className="font-mono text-xs text-muted-foreground">
+                  <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">
                     0{index + 1}
                   </span>
                 </div>

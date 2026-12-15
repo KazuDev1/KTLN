@@ -5,6 +5,7 @@ export interface EnvironmentVariables {
   CORS_ORIGIN?: string;
   MONGODB_DB_NAME?: string;
   MONGODB_URI: string;
+  ALLOW_STANDALONE_MONGO_DEV?: string;
   JWT_SECRET?: string;
   NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
@@ -89,6 +90,8 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
   const mongoDbName =
     readOptionalString(config.MONGODB_DB_NAME) ?? 'p2p_lending';
   const mongoDbUri = readOptionalString(config.MONGODB_URI);
+  const allowStandalone =
+    readOptionalString(config.ALLOW_STANDALONE_MONGO_DEV) ?? 'false';
   const swaggerEnabled = readOptionalString(config.SWAGGER_ENABLED);
   const swaggerPath = readOptionalString(config.SWAGGER_PATH);
   const jwtSecret = readOptionalString(config.JWT_SECRET);
@@ -215,6 +218,13 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     !validNodeEnvironments.includes(nodeEnv as EnvironmentVariables['NODE_ENV'])
   ) {
     errors.push(`NODE_ENV must be one of: ${validNodeEnvironments.join(', ')}`);
+  }
+  if (!['true', 'false'].includes(allowStandalone)) {
+    errors.push('ALLOW_STANDALONE_MONGO_DEV must be true or false');
+  } else if (allowStandalone === 'true' && config.NODE_ENV !== 'development') {
+    errors.push(
+      'ALLOW_STANDALONE_MONGO_DEV requires explicit NODE_ENV=development',
+    );
   }
 
   if (fineractAuthMode !== 'basic' && fineractAuthMode !== 'oauth') {
@@ -669,6 +679,7 @@ export function validateEnv(config: RawEnv): EnvironmentVariables {
     CORS_ORIGIN: corsOrigin,
     MONGODB_DB_NAME: mongoDbName,
     MONGODB_URI: mongoDbUri as string,
+    ALLOW_STANDALONE_MONGO_DEV: allowStandalone,
     JWT_SECRET: jwtSecret,
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: port,

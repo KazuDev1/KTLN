@@ -1,0 +1,59 @@
+name: Backend
+on:
+  push:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017/pera_ci?directConnection=true
+      MONGODB_DB_NAME: pera_ci
+      FINANCE_MONGO_TEST: '1'
+      ANALYTICS_MONGO_TEST: '1'
+      STAFF_RBAC_MONGO_TEST: '1'
+      STAFF_ADMIN_SAFETY_MONGO_TEST: '1'
+      COPILOT_MONGO_TEST: '1'
+      ADMIN_WORKSPACE_MONGO_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - name: Check backend services and request logging
+        run: |
+          files=(
+            src/common/logger/application-console-logger{,.spec}.ts
+            src/modules/contract/contract{.module,.providers,.service}.ts
+            src/modules/contract/contract-{agreement,application,files,investor,queries,smart-ca-borrower,smart-ca-evidence,smart-ca-investor}.service.ts
+            src/modules/system-settings/gemini-{diagnostics,normalization,usage}.service.ts
+            src/modules/loan/borrower-loan.repository{,.spec}.ts
+            src/modules/loan/loan{.controller,.controller.spec,.providers,-snapshots.service}.ts
+            src/modules/loan/loan.service.ts
+            src/modules/loan/loan-{repayment,repayment-reconciliation,workflow,disbursement,disbursement-guards,disbursement-policy,provisioning}.service.ts
+            src/modules/loan/loan-default-debt.ts
+            src/modules/loan/loan-repayment-reconciliation.service.spec.ts
+          )
+          npx eslint --no-fix --max-warnings 0 "${files[@]}"
+      - run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          timeout 60 bash -c 'until docker exec mongo mongosh --quiet --eval "db.adminCommand({ping:1})"; do sleep 1; done'
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          timeout 60 bash -c 'until docker exec mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary?0:1)"; do sleep 1; done'
+      - run: npx tsc --noEmit --incremental false
+      - run: npm run migrate:mongo-indexes
+      - run: npm run check:mongo-indexes
+      - run: npm test -- --runInBand
+      - run: npm run build

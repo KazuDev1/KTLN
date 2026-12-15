@@ -1,4 +1,4 @@
-  import { generateCanonicalId } from '@common/utils/id-generator';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import { Inject, Injectable } from '@nestjs/common';
 import { createLogger } from '@common/logger';
 import { ConfigService } from '@nestjs/config';
@@ -9,10 +9,14 @@ import { Model } from 'mongoose';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { AuditLog } from '@infra/database/schemas/database.schemas';
 import { EkycProfile } from './schemas/ekyc-profile.schema';
-import { EkycSession, type SessionDocument } from './schemas/ekyc-session.schema';
+import {
+  EkycSession,
+  type SessionDocument,
+} from './schemas/ekyc-session.schema';
 import { EkycWebhookEvent } from './schemas/ekyc-webhook-event.schema';
 import { User } from '@modules/users/schemas/user.schema';
 import {
+  EKYC_STATUSES,
   EkycDocumentSide,
   EkycStatus,
 } from '@infra/database/schemas/database.enums';
@@ -29,6 +33,11 @@ import {
 } from './dto/ekyc.dto';
 import { aggregateLivenessResults } from './liveness-verification';
 import { AppException } from '@common/exceptions/app.exception';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
+import {
+  canReview,
+  requireReviewer,
+} from '@common/security/review-permissions';
 import { ErrorCode } from '@common/constants/error-code.constant';
 
 const ACTIVE_SESSION_STATUSES: EkycStatus[] = ['NOT_STARTED'];
@@ -38,7 +47,7 @@ export class EkycService {
   private readonly logger = createLogger(EkycService);
 
   constructor(
-    private readonly config: ConfigService,
+    _config: ConfigService,
     private readonly transactions: TransactionManagerService,
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(EkycProfile.name)
@@ -145,39 +154,53 @@ export class EkycService {
   private async saveDocument(
     sessionId: string,
     side: EkycDocumentSide,
-    stored: { objectKey: string; checksum: string; contentType: string; fileSize: number },
+    stored: {
+      objectKey: string;
+      checksum: string;
+      contentType: string;
+      fileSize: number;
+    },
   ) {
     const path = `documents.${side}`;
     const now = new Date();
     const result = await this.sessions.updateOne(
       { id: sessionId },
-      [{
-        $set: {
-          [path]: {
-            id: { $ifNull: [`$${path}.id`, generateCanonicalId('edoc')] },
-            sessionId,
-            side,
-            storageReference: { $literal: stored.objectKey },
-            checksum: { $literal: stored.checksum },
-            contentType: { $literal: stored.contentType },
-            fileSize: stored.fileSize,
-            createdAt: { $ifNull: [`$${path}.createdAt`, now] },
-            updatedAt: now,
+      [
+        {
+          $set: {
+            [path]: {
+              id: { $ifNull: [`$${path}.id`, generateCanonicalId('edoc')] },
+              sessionId,
+              side,
+              storageReference: { $literal: stored.objectKey },
+              checksum: { $literal: stored.checksum },
+              contentType: { $literal: stored.contentType },
+              fileSize: stored.fileSize,
+              createdAt: { $ifNull: [`$${path}.createdAt`, now] },
+              updatedAt: now,
+            },
           },
         },
-      }],
+      ],
       { updatePipeline: true },
     );
     if (!result.matchedCount) throw this.sessionNotFound();
   }
 
   private documentsFromSessions(sessions: EkycSession[]): SessionDocument[] {
-    return sessions.flatMap((session) => Object.values(session.documents ?? {}))
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    return sessions
+      .flatMap((session) => Object.values(session.documents ?? {}))
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      );
   }
 
   private async documentsForProfile(profileId: string) {
-    const sessions = await this.sessions.find({ profileId }).select('id documents').exec();
+    const sessions = await this.sessions
+      .find({ profileId })
+      .select('id documents')
+      .exec();
     return this.documentsFromSessions(sessions);
   }
 
@@ -245,6 +268,7 @@ export class EkycService {
       { userId },
       {
         $set: {
+          expiryDate: result.expiryDate ?? null,
           issueDate: result.issueDate,
           issuePlace: result.issuePlace,
         },
@@ -294,6 +318,7 @@ export class EkycService {
             dateOfBirth: result.dateOfBirth,
             fullName: result.fullName,
             gender: result.gender,
+            expiryDate: result.expiryDate ?? null,
             issueDate: result.issueDate,
             issuePlace: result.issuePlace,
             nationality: result.nationality,
@@ -335,8 +360,7 @@ export class EkycService {
       reviewedAt: new Date(),
       updateRequestReason: input.correctionReason,
     };
-    const requiresReverification =
-      profile.status === 'APPROVED';
+    const requiresReverification = profile.status === 'APPROVED';
     const updated = await this.profiles
       .findOneAndUpdate(
         { id: profile.id },
@@ -603,9 +627,14 @@ export class EkycService {
     side: 'FRONT' | 'BACK' | 'SELFIE',
   ): Promise<{ body: Uint8Array; contentType: string }> {
     const profile = await this.profileForUser(userId);
-    const sessions = await this.sessions.find({ profileId: profile.id }).select('id documents').exec();
+    const sessions = await this.sessions
+      .find({ profileId: profile.id })
+      .select('id documents')
+      .exec();
     if (!sessions.length) throw this.sessionNotFound();
-    const doc = this.documentsFromSessions(sessions).find((document) => document.side === side);
+    const doc = this.documentsFromSessions(sessions).find(
+      (document) => document.side === side,
+    );
     if (!doc) {
       throw new AppException(ErrorCode.EKYC_DOCUMENT_NOT_FOUND, {
         message: `Không tìm thấy tài liệu eKYC phía ${side === 'FRONT' ? 'trước' : side === 'BACK' ? 'sau' : 'selfie'}`,
@@ -614,16 +643,52 @@ export class EkycService {
     return this.storage.readPrivateObject(doc.storageReference);
   }
 
-  async adminList(status?: string) {
-    const filter = status
-      ? { status: status as EkycStatus }
-      : { status: { $in: ['SUBMITTED', 'APPROVED', 'REJECTED'] as EkycStatus[] } };
-    const profiles = await this.profiles
-      .find(filter)
-      .sort({ submittedAt: -1, updatedAt: -1 })
-      .limit(200)
-      .exec();
-    return profiles.map((profile) => ({
+  async adminList(
+    status?: string,
+    page?: string,
+    limit?: string,
+    search?: string,
+  ) {
+    const current = Number(page ?? 1);
+    const size = Number(limit ?? 200);
+    if (
+      (status && !EKYC_STATUSES.includes(status as EkycStatus)) ||
+      !Number.isSafeInteger(current) ||
+      current < 1 ||
+      current > 1_000_000 ||
+      !Number.isInteger(size) ||
+      size < 1 ||
+      size > 200 ||
+      (search != null && (typeof search !== 'string' || search.length > 128))
+    ) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR);
+    }
+    const pattern = search?.trim()
+      ? new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+      : null;
+    const filter = {
+      status: status
+        ? (status as EkycStatus)
+        : { $in: ['SUBMITTED', 'APPROVED', 'REJECTED'] as EkycStatus[] },
+      ...(pattern && {
+        $or: [{ fullName: pattern }, { citizenIdMasked: pattern }],
+      }),
+    };
+    const paged = page !== undefined || limit !== undefined;
+    const [profiles, total] = await Promise.all([
+      this.profiles
+        .find(filter)
+        .select(
+          'id fullName citizenIdMasked reviewerId status submittedAt updatedAt version -_id',
+        )
+        .sort({ submittedAt: -1, updatedAt: -1, id: 1 })
+        .skip((current - 1) * size)
+        .limit(size)
+        .lean()
+        .exec(),
+      paged ? this.profiles.countDocuments(filter).exec() : Promise.resolve(0),
+    ]);
+    const items = profiles.map((profile) => ({
       id: profile.id,
       fullName: profile.fullName,
       maskedCitizenId: profile.citizenIdMasked,
@@ -633,18 +698,23 @@ export class EkycService {
       updatedAt: profile.updatedAt,
       version: profile.version,
     }));
+    return paged ? { items, total } : items;
   }
 
-  async adminDetail(profileId: string) {
+  async adminDetail(profileId: string, actor?: AuthenticatedUser) {
     const profile = await this.profiles
       .findOne({ id: profileId })
       .select('+citizenIdHash')
       .exec();
     if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
-    const session = await this.sessions
-      .findOne({ profileId: profile.id })
-      .sort({ createdAt: -1 })
-      .exec();
+    // Original identity documents also contain the unmasked citizen ID.
+    const session =
+      actor && canReview(actor, 'revealCitizenId')
+        ? await this.sessions
+            .findOne({ profileId: profile.id })
+            .sort({ createdAt: -1 })
+            .exec()
+        : null;
     const documents = session ? this.documentsFromSessions([session]) : [];
     const images = await Promise.all(
       documents.map(async (document) => ({
@@ -667,24 +737,32 @@ export class EkycService {
    * URLs as the eKYC admin workflow.  Reuse that projection instead of
    * leaking storage references through another module.
    */
-  async adminDetailForUser(userId: string) {
+  async adminDetailForUser(userId: string, actor?: AuthenticatedUser) {
     const profile = await this.profiles
       .findOne({ userId })
       .select('id')
       .lean()
       .exec();
-    return profile ? this.adminDetail(profile.id) : null;
+    return profile ? this.adminDetail(profile.id, actor) : null;
   }
 
-  async revealCitizenId(profileId: string, reviewerId: string) {
-    const profile = await this.profiles.findOne({ id: profileId }).select('+citizenIdHash').exec();
+  async revealCitizenId(profileId: string, user: AuthenticatedUser) {
+    const reviewerId = requireReviewer(user, 'revealCitizenId');
+    const profile = await this.profiles
+      .findOne({ id: profileId })
+      .select('+citizenIdHash')
+      .exec();
     if (!profile) throw new AppException(ErrorCode.EKYC_PROFILE_NOT_FOUND);
 
     const documents = await this.documentsForProfile(profileId);
     const front = documents.find((document) => document.side === 'FRONT');
-    const session = front && await this.sessions.findOne({ id: front.sessionId, profileId }).exec();
+    const session =
+      front &&
+      (await this.sessions.findOne({ id: front.sessionId, profileId }).exec());
     if (!front || !session || !profile.citizenIdHash) {
-      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, { message: 'Hồ sơ chưa có ảnh CCCD đã xác thực.' });
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
+        message: 'Hồ sơ chưa có ảnh CCCD đã xác thực.',
+      });
     }
 
     const result = await this.provider.extractFrontDocumentData({
@@ -692,15 +770,26 @@ export class EkycService {
       providerSessionId: session.providerSessionId,
     });
     const citizenId = result.citizenId?.trim() ?? '';
-    if (!/^\d{12}$/.test(citizenId) || this.hashCitizenId(citizenId) !== profile.citizenIdHash) {
-      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, { message: 'Không đọc được số CCCD khớp với hồ sơ.' });
+    if (
+      !/^\d{12}$/.test(citizenId) ||
+      this.hashCitizenId(citizenId) !== profile.citizenIdHash
+    ) {
+      throw new AppException(ErrorCode.EKYC_DOCUMENT_INVALID, {
+        message: 'Không đọc được số CCCD khớp với hồ sơ.',
+      });
     }
 
-    await this.audit(reviewerId, 'EKYC_CITIZEN_ID_VIEWED', profileId, 'SUCCESS');
+    await this.audit(
+      reviewerId,
+      'EKYC_CITIZEN_ID_VIEWED',
+      profileId,
+      'SUCCESS',
+    );
     return { citizenId };
   }
 
-  async startReview(profileId: string, reviewerId: string) {
+  async startReview(profileId: string, user: AuthenticatedUser) {
+    const reviewerId = requireReviewer(user, 'decideEkyc');
     const profile = await this.profiles
       .findOneAndUpdate(
         {
@@ -723,7 +812,12 @@ export class EkycService {
     return { status: profile.status, version: profile.version };
   }
 
-  async decide(profileId: string, reviewerId: string, input: EkycDecisionDto) {
+  async decide(
+    profileId: string,
+    actor: AuthenticatedUser,
+    input: EkycDecisionDto,
+  ) {
+    const reviewerId = requireReviewer(actor, 'decideEkyc');
     const status: EkycStatus =
       input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
     const filter: Record<string, unknown> = {
@@ -1041,9 +1135,7 @@ export class EkycService {
   private approvalTimestamp(profile: EkycProfile): Date | null {
     if (profile.approvedAt) return profile.approvedAt;
     const status = String(profile.status).toUpperCase();
-    return status === 'APPROVED'
-      ? (profile.updatedAt ?? null)
-      : null;
+    return status === 'APPROVED' ? (profile.updatedAt ?? null) : null;
   }
 
   private sessionResponse(

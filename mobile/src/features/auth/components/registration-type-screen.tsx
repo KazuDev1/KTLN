@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { modernBankingColors } from '@/theme/tokens';
 
@@ -13,6 +14,7 @@ export function RegistrationTypeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
+  const { formMaxWidth, horizontalPadding, isTablet } = useResponsive();
 
   function handleBack() {
     if (router.canGoBack()) {
@@ -31,13 +33,15 @@ export function RegistrationTypeScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           {
+            justifyContent: isTablet ? 'center' : 'flex-start',
+            paddingHorizontal: Math.max(horizontalPadding + 8, insets.left + 12, insets.right + 12),
             paddingTop: Math.max(insets.top, 12) + 8,
             paddingBottom: Math.max(insets.bottom, 16) + 16,
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.content}>
+        <View style={[styles.content, { maxWidth: formMaxWidth }]}>
           <View style={styles.headerRow}>
             <Pressable
               accessibilityLabel="Quay lại"

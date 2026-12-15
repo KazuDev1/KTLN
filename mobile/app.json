@@ -3,11 +3,12 @@
     "name": "PERA",
     "slug": "p2p-lending",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/app-icons/icon.png",
     "scheme": "p2plending",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "supportsTablet": true,
       "icon": "./assets/app-icons/expo.icon"
     },
     "android": {

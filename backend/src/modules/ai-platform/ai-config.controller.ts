@@ -421,13 +421,17 @@ export class AiConfigController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Read full multi-provider AI Configuration Center state' })
+  @ApiOperation({
+    summary: 'Read full multi-provider AI Configuration Center state',
+  })
   getFullDashboard() {
     return this.aiConfig.getFullDashboard();
   }
 
   @Get('usage')
-  @ApiOperation({ summary: 'Read aggregated AI usage statistics and invocation logs' })
+  @ApiOperation({
+    summary: 'Read aggregated AI usage statistics and invocation logs',
+  })
   getUsageAnalytics() {
     return this.aiConfig.getUsageAnalytics();
   }
@@ -462,10 +466,7 @@ export class AiConfigController {
 
   @Post('providers/:id/test')
   @ApiOperation({ summary: 'Test live connection for an AI provider' })
-  testProvider(
-    @Param('id') id: string,
-    @Body() body: TestConnectionDto,
-  ) {
+  testProvider(@Param('id') id: string, @Body() body: TestConnectionDto) {
     return this.aiConfig.testConnection({ ...body, providerId: id });
   }
 
@@ -530,7 +531,9 @@ export class AiConfigController {
   }
 
   @Post('credentials/test-inline')
-  @ApiOperation({ summary: 'Test unsaved inline provider credential configuration' })
+  @ApiOperation({
+    summary: 'Test unsaved inline provider credential configuration',
+  })
   testInlineCredential(@Body() body: TestConnectionDto) {
     return this.aiConfig.testConnection(body);
   }
@@ -571,15 +574,14 @@ export class AiConfigController {
 
   @Delete('models/:id')
   @ApiOperation({ summary: 'Delete a model entry' })
-  deleteModel(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-  ) {
+  deleteModel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.aiConfig.deleteModel(id, user.id);
   }
 
   @Put('routing/:taskKey')
-  @ApiOperation({ summary: 'Update routing and fallback rules for an AI business task' })
+  @ApiOperation({
+    summary: 'Update routing and fallback rules for an AI business task',
+  })
   updateRouting(
     @CurrentUser() user: AuthenticatedUser,
     @Param('taskKey') taskKey: AiTaskKey,
@@ -589,7 +591,9 @@ export class AiConfigController {
   }
 
   @Post('routing/:taskKey/preview')
-  @ApiOperation({ summary: 'Preview sample output through active routing chain' })
+  @ApiOperation({
+    summary: 'Preview sample output through active routing chain',
+  })
   previewRouting(
     @Param('taskKey') taskKey: AiTaskKey,
     @Body() body: PreviewRoutingDto,
@@ -598,13 +602,17 @@ export class AiConfigController {
   }
 
   @Post('migration/run')
-  @ApiOperation({ summary: 'Run idempotent Gemini v1 -> Multi-Provider v2 migration' })
+  @ApiOperation({
+    summary: 'Run idempotent Gemini v1 -> Multi-Provider v2 migration',
+  })
   runMigration() {
     return this.migration.migrateUp({ force: true });
   }
 
   @Post('migration/rollback')
-  @ApiOperation({ summary: 'Rollback Multi-Provider AI tables safely to legacy settings' })
+  @ApiOperation({
+    summary: 'Rollback Multi-Provider AI tables safely to legacy settings',
+  })
   rollbackMigration(@CurrentUser() user: AuthenticatedUser) {
     return this.migration.rollbackToLegacy(user.id);
   }

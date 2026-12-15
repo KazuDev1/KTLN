@@ -1,3 +1,4 @@
+import { getEncryptionKey } from '@common/utils/encryption-key';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -21,6 +22,7 @@ import {
   type PublicTurnstileConfig,
   type StoredTurnstileConfig,
   type TurnstileActionKey,
+  type TurnstileFailurePolicy,
   type TurnstileLanguage,
   type TurnstileSize,
   type TurnstileTheme,
@@ -36,7 +38,14 @@ interface CachedTurnstileRecord {
   expiresAtMs: number;
 }
 
+interface CachedOutageProbe {
+  outage: boolean;
+  reason: string;
+  expiresAtMs: number;
+}
+
 const CACHE_TTL_MS = 15_000;
+const PROBE_CACHE_TTL_MS = 5_000;
 const VALID_MODES = new Set<TurnstileWidgetMode>([
   'managed',
   'non-interactive',
@@ -45,11 +54,16 @@ const VALID_MODES = new Set<TurnstileWidgetMode>([
 const VALID_THEMES = new Set<TurnstileTheme>(['auto', 'light', 'dark']);
 const VALID_SIZES = new Set<TurnstileSize>(['normal', 'compact', 'flexible']);
 const VALID_LANGUAGES = new Set<TurnstileLanguage>(['auto', 'vi', 'en']);
+const VALID_FAILURE_POLICIES = new Set<TurnstileFailurePolicy>([
+  'fail_closed',
+  'fail_open_on_outage',
+]);
 
 @Injectable()
 export class TurnstileService {
   private readonly logger = new Logger(TurnstileService.name);
   private cache: CachedTurnstileRecord | null = null;
+  private probeCache: CachedOutageProbe | null = null;
 
   constructor(
     @InjectModel(SystemSetting.name)
@@ -71,20 +85,9 @@ export class TurnstileService {
     return this.getEnvironment().toLowerCase() === 'production';
   }
 
-  private getEncryptionKey(): string {
-    const configured =
-      this.config.get<string>('auth.smartOtpEncryptionKey')?.trim() ||
-      process.env.SMART_OTP_ENCRYPTION_KEY?.trim();
-    if (!configured) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Thiếu khóa mã hóa SMART_OTP_ENCRYPTION_KEY trên máy chủ.',
-      });
-    }
-    return configured;
-  }
-
   invalidateCache(): void {
     this.cache = null;
+    this.probeCache = null;
   }
 
   private normalizeStoredRecord(
@@ -108,10 +111,17 @@ export class TurnstileService {
     const language = VALID_LANGUAGES.has(val.language as TurnstileLanguage)
       ? (val.language as TurnstileLanguage)
       : DEFAULT_STORED_TURNSTILE_CONFIG.language;
+    const failurePolicy = VALID_FAILURE_POLICIES.has(
+      val.failurePolicy as TurnstileFailurePolicy,
+    )
+      ? (val.failurePolicy as TurnstileFailurePolicy)
+      : DEFAULT_STORED_TURNSTILE_CONFIG.failurePolicy;
 
     const rawTimeout = Number(val.verificationTimeoutMs);
     const verificationTimeoutMs =
-      Number.isInteger(rawTimeout) && rawTimeout >= 2_000 && rawTimeout <= 15_000
+      Number.isInteger(rawTimeout) &&
+      rawTimeout >= 2_000 &&
+      rawTimeout <= 15_000
         ? rawTimeout
         : DEFAULT_TURNSTILE_TIMEOUT_MS;
 
@@ -128,6 +138,7 @@ export class TurnstileService {
       theme,
       size,
       language,
+      failurePolicy,
       verificationTimeoutMs,
       enabledActions: {
         login:
@@ -163,9 +174,7 @@ export class TurnstileService {
       .exec();
 
     const record: CachedTurnstileRecord = {
-      stored: this.normalizeStoredRecord(
-        doc?.value as Record<string, unknown> | undefined,
-      ),
+      stored: this.normalizeStoredRecord(doc?.value),
       updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
       updatedBy: doc?.updatedBy ?? null,
       expiresAtMs: Date.now() + CACHE_TTL_MS,
@@ -187,6 +196,7 @@ export class TurnstileService {
       theme: s.theme,
       size: s.size,
       language: s.language,
+      failurePolicy: s.failurePolicy,
       verificationTimeoutMs: s.verificationTimeoutMs,
       enabledActions: s.enabledActions,
       isTestKeys: isCloudflareTestSiteKey(s.siteKey),
@@ -210,6 +220,7 @@ export class TurnstileService {
       theme: stored.theme,
       size: stored.size,
       language: stored.language,
+      failurePolicy: stored.failurePolicy,
       enabledActions: stored.enabledActions,
     };
   }
@@ -237,11 +248,13 @@ export class TurnstileService {
     theme: TurnstileTheme;
     size: TurnstileSize;
     language: TurnstileLanguage;
+    failurePolicy?: TurnstileFailurePolicy;
     verificationTimeoutMs: number;
   }): void {
     if (!VALID_MODES.has(params.widgetMode)) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Widget Mode không hợp lệ (managed, non-interactive, invisible).',
+        message:
+          'Widget Mode không hợp lệ (managed, non-interactive, invisible).',
       });
     }
     if (!VALID_THEMES.has(params.theme)) {
@@ -260,6 +273,15 @@ export class TurnstileService {
       });
     }
     if (
+      params.failurePolicy !== undefined &&
+      !VALID_FAILURE_POLICIES.has(params.failurePolicy)
+    ) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, {
+        message:
+          'Failure Policy không hợp lệ (fail_closed, fail_open_on_outage).',
+      });
+    }
+    if (
       !Number.isInteger(params.verificationTimeoutMs) ||
       params.verificationTimeoutMs < 2_000 ||
       params.verificationTimeoutMs > 15_000
@@ -268,7 +290,10 @@ export class TurnstileService {
         message: 'Verification Timeout phải là số nguyên từ 2000 đến 15000 ms.',
       });
     }
-    if (params.siteKey && (params.siteKey.length < 10 || /\s/.test(params.siteKey))) {
+    if (
+      params.siteKey &&
+      (params.siteKey.length < 10 || /\s/.test(params.siteKey))
+    ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
         message: 'Site Key Cloudflare Turnstile không hợp lệ.',
       });
@@ -326,6 +351,7 @@ export class TurnstileService {
     const theme = input.theme ?? current.theme;
     const size = input.size ?? current.size;
     const language = input.language ?? current.language;
+    const failurePolicy = input.failurePolicy ?? current.failurePolicy;
     const verificationTimeoutMs =
       input.verificationTimeoutMs === undefined
         ? current.verificationTimeoutMs
@@ -359,15 +385,21 @@ export class TurnstileService {
       theme,
       size,
       language,
+      failurePolicy,
       verificationTimeoutMs,
     });
 
     // If enabling with an existing saved secret on Production, verify the saved secret isn't a test secret
-    if (enabled && !plainSecret && current.encryptedSecretKey && this.isProduction()) {
+    if (
+      enabled &&
+      !plainSecret &&
+      current.encryptedSecretKey &&
+      this.isProduction()
+    ) {
       try {
         const decrypted = decryptAes256Gcm(
           current.encryptedSecretKey,
-          this.getEncryptionKey(),
+          getEncryptionKey(this.config),
         );
         if (isCloudflareTestSecretKey(decrypted)) {
           throw new AppException(ErrorCode.VALIDATION_ERROR, {
@@ -381,7 +413,7 @@ export class TurnstileService {
     }
 
     const encryptedSecretKey = plainSecret
-      ? encryptAes256Gcm(plainSecret, this.getEncryptionKey())
+      ? encryptAes256Gcm(plainSecret, getEncryptionKey(this.config))
       : current.encryptedSecretKey;
     const maskedSecretKey = plainSecret
       ? maskTurnstileSecret(plainSecret)
@@ -396,6 +428,7 @@ export class TurnstileService {
       theme,
       size,
       language,
+      failurePolicy,
       verificationTimeoutMs,
       enabledActions,
     };
@@ -426,6 +459,7 @@ export class TurnstileService {
         theme,
         size,
         language,
+        failurePolicy,
         verificationTimeoutMs,
         enabledActions,
       },
@@ -440,6 +474,7 @@ export class TurnstileService {
       theme: nextStored.theme,
       size: nextStored.size,
       language: nextStored.language,
+      failurePolicy: nextStored.failurePolicy,
       verificationTimeoutMs: nextStored.verificationTimeoutMs,
       enabledActions: nextStored.enabledActions,
       isTestKeys: isCloudflareTestSiteKey(nextStored.siteKey),
@@ -487,7 +522,7 @@ export class TurnstileService {
       try {
         secret = decryptAes256Gcm(
           stored.encryptedSecretKey,
-          this.getEncryptionKey(),
+          getEncryptionKey(this.config),
         ).trim();
       } catch {
         this.logger.error('[Turnstile] Failed to decrypt stored Secret Key.');
@@ -524,7 +559,9 @@ export class TurnstileService {
       15_000,
       Math.max(
         2_000,
-        params.overrideTimeoutMs ?? stored.verificationTimeoutMs ?? DEFAULT_TURNSTILE_TIMEOUT_MS,
+        params.overrideTimeoutMs ??
+          stored.verificationTimeoutMs ??
+          DEFAULT_TURNSTILE_TIMEOUT_MS,
       ),
     );
     const startedAt = Date.now();
@@ -650,6 +687,145 @@ export class TurnstileService {
     }
   }
 
+  private isOutageOrSecretErrorCodes(codes: string[] = []): boolean {
+    return codes.some(
+      (code) =>
+        code === 'timeout' ||
+        code === 'network-error' ||
+        code === 'internal-error' ||
+        code === 'invalid-input-secret' ||
+        code === 'missing-input-secret' ||
+        /^http-5\d\d$/.test(code),
+    );
+  }
+
+  private async probeCloudflareAvailability(
+    stored: StoredTurnstileConfig,
+  ): Promise<{ outage: boolean; reason: string }> {
+    if (this.probeCache && Date.now() < this.probeCache.expiresAtMs) {
+      return { outage: this.probeCache.outage, reason: this.probeCache.reason };
+    }
+
+    let secret = '';
+    if (stored.encryptedSecretKey) {
+      try {
+        secret = decryptAes256Gcm(
+          stored.encryptedSecretKey,
+          getEncryptionKey(this.config),
+        ).trim();
+      } catch {
+        const res = {
+          outage: true,
+          reason: 'invalid-input-secret',
+        };
+        this.probeCache = {
+          ...res,
+          expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+        };
+        return res;
+      }
+    }
+
+    if (!secret) {
+      const res = { outage: true, reason: 'missing-input-secret' };
+      this.probeCache = {
+        ...res,
+        expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+      };
+      return res;
+    }
+
+    if (this.isProduction() && isCloudflareTestSecretKey(secret)) {
+      return { outage: false, reason: 'test-key-in-production' };
+    }
+
+    // For official Cloudflare Test Secret Keys (1x...AA), send empty response so Cloudflare returns
+    // `missing-input-response` when healthy rather than unconditionally returning success on a probe string.
+    const probeToken = isCloudflareTestSecretKey(secret) ? '' : '____probe____';
+    const timeoutMs = Math.min(4_000, stored.verificationTimeoutMs || 4_000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(TURNSTILE_SITEVERIFY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret,
+          response: probeToken,
+          idempotency_key: randomUUID(),
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok && response.status >= 500) {
+        const res = { outage: true, reason: `http-${response.status}` };
+        this.probeCache = {
+          ...res,
+          expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+        };
+        return res;
+      }
+
+      if (!response.ok) {
+        const res = { outage: false, reason: `http-${response.status}` };
+        this.probeCache = {
+          ...res,
+          expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+        };
+        return res;
+      }
+
+      const data = (await response.json()) as { 'error-codes'?: string[] };
+      const errorCodes = Array.isArray(data['error-codes'])
+        ? data['error-codes']
+        : [];
+      const outage = this.isOutageOrSecretErrorCodes(errorCodes);
+      const res = {
+        outage,
+        reason: outage ? errorCodes.join(',') || 'cloudflare-error' : 'healthy',
+      };
+      this.probeCache = {
+        ...res,
+        expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+      };
+      return res;
+    } catch (error) {
+      const isTimeout = error instanceof Error && error.name === 'AbortError';
+      const res = {
+        outage: true,
+        reason: isTimeout ? 'timeout' : 'network-error',
+      };
+      this.probeCache = {
+        ...res,
+        expiresAtMs: Date.now() + PROBE_CACHE_TTL_MS,
+      };
+      return res;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private recordFailOpenBestEffort(
+    actions: TurnstileActionKey | TurnstileActionKey[],
+    reason: string,
+  ): void {
+    const actionLabel = Array.isArray(actions) ? actions.join(',') : actions;
+    this.logger.warn(
+      `[Turnstile] Allowing "${actionLabel}" via fail-open outage policy (reason=${reason}).`,
+    );
+    void this.auditLogs
+      .create({
+        action: 'SECURITY_TURNSTILE_FAIL_OPEN',
+        actorUserId: 'system',
+        result: 'SUCCESS',
+        targetId: 'turnstile',
+        targetType: 'SECURITY_SETTINGS',
+        metadata: { action: actionLabel, reason },
+      })
+      .catch(() => undefined);
+  }
+
   async enforceForAction(
     actions: TurnstileActionKey | TurnstileActionKey[],
     token: string | undefined,
@@ -660,7 +836,17 @@ export class TurnstileService {
       return;
     }
 
+    const { stored } = await this.loadCachedRecord();
+    const policy = stored.failurePolicy ?? 'fail_open_on_outage';
+
     if (!token || !token.trim()) {
+      if (policy === 'fail_open_on_outage') {
+        const probe = await this.probeCloudflareAvailability(stored);
+        if (probe.outage) {
+          this.recordFailOpenBestEffort(actions, probe.reason);
+          return;
+        }
+      }
       throw new AppException(ErrorCode.TURNSTILE_REQUIRED, {
         message:
           'Vui lòng hoàn tất xác minh bảo mật Cloudflare Turnstile trước khi tiếp tục.',
@@ -675,6 +861,16 @@ export class TurnstileService {
     });
 
     if (!result.ok) {
+      if (
+        policy === 'fail_open_on_outage' &&
+        this.isOutageOrSecretErrorCodes(result.errorCodes)
+      ) {
+        this.recordFailOpenBestEffort(
+          actions,
+          result.errorCodes?.join(',') || 'cloudflare-outage',
+        );
+        return;
+      }
       throw new AppException(ErrorCode.TURNSTILE_VERIFICATION_FAILED, {
         message: result.message,
       });
@@ -698,7 +894,8 @@ export class TurnstileService {
         isCloudflareTestSecretKey(secretOverride))
     ) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Không được sử dụng Cloudflare Test Keys trên môi trường Production.',
+        message:
+          'Không được sử dụng Cloudflare Test Keys trên môi trường Production.',
       });
     }
 

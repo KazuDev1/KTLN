@@ -84,7 +84,9 @@ export class StaffGlobalSearchService {
           $or: [
             { id: prefix },
             { referenceCode: prefix },
-            ...(borrowerIds.length ? [{ borrowerId: { $in: borrowerIds } }] : []),
+            ...(borrowerIds.length
+              ? [{ borrowerId: { $in: borrowerIds } }]
+              : []),
           ],
         })
         .select('id referenceCode borrowerId status')
@@ -94,11 +96,7 @@ export class StaffGlobalSearchService {
         .exec(),
       this.payments
         .find({
-          $or: [
-            { id: prefix },
-            { referenceCode: prefix },
-            { loanId: prefix },
-          ],
+          $or: [{ id: prefix }, { referenceCode: prefix }, { loanId: prefix }],
         })
         .select('id referenceCode loanId type status')
         .sort({ createdAt: -1, _id: -1 })

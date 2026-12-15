@@ -63,6 +63,7 @@
     "test:loan-completion": "node --experimental-strip-types --test scripts/loan-completion.test.mjs",
     "test:settlement-vote-auth": "node --experimental-strip-types --test scripts/settlement-vote-auth.test.mjs",
     "test:terminology": "node --experimental-strip-types --test scripts/terminology.test.mjs",
+    "test:responsive": "node --experimental-strip-types --test scripts/responsive.test.mjs",
     "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "start": "expo start --go",
     "android": "expo run:android",

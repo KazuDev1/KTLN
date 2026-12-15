@@ -492,7 +492,12 @@ export class ExpansionService {
         updateOne: {
           filter: { _id: fingerprint([actorId, issueId]) },
           update: {
-            $setOnInsert: { actorId, issueId, readAt, auditAction: 'ADMIN_NOTIFICATION_READ' },
+            $setOnInsert: {
+              actorId,
+              issueId,
+              readAt,
+              auditAction: 'ADMIN_NOTIFICATION_READ',
+            },
           },
           upsert: true,
         },

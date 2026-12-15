@@ -25,86 +25,133 @@ function query<T>(value: T) {
 
 describe('StaffCustomerDirectoryService', () => {
   it.each([
-    { label: 'normal', score: 520, amount: 1250000, expectedScore: 520, expectedAmount: 1250000 },
-    { label: 'nullable', score: null, amount: null, expectedScore: null, expectedAmount: 0 },
-    { label: 'missing', score: undefined, amount: undefined, expectedScore: null, expectedAmount: 0 },
-    { label: 'legacy string', score: '520', amount: '1250000.25', expectedScore: 520, expectedAmount: 1250000.25 },
-    { label: 'Decimal128', score: Types.Decimal128.fromString('520'), amount: Types.Decimal128.fromString('1250000.25'), expectedScore: 520, expectedAmount: 1250000.25 },
-  ])('keeps borrower pagination and projected values: $label', async ({ score, amount, expectedScore, expectedAmount }) => {
-    const aggregate = jest
-      .fn()
-      .mockReturnValueOnce(
-        query([
-          {
-            items: [
-              {
-                id: 'borrower-1',
-                fullName: 'Borrower',
-                creditScore: score,
-                totalBorrowedAmount: amount,
-                status: 'ACTIVE',
-                ekycStatus: 'NOT_STARTED',
-              },
-            ],
-            total: [{ value: 11 }],
-          },
-        ]),
-      )
-      .mockReturnValueOnce(query([{ value: 11 }]));
-    const users = {
-      aggregate,
-      countDocuments: jest.fn(() => query(11)),
-    } as unknown as Model<User>;
-    const loans = {
-      distinct: jest.fn(() => query([])),
-    } as unknown as Model<Loan>;
-    const service = new StaffCustomerDirectoryService(
-      { getActiveBands: async () => P2P_CREDIT_BANDS.map((band) => band.rating === 'FAIR' ? { ...band, minimumScore: 510, maximumScore: 530, maxLoanAmount: 99000000 } : band) } as unknown as CreditScoreService,
-      {} as BorrowingCapacityService,
-      users,
-      model<BorrowerProfile>(),
-      model<InvestorProfile>(),
-      model<EkycProfile>(),
-      loans,
-      model<Investment>(),
-      model<FineractClientMapping>(),
-      model<SavingsAccount>(),
-    );
+    {
+      label: 'normal',
+      score: 520,
+      amount: 1250000,
+      expectedScore: 520,
+      expectedAmount: 1250000,
+    },
+    {
+      label: 'nullable',
+      score: null,
+      amount: null,
+      expectedScore: null,
+      expectedAmount: 0,
+    },
+    {
+      label: 'missing',
+      score: undefined,
+      amount: undefined,
+      expectedScore: null,
+      expectedAmount: 0,
+    },
+    {
+      label: 'legacy string',
+      score: '520',
+      amount: '1250000.25',
+      expectedScore: 520,
+      expectedAmount: 1250000.25,
+    },
+    {
+      label: 'Decimal128',
+      score: Types.Decimal128.fromString('520'),
+      amount: Types.Decimal128.fromString('1250000.25'),
+      expectedScore: 520,
+      expectedAmount: 1250000.25,
+    },
+  ])(
+    'keeps borrower pagination and projected values: $label',
+    async ({ score, amount, expectedScore, expectedAmount }) => {
+      const aggregate = jest
+        .fn()
+        .mockReturnValueOnce(
+          query([
+            {
+              items: [
+                {
+                  id: 'borrower-1',
+                  fullName: 'Borrower',
+                  creditScore: score,
+                  totalBorrowedAmount: amount,
+                  status: 'ACTIVE',
+                  ekycStatus: 'NOT_STARTED',
+                },
+              ],
+              total: [{ value: 11 }],
+            },
+          ]),
+        )
+        .mockReturnValueOnce(query([{ value: 11 }]));
+      const users = {
+        aggregate,
+        countDocuments: jest.fn(() => query(11)),
+      } as unknown as Model<User>;
+      const loans = {
+        distinct: jest.fn(() => query([])),
+      } as unknown as Model<Loan>;
+      const service = new StaffCustomerDirectoryService(
+        {
+          getActiveBands: async () =>
+            P2P_CREDIT_BANDS.map((band) =>
+              band.rating === 'FAIR'
+                ? {
+                    ...band,
+                    minimumScore: 510,
+                    maximumScore: 530,
+                    maxLoanAmount: 99000000,
+                  }
+                : band,
+            ),
+        } as unknown as CreditScoreService,
+        {} as BorrowingCapacityService,
+        users,
+        model<BorrowerProfile>(),
+        model<InvestorProfile>(),
+        model<EkycProfile>(),
+        loans,
+        model<Investment>(),
+        model<FineractClientMapping>(),
+        model<SavingsAccount>(),
+      );
 
-    const input = Object.assign(new StaffCustomerDirectoryQueryDto(), {
-      page: 2,
-      limit: 7,
-      creditRating: 'FAIR',
-    });
-    const result = await service.listBorrowers(input);
-    const pipeline = aggregate.mock.calls[0][0] as Array<
-      Record<string, unknown>
-    >;
-    const facet = pipeline.find((stage) => stage.$facet) as {
-      $facet: { items: Array<Record<string, unknown>> };
-    };
+      const input = Object.assign(new StaffCustomerDirectoryQueryDto(), {
+        page: 2,
+        limit: 7,
+        creditRating: 'FAIR',
+      });
+      const result = await service.listBorrowers(input);
+      const pipeline = aggregate.mock.calls[0][0] as Array<
+        Record<string, unknown>
+      >;
+      const facet = pipeline.find((stage) => stage.$facet) as {
+        $facet: { items: Array<Record<string, unknown>> };
+      };
 
-    expect(result.items[0]).toMatchObject({
-      creditScore: expectedScore,
-      creditRating: expectedScore === null ? null : 'FAIR',
-      creditLimit: expectedScore === null ? null : 99000000,
-      totalBorrowedAmount: expectedAmount,
-      phoneNumber: null,
-      email: null,
-    });
-    const ratingIndex = pipeline.findIndex((stage) => JSON.stringify(stage).includes('510'));
-    const paginationIndex = pipeline.findIndex((stage) => stage.$facet);
-    expect(ratingIndex).toBeGreaterThanOrEqual(0);
-    expect(ratingIndex).toBeLessThan(paginationIndex);
-    expect(result.page).toBe(2);
-    expect(result.limit).toBe(7);
-    expect(result.total).toBe(11);
-    expect(result.totalPages).toBe(2);
-    expect(facet.$facet.items).toEqual(
-      expect.arrayContaining([{ $skip: 7 }, { $limit: 7 }]),
-    );
-    expect(users.aggregate).toHaveBeenCalledTimes(2);
-  });
+      expect(result.items[0]).toMatchObject({
+        creditScore: expectedScore,
+        creditRating: expectedScore === null ? null : 'FAIR',
+        creditLimit: expectedScore === null ? null : 99000000,
+        totalBorrowedAmount: expectedAmount,
+        phoneNumber: null,
+        email: null,
+      });
+      const ratingIndex = pipeline.findIndex((stage) =>
+        JSON.stringify(stage).includes('510'),
+      );
+      const paginationIndex = pipeline.findIndex((stage) => stage.$facet);
+      expect(ratingIndex).toBeGreaterThanOrEqual(0);
+      expect(ratingIndex).toBeLessThan(paginationIndex);
+      expect(result.page).toBe(2);
+      expect(result.limit).toBe(7);
+      expect(result.total).toBe(11);
+      expect(result.totalPages).toBe(2);
+      expect(facet.$facet.items).toEqual(
+        expect.arrayContaining([{ $skip: 7 }, { $limit: 7 }]),
+      );
+      expect(users.aggregate).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it('does not compute investor totals in the client layer', async () => {
     const aggregate = jest
@@ -120,7 +167,9 @@ describe('StaffCustomerDirectoryService', () => {
       aggregate: jest.fn(() => query([{ _id: null, total: '1250000' }])),
     } as unknown as Model<Investment>;
     const service = new StaffCustomerDirectoryService(
-      { getActiveBands: async () => P2P_CREDIT_BANDS } as unknown as CreditScoreService,
+      {
+        getActiveBands: async () => P2P_CREDIT_BANDS,
+      } as unknown as CreditScoreService,
       {} as BorrowingCapacityService,
       users,
       model<BorrowerProfile>(),

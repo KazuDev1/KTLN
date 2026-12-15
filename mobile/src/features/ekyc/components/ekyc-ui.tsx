@@ -26,7 +26,9 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { EkycAuthImage } from '@/features/ekyc/components/ekyc-auth-image';
 import { EkycProfile, EkycStep } from '@/features/ekyc/types/ekyc.types';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
+import { getDocumentFrameHeight, getFaceCameraMetrics, getSafeKeyboardBehavior } from '@/theme/responsive';
 
 export function EkycStepLayout({
   children,
@@ -46,6 +48,7 @@ export function EkycStepLayout({
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { formMaxWidth, horizontalPadding, isShortHeight } = useResponsive();
 
   useEffect(() => {
     if (!onBack) return;
@@ -66,19 +69,19 @@ export function EkycStepLayout({
         title={title}
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.page}>
-        {scrollable ? (
+      <KeyboardAvoidingView behavior={getSafeKeyboardBehavior(Platform.OS)} style={styles.page}>
+        {scrollable || isShortHeight ? (
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPadding }]}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.compactContent}>{children}</View>
+            <View style={[styles.compactContent, { maxWidth: formMaxWidth }]}>{children}</View>
           </ScrollView>
         ) : (
-          <View style={styles.noScrollContent}>
-            <View style={styles.compactContent}>{children}</View>
+          <View style={[styles.noScrollContent, { paddingHorizontal: horizontalPadding }]}>
+            <View style={[styles.compactContent, { maxWidth: formMaxWidth }]}>{children}</View>
           </View>
         )}
       </KeyboardAvoidingView>
@@ -257,6 +260,8 @@ export function DocumentCaptureFrame({
   const theme = useTheme();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { height: viewportHeight, isShortHeight } = useResponsive();
+  const frameHeight = getDocumentFrameHeight(viewportHeight, compact || isShortHeight);
   const hasImage = Boolean(uri || remoteAvailable);
   const uploadConfirmed = remoteAvailable;
 
@@ -319,7 +324,7 @@ export function DocumentCaptureFrame({
           borderColor: hasImage ? theme.success : theme.border,
           overflow: 'hidden',
           backgroundColor: theme.input,
-          height: 195,
+          height: frameHeight,
           width: '100%',
           justifyContent: 'center',
           alignItems: 'center',
@@ -651,6 +656,14 @@ export function RealtimeFaceDetectionCamera({
   error?: string;
 }) {
   const theme = useTheme();
+  const responsive = useResponsive();
+  const {
+    cameraDiameter,
+    circleInnerSize,
+    circleOuterSize,
+    faceGuideHeight,
+    faceGuideWidth,
+  } = getFaceCameraMetrics(responsive);
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
@@ -788,9 +801,31 @@ export function RealtimeFaceDetectionCamera({
   if (!started) {
     return (
       <View style={styles.startContainer}>
-        <View style={[styles.circleOuter, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}20` }]}>
-          <View style={[styles.circleInner, { backgroundColor: `${theme.primary}15`, borderColor: `${theme.primary}30` }]}>
-            <Scan color={theme.primary} size={54} />
+        <View
+          style={[
+            styles.circleOuter,
+            {
+              backgroundColor: `${theme.primary}08`,
+              borderColor: `${theme.primary}20`,
+              borderRadius: circleOuterSize / 2,
+              height: circleOuterSize,
+              width: circleOuterSize,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.circleInner,
+              {
+                backgroundColor: `${theme.primary}15`,
+                borderColor: `${theme.primary}30`,
+                borderRadius: circleInnerSize / 2,
+                height: circleInnerSize,
+                width: circleInnerSize,
+              },
+            ]}
+          >
+            <Scan color={theme.primary} size={Math.round(circleInnerSize * 0.49)} />
           </View>
         </View>
 
@@ -871,7 +906,18 @@ export function RealtimeFaceDetectionCamera({
       </View>
 
       <View style={styles.cameraWrapper}>
-        <Animated.View style={[styles.cameraCircle, { transform: [{ scale: pulseAnim }], borderColor: theme.primary }]}>
+        <Animated.View
+          style={[
+            styles.cameraCircle,
+            {
+              borderColor: theme.primary,
+              borderRadius: cameraDiameter / 2,
+              height: cameraDiameter,
+              transform: [{ scale: pulseAnim }],
+              width: cameraDiameter,
+            },
+          ]}
+        >
           <CameraView
             facing="front"
             onCameraReady={() => {
@@ -881,7 +927,17 @@ export function RealtimeFaceDetectionCamera({
             style={styles.camera}
           />
           <View style={styles.cameraOverlay}>
-            <View style={[styles.faceGuide, { borderColor: theme.primary }]} />
+            <View
+              style={[
+                styles.faceGuide,
+                {
+                  borderColor: theme.primary,
+                  borderRadius: Math.round(faceGuideWidth * 0.53),
+                  height: faceGuideHeight,
+                  width: faceGuideWidth,
+                },
+              ]}
+            />
           </View>
         </Animated.View>
       </View>

@@ -1,3 +1,4 @@
+import { collectChatStream } from './chat-stream';
 import { Injectable } from '@nestjs/common';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
@@ -17,6 +18,7 @@ import {
   type AiProviderAdapter,
   type AiProviderRuntime,
   type AiStreamEvent,
+  type AiToolCall,
 } from '../ai-platform.types';
 import {
   buildNormalizedExceptionError,
@@ -65,18 +67,23 @@ export function extractOpenAiErrorDetail(bodyText: string): string | null {
 
 export function extractOpenAiUsageMetadata(raw: unknown): AiNormalizedUsage {
   const unwrapped =
-    raw && typeof raw === 'object' && 'result' in raw && (raw as { result?: unknown }).result
-      ? (raw as { result: unknown }).result
+    raw &&
+    typeof raw === 'object' &&
+    'result' in raw &&
+    (raw as { result?: unknown }).result
+      ? raw.result
       : raw;
   const usage =
     unwrapped && typeof unwrapped === 'object'
-      ? (unwrapped as {
-          usage?: {
-            prompt_tokens?: unknown;
-            completion_tokens?: unknown;
-            total_tokens?: unknown;
-          };
-        }).usage
+      ? (
+          unwrapped as {
+            usage?: {
+              prompt_tokens?: unknown;
+              completion_tokens?: unknown;
+              total_tokens?: unknown;
+            };
+          }
+        ).usage
       : undefined;
 
   const hasFields =
@@ -165,7 +172,9 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
       'Content-Type': 'application/json',
     };
 
-    for (const [rawKey, rawVal] of Object.entries(provider.customHeaders ?? {})) {
+    for (const [rawKey, rawVal] of Object.entries(
+      provider.customHeaders ?? {},
+    )) {
       const cleanKey = rawKey.trim();
       if (!cleanKey || UNSAFE_HEADERS.has(cleanKey.toLowerCase())) continue;
       if (typeof rawVal === 'string' && rawVal.trim()) {
@@ -194,8 +203,11 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
 
   normalizeResponse(raw: unknown, modelId: string): AiNormalizedResponse {
     const unwrapped =
-      raw && typeof raw === 'object' && 'result' in raw && (raw as { result?: unknown }).result
-        ? (raw as { result: unknown }).result
+      raw &&
+      typeof raw === 'object' &&
+      'result' in raw &&
+      (raw as { result?: unknown }).result
+        ? raw.result
         : raw;
 
     const payload = (unwrapped ?? {}) as {
@@ -203,13 +215,19 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
       choices?: Array<{
         finish_reason?: string;
         message?: {
-          content?: string | Array<{ type?: string; text?: string }>;
+          content?: string | Array<{ type?: string; text?: string }> | null;
+          tool_calls?: Array<{
+            id?: unknown;
+            type?: unknown;
+            function?: { name?: unknown; arguments?: unknown };
+          }>;
         };
       }>;
       response?: string;
     };
 
-    const rawContent = payload.choices?.[0]?.message?.content;
+    const message = payload.choices?.[0]?.message;
+    const rawContent = message?.content;
     let text = '';
     if (typeof rawContent === 'string') {
       text = rawContent;
@@ -221,11 +239,50 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
       text = payload.response;
     }
 
+    const toolCalls: AiToolCall[] = [];
+    if (Array.isArray(message?.tool_calls)) {
+      message.tool_calls.forEach((tc, idx) => {
+        const fnName = tc?.function?.name;
+        if (typeof fnName !== 'string' || !fnName.trim()) return;
+        let args: Record<string, unknown> = {};
+        const rawArgs = tc.function?.arguments;
+        if (typeof rawArgs === 'string' && rawArgs.trim()) {
+          try {
+            const parsed = JSON.parse(rawArgs);
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed)
+            ) {
+              args = parsed as Record<string, unknown>;
+            }
+          } catch {
+            args = {};
+          }
+        } else if (
+          rawArgs &&
+          typeof rawArgs === 'object' &&
+          !Array.isArray(rawArgs)
+        ) {
+          args = rawArgs as Record<string, unknown>;
+        }
+        toolCalls.push({
+          id:
+            typeof tc.id === 'string' && tc.id.trim()
+              ? tc.id.trim()
+              : `call_${idx}_${fnName.trim()}`,
+          name: fnName.trim(),
+          args,
+        });
+      });
+    }
+
     return {
       text: text.trim(),
       modelId: payload.model?.trim() || modelId,
       finishReason: payload.choices?.[0]?.finish_reason,
       usage: extractOpenAiUsageMetadata(raw),
+      ...(toolCalls.length > 0 ? { toolCalls } : {}),
     };
   }
 
@@ -243,8 +300,10 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
       detail: extractOpenAiErrorDetail(bodyText ?? ''),
       providerLabel,
       bodyText,
-      invalidAuthPattern: /invalid.*api.?key|incorrect.*api.?key|authentication|unauthorized/i,
-      invalidModelPattern: /model.*not.*found|no such model|does not exist|invalid model/i,
+      invalidAuthPattern:
+        /invalid.*api.?key|incorrect.*api.?key|authentication|unauthorized/i,
+      invalidModelPattern:
+        /model.*not.*found|no such model|does not exist|invalid model/i,
     });
   }
 
@@ -252,11 +311,38 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
     input: AiAdapterGenerateInput,
     stream: boolean,
   ): Record<string, unknown> {
-    const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
+    const messages: Array<Record<string, unknown>> = [];
     if (input.systemPrompt?.trim()) {
       messages.push({ role: 'system', content: input.systemPrompt.trim() });
     }
     for (const msg of input.messages) {
+      if (msg.role === 'tool') {
+        messages.push({
+          role: 'tool',
+          tool_call_id: msg.toolCallId || msg.toolName || 'call_0',
+          content: msg.content,
+        });
+        continue;
+      }
+      if (
+        msg.role === 'assistant' &&
+        msg.toolCalls &&
+        msg.toolCalls.length > 0
+      ) {
+        messages.push({
+          role: 'assistant',
+          content: msg.content.trim() ? msg.content : null,
+          tool_calls: msg.toolCalls.map((tc) => ({
+            id: tc.id,
+            type: 'function',
+            function: {
+              name: tc.name,
+              arguments: JSON.stringify(tc.args ?? {}),
+            },
+          })),
+        });
+        continue;
+      }
       if (!msg.content.trim()) continue;
       messages.push({ role: msg.role, content: msg.content });
     }
@@ -264,10 +350,25 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
     return {
       model: input.modelId,
       messages,
-      ...(typeof input.temperature === 'number' && Number.isFinite(input.temperature)
+      ...(input.tools && input.tools.length > 0
+        ? {
+            tools: input.tools.map((tool) => ({
+              type: 'function',
+              function: {
+                name: tool.name,
+                description: tool.description,
+                parameters: tool.parameters,
+              },
+            })),
+            tool_choice: 'auto',
+          }
+        : {}),
+      ...(typeof input.temperature === 'number' &&
+      Number.isFinite(input.temperature)
         ? { temperature: input.temperature }
         : {}),
-      ...(typeof input.maxTokens === 'number' && Number.isFinite(input.maxTokens)
+      ...(typeof input.maxTokens === 'number' &&
+      Number.isFinite(input.maxTokens)
         ? { max_tokens: Math.round(input.maxTokens) }
         : {}),
       stream,
@@ -281,13 +382,18 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
   ): Promise<AiNormalizedResponse> {
     const timeoutMs = input.timeoutMs ?? input.provider.timeoutMs ?? 12_000;
     const url = `${resolvedBaseUrl.replace(/\/+$/, '')}/chat/completions`;
-    const body = JSON.stringify(this.buildChatPayload(input, false));
+    const body = JSON.stringify(
+      this.buildChatPayload(input, Boolean(input.onDelta)),
+    );
 
     try {
       const response = await fetchWithTimeout(
         url,
         {
           method: 'POST',
+          signal: input.signal
+            ? AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)])
+            : undefined,
           headers: this.buildHeaders(input.provider, input.credential),
           body,
         },
@@ -302,9 +408,12 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
       }
 
       const payload =
-        typeof response.json === 'function'
-          ? await response.json().catch(() => null)
-          : null;
+        input.onDelta &&
+        response.headers?.get('content-type')?.includes('text/event-stream')
+          ? await collectChatStream(response, 'openai', input.onDelta)
+          : typeof response.json === 'function'
+            ? await response.json().catch(() => null)
+            : null;
       return this.normalizeResponse(payload, input.modelId);
     } catch (error) {
       if (error instanceof AiAdapterRequestException) throw error;
@@ -317,7 +426,11 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
   async generate(input: AiAdapterGenerateInput): Promise<AiNormalizedResponse> {
     this.validateConfig(input.provider, input.credential);
     const baseUrl = this.resolveEffectiveBaseUrl(input.provider);
-    return this.generateWithResolvedEndpoint(input, baseUrl, input.provider.name);
+    return this.generateWithResolvedEndpoint(
+      input,
+      baseUrl,
+      input.provider.name,
+    );
   }
 
   async *streamWithResolvedEndpoint(
@@ -343,7 +456,12 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
         const text = await safeReadText(response);
         yield {
           type: 'error',
-          error: this.normalizeError(null, response.status, text, providerLabel),
+          error: this.normalizeError(
+            null,
+            response.status,
+            text,
+            providerLabel,
+          ),
         };
         return;
       }
@@ -385,10 +503,13 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
     );
   }
 
-  async listModels(input: AiAdapterListModelsInput): Promise<AiDiscoveredModel[]> {
+  async listModels(
+    input: AiAdapterListModelsInput,
+  ): Promise<AiDiscoveredModel[]> {
     const baseUrl = this.resolveEffectiveBaseUrl(input.provider);
     if (!/^https?:\/\//i.test(baseUrl)) return [];
-    const timeoutMs = input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
+    const timeoutMs =
+      input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
     try {
       const response = await fetchWithTimeout(
         `${baseUrl}/models`,
@@ -403,8 +524,11 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
         data?: Array<{ id?: string; name?: string; context_length?: number }>;
         models?: Array<{ id?: string; name?: string }>;
       };
-      const items: Array<{ id?: string; name?: string; context_length?: number }> =
-        payload.data ?? payload.models ?? [];
+      const items: Array<{
+        id?: string;
+        name?: string;
+        context_length?: number;
+      }> = payload.data ?? payload.models ?? [];
       return items
         .filter((item) => typeof (item.id ?? item.name) === 'string')
         .map((item) => {
@@ -434,7 +558,9 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
     }
   }
 
-  async testConnection(input: AiAdapterTestInput): Promise<AiAdapterTestResult> {
+  async testConnection(
+    input: AiAdapterTestInput,
+  ): Promise<AiAdapterTestResult> {
     const modelId = input.modelId?.trim() || input.provider.defaultModelId;
     const startedAt = Date.now();
     try {
@@ -446,7 +572,8 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
         messages: [{ role: 'user', content: 'Trả lời đúng 1 từ: OK' }],
         temperature: 0,
         maxTokens: 32,
-        timeoutMs: input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
+        timeoutMs:
+          input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
       });
       const latencyMs = Math.max(1, Date.now() - startedAt);
       return {
@@ -472,7 +599,12 @@ export class OpenAiCompatibleProviderAdapter implements AiProviderAdapter {
                 invalidateCredential: false,
                 rateLimited: false,
               }
-            : this.normalizeError(error, undefined, undefined, input.provider.name);
+            : this.normalizeError(
+                error,
+                undefined,
+                undefined,
+                input.provider.name,
+              );
 
       const status =
         norm.category === 'RATE_LIMIT'

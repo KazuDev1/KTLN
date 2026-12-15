@@ -964,7 +964,7 @@ async function createActiveCase(ctx: Context, baseline: Baseline, product: any, 
   return ctx.loans.findOne({ id: activated.id }).exec();
 }
 
-async function createFundingCase(ctx: Context, baseline: Baseline, product: any, policy: OverdueConfiguration, expired: boolean): Promise<any> {
+async function createFundingCase(ctx: Context, baseline: Baseline, _product: any, policy: OverdueConfiguration, expired: boolean): Promise<any> {
   const caseKey: DemoCase = expired ? 'FUNDING_EXPIRED' : 'FUNDING';
   const start = expired ? dateOnly('2026-08-01') : dateOnly('2026-09-20');
   const expires = expired ? dateOnly('2026-08-31') : dateOnly('2026-10-20');
@@ -1220,12 +1220,12 @@ async function verifyFinal(ctx: Context, baseline: Baseline): Promise<void> {
     throw new Error('Admin overdue policy is missing or invalid');
   }
   const overdueSchedule = await ctx.loanService.getOfficialRepaymentSchedule(overdueLoan.id, baseline.borrower.id);
-  const overdueFirst = overdueSchedule.installments.find((item: any) => item.installmentNumber === 1);
-  const overdueSecond = overdueSchedule.installments.find((item: any) => item.installmentNumber === 2);
+  const overdueFirst = overdueSchedule.installments.find((item) => item.installmentNumber === 1);
+  const overdueSecond = overdueSchedule.installments.find((item) => item.installmentNumber === 2);
   if (
     !overdueFirst || Number(overdueFirst.penaltyDue) <= 0 ||
     !overdueSecond || Number(overdueSecond.penaltyDue) !== 0 ||
-    Number(overdueSecond.overdueDays) !== 0
+    !('overdueDays' in overdueSecond) || Number(overdueSecond.overdueDays) !== 0
   ) {
     throw new Error('DEMO-OVERDUE-PENALTY penalty is not attached to installment 1 in the official API');
   }

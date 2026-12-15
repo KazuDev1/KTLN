@@ -1,3 +1,4 @@
+import { createAnalyticsFixture } from '@modules/staff/analytics/analytics-test.fixture';
 import { Connection, createConnection, Types } from 'mongoose';
 import { AnalyticsQueryDto } from './analytics-query.dto';
 import { StaffAnalyticsService } from './staff-analytics.service';
@@ -13,31 +14,17 @@ type PipelineStage = {
   };
 };
 
-type AggregateTarget = {
-  aggregate(name: string, pipeline: PipelineStage[]): Promise<unknown[]>;
-};
-
-type DashboardKpiQueries = {
-  countCustomerAccounts(): Promise<number>;
-  countSignedLoanContracts(): Promise<number>;
-  principalSnapshot(): Promise<Record<string, unknown>>;
-};
-
-const aggregateSpy = (service: StaffAnalyticsService) =>
-  jest.spyOn(service as unknown as AggregateTarget, 'aggregate');
-
-const kpiQueries = (service: StaffAnalyticsService) =>
-  service as unknown as DashboardKpiQueries;
-
 describe('Dashboard lending KPI queries', () => {
   it('counts customer documents once through either customer-role field', async () => {
     const countDocuments = jest.fn().mockResolvedValue(2);
     const connection = {
       db: { collection: () => ({ countDocuments }) },
     } as unknown as Connection;
-    const service = new StaffAnalyticsService(connection);
+    const service = createAnalyticsFixture(connection);
 
-    await expect(kpiQueries(service).countCustomerAccounts()).resolves.toBe(2);
+    await expect(
+      service.analyticsBalances.countCustomerAccounts(),
+    ).resolves.toBe(2);
     expect(countDocuments).toHaveBeenCalledWith(
       {
         deletedAt: null,
@@ -54,13 +41,15 @@ describe('Dashboard lending KPI queries', () => {
     const connection = {
       db: { collection: () => ({}) },
     } as unknown as Connection;
-    const service = new StaffAnalyticsService(connection);
-    const aggregate = aggregateSpy(service).mockResolvedValue([{ count: 2 }]);
+    const service = createAnalyticsFixture(connection);
+    const aggregate = jest
+      .spyOn(service.db, 'aggregate')
+      .mockResolvedValue([{ count: 2 }]);
 
-    await expect(kpiQueries(service).countSignedLoanContracts()).resolves.toBe(
-      2,
-    );
-    const [name, pipeline] = aggregate.mock.calls[0];
+    await expect(
+      service.analyticsBalances.countSignedLoanContracts(),
+    ).resolves.toBe(2);
+    const [name, pipeline]: [string, PipelineStage[]] = aggregate.mock.calls[0];
     const contractMatch = pipeline[0]?.$match;
     expect(name).toBe('contracts');
     expect(contractMatch).toMatchObject({
@@ -88,8 +77,8 @@ describe('Dashboard lending KPI queries', () => {
     const connection = {
       db: { collection: () => ({}) },
     } as unknown as Connection;
-    const service = new StaffAnalyticsService(connection);
-    const aggregate = aggregateSpy(service).mockResolvedValue([
+    const service = createAnalyticsFixture(connection);
+    const aggregate = jest.spyOn(service.db, 'aggregate').mockResolvedValue([
       {
         disbursed: Types.Decimal128.fromString('650'),
         disbursedMissing: 0,
@@ -100,9 +89,9 @@ describe('Dashboard lending KPI queries', () => {
       },
     ]);
 
-    const snapshot = await kpiQueries(service).principalSnapshot();
+    const snapshot = await service.analyticsBalances.principalSnapshot();
     expect(String(snapshot.outstandingPrincipal)).toBe('320');
-    const [name, pipeline] = aggregate.mock.calls[0];
+    const [name, pipeline]: [string, PipelineStage[]] = aggregate.mock.calls[0];
     expect(name).toBe('loans');
     expect(pipeline[0].$match).toEqual({
       currency: { $in: ['VND', null] },
@@ -134,9 +123,9 @@ describe('Dashboard lending KPI queries', () => {
     const emptyConnection = {
       db: { collection: () => ({ countDocuments: () => Promise.resolve(0) }) },
     } as unknown as Connection;
-    const emptyService = new StaffAnalyticsService(emptyConnection);
-    aggregateSpy(emptyService).mockResolvedValue([]);
-    const empty = await emptyService.overview(new AnalyticsQueryDto());
+    const emptyService = createAnalyticsFixture(emptyConnection);
+    jest.spyOn(emptyService.db, 'aggregate').mockResolvedValue([]);
+    const empty = await emptyService.service.overview(new AnalyticsQueryDto());
     const value = (id: string) => empty.metrics.find((item) => item.id === id)!;
     for (const id of [
       'customerCount',
@@ -155,11 +144,13 @@ describe('Dashboard lending KPI queries', () => {
         }),
       },
     } as unknown as Connection;
-    const failedService = new StaffAnalyticsService(failedConnection);
-    aggregateSpy(failedService).mockRejectedValue(
-      new Error('SOURCE_UNAVAILABLE'),
+    const failedService = createAnalyticsFixture(failedConnection);
+    jest
+      .spyOn(failedService.db, 'aggregate')
+      .mockRejectedValue(new Error('SOURCE_UNAVAILABLE'));
+    const failed = await failedService.service.overview(
+      new AnalyticsQueryDto(),
     );
-    const failed = await failedService.overview(new AnalyticsQueryDto());
     for (const id of [
       'customerCount',
       'signedLoanContractCount',
@@ -201,7 +192,7 @@ realDatabase(
         dbName,
         serverSelectionTimeoutMS: 5000,
       }).asPromise();
-      service = new StaffAnalyticsService(connection);
+      service = createAnalyticsFixture(connection).service;
 
       await connection.db!.collection('users').insertMany([
         {
@@ -479,9 +470,9 @@ realDatabase(
     });
 
     it('reports zeros for an empty isolated database', async () => {
-      const empty = new StaffAnalyticsService(
+      const empty = createAnalyticsFixture(
         connection.useDb(`${dbName}_empty`),
-      );
+      ).service;
       const data = await empty.overview(query);
       for (const id of [
         'customerCount',

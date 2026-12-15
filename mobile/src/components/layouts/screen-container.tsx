@@ -1,16 +1,36 @@
 import { ReactNode } from 'react';
-import { StyleSheet, View, ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
-import { spacing } from '@/theme/tokens';
 
-export function ScreenContainer({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function ScreenContainer({
+  children,
+  style,
+  maxWidth,
+  edges,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  maxWidth?: number;
+  edges?: Edge[];
+}) {
   const theme = useTheme();
+  const { horizontalPadding } = useResponsive();
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <View style={[styles.content, style]}>{children}</View>
+    <SafeAreaView edges={edges} style={[styles.safeArea, { backgroundColor: theme.background }]}>
+      <View
+        style={[
+          styles.content,
+          { paddingHorizontal: horizontalPadding },
+          maxWidth ? { alignSelf: 'center', maxWidth, width: '100%' } : null,
+          style,
+        ]}
+      >
+        {children}
+      </View>
     </SafeAreaView>
   );
 }
@@ -21,6 +41,5 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: spacing.screenHorizontal,
   },
 });

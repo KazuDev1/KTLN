@@ -19,7 +19,9 @@ export function outstandingOwnershipCents(position: OwnershipPosition): bigint {
 }
 
 /** Whole VND for repayment allocation, or null for negative/fractional ownership. */
-export function outstandingOwnershipVnd(position: OwnershipPosition): bigint | null {
+export function outstandingOwnershipVnd(
+  position: OwnershipPosition,
+): bigint | null {
   const cents = outstandingOwnershipCents(position);
   if (cents < 0n || cents % 100n !== 0n) return null;
   return cents / 100n;

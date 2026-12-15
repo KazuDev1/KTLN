@@ -1,22 +1,23 @@
-import { createHash } from 'crypto';
-import { Test, TestingModule } from '@nestjs/testing';
-import { getModelToken } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test, TestingModule } from '@nestjs/testing';
+import { createHash } from 'crypto';
+import { CONTRACT_PROVIDERS } from './contract.providers';
 
-import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
+import { AppException } from '@common/exceptions/app.exception';
 import { toDecimal128 } from '@common/utils/decimal.util';
-import { ObjectStorageService } from '@integrations/object-storage.service';
-import { SMART_CA_SIGNING_PROVIDER } from '@integrations/integration.types';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import { SMART_CA_SIGNING_PROVIDER } from '@integrations/integration.types';
+import { ObjectStorageService } from '@integrations/object-storage.service';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
-import { Loan } from '@modules/loan/schemas/loan.schema';
 import { LoanService } from '@modules/loan/loan.service';
+import { LoanSupportingDocument } from '@modules/loan/schemas/loan-supporting-document.schema';
+import { Loan } from '@modules/loan/schemas/loan.schema';
 import { SmartCaAccountService } from '@modules/smart-ca/smart-ca-account.service';
 import { SmartCaOAuthService } from '@modules/smart-ca/smart-ca-oauth.service';
 import { User } from '@modules/users/schemas/user.schema';
-import { LoanSupportingDocument } from '@modules/loan/schemas/loan-supporting-document.schema';
 
 import { ContractService } from './contract.service';
 import { Contract } from './schemas/contract.schema';
@@ -130,7 +131,9 @@ describe('ContractService SmartCA signing', () => {
       uploadLoanContractSignature: jest
         .fn()
         .mockResolvedValue({ objectKey: 'signature.png' }),
-      readLoanContractObject: jest.fn().mockResolvedValue({ body: contractPdf }),
+      readLoanContractObject: jest
+        .fn()
+        .mockResolvedValue({ body: contractPdf }),
       createLoanContractReadUrl: jest
         .fn()
         .mockResolvedValue('https://storage.local/contract.pdf'),
@@ -167,6 +170,7 @@ describe('ContractService SmartCA signing', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContractService,
+        ...CONTRACT_PROVIDERS,
         { provide: getModelToken(Contract.name), useValue: contractModel },
         {
           provide: getModelToken(SmartCaSigningTransaction.name),
@@ -185,8 +189,8 @@ describe('ContractService SmartCA signing', () => {
           useValue: {
             runInTransaction: jest
               .fn()
-              .mockImplementation(async (callback: (session: unknown) => unknown) =>
-                callback({}),
+              .mockImplementation(
+                async (callback: (session: unknown) => unknown) => callback({}),
               ),
           },
         },
@@ -235,16 +239,21 @@ describe('ContractService SmartCA signing', () => {
   it('refuses certificate lookup for a loan owned by another borrower before contacting VNPT', async () => {
     loanModel.findOne.mockReturnValue(query(null));
     provider.checkCertificate = jest.fn();
-    await expect(service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'))
-      .rejects.toMatchObject({ code: ErrorCode.LOAN_NOT_FOUND });
+    await expect(
+      service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'),
+    ).rejects.toMatchObject({ code: ErrorCode.LOAN_NOT_FOUND });
     expect(provider.checkCertificate).not.toHaveBeenCalled();
   });
 
   it('refuses a SmartCA identity that does not match approved eKYC', async () => {
-    ekycModel.findOne.mockReturnValue({ ...query({ citizenIdHash: 'wrong' }), select: jest.fn().mockReturnThis() });
+    ekycModel.findOne.mockReturnValue({
+      ...query({ citizenIdHash: 'wrong' }),
+      select: jest.fn().mockReturnThis(),
+    });
     provider.checkCertificate = jest.fn();
-    await expect(service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'))
-      .rejects.toMatchObject({ code: ErrorCode.EKYC_NOT_APPROVED });
+    await expect(
+      service.checkSmartCaCertificate(borrowerId, loanId, '123456789012'),
+    ).rejects.toMatchObject({ code: ErrorCode.EKYC_NOT_APPROVED });
     expect(provider.checkCertificate).not.toHaveBeenCalled();
   });
 
@@ -436,11 +445,11 @@ describe('ContractService SmartCA signing', () => {
       signedAt: new Date(),
       signedByUserId: borrowerId,
     };
-    loanModel.findOne.mockReturnValueOnce(
-      query({ ...loan, status: 'FUNDED' }),
-    );
+    loanModel.findOne.mockReturnValueOnce(query({ ...loan, status: 'FUNDED' }));
     contractModel.findOne.mockReturnValueOnce(query(fundedContract));
-    contractModel.findOneAndUpdate.mockReturnValueOnce(query(signedFundedContract));
+    contractModel.findOneAndUpdate.mockReturnValueOnce(
+      query(signedFundedContract),
+    );
 
     const result = await service.signContract(borrowerId, loanId, {
       consentAccepted: true,

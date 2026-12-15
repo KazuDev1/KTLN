@@ -56,7 +56,12 @@ export const LOAN_STATUSES = [
 ] as const;
 export type LoanStatus = (typeof LOAN_STATUSES)[number];
 
-export const LOAN_APPLICATION_STEPS = ['DRAFT', 'SIGNATURE', 'RECEIVED', 'REVIEW'] as const;
+export const LOAN_APPLICATION_STEPS = [
+  'DRAFT',
+  'SIGNATURE',
+  'RECEIVED',
+  'REVIEW',
+] as const;
 export type LoanApplicationStep = (typeof LOAN_APPLICATION_STEPS)[number];
 
 export const INVESTMENT_STATUSES = [
@@ -73,8 +78,7 @@ export const INVESTMENT_FUNDING_STATES = [
   'CONFIRMED',
   'FAILED',
 ] as const;
-export type InvestmentFundingState =
-  (typeof INVESTMENT_FUNDING_STATES)[number];
+export type InvestmentFundingState = (typeof INVESTMENT_FUNDING_STATES)[number];
 
 export const INVESTMENT_REFUND_STATES = [
   'NONE',

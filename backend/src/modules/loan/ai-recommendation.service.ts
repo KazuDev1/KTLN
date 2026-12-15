@@ -50,11 +50,7 @@ export interface AiRecommendationGenerationResult {
   text: string | null;
   source: 'ai' | 'gemini' | 'fallback';
   reason?:
-    | 'NOT_CONFIGURED'
-    | 'DISABLED'
-    | 'QUOTA_EXCEEDED'
-    | 'TIMEOUT'
-    | 'ERROR';
+    'NOT_CONFIGURED' | 'DISABLED' | 'QUOTA_EXCEEDED' | 'TIMEOUT' | 'ERROR';
   providerCode?: string;
   providerName?: string;
   model?: string;
@@ -131,7 +127,9 @@ export class AiRecommendationService {
     ctx: AiRecommendationContext,
   ): Promise<AiRecommendationGenerationResult> {
     if (this.aiGateway) {
-      const rule = await this.aiGateway.resolveRoutingRule('loan_recommendation');
+      const rule = await this.aiGateway.resolveRoutingRule(
+        'loan_recommendation',
+      );
       if (rule && !rule.enabled) {
         return { text: null, source: 'fallback', reason: 'DISABLED' };
       }
@@ -244,7 +242,8 @@ export class AiRecommendationService {
     const systemPrompt =
       runtime.systemPrompt?.trim() || DEFAULT_GEMINI_SYSTEM_PROMPT;
     const temperature =
-      typeof runtime.temperature === 'number' && Number.isFinite(runtime.temperature)
+      typeof runtime.temperature === 'number' &&
+      Number.isFinite(runtime.temperature)
         ? runtime.temperature
         : DEFAULT_GEMINI_TEMPERATURE;
     const maxOutputChars =
@@ -296,9 +295,11 @@ export class AiRecommendationService {
             );
             quotaHits += 1;
             lastReason = 'QUOTA_EXCEEDED';
-            this.logger.warn(
-              `[Gemini] Key "${key.label}" hit rate limit / quota (HTTP 429); trying fallback key if available.`,
-            );
+            this.logger.warn({
+              event: 'ai.provider_failure',
+              provider: 'Gemini',
+              code: 'RATE_LIMITED',
+            });
             break;
           }
 
@@ -330,11 +331,11 @@ export class AiRecommendationService {
                 : `HTTP ${response.status}`,
             );
             lastReason = 'ERROR';
-            this.logger.warn(
-              isInvalidKey
-                ? `[Gemini] Key "${key.label}" rejected as invalid/unauthorized (HTTP ${response.status}); trying fallback key if available.`
-                : `[Gemini] Key "${key.label}" failed with HTTP ${response.status}; trying fallback key if available.`,
-            );
+            this.logger.warn({
+              event: 'ai.provider_failure',
+              provider: 'Gemini',
+              code: isInvalidKey ? 'INVALID_KEY' : 'PROVIDER_REJECTED',
+            });
             break;
           }
 
@@ -387,11 +388,11 @@ export class AiRecommendationService {
             message,
           );
           lastReason = isTimeout ? 'TIMEOUT' : 'ERROR';
-          this.logger.warn(
-            isTimeout
-              ? `[Gemini] Key "${key.label}" timed out after ${timeoutMs}ms; trying fallback key if available.`
-              : `[Gemini] Key "${key.label}" failed: ${message}; trying fallback key if available.`,
-          );
+          this.logger.warn({
+            event: 'ai.provider_failure',
+            provider: 'Gemini',
+            code: isTimeout ? 'TIMEOUT' : 'PROVIDER_UNAVAILABLE',
+          });
         } finally {
           clearTimeout(timer);
         }
@@ -423,7 +424,8 @@ export class AiRecommendationService {
         : ctx.riskLevel === 'MEDIUM'
           ? 'Trung bình'
           : 'Cao';
-    const homeVi = HOME_OWNERSHIP_LABELS[ctx.homeOwnership] ?? ctx.homeOwnership;
+    const homeVi =
+      HOME_OWNERSHIP_LABELS[ctx.homeOwnership] ?? ctx.homeOwnership;
     const ratingVi = ctx.creditRating
       ? (RATING_LABELS[ctx.creditRating] ?? ctx.creditRating)
       : 'Chưa xếp hạng';
@@ -439,7 +441,9 @@ export class AiRecommendationService {
       ctx.estimatedMonthlyPaymentVnd != null &&
       Number.isFinite(ctx.estimatedMonthlyPaymentVnd)
     ) {
-      const emiMillion = (ctx.estimatedMonthlyPaymentVnd / 1_000_000).toFixed(2);
+      const emiMillion = (ctx.estimatedMonthlyPaymentVnd / 1_000_000).toFixed(
+        2,
+      );
       const dtiPart =
         ctx.monthlyDtiPercent != null && Number.isFinite(ctx.monthlyDtiPercent)
           ? ` | Tỷ lệ trả nợ trên thu nhập tháng: ${ctx.monthlyDtiPercent.toFixed(1)}%`
@@ -469,7 +473,7 @@ export class AiRecommendationService {
         ? ` | Hạn mức theo hạng: ${creditLimitParts.join(', ')}`
         : '';
     lines.push(
-      `- Điểm tín dụng nội bộ: ${ctx.internalCreditScore ?? 'Chưa có'} (${ratingVi}) | Nhóm nợ: ${ctx.debtGroup ?? 1}${creditLimitSuffix}`,
+      `- Điểm tín dụng nội bộ: ${ctx.internalCreditScore ?? 'Chưa có'} (${ratingVi}) | Nhóm nợ: ${ctx.debtGroup ?? 'Chưa xác minh'}${creditLimitSuffix}`,
     );
 
     const historyParts: string[] = [];

@@ -30,6 +30,18 @@ const permissions: Record<string, [string, string]> = {
     "Xem khách hàng, eKYC và nhân viên",
     "Xem khách hàng và eKYC; danh sách nhân viên còn yêu cầu vai trò ADMIN.",
   ],
+  EKYC_CITIZEN_ID_READ: [
+    "Xem đầy đủ căn cước",
+    "Xem số căn cước và ảnh giấy tờ gốc. Cần có quyền xem hồ sơ eKYC.",
+  ],
+  EKYC_DECIDE: [
+    "Duyệt hoặc từ chối eKYC",
+    "Nhận và xử lý hồ sơ định danh. Cần có quyền xem hồ sơ eKYC.",
+  ],
+  LOAN_DECIDE: [
+    "Duyệt hoặc từ chối khoản vay",
+    "Xử lý từng hồ sơ vay. Cần có quyền xem dữ liệu tài chính. Duyệt theo lô và giải ngân có quyền riêng.",
+  ],
   USER_UPDATE: [
     "Cập nhật tài khoản nhân viên",
     "Endpoint đổi role và trạng thái yêu cầu permission USER_UPDATE cùng role ADMIN.",

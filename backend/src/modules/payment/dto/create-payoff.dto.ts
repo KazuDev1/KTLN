@@ -17,6 +17,8 @@ export class CreatePayoffDto {
   smartOtp!: string;
 
   @IsString()
-  @Matches(/^\d{6}$/, { message: 'Transaction PIN must contain exactly 6 digits' })
+  @Matches(/^\d{6}$/, {
+    message: 'Transaction PIN must contain exactly 6 digits',
+  })
   transactionPin!: string;
 }

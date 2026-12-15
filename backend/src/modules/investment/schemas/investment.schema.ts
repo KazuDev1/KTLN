@@ -63,17 +63,27 @@ export class Investment extends PublicDocument {
   fundingMovementId!: string | null;
 
   /** Whether the full single-investor commitment can pay the borrower directly. */
-  @Prop({ default: 'CUSTODY', enum: ['CUSTODY', 'DIRECT_SINGLE_INVESTOR'], type: String })
+  @Prop({
+    default: 'CUSTODY',
+    enum: ['CUSTODY', 'DIRECT_SINGLE_INVESTOR'],
+    type: String,
+  })
   fundingPath!: 'CUSTODY' | 'DIRECT_SINGLE_INVESTOR';
 
   @Prop({ default: null, type: String })
   refundMovementId!: string | null;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
   refundedAmount!: Types.Decimal128;
 
   /** Principal sold to another investor; history and prior payments remain on this position. */
-  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
   transferredPrincipal!: Types.Decimal128;
 
   @Prop({ default: null, type: Date })
@@ -96,8 +106,13 @@ export class Investment extends PublicDocument {
   @Prop({ default: null, index: true, type: String })
   refundBatchId!: string | null;
 
-  @Prop({ default: null, enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'], type: String })
-  refundReason!: 'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+  @Prop({
+    default: null,
+    enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'],
+    type: String,
+  })
+  refundReason!:
+    'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
 
   @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AUTO_INVEST'], index: true })
   origin!: 'MANUAL' | 'AUTO_INVEST';
@@ -117,10 +132,16 @@ export class Investment extends PublicDocument {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
   principalReturned!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
   interestReceived!: Types.Decimal128;
 
   @Prop({ default: '0', type: SchemaTypes.Decimal128 })
@@ -129,7 +150,10 @@ export class Investment extends PublicDocument {
   @Prop({ type: [String], default: [] })
   earlySettlementAppliedKeys!: string[];
 
-  @Prop({ default: () => Types.Decimal128.fromString('0.00'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0.00'),
+    type: SchemaTypes.Decimal128,
+  })
   totalReceived!: Types.Decimal128;
 
   @Prop({
@@ -192,5 +216,9 @@ export const InvestmentSchema = configureSchema(
 InvestmentSchema.index({ investorId: 1, status: 1, createdAt: -1 });
 InvestmentSchema.index(
   { transferOriginId: 1 },
-  { name: 'unique_buyer_transfer_origin', unique: true, partialFilterExpression: { transferOriginId: { $type: 'string' } } },
+  {
+    name: 'unique_buyer_transfer_origin',
+    unique: true,
+    partialFilterExpression: { transferOriginId: { $type: 'string' } },
+  },
 );

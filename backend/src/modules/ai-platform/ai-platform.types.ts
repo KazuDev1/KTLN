@@ -4,16 +4,9 @@ export type AiAdapterType = 'gemini' | 'cloudflare' | 'openai_compatible';
 export type AiAuthType = 'api_key' | 'bearer' | 'custom_header' | 'none';
 export type AiBillingMode = 'free' | 'paid' | 'mixed';
 export type AiCredentialRotationStrategy =
-  | 'priority'
-  | 'round_robin'
-  | 'healthy_first';
+  'priority' | 'round_robin' | 'healthy_first';
 export type AiCredentialRuntimeStatus =
-  | 'IDLE'
-  | 'OK'
-  | 'QUOTA_EXCEEDED'
-  | 'INVALID'
-  | 'TIMEOUT'
-  | 'ERROR';
+  'IDLE' | 'OK' | 'QUOTA_EXCEEDED' | 'INVALID' | 'TIMEOUT' | 'ERROR';
 export type AiModelType = 'chat' | 'reasoning' | 'embedding' | 'vision';
 export type AiTaskKey = 'general' | 'loan_recommendation' | 'staff_chatbot';
 
@@ -109,9 +102,25 @@ export interface AiFallbackTarget {
   modelId: string;
 }
 
+export interface AiToolDefinition {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface AiToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
 export interface AiNormalizedMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  toolCalls?: AiToolCall[];
+  toolCallId?: string;
+  toolName?: string;
+  rawParts?: unknown[];
 }
 
 export interface AiNormalizedUsage {
@@ -126,6 +135,8 @@ export interface AiNormalizedResponse {
   modelId: string;
   finishReason?: string;
   usage: AiNormalizedUsage;
+  toolCalls?: AiToolCall[];
+  rawParts?: unknown[];
 }
 
 export interface AiStreamEvent {
@@ -156,11 +167,14 @@ export interface AiDiscoveredModel {
 }
 
 export interface AiAdapterGenerateInput {
+  signal?: AbortSignal;
+  onDelta?: (text: string) => void;
   provider: AiProviderRuntime;
   credential?: AiCredentialRuntime;
   modelId: string;
   systemPrompt?: string;
   messages: AiNormalizedMessage[];
+  tools?: AiToolDefinition[];
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
@@ -193,7 +207,10 @@ export interface AiAdapterListModelsInput {
 export interface AiProviderAdapter {
   readonly adapterType: AiAdapterType;
   readonly capabilities: AiModelCapabilities;
-  validateConfig(provider: AiProviderRuntime, credential?: AiCredentialRuntime): void;
+  validateConfig(
+    provider: AiProviderRuntime,
+    credential?: AiCredentialRuntime,
+  ): void;
   resolveEffectiveBaseUrl(
     provider: AiProviderRuntime,
     credential?: AiCredentialRuntime,
@@ -547,7 +564,10 @@ export function maskSecretValue(rawSecret: string): string {
 
 export function sanitizeAiSecretText(rawText: string): string {
   return rawText
-    .replace(/AQ\.[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}/g, '[redacted]')
+    .replace(
+      /AQ\.[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}/g,
+      '[redacted]',
+    )
     .replace(/Bearer\s+[A-Za-z0-9._-]{8,}/gi, 'Bearer [redacted]')
     .replace(/\s+/g, ' ')
     .trim();

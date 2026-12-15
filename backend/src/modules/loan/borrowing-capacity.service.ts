@@ -8,11 +8,23 @@ import { BorrowerCreditExposure } from './schemas/borrower-credit-exposure.schem
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { isValidDebtGroup } from './loan-debt-group';
 
 const OUTSTANDING_STATUSES = ['ACTIVE', 'OVERDUE'] as const;
 const RESERVED_APPLICATION_STEPS = ['RECEIVED', 'REVIEW'] as const;
-const KEEP_RESERVATION_STEPS = ['DRAFT', 'SIGNATURE', 'RECEIVED', 'REVIEW'] as const;
-const OPEN_STATUSES = ['ACTIVE', 'OVERDUE', 'FUNDING', 'FUNDED', 'APPLICATION'] as const;
+const KEEP_RESERVATION_STEPS = [
+  'DRAFT',
+  'SIGNATURE',
+  'RECEIVED',
+  'REVIEW',
+] as const;
+const OPEN_STATUSES = [
+  'ACTIVE',
+  'OVERDUE',
+  'FUNDING',
+  'FUNDED',
+  'APPLICATION',
+] as const;
 
 export type BorrowingCapacity = {
   creditScore: number;
@@ -41,7 +53,9 @@ export function splitBorrowingCapacityLoans<
         loan.status === 'FUNDING' ||
         loan.status === 'FUNDED' ||
         (loan.status === 'APPLICATION' &&
-          RESERVED_APPLICATION_STEPS.includes((loan.applicationStep ?? '') as any)),
+          RESERVED_APPLICATION_STEPS.includes(
+            (loan.applicationStep ?? '') as any,
+          )),
     ),
   };
 }
@@ -61,19 +75,20 @@ export function buildBorrowingCapacity(input: {
 }): BorrowingCapacity {
   const reservedExposure = sumReservations(input.reservations);
   const usedExposure = input.outstandingExposure + reservedExposure;
-  const availableBorrowingLimit = input.hasDefaultedLoan
-    ? 0
-    : Math.max(0, input.totalBorrowingLimit - usedExposure);
+  const verifiedGroup =
+    input.riskDataAvailable && isValidDebtGroup(input.debtGroup)
+      ? input.debtGroup
+      : null;
+  const availableBorrowingLimit =
+    input.hasDefaultedLoan || verifiedGroup === null
+      ? 0
+      : Math.max(0, input.totalBorrowingLimit - usedExposure);
   const activeLoanCount =
     input.activeServicingLoanCount + input.reservations.length;
-  const hasPolicyBlock =
-    input.hasDefaultedLoan ||
-    !input.riskDataAvailable ||
-    (input.debtGroup ?? 1) >= 3;
   let blockedReason: string | null = null;
   if (input.hasDefaultedLoan) blockedReason = 'DEFAULTED_LOAN';
-  else if (!input.riskDataAvailable) blockedReason = 'RISK_DATA_UNAVAILABLE';
-  else if ((input.debtGroup ?? 1) >= 3) blockedReason = 'SEVERE_DELINQUENCY';
+  else if (verifiedGroup === null) blockedReason = 'RISK_DATA_UNAVAILABLE';
+  else if (verifiedGroup >= 3) blockedReason = 'SEVERE_DELINQUENCY';
   else if (activeLoanCount >= input.maxConcurrentLoans)
     blockedReason = 'MAX_CONCURRENT_LOANS_REACHED';
   else if (availableBorrowingLimit <= 0)
@@ -90,7 +105,7 @@ export function buildBorrowingCapacity(input: {
     availableBorrowingLimit,
     activeLoanCount,
     maxConcurrentLoans: input.maxConcurrentLoans,
-    canBorrow: !hasPolicyBlock && blockedReason === null,
+    canBorrow: blockedReason === null,
     blockedReason,
   };
 }
@@ -133,24 +148,38 @@ export class BorrowingCapacityService {
       query.session(options.session);
     }
     const openLoans: any[] = await query
-      .select('id status applicationStep amount outstandingPrincipal fineractLoanId')
+      .select(
+        'id status applicationStep amount outstandingPrincipal fineractLoanId',
+      )
       .lean()
       .exec();
 
     const { outstanding: activeLoans, reserved: reservedLoans } =
       splitBorrowingCapacityLoans(openLoans);
-    const refreshed = await Promise.all(
-      activeLoans.map((loan) =>
-        this.getFineractOutstanding(loan, options.session),
-      ),
-    );
+    // Pending verification blocks all new borrowing. Show the last stored
+    // exposure without making another request to the unavailable provider.
+    const refreshed =
+      profile.riskDataAvailable && isValidDebtGroup(profile.debtGroup)
+        ? await Promise.all(
+            activeLoans.map((loan) =>
+              this.getFineractOutstanding(loan, options.session),
+            ),
+          )
+        : activeLoans.map((loan) => ({
+            principalOutstanding: Number(loan.outstandingPrincipal),
+            isOpen: true,
+          }));
     const outstandingExposure = refreshed.reduce(
       (sum, loan) => sum + loan.principalOutstanding,
       0,
     );
     const activeCount = refreshed.filter((loan) => loan.isOpen).length;
 
-    await this.reconcileReservations(borrowerId, reservedLoans, options.session);
+    await this.reconcileReservations(
+      borrowerId,
+      reservedLoans,
+      options.session,
+    );
     const stateQuery: any = this.exposures.findOne({ borrowerId });
     if (options.session && typeof stateQuery.session === 'function') {
       stateQuery.session(options.session);
@@ -204,7 +233,8 @@ export class BorrowingCapacityService {
     }
     if (!capacity.canBorrow) {
       throw new AppException(ErrorCode.ELIGIBILITY_CHANGED, {
-        message: 'Bạn hiện chưa đủ điều kiện vay khoản mới theo chính sách tín dụng.',
+        message:
+          'Bạn hiện chưa đủ điều kiện vay khoản mới theo chính sách tín dụng.',
       });
     }
     if (requestedAmount > capacity.maxLoanAmount) {
@@ -341,7 +371,10 @@ export class BorrowingCapacityService {
     if (session && typeof stateQuery.session === 'function') {
       stateQuery.session(session);
     }
-    const state: any = await stateQuery.select('reservations.loanId').lean().exec();
+    const state: any = await stateQuery
+      .select('reservations.loanId')
+      .lean()
+      .exec();
     const reservationIds = (state?.reservations ?? []).map((item: any) =>
       String(item.loanId),
     );
@@ -354,7 +387,10 @@ export class BorrowingCapacityService {
     if (session && typeof existingQuery.session === 'function') {
       existingQuery.session(session);
     }
-    const existingLoans = await existingQuery.select('id status applicationStep').lean().exec();
+    const existingLoans = await existingQuery
+      .select('id status applicationStep')
+      .lean()
+      .exec();
     const liveReservedOrPendingIds = new Set<string>(
       existingLoans
         .filter(
@@ -362,7 +398,7 @@ export class BorrowingCapacityService {
             loan.status === 'FUNDING' ||
             loan.status === 'FUNDED' ||
             (loan.status === 'APPLICATION' &&
-              KEEP_RESERVATION_STEPS.includes((loan.applicationStep ?? '') as any)),
+              KEEP_RESERVATION_STEPS.includes(loan.applicationStep ?? '')),
         )
         .map((loan: any) => String(loan.id)),
     );
@@ -411,6 +447,9 @@ export class BorrowingCapacityService {
     );
     const statusCode = String(coreLoan?.status?.code ?? '').toLowerCase();
     const closed = statusCode.includes('closed');
-    return { principalOutstanding: closed ? 0 : principalOutstanding, isOpen: !closed };
+    return {
+      principalOutstanding: closed ? 0 : principalOutstanding,
+      isOpen: !closed,
+    };
   }
 }

@@ -62,7 +62,9 @@ export class RepaymentPreviewResponse {
     maxFee: number | null;
   };
 
-  @ApiProperty({ description: 'Immutable policy values used to determine the fee' })
+  @ApiProperty({
+    description: 'Immutable policy values used to determine the fee',
+  })
   platformFeeSnapshot!: {
     policyVersion: number;
     tierId: string;
@@ -76,7 +78,9 @@ export class RepaymentPreviewResponse {
     netDisbursementAmount: number;
   };
 
-  @ApiProperty({ description: 'Expected repayments exclude the upfront platform fee' })
+  @ApiProperty({
+    description: 'Expected repayments exclude the upfront platform fee',
+  })
   expectedTotalRepayment!: number;
 
   @ApiProperty()
@@ -98,13 +102,22 @@ export class RepaymentPreviewResponse {
   @ApiProperty()
   totalRepayment!: number;
 
-  @ApiProperty({ description: 'Number of repayment installments, not the loan term.' })
+  @ApiProperty({
+    description: 'Number of repayment installments, not the loan term.',
+  })
   numberOfRepayments!: number;
 
-  @ApiProperty({ required: false, description: 'Loan term in months, determining maturity.' })
+  @ApiProperty({
+    required: false,
+    description: 'Loan term in months, determining maturity.',
+  })
   termMonths?: number;
 
-  @ApiProperty({ required: false, description: 'Repayment installment interval unit; distinct from the loan term/maturity.' })
+  @ApiProperty({
+    required: false,
+    description:
+      'Repayment installment interval unit; distinct from the loan term/maturity.',
+  })
   repaymentFrequencyType?: string;
 
   @ApiProperty({ required: false })
@@ -118,6 +131,9 @@ export class RepaymentPreviewResponse {
   })
   previewFingerprint!: string;
 
-  @ApiProperty({ required: false, description: 'Stateless variant accepted for application submission' })
+  @ApiProperty({
+    required: false,
+    description: 'Stateless variant accepted for application submission',
+  })
   statelessPreviewFingerprint?: string;
 }

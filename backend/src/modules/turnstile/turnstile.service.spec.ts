@@ -65,7 +65,7 @@ describe('TurnstileService', () => {
   it('defaults to disabled and skips Cloudflare calls completely when disabled', async () => {
     const { service } = buildHarness();
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const pub = await service.getPublicConfiguration();
     expect(pub.enabled).toBe(false);
@@ -92,7 +92,12 @@ describe('TurnstileService', () => {
         size: 'flexible',
         language: 'vi',
         verificationTimeoutMs: 5_000,
-        enabledActions: { login: true, register: true, forgotPassword: false, sendOtp: false },
+        enabledActions: {
+          login: true,
+          register: true,
+          forgotPassword: false,
+          sendOtp: false,
+        },
       },
       'admin-1',
     );
@@ -118,6 +123,7 @@ describe('TurnstileService', () => {
       theme: 'light',
       size: 'flexible',
       language: 'vi',
+      failurePolicy: 'fail_open_on_outage',
       enabledActions: {
         login: true,
         register: true,
@@ -131,13 +137,19 @@ describe('TurnstileService', () => {
     expect(JSON.stringify(auditCall)).not.toContain(rawSecret);
 
     // Disabling must preserve Site Key & Secret Key so re-enabling does not require re-entry
-    const disabled = await service.updateConfiguration({ enabled: false }, 'admin-1');
+    const disabled = await service.updateConfiguration(
+      { enabled: false },
+      'admin-1',
+    );
     expect(disabled.enabled).toBe(false);
     expect(disabled.siteKey).toBe(siteKey);
     expect(disabled.hasSecretKey).toBe(true);
     expect(disabled.maskedSecretKey).toBe('1x0000...00AA');
 
-    const reEnabled = await service.updateConfiguration({ enabled: true }, 'admin-1');
+    const reEnabled = await service.updateConfiguration(
+      { enabled: true },
+      'admin-1',
+    );
     expect(reEnabled.enabled).toBe(true);
     expect(reEnabled.hasSecretKey).toBe(true);
   });
@@ -149,15 +161,23 @@ describe('TurnstileService', () => {
         enabled: true,
         siteKey: '1x00000000000000000000AA',
         secretKey: '1x0000000000000000000000000000000AA',
-        enabledActions: { login: true, register: false, forgotPassword: true, sendOtp: false },
+        failurePolicy: 'fail_closed',
+        enabledActions: {
+          login: true,
+          register: false,
+          forgotPassword: true,
+          sendOtp: false,
+        },
       },
       'admin-1',
     );
 
     // 1. Per-action toggle: register is disabled -> bypasses without fetch
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
-    await expect(service.enforceForAction('register', undefined)).resolves.toBeUndefined();
+    global.fetch = fetchMock;
+    await expect(
+      service.enforceForAction('register', undefined),
+    ).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
 
     // 2. Missing token on enabled login -> rejects TURNSTILE_REQUIRED
@@ -197,7 +217,9 @@ describe('TurnstileService', () => {
       }),
     });
     await expect(
-      service.enforceForAction('login', 'stale-token', { expectedAction: 'login' }),
+      service.enforceForAction('login', 'stale-token', {
+        expectedAction: 'login',
+      }),
     ).rejects.toMatchObject({
       code: ErrorCode.TURNSTILE_VERIFICATION_FAILED,
     });
@@ -238,5 +260,88 @@ describe('TurnstileService', () => {
         'admin-1',
       ),
     ).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('supports fail-open only on verified Cloudflare outages or broken secret, while still blocking direct bypasses when Cloudflare is healthy', async () => {
+    const { service, auditLogs } = buildHarness('production');
+    await service.updateConfiguration(
+      {
+        enabled: true,
+        siteKey: '0x4AAAAAAALiveSiteKey001',
+        secretKey: '0x4AAAAAAALiveSecretKey0000001',
+        failurePolicy: 'fail_open_on_outage',
+        enabledActions: { login: true },
+      },
+      'admin-1',
+    );
+
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+
+    // 1. Direct API login call with missing token while Cloudflare is healthy -> MUST block (TURNSTILE_REQUIRED)
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-response'],
+      }),
+    });
+    await expect(service.enforceForAction('login', '')).rejects.toMatchObject({
+      code: ErrorCode.TURNSTILE_REQUIRED,
+    });
+
+    // Clear probe cache by re-saving config, then test bad token rejection even under fail_open_on_outage
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-response'],
+      }),
+    });
+    await expect(
+      service.enforceForAction('login', 'bot-forged-token'),
+    ).rejects.toMatchObject({
+      code: ErrorCode.TURNSTILE_VERIFICATION_FAILED,
+    });
+
+    // 2. Cloudflare network outage with missing token -> probe detects outage -> allows login safely
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockRejectedValueOnce(new Error('ETIMEDOUT'));
+    await expect(
+      service.enforceForAction('login', ''),
+    ).resolves.toBeUndefined();
+
+    // 3. Deleted/broken Secret Key on Cloudflare (invalid-input-secret) -> probe unlocks login safely
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: false,
+        'error-codes': ['invalid-input-secret'],
+      }),
+    });
+    await expect(
+      service.enforceForAction('login', ''),
+    ).resolves.toBeUndefined();
+
+    // 4. Cloudflare HTTP 503 during token verify -> allows login via fail-open
+    await service.updateConfiguration({ enabled: true }, 'admin-1');
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+    await expect(
+      service.enforceForAction('login', 'valid-token-during-cf-503'),
+    ).resolves.toBeUndefined();
+
+    const failOpenAudits = (auditLogs.create as jest.Mock).mock.calls.filter(
+      (call) => call[0]?.action === 'SECURITY_TURNSTILE_FAIL_OPEN',
+    );
+    expect(failOpenAudits.length).toBe(3);
   });
 });

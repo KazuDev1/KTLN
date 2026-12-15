@@ -296,7 +296,7 @@ export function GlobalSearch() {
 
       {/* Dropdown Results Card */}
       {shouldShowDropdown && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 w-full">
+        <div className="fixed inset-x-3 top-14 z-50 mt-1 sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-full sm:mt-2 sm:w-full">
           <div
             aria-label={t("label")}
             className="max-h-[min(75vh,32rem)] overflow-y-auto rounded-[10px] border border-border/80 bg-card/95 p-2 text-card-foreground shadow-2xl backdrop-blur-xl scrollbar-thin"

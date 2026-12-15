@@ -181,6 +181,17 @@ export const spacing = {
   sectionGap: 12,
 } as const;
 
+export const layoutWidths = {
+  modalCompact: 360,
+  modalDefault: 420,
+  form: 460,
+  content: 560,
+  tabBar: 600,
+  sheet: 620,
+  tabletContent: 720,
+  expandedContent: 960,
+} as const;
+
 export const maxFormWidth = 440;
 
 export const typography = {

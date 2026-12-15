@@ -574,7 +574,15 @@ export type ApiLoanAiAssessment = {
   assessedAt?: string | null;
 };
 
+export type ScheduleSummary = Pick<ApiOfficialRepaymentSchedule, 'numberOfRepayments' | 'remainingTotal'> & {
+  nextInstallment: Pick<ApiOfficialRepaymentInstallment, 'installmentNumber' | 'dueDate' | 'remainingTotal' | 'status'> | null;
+  syncedAt?: string;
+};
+
 export type ApiLoan = {
+  servicingSummary?: ScheduleSummary | null;
+  servicingScheduleSyncedAt?: string | null;
+  servicingScheduleAvailable?: boolean;
   id: string;
   /** Optional local/demo classification; never used as the route identifier. */
   demoCase?: string | null;
@@ -1194,11 +1202,12 @@ export const financeApi = {
     method: 'POST',
   }),
   checkEligibility: () => request<ApiLoanEligibility>('/api/v1/borrower/loans/eligibility'),
-  borrowerLoans: (params: { page?: number; limit?: number; status?: string } = {}) => {
+  borrowerLoans: (params: { page?: number; limit?: number; status?: string; servicingOnly?: boolean } = {}) => {
     const search = new URLSearchParams();
     if (params.page !== undefined) search.set('page', String(params.page));
     if (params.limit !== undefined) search.set('limit', String(params.limit));
     if (params.status) search.set('status', params.status);
+    if (params.servicingOnly) search.set('servicingOnly', 'true');
     const query = search.toString();
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
@@ -1411,6 +1420,14 @@ export const financeApi = {
   investorFinalContractContent: (loanId: string) => authenticatedRequest(`/api/v1/investor/loans/${loanId}/final-contract/content`, {
     method: 'GET',
   }),
+  async scheduleSummary(loan: ApiLoan, refresh = false): Promise<ScheduleSummary> {
+    const syncedAt = loan.servicingScheduleSyncedAt;
+    const age = syncedAt ? Date.now() - Date.parse(syncedAt) : Infinity;
+    if (!refresh && loan.servicingScheduleAvailable && loan.servicingSummary && syncedAt && age >= 0 && age < 15 * 60_000) {
+      return { ...loan.servicingSummary, syncedAt };
+    }
+    return financeApi.officialSchedule(loan.id);
+  },
   officialSchedule: (loanId: string) => request<ApiOfficialRepaymentSchedule>(`/api/v1/borrower/loans/${loanId}/repayment-schedule`),
   rescheduleEligibility: (loanId: string) => request<ApiRescheduleEligibility>(`/api/v1/borrower/loans/${loanId}/reschedule/eligibility`),
   previewReschedule: (loanId: string, input: ReschedulePreviewInput) => request<ApiReschedulePreview>(`/api/v1/borrower/loans/${loanId}/reschedule/preview`, {

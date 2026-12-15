@@ -13,7 +13,7 @@ export interface KeycloakAccessTokenClaims {
 export class KeycloakAccessTokenService {
   private jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(_config: ConfigService) {}
 
   async verifyAccessToken(token: string): Promise<KeycloakAccessTokenClaims> {
     const { payload } = await jwtVerify(token, this.remoteJwks(), {

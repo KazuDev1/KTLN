@@ -79,7 +79,7 @@ export function AiUsageSection({
           <span>{error || t("aiUsage.loadError")}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />
-            Thử lại
+            {t("aiUsage.retry")}
           </Button>
         </AlertDescription>
       </Alert>
@@ -100,7 +100,7 @@ export function AiUsageSection({
           {onOpenAssistant ? (
             <Button type="button" size="sm" variant="outline" onClick={onOpenAssistant}>
               <Server className="h-3.5 w-3.5" />
-              Mở Trung tâm AI
+              {t("aiUsage.openCenter")}
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           ) : null}
@@ -112,7 +112,7 @@ export function AiUsageSection({
             onClick={() => void load()}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            Làm mới
+            {t("aiUsage.refresh")}
           </Button>
         </div>
       </div>

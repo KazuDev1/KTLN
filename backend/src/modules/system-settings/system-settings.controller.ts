@@ -106,13 +106,18 @@ export class SystemSettingsController {
   }
 
   @Post('ai-assistant/export')
-  @ApiOperation({ summary: 'Export decrypted Gemini API keys for backup (admin only)' })
+  @ApiOperation({
+    summary: 'Export decrypted Gemini API keys for backup (admin only)',
+  })
   exportAiAssistantKeys(@CurrentUser() user: AuthenticatedUser) {
     return this.aiAssistantSettings.exportKeysForBackup(user.id);
   }
 
   @Post('ai-assistant/preview')
-  @ApiOperation({ summary: 'Preview Gemini recommendation output using current prompt and constraints' })
+  @ApiOperation({
+    summary:
+      'Preview Gemini recommendation output using current prompt and constraints',
+  })
   previewAiAssistantPrompt(@Body() body: PreviewAiAssistantPromptDto) {
     return this.aiAssistantSettings.previewPrompt(body);
   }

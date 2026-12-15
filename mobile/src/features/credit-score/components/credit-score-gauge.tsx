@@ -1,10 +1,11 @@
 import { modernBankingColors } from '@/theme/tokens';
 import { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg,{ Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useIsFocused } from 'expo-router';
 
 import { AppText } from '@/components/ui/app-text';
+import { getCreditGaugeMetrics } from '@/theme/responsive';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -25,6 +26,15 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
   const isFocused = useIsFocused();
   const [animatedValue] = useState(() => new Animated.Value(0));
   const [displayScore, setDisplayScore] = useState(minScore);
+  const [measuredWidth, setMeasuredWidth] = useState(340);
+  const gaugeMetrics = getCreditGaugeMetrics(measuredWidth);
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - measuredWidth) > 2) {
+      setMeasuredWidth(nextWidth);
+    }
+  };
 
   // 1. Calculate Score Ratio (Clamped between 0.02 and 1.0)
   const rawRatio = (score - minScore) / Math.max(1, maxScore - minScore);
@@ -120,7 +130,7 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
 
   return (
     <View style={styles.outerContainer}>
-      <View style={styles.gaugeWrapper}>
+      <View onLayout={handleLayout} style={styles.gaugeWrapper}>
         <Svg
           height="100%"
           viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
@@ -166,24 +176,29 @@ export function CreditScoreGauge({ score, minScore, maxScore }: CreditScoreGauge
         </Svg>
 
         <View style={styles.centerContentOverlay}>
-          <AppText style={styles.subTitleText}>
+          <AppText style={[styles.subTitleText, { fontSize: gaugeMetrics.subTitleFontSize }]}>
             ĐIỂM HIỆN TẠI
           </AppText>
           <View style={styles.scoreRow}>
-            <AppText style={styles.scoreMainText}>
+            <AppText
+              style={[
+                styles.scoreMainText,
+                { fontSize: gaugeMetrics.scoreFontSize, lineHeight: gaugeMetrics.scoreLineHeight },
+              ]}
+            >
               {displayScore}
             </AppText>
-            <AppText style={styles.scoreMaxText}>
+            <AppText style={[styles.scoreMaxText, { fontSize: gaugeMetrics.maxScoreFontSize }]}>
               /{maxScore}
             </AppText>
           </View>
         </View>
 
         <View style={styles.minMaxOverlay}>
-          <AppText style={styles.minMaxLabel}>
+          <AppText style={[styles.minMaxLabel, { fontSize: gaugeMetrics.minMaxFontSize }]}>
             {minScore}
           </AppText>
-          <AppText style={styles.minMaxLabel}>
+          <AppText style={[styles.minMaxLabel, { fontSize: gaugeMetrics.minMaxFontSize }]}>
             {maxScore}
           </AppText>
         </View>

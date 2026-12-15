@@ -27,6 +27,8 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { getEkycRoute } from '@/features/ekyc/utils/ekyc-route';
 import { formatRelativeTime } from '@/features/ekyc/utils/format-relative-time';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getDocumentFrameHeight } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
@@ -59,6 +61,7 @@ function formatGender(g?: string | null) {
 export default function EkycNestedRoute() {
   const router = useRouter();
   const theme = useTheme();
+  const { contentMaxWidth, height: viewportHeight, horizontalPadding, isShortHeight, isTablet } = useResponsive();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const dashedBorderColor = isDark ? '#4B5563' : '#9CA3AF';
@@ -286,8 +289,8 @@ export default function EkycNestedRoute() {
 
               <View style={{ borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 10 }} />
 
-              <View style={{ gap: 10 }}>
-                <View style={{ gap: 4 }}>
+              <View style={{ flexDirection: isTablet ? 'row' : 'column', gap: 10 }}>
+                <View style={{ flex: isTablet ? 1 : undefined, gap: 4 }}>
                   <AppText color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }} variant="caption">
                     Mặt trước CCCD
                   </AppText>
@@ -297,7 +300,7 @@ export default function EkycNestedRoute() {
                       borderWidth: 1,
                       borderColor: theme.border,
                       overflow: 'hidden',
-                      height: 180,
+                      height: getDocumentFrameHeight(viewportHeight, isShortHeight),
                       backgroundColor: theme.input,
                     }}
                   >
@@ -310,7 +313,7 @@ export default function EkycNestedRoute() {
                   </View>
                 </View>
 
-                <View style={{ gap: 4 }}>
+                <View style={{ flex: isTablet ? 1 : undefined, gap: 4 }}>
                   <AppText color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }} variant="caption">
                     Mặt sau CCCD
                   </AppText>
@@ -320,7 +323,7 @@ export default function EkycNestedRoute() {
                       borderWidth: 1,
                       borderColor: theme.border,
                       overflow: 'hidden',
-                      height: 180,
+                      height: getDocumentFrameHeight(viewportHeight, isShortHeight),
                       backgroundColor: theme.input,
                     }}
                   >
@@ -430,12 +433,12 @@ export default function EkycNestedRoute() {
         contentContainerStyle={{
           alignItems: 'center',
           paddingBottom: 32,
-          paddingHorizontal: 12,
+          paddingHorizontal: horizontalPadding,
           paddingTop: 8,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 0.5, borderRadius: 8, padding: 12 }}>
+        <View style={{ width: '100%', maxWidth: contentMaxWidth, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 0.5, borderRadius: 8, padding: 12 }}>
           {renderContent()}
         </View>
       </ScrollView>

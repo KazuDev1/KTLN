@@ -41,7 +41,9 @@ describe('AiRecommendationService', () => {
 
   it('returns fallback NOT_CONFIGURED when GEMINI_API_KEY is empty', async () => {
     delete process.env.GEMINI_API_KEY;
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config);
 
     expect(service.isConfigured()).toBe(false);
@@ -71,7 +73,7 @@ describe('AiRecommendationService', () => {
         ],
       }),
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const config = {
       get: jest.fn((key: string) => {
@@ -83,7 +85,10 @@ describe('AiRecommendationService', () => {
     } as unknown as ConfigService;
 
     const service = new AiRecommendationService(config);
-    const result = await service.generateRecommendation(baseContext);
+    const result = await service.generateRecommendation({
+      ...baseContext,
+      debtGroup: null,
+    });
 
     expect(result).toMatchObject({
       text: 'PD ở mức 14,2% với tỷ lệ vay/thu nhập 13,9% khá an toàn; cần xác minh sao kê thu nhập và 2 tài liệu đính kèm trước khi duyệt.',
@@ -91,6 +96,7 @@ describe('AiRecommendationService', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
+    expect(init.body).toContain('Nhóm nợ: Chưa xác minh');
     expect(String(url)).toContain('/models/gemini-2.5-flash:generateContent');
     expect(String(url)).not.toContain('secret-gemini-key');
     expect(init.headers['x-goog-api-key']).toBe('secret-gemini-key');
@@ -100,7 +106,7 @@ describe('AiRecommendationService', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 429,
-    }) as unknown as typeof fetch;
+    });
 
     const config = {
       get: jest.fn((key: string) =>
@@ -118,27 +124,47 @@ describe('AiRecommendationService', () => {
   });
 
   it('automatically fails over to the next key on HTTP 429 and skips cooled-down keys on subsequent calls', async () => {
-    const healthMap = new Map<string, { status: any; cooldownUntil: number | null }>();
+    const healthMap = new Map<
+      string,
+      { status: any; cooldownUntil: number | null }
+    >();
     const aiSettings = {
       getRuntimeConfig: jest.fn().mockResolvedValue({
         enabled: true,
         model: 'gemini-2.5-flash',
         timeoutMs: 8000,
         keys: [
-          { id: 'k1', label: 'Key 1', apiKey: 'key-1-secret', source: 'database' },
-          { id: 'k2', label: 'Key 2', apiKey: 'key-2-secret', source: 'database' },
+          {
+            id: 'k1',
+            label: 'Key 1',
+            apiKey: 'key-1-secret',
+            source: 'database',
+          },
+          {
+            id: 'k2',
+            label: 'Key 2',
+            apiKey: 'key-2-secret',
+            source: 'database',
+          },
         ],
       } satisfies RuntimeAiAssistantConfig),
       isInCooldown: jest.fn((id: string) => {
         const entry = healthMap.get(id);
-        return Boolean(entry?.cooldownUntil && entry.cooldownUntil > Date.now());
+        return Boolean(
+          entry?.cooldownUntil && entry.cooldownUntil > Date.now(),
+        );
       }),
-      getRuntimeStatus: jest.fn((id: string) => healthMap.get(id)?.status ?? 'IDLE'),
+      getRuntimeStatus: jest.fn(
+        (id: string) => healthMap.get(id)?.status ?? 'IDLE',
+      ),
       recordSuccess: jest.fn((id: string) => {
         healthMap.set(id, { status: 'OK', cooldownUntil: null });
       }),
       recordFailure: jest.fn((id: string, reason: string) => {
-        healthMap.set(id, { status: reason, cooldownUntil: Date.now() + 60_000 });
+        healthMap.set(id, {
+          status: reason,
+          cooldownUntil: Date.now() + 60_000,
+        });
       }),
     } as unknown as AiAssistantSettingsService;
 
@@ -149,7 +175,9 @@ describe('AiRecommendationService', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          candidates: [{ content: { parts: [{ text: 'Khuyến nghị từ Key 2.' }] } }],
+          candidates: [
+            { content: { parts: [{ text: 'Khuyến nghị từ Key 2.' }] } },
+          ],
         }),
       })
       .mockResolvedValueOnce({
@@ -159,9 +187,11 @@ describe('AiRecommendationService', () => {
           candidates: [{ content: { parts: [{ text: 'Gọi thẳng Key 2.' }] } }],
         }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config, aiSettings);
 
     expect(await service.hasConfiguredKeys()).toBe(true);
@@ -174,13 +204,19 @@ describe('AiRecommendationService', () => {
       keyLabel: 'Key 2',
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0][1].headers['x-goog-api-key']).toBe('key-1-secret');
-    expect(fetchMock.mock.calls[1][1].headers['x-goog-api-key']).toBe('key-2-secret');
+    expect(fetchMock.mock.calls[0][1].headers['x-goog-api-key']).toBe(
+      'key-1-secret',
+    );
+    expect(fetchMock.mock.calls[1][1].headers['x-goog-api-key']).toBe(
+      'key-2-secret',
+    );
 
     const second = await service.generateRecommendation(baseContext);
     expect(second.text).toBe('Gọi thẳng Key 2.');
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[2][1].headers['x-goog-api-key']).toBe('key-2-secret');
+    expect(fetchMock.mock.calls[2][1].headers['x-goog-api-key']).toBe(
+      'key-2-secret',
+    );
   });
 
   it('fails over when the first key is rejected as invalid (HTTP 400 API_KEY_INVALID)', async () => {
@@ -191,7 +227,12 @@ describe('AiRecommendationService', () => {
         timeoutMs: 8000,
         keys: [
           { id: 'k1', label: 'Key Bad', apiKey: 'bad-key', source: 'database' },
-          { id: 'k2', label: 'Key Good', apiKey: 'good-key', source: 'database' },
+          {
+            id: 'k2',
+            label: 'Key Good',
+            apiKey: 'good-key',
+            source: 'database',
+          },
         ],
       } satisfies RuntimeAiAssistantConfig),
       isInCooldown: jest.fn().mockReturnValue(false),
@@ -211,12 +252,16 @@ describe('AiRecommendationService', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          candidates: [{ content: { parts: [{ text: 'Thành công qua Key Good.' }] } }],
+          candidates: [
+            { content: { parts: [{ text: 'Thành công qua Key Good.' }] } },
+          ],
         }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config, aiSettings);
     const result = await service.generateRecommendation(baseContext);
 
@@ -239,14 +284,23 @@ describe('AiRecommendationService', () => {
         enabled: false,
         model: 'gemini-2.5-flash',
         timeoutMs: 8000,
-        keys: [{ id: 'k1', label: 'Key 1', apiKey: 'key-1-secret', source: 'database' }],
+        keys: [
+          {
+            id: 'k1',
+            label: 'Key 1',
+            apiKey: 'key-1-secret',
+            source: 'database',
+          },
+        ],
       } satisfies RuntimeAiAssistantConfig),
       isInCooldown: jest.fn().mockReturnValue(false),
     } as unknown as AiAssistantSettingsService;
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config, aiSettings);
 
     expect(await service.hasConfiguredKeys()).toBe(false);
@@ -291,12 +345,16 @@ describe('AiRecommendationService', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          candidates: [{ content: { parts: [{ text: 'Khuyến nghị Vertex Express.' }] } }],
+          candidates: [
+            { content: { parts: [{ text: 'Khuyến nghị Vertex Express.' }] } },
+          ],
         }),
       });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config, aiSettings);
     const result = await service.generateRecommendation(baseContext);
 
@@ -340,7 +398,8 @@ describe('AiRecommendationService', () => {
       recordFailure: jest.fn(),
     } as unknown as AiAssistantSettingsService;
 
-    const longText = 'Rủi ro ở mức kiểm soát với thu nhập ổn định và hồ sơ rõ ràng, đề xuất tiếp tục quy trình duyệt chuẩn theo hạn mức hiện hành của PERA.';
+    const longText =
+      'Rủi ro ở mức kiểm soát với thu nhập ổn định và hồ sơ rõ ràng, đề xuất tiếp tục quy trình duyệt chuẩn theo hạn mức hiện hành của PERA.';
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -353,9 +412,11 @@ describe('AiRecommendationService', () => {
         },
       }),
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config, aiSettings);
     const result = await service.generateRecommendation(baseContext);
 
@@ -375,7 +436,9 @@ describe('AiRecommendationService', () => {
   });
 
   it('formats enriched PERA financial metrics (EMI, DTI, existing debt, history, eKYC) in buildDataPrompt without PII', () => {
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
     const service = new AiRecommendationService(config);
 
     const dataPrompt = service.buildDataPrompt({
@@ -397,12 +460,16 @@ describe('AiRecommendationService', () => {
     expect(dataPrompt).toContain('2.73 triệu VND/tháng');
     expect(dataPrompt).toContain('Tỷ lệ trả nợ trên thu nhập tháng: 15.2%');
     expect(dataPrompt).toContain('trần/khoản 60 triệu, tổng hạn mức 120 triệu');
-    expect(dataPrompt).toContain('đang mở/gọi vốn 1 khoản (dư nợ hiện tại 15.0 triệu)');
+    expect(dataPrompt).toContain(
+      'đang mở/gọi vốn 1 khoản (dư nợ hiện tại 15.0 triệu)',
+    );
     expect(dataPrompt).toContain('đã tất toán 2 khoản');
     expect(dataPrompt).toContain('từng bị từ chối 1 lần');
     expect(dataPrompt).toContain('đã thanh toán 14 kỳ nợ');
     expect(dataPrompt).toContain('Xác thực danh tính (eKYC): Đã xác thực');
-    expect(dataPrompt).toContain('Tài liệu chứng minh đã nộp: 2 tệp (2 tài liệu PDF)');
+    expect(dataPrompt).toContain(
+      'Tài liệu chứng minh đã nộp: 2 tệp (2 tài liệu PDF)',
+    );
   });
 
   it('switches seamlessly to Cloudflare Workers AI via AiGatewayService without modifying business logic', async () => {
@@ -425,8 +492,14 @@ describe('AiRecommendationService', () => {
         latencyMs: 310,
       }),
     };
-    const config = { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService;
-    const service = new AiRecommendationService(config, undefined, aiGateway as any);
+    const config = {
+      get: jest.fn().mockReturnValue(undefined),
+    } as unknown as ConfigService;
+    const service = new AiRecommendationService(
+      config,
+      undefined,
+      aiGateway as any,
+    );
 
     expect(await service.hasConfiguredKeys()).toBe(true);
     const result = await service.generateRecommendation(baseContext);

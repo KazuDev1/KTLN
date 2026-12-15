@@ -48,6 +48,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdminDatePicker } from "@/components/ui/date-picker";
 import { ImportExcelButton } from "@/components/toolbar/filter-card";
+import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +61,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -176,7 +178,7 @@ function TableSkeleton() {
     <Card className="flex-1 min-h-0 flex flex-col overflow-hidden border shadow-xs">
       <div className="space-y-3 p-4">
         {Array.from({ length: 10 }).map((_, index) => (
-          <div className="grid grid-cols-10 gap-3" key={index}>
+          <div className="grid grid-cols-4 gap-3 sm:grid-cols-10" key={index}>
             {Array.from({ length: 10 }).map((__, cell) => (
               <Skeleton className="h-8" key={cell} />
             ))}
@@ -244,6 +246,7 @@ export function LoanReviewList() {
     router.replace(`${listRoute}?${params}`);
   }, [query, router]);
   const [draftSearch, setDraftSearch] = useState("");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [data, setData] = useState<LoanReviewListResponse | null>(null);
   const [summary, setSummary] = useState<LoanReviewSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -456,6 +459,12 @@ export function LoanReviewList() {
   }, [accessToken, canReview, query, t]);
 
   useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("pera:copilot-change", refresh);
+    return () => window.removeEventListener("pera:copilot-change", refresh);
+  }, [load]);
+
+  useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
 
@@ -608,7 +617,7 @@ export function LoanReviewList() {
         <CardContent className="p-4">
           <form onSubmit={(e) => { e.preventDefault(); updateFilter("search", draftSearch); }}>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative grow shrink basis-[260px] xl:max-w-[360px]">
+              <div className="relative w-full grow shrink basis-[260px] sm:w-auto xl:max-w-[360px]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="pl-9 w-full"
@@ -617,7 +626,7 @@ export function LoanReviewList() {
                   placeholder={t("filters.search")}
                 />
               </div>
-              <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+              <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
                 <Select value={query.reviewScope ?? "ALL"} onValueChange={(value) => updateFilter("reviewScope", value === "ALL" ? "ALL" : value)}>
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder={t("filters.allReviewScopes")} />
@@ -631,7 +640,7 @@ export function LoanReviewList() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+              <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
                 <Select value={query.status ? `exact:${query.status}` : query.statusGroup ?? "all"} onValueChange={(value) => {
                   if (!value.startsWith("exact:")) updateFilter("statusGroup", value === "all" ? "" : value);
                 }}>
@@ -651,7 +660,7 @@ export function LoanReviewList() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+              <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
                 <Select value={query.loanProductId?.toString() ?? "all"} onValueChange={(value) => updateFilter("loanProductId", value === "all" ? "" : value)}>
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder={t("filters.allProducts")} />
@@ -666,7 +675,7 @@ export function LoanReviewList() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+              <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
                 <Select value={query.aiRiskLevel ?? "all"} onValueChange={(value) => updateFilter("aiRiskLevel", value === "all" ? "" : value)}>
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder={t("filters.allRisks")} />
@@ -681,7 +690,7 @@ export function LoanReviewList() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+              <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
                 <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateFilter("creditRating", value === "all" ? "" : value)}>
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder={t("filters.allRatings")} />
@@ -698,13 +707,42 @@ export function LoanReviewList() {
               </div>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-border pt-2.5">
-              <div className="flex items-center gap-2">
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2.5 sm:hidden">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                aria-expanded={filtersExpanded}
+                onClick={() => setFiltersExpanded((v) => !v)}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {filtersExpanded ? "Thu gọn bộ lọc" : "Ngày & công cụ"}
+              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button size="sm" variant="outline" type="submit" className="h-8 text-xs">
+                  {t("filters.apply")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void load()}
+                  className="h-8 gap-1 text-xs"
+                >
+                  <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+                </Button>
+              </div>
+            </div>
+
+            <div className={cn("mt-2.5 flex-wrap items-center gap-2.5 border-t border-border pt-2.5", filtersExpanded ? "flex" : "hidden sm:flex")}>
+              <div className="flex flex-wrap items-center gap-2">
                 <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-[13px] text-muted-foreground whitespace-nowrap">{t("filters.fromDate")}</span>
                 <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.fromDate ?? ""} onChange={(value) => updateFilter("fromDate", value)} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13px] text-muted-foreground whitespace-nowrap">{t("filters.toDate")}</span>
                 <AdminDatePicker className="h-8 w-[130px] text-[13px]" value={query.toDate ?? ""} onChange={(value) => updateFilter("toDate", value)} />
               </div>
@@ -796,7 +834,61 @@ export function LoanReviewList() {
           </Card>
         ) : (
           <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
+            <div className="flex flex-col gap-3 p-3 md:hidden">
+              {data.items.map((item) => {
+                const group = getLoanStatusGroup(item.status);
+                const statusText = group
+                  ? t(`statusGroup.${group}`)
+                  : loanStatusLabel(item.status, item.cancellationReason, {
+                    applicationStep: item.applicationStep,
+                    decisionOutcome: item.decisionOutcome,
+                    fundingStartedAt: item.fundingStartedAt,
+                    rescheduleCount: item.rescheduleCount,
+                  });
+                return (
+                  <div key={item.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="break-all font-mono text-xs text-muted-foreground">{item.referenceCode ?? item.id}</div>
+                        <div className="break-words text-sm font-medium text-foreground">{item.borrower.fullName}</div>
+                      </div>
+                      <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{statusText}</Badge>
+                    </div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                      <dt className="text-muted-foreground">{t("columns.product")}</dt>
+                      <dd className="min-w-0 break-words">{formatProductName(item.product.name, item.loanProductId, t)}</dd>
+                      <dt className="text-muted-foreground">{t("columns.amount")}</dt>
+                      <dd className="font-semibold tabular-nums">{formatMoney(item.amount, item.currency ?? "VND")} · {t("termMonths", { count: item.termMonths })}</dd>
+                      <dt className="text-muted-foreground">{t("columns.risk")}</dt>
+                      <dd><Badge className={cn(riskClass(item.aiRiskLevel), "whitespace-nowrap")} variant="outline">{enumLabel(item.aiRiskLevel ?? item.aiScoringStatus, t)}</Badge></dd>
+                      <dt className="text-muted-foreground">{t("columns.submitted")}</dt>
+                      <dd>{dateValue(item.submittedAt)}</dd>
+                    </dl>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
+                        <Button
+                          aria-label={t("actions.retryDisbursement")}
+                          size="icon"
+                          variant="outline"
+                          className="size-8"
+                          disabled={Boolean(disbursementActionId)}
+                          onClick={() => requestDisbursementAction(item, "retry")}
+                        >
+                          <RefreshCw className="size-4" />
+                        </Button>
+                      ) : null}
+                      <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-3 text-xs font-medium">
+                        <Link href={`${listRoute}/${encodeURIComponent(item.id)}`} className="inline-flex items-center gap-1.5">
+                          {t("actions.view")}
+                          <Eye className="size-3.5" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden min-h-0 flex-1 overflow-auto scrollbar-thin md:block">
               <Table className="min-w-[1280px]">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow className="hover:bg-transparent">
@@ -811,7 +903,7 @@ export function LoanReviewList() {
                         {t(`columns.${column}`)}
                       </TableHead>
                     ))}
-                    <TableHead className="sticky right-0 z-20 bg-card text-right">
+                    <TableHead className="bg-card text-right md:sticky md:right-0 md:z-20">
                       {t("columns.actions")}
                     </TableHead>
                   </TableRow>
@@ -827,7 +919,7 @@ export function LoanReviewList() {
                       {LOAN_TABLE_COLUMNS
                         .filter((column) => visibleColumns.includes(column))
                         .map((column) => renderColumnCell(column, item))}
-                      <TableCell className="sticky right-0 whitespace-nowrap bg-card text-right group-hover:bg-muted/40" onClick={(event) => event.stopPropagation()}>
+                      <TableCell className="whitespace-nowrap bg-card text-right group-hover:bg-muted/40 md:sticky md:right-0" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
                           {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
                             <Tooltip>
@@ -884,28 +976,11 @@ export function LoanReviewList() {
                   {t("pagination.previous")}
                 </Button>
 
-                {getPaginationPages(data.page, Math.max(1, data.totalPages)).map((pageItem, idx) =>
-                  typeof pageItem === "number" ? (
-                    <Button
-                      key={pageItem}
-                      size="sm"
-                      variant={pageItem === data.page ? "default" : "outline"}
-                      onClick={() => setQuery((current) => ({ ...current, page: pageItem }))}
-                      className={cn(
-                        "h-8 min-w-8 px-2 text-xs font-medium",
-                        pageItem === data.page
-                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                          : "hover:bg-muted"
-                      )}
-                    >
-                      {pageItem}
-                    </Button>
-                  ) : (
-                    <span key={`ellipsis-${idx}`} className="px-1 text-xs text-muted-foreground select-none">
-                      ...
-                    </span>
-                  )
-                )}
+                <PaginationPageButtons
+                  onPageChange={(pageItem) => setQuery((current) => ({ ...current, page: pageItem }))}
+                  page={data.page}
+                  totalPages={Math.max(1, data.totalPages)}
+                />
 
                 <Button
                   size="sm"
@@ -976,7 +1051,7 @@ export function LoanReviewList() {
                   <p className="text-xs text-destructive">{t("actions.financialActionReasonMinLength")}</p>
                 ) : null}
               </div>
-              <div className="mt-5 flex justify-end gap-2">
+              <DialogFooter className="mt-5">
                 <Button
                   variant="outline"
                   disabled={Boolean(disbursementActionId)}
@@ -990,7 +1065,7 @@ export function LoanReviewList() {
                 >
                   {disbursementActionId ? t("values.processing") : t("actions.retryDisbursement")}
                 </Button>
-              </div>
+              </DialogFooter>
             </>
           ) : null}
         </DialogContent>

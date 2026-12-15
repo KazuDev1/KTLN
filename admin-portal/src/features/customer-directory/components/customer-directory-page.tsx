@@ -271,7 +271,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
           <>
             {kind === "borrower" ? (
               <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
-                <SelectTrigger className="w-[150px]">
+                <SelectTrigger className="w-full sm:w-[150px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -281,7 +281,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
               </Select>
             ) : null}
             <Select value={query.sortOrder ?? "desc"} onValueChange={(value) => updateQuery("sortOrder", value)}>
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-full sm:w-[150px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -289,12 +289,12 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
                 <SelectItem value="asc">{t("filters.oldest")}</SelectItem>
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CalendarDays className="size-4 text-muted-foreground" />
               <span className="whitespace-nowrap text-xs text-muted-foreground">{t("filters.from")}</span>
               <AdminDatePicker className="h-9 w-[136px] text-sm" value={query.fromDate ?? ""} onChange={(value) => updateQuery("fromDate", value)} />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="whitespace-nowrap text-xs text-muted-foreground">{t("filters.to")}</span>
               <AdminDatePicker className="h-9 w-[136px] text-sm" value={query.toDate ?? ""} onChange={(value) => updateQuery("toDate", value)} />
             </div>
@@ -311,7 +311,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
           placeholder={t("filters.search")}
           value={draftSearch}
         />
-        <div className="min-w-[210px] grow sm:grow-0 shrink-0">
+        <div className="w-full shrink-0 sm:w-auto sm:min-w-[210px]">
           <Select value={query.status ?? "all"} onValueChange={(value) => updateQuery("status", value === "all" ? "" : value)}>
             <SelectTrigger>
               <SelectValue placeholder={t("filters.allStatuses")} />
@@ -322,7 +322,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-w-[200px] grow sm:grow-0 shrink-0">
+        <div className="w-full shrink-0 sm:w-auto sm:min-w-[200px]">
           <Select value={query.ekycStatus ?? "all"} onValueChange={(value) => updateQuery("ekycStatus", value === "all" ? "" : value)}>
             <SelectTrigger>
               <SelectValue placeholder={t("filters.allEkyc")} />
@@ -334,7 +334,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
           </Select>
         </div>
         {kind === "borrower" ? (
-          <div className="min-w-[210px] grow sm:grow-0 shrink-0">
+          <div className="w-full shrink-0 sm:w-auto sm:min-w-[210px]">
             <Select value={query.creditRating ?? "all"} onValueChange={(value) => updateQuery("creditRating", value === "all" ? "" : value)}>
               <SelectTrigger>
                 <SelectValue placeholder={t("filters.allRatings")} />
@@ -346,7 +346,7 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
             </Select>
           </div>
         ) : (
-          <div className="min-w-[180px] grow sm:grow-0 shrink-0">
+          <div className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
             <Select value={query.sortBy ?? "createdAt"} onValueChange={(value) => updateQuery("sortBy", value)}>
               <SelectTrigger>
                 <SelectValue placeholder={t("filters.newest")} />
@@ -365,7 +365,52 @@ export function CustomerDirectoryPage({ kind }: { kind: CustomerKind }) {
         <TableSkeleton rows={PAGE_SIZE} />
       ) : data && data.items.length > 0 ? (
         <Card className="flex min-h-[23rem] flex-1 flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-auto scrollbar-thin">
+          <div className="flex flex-col gap-3 p-3 md:hidden">
+            {data.items.map((item: BorrowerListItem | InvestorListItem) => (
+              <div key={item.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}
+                    className="min-w-0 break-words font-medium text-foreground hover:text-primary"
+                  >
+                    {item.fullName}
+                  </Link>
+                  <Badge variant="outline" className={badgeClass(item.status === "ACTIVE" ? "ACTIVE" : "LOCKED")}>
+                    {t(`status.${item.status === "ACTIVE" ? "ACTIVE" : "LOCKED"}`)}
+                  </Badge>
+                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">{t("columns.contact")}</dt>
+                  <dd className="min-w-0 break-all">{item.phoneNumber || "—"} · {item.email || "—"}</dd>
+                  <dt className="text-muted-foreground">{t("columns.ekyc")}</dt>
+                  <dd><Badge variant="outline" className={badgeClass(item.ekycStatus, "ekyc")}>{t(`ekyc.${item.ekycStatus}`)}</Badge></dd>
+                  {kind === "borrower" && "creditScore" in item ? (
+                    <>
+                      <dt className="text-muted-foreground">{t("columns.credit")}</dt>
+                      <dd className="tabular-nums">{item.creditScore ?? "—"}</dd>
+                      <dt className="text-muted-foreground">{t("columns.limit")}</dt>
+                      <dd className="tabular-nums">{formatMoney(item.creditLimit)}</dd>
+                    </>
+                  ) : null}
+                  {kind === "investor" && "investmentCount" in item ? (
+                    <>
+                      <dt className="text-muted-foreground">{t("columns.totalInvested")}</dt>
+                      <dd className="tabular-nums">{formatMoney(item.totalInvestedAmount)}</dd>
+                    </>
+                  ) : null}
+                  <dt className="text-muted-foreground">{t("columns.joined")}</dt>
+                  <dd>{formatDate(item.createdAt)}</dd>
+                </dl>
+                <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs">
+                  <Link href={`/${kind === "borrower" ? "borrowers" : "investors"}/${encodeURIComponent(item.id)}`}>
+                    <Eye aria-hidden="true" className="size-3.5" />
+                    {t("actions.view")}
+                  </Link>
+                </Button>
+              </div>
+            ))}
+          </div>
+          <div className="hidden min-h-0 flex-1 overflow-auto scrollbar-thin md:block">
             <Table className="min-w-[960px]">
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow className="hover:bg-transparent">

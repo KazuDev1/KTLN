@@ -1,3 +1,9 @@
+import { Test } from '@nestjs/testing';
+import { LoanService } from './loan.service';
+import { LoanRescheduleService } from './loan-reschedule.service';
+import { AuthService } from '@modules/auth/auth.service';
+import { CreateLoanDto } from './dto/create-loan.dto';
+import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { LoanController } from './loan.controller';
 import { AppException } from '@common/exceptions/app.exception';
 import { BorrowerLoanListQueryDto } from './dto/borrower-loan-list-query.dto';
@@ -9,18 +15,36 @@ describe('LoanController public loan id contract', () => {
     submitLoan: jest.fn(),
     getBorrowerLoanDetail: jest.fn(),
     listMine: jest.fn(),
-  } as any;
-  const controller = new LoanController(service, {} as any, {} as any);
-  const user = { id: 'borrower-1' } as any;
-
+  };
+  let controller: LoanController;
+  const user: AuthenticatedUser = {
+    id: 'borrower-1',
+    actorType: 'APP_USER',
+    roles: [],
+    permissions: [],
+  };
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      providers: [
+        { provide: LoanService, useValue: service },
+        { provide: LoanRescheduleService, useValue: {} },
+        { provide: AuthService, useValue: {} },
+      ],
+    }).compile();
+    controller = new LoanController(
+      module.get(LoanService),
+      module.get(LoanRescheduleService),
+      module.get(AuthService),
+    );
+  });
   beforeEach(() => jest.clearAllMocks());
 
-  it('passes pagination query to the authenticated borrower list', () => {
+  it('passes pagination query to the authenticated borrower list', async () => {
     const query = Object.assign(new BorrowerLoanListQueryDto(), {
       page: 2,
       limit: 10,
     });
-    controller.mine(user, query);
+    await controller.mine(user, query);
     expect(service.listMine).toHaveBeenCalledWith(user.id, query);
   });
 
@@ -31,15 +55,15 @@ describe('LoanController public loan id contract', () => {
     expect(service.previewRepayment).not.toHaveBeenCalled();
   });
 
-  it('passes the server public loan id unchanged', () => {
+  it('passes the server public loan id unchanged', async () => {
     const id = '682b84e8-7ca1-4313-ba05-8be42550f719';
-    controller.previewRepayment(user, id);
+    await controller.previewRepayment(user, id);
     expect(service.previewRepayment).toHaveBeenCalledWith(user.id, id);
   });
 
-  it('scopes the borrower detail lookup to the authenticated borrower', () => {
+  it('scopes the borrower detail lookup to the authenticated borrower', async () => {
     const id = '682b84e8-7ca1-4313-ba05-8be42550f719';
-    controller.detail(user, id);
+    await controller.detail(user, id);
     expect(service.getBorrowerLoanDetail).toHaveBeenCalledWith(user.id, id);
   });
 
@@ -54,7 +78,9 @@ describe('LoanController public loan id contract', () => {
   });
 
   it('does not create a draft without a confirmed preview fingerprint', () => {
-    expect(() => controller.createDraft(user, {} as any)).toThrow(AppException);
+    expect(() => controller.createDraft(user, new CreateLoanDto())).toThrow(
+      AppException,
+    );
     expect(service.createDraft).not.toHaveBeenCalled();
   });
 });

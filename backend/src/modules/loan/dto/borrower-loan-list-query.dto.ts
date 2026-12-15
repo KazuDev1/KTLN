@@ -22,6 +22,10 @@ export class BorrowerLoanListQueryDto {
   @IsIn([...LOAN_STATUSES])
   @IsOptional()
   status?: LoanStatus;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  servicingOnly?: string;
 }
 
 export interface BorrowerLoanListPagination {

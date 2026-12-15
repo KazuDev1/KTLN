@@ -11,6 +11,8 @@ import { apiErrorMessage, financeApi, type ApiInvestorSettlementRequest } from '
 import { formatLocaleDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { canBorrowerDecide, canBorrowerResume, canOpenBorrowerSettlementAuth, formatShortLoanCode } from './investor-settlement-actions';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
@@ -209,6 +211,7 @@ export function BorrowerSettlementListScreen() {
 export function BorrowerSettlementDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const { isDark } = useAppTheme();
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
@@ -313,13 +316,19 @@ export function BorrowerSettlementDetailScreen() {
         </View>
       ) : (
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={getSafeKeyboardBehavior(Platform.OS)}
           style={{ flex: 1 }}
         >
           <ScrollView
             contentContainerStyle={[
               styles.seamlessScrollContent,
-              { paddingBottom: Math.max(insets.bottom, 24) + 40 },
+              {
+                alignSelf: 'center',
+                maxWidth: contentMaxWidth,
+                paddingBottom: Math.max(insets.bottom, 24) + 40,
+                paddingHorizontal: horizontalPadding,
+                width: '100%',
+              },
             ]}
             refreshControl={
               <RefreshControl

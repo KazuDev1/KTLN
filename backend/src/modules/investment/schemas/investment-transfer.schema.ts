@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 import { generateCanonicalId } from '@common/utils/id-generator';
 
 export const INVESTMENT_TRANSFER_STATUSES = [
@@ -9,12 +12,18 @@ export const INVESTMENT_TRANSFER_STATUSES = [
   'COMPLETED',
   'FAILED',
 ] as const;
-export type InvestmentTransferStatus = (typeof INVESTMENT_TRANSFER_STATUSES)[number];
+export type InvestmentTransferStatus =
+  (typeof INVESTMENT_TRANSFER_STATUSES)[number];
 
 /** Immutable transfer terms plus a recoverable settlement status. */
 @Schema({ collection: 'investment_transfers', timestamps: true })
 export class InvestmentTransfer extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('xfer'), index: true, required: true, unique: true })
+  @Prop({
+    default: () => generateCanonicalId('xfer'),
+    index: true,
+    required: true,
+    unique: true,
+  })
   id!: string;
 
   @Prop({ index: true, required: true, type: String, unique: true })
@@ -80,7 +89,12 @@ export class InvestmentTransfer extends PublicDocument {
   @Prop({ required: true, type: String, unique: true })
   idempotencyKey!: string;
 
-  @Prop({ default: 'PAYMENT_PENDING', enum: INVESTMENT_TRANSFER_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'PAYMENT_PENDING',
+    enum: INVESTMENT_TRANSFER_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: InvestmentTransferStatus;
 
   @Prop({ default: null, type: String })

@@ -22,7 +22,12 @@ export const REFUND_BATCH_STATUSES = [
 
 @Schema({ collection: 'refund_batches', timestamps: true })
 export class RefundBatch extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('rfb'), required: true, unique: true, index: true })
+  @Prop({
+    default: () => generateCanonicalId('rfb'),
+    required: true,
+    unique: true,
+    index: true,
+  })
   id!: string;
 
   @Prop({ required: true, index: true, type: String })
@@ -34,10 +39,16 @@ export class RefundBatch extends PublicDocument {
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   totalAmount!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0'),
+    type: SchemaTypes.Decimal128,
+  })
   refundedAmount!: Types.Decimal128;
 
-  @Prop({ default: () => Types.Decimal128.fromString('0'), type: SchemaTypes.Decimal128 })
+  @Prop({
+    default: () => Types.Decimal128.fromString('0'),
+    type: SchemaTypes.Decimal128,
+  })
   failedAmount!: Types.Decimal128;
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
@@ -47,7 +58,12 @@ export class RefundBatch extends PublicDocument {
   @Prop({ default: 0, type: Number }) completedItems!: number;
   @Prop({ default: 0, type: Number }) failedItems!: number;
 
-  @Prop({ default: 'PENDING', enum: REFUND_BATCH_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'PENDING',
+    enum: REFUND_BATCH_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: (typeof REFUND_BATCH_STATUSES)[number];
 
   @Prop({ default: null, type: Date }) startedAt!: Date | null;

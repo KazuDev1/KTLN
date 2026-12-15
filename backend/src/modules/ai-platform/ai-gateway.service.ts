@@ -15,6 +15,8 @@ import {
   type AiNormalizedUsage,
   type AiProviderRuntime,
   type AiTaskKey,
+  type AiToolCall,
+  type AiToolDefinition,
 } from './ai-platform.types';
 import { ProviderRegistryService } from './adapters/provider-registry.service';
 import { AiAdapterRequestException } from './adapters/gemini-provider.adapter';
@@ -26,9 +28,12 @@ import { AiRoutingRuleEntity } from './schemas/ai-routing-rule.schema';
 import { AiUsageLogEntity } from './schemas/ai-usage-log.schema';
 
 export interface AiGatewayExecuteInput {
+  signal?: AbortSignal;
+  onDelta?: (text: string) => void;
   taskKey: AiTaskKey;
   messages: AiNormalizedMessage[];
   systemPrompt?: string;
+  tools?: AiToolDefinition[];
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
@@ -48,8 +53,24 @@ export interface AiGatewayExecuteResult {
   credentialLabel?: string;
   latencyMs: number;
   usage?: AiNormalizedUsage;
+  toolCalls?: AiToolCall[];
+  rawParts?: unknown[];
   errorCategory?: AiNormalizedErrorCategory;
   message?: string;
+}
+
+export interface AiGatewayExecuteToolLoopInput extends Omit<
+  AiGatewayExecuteInput,
+  'tools'
+> {
+  tools: AiToolDefinition[];
+  executeTool: (toolCall: AiToolCall) => Promise<unknown>;
+  maxToolRounds?: number;
+}
+
+export interface AiGatewayExecuteToolLoopResult extends AiGatewayExecuteResult {
+  executedTools: string[];
+  toolRounds: number;
 }
 
 interface CandidateTarget {
@@ -141,12 +162,11 @@ export class AiGatewayService {
     return true;
   }
 
-  async resolveRoutingRule(taskKey: AiTaskKey): Promise<AiRoutingRuleEntity | null> {
+  async resolveRoutingRule(
+    taskKey: AiTaskKey,
+  ): Promise<AiRoutingRuleEntity | null> {
     await this.migration.ensureMigrated();
-    const specific = await this.routingRules
-      .findOne({ taskKey })
-      .lean()
-      .exec();
+    const specific = await this.routingRules.findOne({ taskKey }).lean().exec();
     if (specific) return specific;
     if (taskKey !== 'general') {
       return this.routingRules.findOne({ taskKey: 'general' }).lean().exec();
@@ -188,7 +208,8 @@ export class AiGatewayService {
   }
 
   private async logInvocation(params: {
-    taskKey: AiGatewayExecuteInput['taskKey'] | 'connection_test' | 'prompt_preview';
+    taskKey:
+      AiGatewayExecuteInput['taskKey'] | 'connection_test' | 'prompt_preview';
     provider: AiProviderRuntime;
     modelId: string;
     credential?: AiCredentialRuntime;
@@ -246,7 +267,11 @@ export class AiGatewayService {
     }
 
     const [providerDocs, modelDocs] = await Promise.all([
-      this.providers.find({ enabled: true }).sort({ priority: 1 }).lean().exec(),
+      this.providers
+        .find({ enabled: true })
+        .sort({ priority: 1 })
+        .lean()
+        .exec(),
       this.models.find({}).lean().exec(),
     ]);
 
@@ -388,8 +413,12 @@ export class AiGatewayService {
         continue;
       }
 
-      const timeoutMs = input.timeoutMs ?? rule?.timeoutMs ?? provider.timeoutMs;
-      const maxTransientRetries = Math.min(2, Math.max(0, rule?.maxRetries ?? provider.maxRetries ?? 1));
+      const timeoutMs =
+        input.timeoutMs ?? rule?.timeoutMs ?? provider.timeoutMs;
+      const maxTransientRetries = Math.min(
+        2,
+        Math.max(0, rule?.maxRetries ?? provider.maxRetries ?? 1),
+      );
 
       for (const credential of credentials) {
         // Re-check pool cooldown in case a sibling credential with same Account ID just tripped 429
@@ -404,21 +433,35 @@ export class AiGatewayService {
         let stopAllForInvalidRequest = false;
 
         while (attempt <= maxTransientRetries) {
+          input.signal?.throwIfAborted();
           attempt += 1;
           const callStarted = Date.now();
           try {
+            const effectiveCaps =
+              candidate.modelMeta?.capabilities ?? adapter.capabilities;
+            input.onDelta?.('');
             const response = await adapter.generate({
+              signal: input.signal,
+              onDelta: effectiveCaps.streaming ? input.onDelta : undefined,
               provider,
               credential,
               modelId,
               systemPrompt,
               messages: input.messages,
+              ...(input.tools &&
+              input.tools.length > 0 &&
+              effectiveCaps.toolCalling
+                ? { tools: input.tools }
+                : {}),
               temperature,
               maxTokens,
               timeoutMs,
             });
 
-            if (!response.text.trim()) {
+            const hasToolCalls =
+              Array.isArray(response.toolCalls) &&
+              response.toolCalls.length > 0;
+            if (!response.text.trim() && !hasToolCalls) {
               const emptyErr: AiNormalizedError = {
                 category: 'PROVIDER_ERROR',
                 message: `${provider.name} trả về nội dung trống.`,
@@ -459,8 +502,17 @@ export class AiGatewayService {
               credentialLabel: credential.label,
               latencyMs: Math.max(1, Date.now() - startedAt),
               usage: response.usage,
+              ...(hasToolCalls
+                ? {
+                    toolCalls: response.toolCalls,
+                    ...(response.rawParts
+                      ? { rawParts: response.rawParts }
+                      : {}),
+                  }
+                : {}),
             };
           } catch (error) {
+            input.signal?.throwIfAborted();
             const callLatency = Math.max(1, Date.now() - callStarted);
             const norm =
               error instanceof AiAdapterRequestException
@@ -545,5 +597,142 @@ export class AiGatewayService {
         skipReasons[0] ||
         'Không có AI provider khả dụng hoặc tất cả credential đang tạm nghỉ.',
     };
+  }
+
+  async executeToolLoop(
+    input: AiGatewayExecuteToolLoopInput,
+  ): Promise<AiGatewayExecuteToolLoopResult> {
+    const startedAt = Date.now();
+    const maxRounds = Math.min(6, Math.max(1, input.maxToolRounds ?? 4));
+    const conversation: AiNormalizedMessage[] = [...input.messages];
+    const executedTools: string[] = [];
+
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let totalTokens = 0;
+    let usageAvailable = false;
+    let lastResult: AiGatewayExecuteResult | null = null;
+    let toolRounds = 0;
+
+    const accumulateUsage = (res: AiGatewayExecuteResult) => {
+      if (!res.usage) return;
+      promptTokens += res.usage.promptTokens;
+      completionTokens += res.usage.completionTokens;
+      totalTokens += res.usage.totalTokens;
+      if (res.usage.available) usageAvailable = true;
+    };
+
+    const summarizeResult = (
+      res: AiGatewayExecuteResult,
+    ): AiGatewayExecuteToolLoopResult => ({
+      ...res,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      ...(usageAvailable || totalTokens > 0
+        ? {
+            usage: {
+              promptTokens,
+              completionTokens,
+              totalTokens,
+              available: usageAvailable,
+            },
+          }
+        : {}),
+      executedTools,
+      toolRounds,
+    });
+
+    for (let round = 0; round < maxRounds; round += 1) {
+      let res = await this.execute({
+        ...input,
+        messages: conversation,
+        tools: input.tools,
+        requiredCapabilities: {
+          ...input.requiredCapabilities,
+          toolCalling: true,
+        },
+      });
+
+      // Fallback cleanly to plain text inference if configured models do not support toolCalling
+      if (
+        !res.ok &&
+        round === 0 &&
+        (res.errorCategory === 'CAPABILITY_MISMATCH' ||
+          res.errorCategory === 'INVALID_REQUEST')
+      ) {
+        res = await this.execute({
+          ...input,
+          messages: conversation,
+          tools: undefined,
+          requiredCapabilities: input.requiredCapabilities,
+        });
+        accumulateUsage(res);
+        return summarizeResult(res);
+      }
+
+      lastResult = res;
+      if (!res.ok) {
+        return summarizeResult(res);
+      }
+      accumulateUsage(res);
+
+      if (!res.toolCalls || res.toolCalls.length === 0) {
+        return summarizeResult(res);
+      }
+
+      toolRounds += 1;
+      conversation.push({
+        role: 'assistant',
+        content: res.text ?? '',
+        toolCalls: res.toolCalls,
+        ...(res.rawParts ? { rawParts: res.rawParts } : {}),
+      });
+
+      for (const tc of res.toolCalls) {
+        input.signal?.throwIfAborted();
+        executedTools.push(tc.name);
+        let toolOutput: unknown;
+        try {
+          toolOutput = await input.executeTool(tc);
+        } catch (err) {
+          toolOutput = {
+            error: true,
+            message:
+              err instanceof Error && err.message
+                ? err.message
+                : 'Không thể thực thi công cụ tra cứu.',
+          };
+        }
+        conversation.push({
+          role: 'tool',
+          toolCallId: tc.id,
+          toolName: tc.name,
+          content: JSON.stringify(toolOutput),
+        });
+      }
+    }
+
+    // Final synthesis round without tools if toolCalls persisted through maxRounds
+    const finalRes = await this.execute({
+      ...input,
+      messages: conversation,
+      tools: undefined,
+    });
+    if (finalRes.ok) {
+      accumulateUsage(finalRes);
+      return summarizeResult(finalRes);
+    }
+
+    if (lastResult) {
+      return summarizeResult({
+        ...lastResult,
+        ok: Boolean(lastResult.text?.trim()),
+        text:
+          lastResult.text?.trim() ||
+          finalRes.message ||
+          'Đã tra cứu dữ liệu nhưng không tổng hợp được câu trả lời cuối.',
+      });
+    }
+
+    return summarizeResult(finalRes);
   }
 }

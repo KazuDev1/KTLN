@@ -6,13 +6,15 @@ View,
 import { Tabs } from 'expo-router';
 import { RegularTabButton } from './regular-tab-button';
 import { FilledTabIcon } from './filled-tab-icon';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
 function BorrowerTabBar({ state, descriptors, navigation, insets }: any) {
   const { theme } = useAppTheme();
+  const { isShortHeight, tabBarMaxWidth } = useResponsive();
   const bottomInset = insets?.bottom > 0 ? insets.bottom : (Platform.OS === 'android' ? 10 : 8);
-  const tabContentHeight = 70;
+  const tabContentHeight = isShortHeight ? 58 : 70;
   const totalHeight = tabContentHeight + bottomInset;
 
   const BORROWER_TAB_NAMES = ['home', 'credit-score', 'loans', 'transactions', 'profile'] as const;
@@ -28,9 +30,20 @@ function BorrowerTabBar({ state, descriptors, navigation, insets }: any) {
         borderTopWidth: StyleSheet.hairlineWidth,
         height: totalHeight,
         paddingBottom: bottomInset,
+        paddingLeft: insets?.left ?? 0,
+        paddingRight: insets?.right ?? 0,
       }}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', height: tabContentHeight }}>
+      <View
+        style={{
+          alignItems: 'center',
+          alignSelf: 'center',
+          flexDirection: 'row',
+          height: tabContentHeight,
+          maxWidth: tabBarMaxWidth,
+          width: '100%',
+        }}
+      >
         {visibleRoutes.map((route: any) => {
           const { options } = descriptors[route.key];
           const isFocused = state.routes[state.index]?.key === route.key;

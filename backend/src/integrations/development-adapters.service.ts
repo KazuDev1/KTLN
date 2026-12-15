@@ -179,7 +179,7 @@ function createDevelopmentLoanProduct(
       code: 'VND',
       name: 'Vietnamese Dong',
       decimalPlaces: 0,
-        inMultiplesOf: DEVELOPMENT_LOAN_AMOUNT_STEP,
+      inMultiplesOf: DEVELOPMENT_LOAN_AMOUNT_STEP,
     },
     digitsAfterDecimal: 0,
     inMultiplesOf: DEVELOPMENT_LOAN_AMOUNT_STEP,
@@ -269,12 +269,19 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private readonly loanProducts: FineractLoanProduct[] =
     DEVELOPMENT_LOAN_PRODUCT_DEFINITIONS.map(createDevelopmentLoanProduct);
 
-  activateClient(clientId: string, activationDate?: string): Promise<FineractClient> {
+  activateClient(
+    clientId: string,
+    activationDate?: string,
+  ): Promise<FineractClient> {
     for (const [externalId, client] of this.clients) {
       if (client.id === clientId) {
         const activated = {
           ...client,
-          activatedAt: client.activatedAt ?? (activationDate ? new Date(`${activationDate}T00:00:00.000Z`) : new Date()),
+          activatedAt:
+            client.activatedAt ??
+            (activationDate
+              ? new Date(`${activationDate}T00:00:00.000Z`)
+              : new Date()),
           status: 'ACTIVE',
         };
         this.clients.set(externalId, activated);
@@ -295,7 +302,8 @@ export class DevelopmentFineractClient implements FineractClientApi {
     const existing = this.savingsAccounts.get(key);
     if (existing) return Promise.resolve(existing);
 
-    const configuredBalance = input.initialBalance ?? this.developmentOpeningBalance();
+    const configuredBalance =
+      input.initialBalance ?? this.developmentOpeningBalance();
     const account = {
       accountNo: `000000${this.savingsAccounts.size + 1}`,
       active: false,
@@ -383,8 +391,12 @@ export class DevelopmentFineractClient implements FineractClientApi {
     if (existing) return existing;
 
     // Read/check/write without an await boundary: DEV mirrors an atomic provider debit.
-    const from = [...this.savingsAccounts.values()].find(account => account.id === input.fromSavingsAccountId);
-    const to = [...this.savingsAccounts.values()].find(account => account.id === input.toSavingsAccountId);
+    const from = [...this.savingsAccounts.values()].find(
+      (account) => account.id === input.fromSavingsAccountId,
+    );
+    const to = [...this.savingsAccounts.values()].find(
+      (account) => account.id === input.toSavingsAccountId,
+    );
     if (!from || !to) {
       throw new AppException(ErrorCode.SAVINGS_ACCOUNT_NOT_FOUND);
     }
@@ -508,9 +520,14 @@ export class DevelopmentFineractClient implements FineractClientApi {
     const principal = Number(input.principal ?? 0);
     const numberOfRepayments = Math.max(
       1,
-      Math.trunc(Number(input.numberOfRepayments ?? input.loanTermFrequency ?? 1)),
+      Math.trunc(
+        Number(input.numberOfRepayments ?? input.loanTermFrequency ?? 1),
+      ),
     );
-    const repaymentEvery = Math.max(1, Math.trunc(Number(input.repaymentEvery ?? 1)));
+    const repaymentEvery = Math.max(
+      1,
+      Math.trunc(Number(input.repaymentEvery ?? 1)),
+    );
     const monthlyRate = Number(input.interestRatePerPeriod ?? 0) / 100;
     const periodicPayment =
       monthlyRate === 0
@@ -646,29 +663,53 @@ export class DevelopmentFineractClient implements FineractClientApi {
     const existing = this.loanRescheduleByCorrelation.get(input.correlationKey);
     if (existing) return { resourceId: existing };
     const resourceId = String(this.nextLoanRescheduleId++);
-    this.loanReschedules.set(resourceId, { id: resourceId, status: 'PENDING', ...input });
+    this.loanReschedules.set(resourceId, {
+      id: resourceId,
+      status: 'PENDING',
+      ...input,
+    });
     this.loanRescheduleByCorrelation.set(input.correlationKey, resourceId);
     return { resourceId };
   }
 
-  async getLoanReschedule(requestId: string) { return this.loanReschedules.get(requestId) ?? null; }
+  async getLoanReschedule(requestId: string) {
+    return this.loanReschedules.get(requestId) ?? null;
+  }
   async previewLoanReschedule(requestId: string) {
     const request = this.loanReschedules.get(requestId);
     if (!request) throw new Error('Development reschedule request not found');
-    return { repaymentSchedule: { periods: this.toFineractReschedulePeriods(request.proposedSchedule ?? []) } };
+    return {
+      repaymentSchedule: {
+        periods: this.toFineractReschedulePeriods(
+          request.proposedSchedule ?? [],
+        ),
+      },
+    };
   }
   async approveLoanReschedule(requestId: string, approvedOnDate: string) {
     const request = this.loanReschedules.get(requestId);
     if (!request) throw new Error('Development reschedule request not found');
-    request.status = 'APPROVED'; request.approvedOnDate = approvedOnDate;
+    request.status = 'APPROVED';
+    request.approvedOnDate = approvedOnDate;
     const loan = await this.getLoan(String(request.loanId));
     if (loan && request.proposedSchedule) {
-      const periods = this.toFineractReschedulePeriods(request.proposedSchedule);
+      const periods = this.toFineractReschedulePeriods(
+        request.proposedSchedule,
+      );
       loan.repaymentSchedule = {
         periods,
-        totalPrincipalExpected: periods.reduce((sum: number, period: any) => sum + period.principalDue, 0),
-        totalInterestCharged: periods.reduce((sum: number, period: any) => sum + period.interestDue, 0),
-        totalRepaymentExpected: periods.reduce((sum: number, period: any) => sum + period.totalDueForPeriod, 0),
+        totalPrincipalExpected: periods.reduce(
+          (sum: number, period: any) => sum + period.principalDue,
+          0,
+        ),
+        totalInterestCharged: periods.reduce(
+          (sum: number, period: any) => sum + period.interestDue,
+          0,
+        ),
+        totalRepaymentExpected: periods.reduce(
+          (sum: number, period: any) => sum + period.totalDueForPeriod,
+          0,
+        ),
       };
     }
     return request;
@@ -677,10 +718,15 @@ export class DevelopmentFineractClient implements FineractClientApi {
   private toFineractReschedulePeriods(items: any[]) {
     return items.map((item) => {
       const parsed = new Date(item.dueDate);
-      if (Number.isNaN(parsed.getTime())) throw new Error('Development reschedule due date is invalid');
+      if (Number.isNaN(parsed.getTime()))
+        throw new Error('Development reschedule due date is invalid');
       return {
         period: Number(item.installmentNumber),
-        dueDate: [parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate()],
+        dueDate: [
+          parsed.getUTCFullYear(),
+          parsed.getUTCMonth() + 1,
+          parsed.getUTCDate(),
+        ],
         principalDue: Number(item.principal ?? 0),
         principalPaid: 0,
         interestDue: Number(item.interest ?? 0),
@@ -696,7 +742,8 @@ export class DevelopmentFineractClient implements FineractClientApi {
   async rejectLoanReschedule(requestId: string, rejectedOnDate: string) {
     const request = this.loanReschedules.get(requestId);
     if (!request) throw new Error('Development reschedule request not found');
-    request.status = 'REJECTED'; request.rejectedOnDate = rejectedOnDate;
+    request.status = 'REJECTED';
+    request.rejectedOnDate = rejectedOnDate;
     return request;
   }
 
@@ -855,26 +902,50 @@ export class DevelopmentFineractClient implements FineractClientApi {
     const periods = target.repaymentSchedule?.periods ?? [];
     for (const period of periods) {
       if (remaining <= 0) break;
-      const penaltyDue = Math.max(0, Math.trunc(Number(period.penaltyChargesDue ?? 0)));
-      const penaltyPaid = Math.max(0, Math.trunc(Number(period.penaltyChargesPaid ?? 0)));
+      const penaltyDue = Math.max(
+        0,
+        Math.trunc(Number(period.penaltyChargesDue ?? 0)),
+      );
+      const penaltyPaid = Math.max(
+        0,
+        Math.trunc(Number(period.penaltyChargesPaid ?? 0)),
+      );
       const penaltyRemaining = Math.max(0, penaltyDue - penaltyPaid);
       const appliedPenalty = Math.min(remaining, penaltyRemaining);
       remaining -= appliedPenalty;
       penaltyChargesPortion += appliedPenalty;
       period.penaltyChargesPaid = penaltyPaid + appliedPenalty;
 
-      const feesDue = Math.max(0, Math.trunc(Number(period.feeChargesDue ?? 0)));
-      const feesPaid = Math.max(0, Math.trunc(Number(period.feeChargesPaid ?? 0)));
+      const feesDue = Math.max(
+        0,
+        Math.trunc(Number(period.feeChargesDue ?? 0)),
+      );
+      const feesPaid = Math.max(
+        0,
+        Math.trunc(Number(period.feeChargesPaid ?? 0)),
+      );
       const feesRemaining = Math.max(0, feesDue - feesPaid);
       const appliedFee = Math.min(remaining, feesRemaining);
       remaining -= appliedFee;
       feeChargesPortion += appliedFee;
       period.feeChargesPaid = feesPaid + appliedFee;
 
-      const interestDue = Math.max(0, Math.trunc(Number(period.interestDue ?? 0)));
-      const principalDue = Math.max(0, Math.trunc(Number(period.principalDue ?? 0)));
-      const interestPaid = Math.max(0, Math.trunc(Number(period.interestPaid ?? 0)));
-      const principalPaid = Math.max(0, Math.trunc(Number(period.principalPaid ?? 0)));
+      const interestDue = Math.max(
+        0,
+        Math.trunc(Number(period.interestDue ?? 0)),
+      );
+      const principalDue = Math.max(
+        0,
+        Math.trunc(Number(period.principalDue ?? 0)),
+      );
+      const interestPaid = Math.max(
+        0,
+        Math.trunc(Number(period.interestPaid ?? 0)),
+      );
+      const principalPaid = Math.max(
+        0,
+        Math.trunc(Number(period.principalPaid ?? 0)),
+      );
       const interestRemaining = Math.max(0, interestDue - interestPaid);
       const principalRemaining = Math.max(0, principalDue - principalPaid);
       const appliedInterest = Math.min(remaining, interestRemaining);
@@ -887,11 +958,19 @@ export class DevelopmentFineractClient implements FineractClientApi {
       period.principalPaid = principalPaid + appliedPrincipal;
       const loanCharges = target.loanCharges ?? [];
       let chargePaidRemaining = appliedPenalty;
-      for (const charge of loanCharges.filter((item: any) => item.installmentNumber === Number(period.period))) {
-        const chargeOutstanding = Math.max(0, charge.amount - charge.amountPaid);
+      for (const charge of loanCharges.filter(
+        (item: any) => item.installmentNumber === Number(period.period),
+      )) {
+        const chargeOutstanding = Math.max(
+          0,
+          charge.amount - charge.amountPaid,
+        );
         const paid = Math.min(chargePaidRemaining, chargeOutstanding);
         charge.amountPaid += paid;
-        charge.amountOutstanding = Math.max(0, charge.amount - charge.amountPaid);
+        charge.amountOutstanding = Math.max(
+          0,
+          charge.amount - charge.amountPaid,
+        );
         chargePaidRemaining -= paid;
         if (chargePaidRemaining <= 0) break;
       }
@@ -937,7 +1016,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
   }
 
   async listLoanCharges(loanId: string) {
-    const target = [...this.loans.values()].find((loan: any) => String(loan.id) === loanId) as any;
+    const target = [...this.loans.values()].find(
+      (loan: any) => String(loan.id) === loanId,
+    );
     if (!target) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     return (target.loanCharges ?? []).map((charge: any) => ({ ...charge }));
   }
@@ -952,27 +1033,45 @@ export class DevelopmentFineractClient implements FineractClientApi {
       expectedInstallmentNumber?: number;
     },
   ): Promise<FineractLoanCharge> {
-    const target = [...this.loans.values()].find((loan: any) => String(loan.id) === loanId) as any;
+    const target = [...this.loans.values()].find(
+      (loan: any) => String(loan.id) === loanId,
+    );
     if (!target) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     target.loanCharges ??= [];
-    const existing = target.loanCharges.find((charge: any) => charge.externalId === input.externalId);
+    const existing = target.loanCharges.find(
+      (charge: any) => charge.externalId === input.externalId,
+    );
     if (existing) return { ...existing };
     const dueAt = this.parseFineractDate(input.dueDate);
     const periods = target.repaymentSchedule?.periods ?? [];
-    const period = periods.find((candidate: any) => {
-      const candidateDate = this.dateArrayToDate(candidate.dueDate);
-      const remaining = Number(candidate.principalDue ?? 0) - Number(candidate.principalPaid ?? 0) +
-        Number(candidate.interestDue ?? 0) - Number(candidate.interestPaid ?? 0) +
-        Number(candidate.penaltyChargesDue ?? 0) - Number(candidate.penaltyChargesPaid ?? 0);
-      return candidateDate && candidateDate.getTime() === dueAt.getTime() && remaining > 0;
-    }) ?? periods.find((candidate: any) => {
-      const candidateDate = this.dateArrayToDate(candidate.dueDate);
-      return candidateDate && candidateDate <= dueAt;
-    }) ?? periods[periods.length - 1];
-    if (!period) throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
+    const period =
+      periods.find((candidate: any) => {
+        const candidateDate = this.dateArrayToDate(candidate.dueDate);
+        const remaining =
+          Number(candidate.principalDue ?? 0) -
+          Number(candidate.principalPaid ?? 0) +
+          Number(candidate.interestDue ?? 0) -
+          Number(candidate.interestPaid ?? 0) +
+          Number(candidate.penaltyChargesDue ?? 0) -
+          Number(candidate.penaltyChargesPaid ?? 0);
+        return (
+          candidateDate &&
+          candidateDate.getTime() === dueAt.getTime() &&
+          remaining > 0
+        );
+      }) ??
+      periods.find((candidate: any) => {
+        const candidateDate = this.dateArrayToDate(candidate.dueDate);
+        return candidateDate && candidateDate <= dueAt;
+      }) ??
+      periods[periods.length - 1];
+    if (!period)
+      throw new AppException(ErrorCode.REPAYMENT_SCHEDULE_UNAVAILABLE);
     const installmentNumber = Number(period.period);
-    period.penaltyChargesDue = Number(period.penaltyChargesDue ?? 0) + input.amount;
-    period.totalDueForPeriod = Number(period.totalDueForPeriod ?? 0) + input.amount;
+    period.penaltyChargesDue =
+      Number(period.penaltyChargesDue ?? 0) + input.amount;
+    period.totalDueForPeriod =
+      Number(period.totalDueForPeriod ?? 0) + input.amount;
     const charge = {
       id: `dev-overdue-charge-${randomUUID()}`,
       chargeId: input.chargeId,
@@ -994,7 +1093,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
   ): Promise<any> {
     const target = [...this.loans.values()].find(
       (loan: any) => String(loan.id) === loanId,
-    ) as any;
+    );
     if (!target) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
     const principal = Math.max(
@@ -1045,7 +1144,8 @@ export class DevelopmentFineractClient implements FineractClientApi {
           ),
         );
         interest += Math.round(
-          actualOutstandingPrincipal * monthlyRate * elapsedDays / totalPeriodDays,
+          (actualOutstandingPrincipal * monthlyRate * elapsedDays) /
+            totalPeriodDays,
         );
       }
       periodStart = dueDate;
@@ -1065,7 +1165,7 @@ export class DevelopmentFineractClient implements FineractClientApi {
   ): Promise<any> {
     const target = [...this.loans.values()].find(
       (loan: any) => String(loan.id) === loanId,
-    ) as any;
+    );
     if (!target) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
     const existing = (target.transactions ?? []).find(
       (transaction: FineractLoanTransaction) =>

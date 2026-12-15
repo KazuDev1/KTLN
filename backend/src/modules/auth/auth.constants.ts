@@ -1,0 +1,15 @@
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+
+export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export const SMART_OTP_MAX_FAILED_ATTEMPTS = 5;
+
+export const SMART_OTP_LOCKOUT_MS = 5 * 60 * 1000;
+
+export const TRANSACTION_PIN_MAX_FAILED_ATTEMPTS = 5;
+
+export const TRANSACTION_PIN_LOCKOUT_MS = 5 * 60 * 1000;
+
+export const PASSWORD_RESET_OTP_MAX_FAILED_ATTEMPTS = 5;
+
+export const PASSWORD_RESET_OTP_TTL_SECONDS = 5 * 60;

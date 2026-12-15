@@ -27,6 +27,7 @@ type AutoInvestTermCriterion,
 import { styles as contentStyles } from '@/styles/auto-invest-setup-content.styles';
 import { styles as screenStyles } from '@/styles/auto-invest-setup-screen.styles';
 import { useI18n } from '@/i18n';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
 const RISK_PRESENTATION: Record<
@@ -106,17 +107,19 @@ function MoneyField({ errorText, label, onChangeText, placeholder, value }: Fiel
 
 function Checkbox({
   checked,
+  compact,
   label,
   onPress,
   primaryColor,
 }: {
   checked: boolean;
+  compact?: boolean;
   label: string;
   onPress: () => void;
   primaryColor: string;
 }) {
   return (
-    <Pressable onPress={onPress} style={contentStyles.checkboxRow}>
+    <Pressable onPress={onPress} style={[contentStyles.checkboxRow, compact && { width: '100%' }]}>
       <View
         style={[
           contentStyles.checkbox,
@@ -148,6 +151,7 @@ export function AutoInvestSetupScreen() {
   const insets = useSafeAreaInsets();
   const { mode, theme } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, isCompact } = useResponsive();
   const { t } = useI18n();
 
   // 1. Budget inputs (default empty with placeholders)
@@ -382,7 +386,11 @@ export function AutoInvestSetupScreen() {
       <ScrollView
         contentContainerStyle={[
           contentStyles.content,
-          { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+          {
+            maxWidth: contentMaxWidth,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
+            paddingHorizontal: horizontalPadding,
+          },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -518,6 +526,7 @@ export function AutoInvestSetupScreen() {
               return (
                 <Checkbox
                   checked={termCriteria.includes(criterion)}
+                  compact={isCompact}
                   key={criterion}
                   label={`${minMonths}-${maxMonths} tháng`}
                   onPress={() => toggleValue(criterion, termCriteria, setTermCriteria)}
@@ -532,7 +541,7 @@ export function AutoInvestSetupScreen() {
         <View style={contentStyles.labelRow}>
           <AppText style={contentStyles.groupLabel}>Mức độ rủi ro</AppText>
         </View>
-        <View style={contentStyles.riskRow}>
+        <View style={[contentStyles.riskRow, isCompact && { flexDirection: 'column' }]}>
           {AUTO_INVEST_RISK_OPTIONS.map((riskLevel) => {
             const selected = riskLevels.includes(riskLevel);
             const presentation = RISK_PRESENTATION[riskLevel];
@@ -542,6 +551,7 @@ export function AutoInvestSetupScreen() {
                 onPress={() => toggleValue(riskLevel, riskLevels, setRiskLevels)}
                 style={[
                   contentStyles.riskCard,
+                  isCompact && { minHeight: 'auto' as any, width: '100%' },
                   {
                     backgroundColor: presentation.background,
                     borderColor: selected ? presentation.color : modernBankingColors.border,
@@ -592,6 +602,7 @@ export function AutoInvestSetupScreen() {
               return (
                 <Checkbox
                   checked={selectedProducts.includes(product.id)}
+                  compact={isCompact}
                   key={product.id}
                   label={nameKey ? t(nameKey) : product.name}
                   onPress={() => toggleValue(product.id, selectedProducts, setSelectedProducts)}

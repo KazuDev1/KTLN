@@ -607,7 +607,7 @@ function MetricAuditContent({
   };
 
   return (
-    <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-[62rem] sm:max-w-[62rem] translate-x-0 translate-y-0 overflow-y-auto rounded-none border-l border-border bg-background p-5 sm:p-6 shadow-2xl focus:outline-none">
+    <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-[62rem] sm:max-w-[62rem] translate-x-0 translate-y-0 overflow-y-auto rounded-none border-l border-border bg-background p-4 sm:p-6 shadow-2xl focus:outline-none">
         {/* A. Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1 pr-2">
@@ -650,7 +650,7 @@ function MetricAuditContent({
                 <CalendarIcon className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>Khoảng thời gian:</span>
               </div>
-              <div className="w-44">
+              <div className="w-full sm:w-44">
                 <Select
                   value={selectedPreset}
                   onValueChange={(val) => handlePresetChange(val as PeriodPresetKey)}

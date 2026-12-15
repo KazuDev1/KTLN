@@ -22,8 +22,12 @@ export class PasswordResetOtpDeliveryService {
       return;
     }
 
-    const endpoint = this.config.get<string>('auth.passwordResetOtpDeliveryUrl');
-    const apiKey = this.config.get<string>('auth.passwordResetOtpDeliveryApiKey');
+    const endpoint = this.config.get<string>(
+      'auth.passwordResetOtpDeliveryUrl',
+    );
+    const apiKey = this.config.get<string>(
+      'auth.passwordResetOtpDeliveryApiKey',
+    );
     if (!endpoint || !apiKey) {
       throw new AppException(ErrorCode.PASSWORD_RESET_UNAVAILABLE);
     }

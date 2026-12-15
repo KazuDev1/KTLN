@@ -19,6 +19,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Permission } from '@common/constants/permission.constant';
+import { reviewPermissions } from '@common/security/review-permissions';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Permissions } from '@common/decorators/permissions.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -127,7 +128,11 @@ export class StaffLoanController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: ConfirmAutoApprovalBatchDto,
   ) {
-    return this.service.approveBatchByPolicy(body.loanIds, body.policyVersion, user.id);
+    return this.service.approveBatchByPolicy(
+      body.loanIds,
+      body.policyVersion,
+      user.id,
+    );
   }
 
   @Get('review')
@@ -144,8 +149,11 @@ export class StaffLoanController {
 
   @Get(':id/review')
   @Roles(Role.ADMIN, Role.EMPLOYEE)
-  getLoanReviewDetail(@Param('id') loanId: string) {
-    return this.service.getLoanReviewDetail(loanId);
+  getLoanReviewDetail(
+    @Param('id') loanId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.getLoanReviewDetail(loanId, user);
   }
 
   @Post('ai-recommendation/refresh-pending')
@@ -164,7 +172,7 @@ export class StaffLoanController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
   ) {
-    return this.service.requestAiRiskAssessment(loanId, user.id);
+    return this.service.requestAiRiskAssessment(loanId, user);
   }
 
   @Post(':id/ai-recommendation')
@@ -177,22 +185,24 @@ export class StaffLoanController {
   }
 
   @Post(':id/approve')
+  @Permissions(...reviewPermissions.decideLoan)
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   approveLoan(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
   ) {
-    return this.service.approveLoan(loanId, user.id);
+    return this.service.approveLoan(loanId, user);
   }
 
   @Post(':id/reject')
+  @Permissions(...reviewPermissions.decideLoan)
   @Roles(Role.ADMIN, Role.EMPLOYEE)
   rejectLoan(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') loanId: string,
     @Body() reason: RejectLoanDto,
   ) {
-    return this.service.rejectLoan(loanId, user.id, reason);
+    return this.service.rejectLoan(loanId, user, reason);
   }
 
   @Post(':id/open-funding')

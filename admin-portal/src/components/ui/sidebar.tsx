@@ -104,6 +104,12 @@ function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
 
+  // Tablet/compact laptop: start as icon rail so content keeps usable width.
+  React.useEffect(() => {
+    if (openProp !== undefined || window.innerWidth >= 1200) return;
+    queueMicrotask(() => _setOpen(false));
+  }, [openProp]);
+
   const state = open ? "expanded" : "collapsed";
 
   const contextValue = React.useMemo<SidebarContextProps>(

@@ -24,12 +24,44 @@ const capacity = (overrides: Partial<typeof base> = {}) =>
   buildBorrowingCapacity({ ...base, ...overrides });
 
 describe('BorrowingCapacityService', () => {
+  it.each([null, 0, 1.5, 6, NaN])(
+    'rejects unverified debt group %s',
+    (debtGroup) => {
+      const result = buildBorrowingCapacity({
+        ...base,
+        debtGroup,
+        activeServicingLoanCount: 1,
+      });
+      expect(result).toMatchObject({
+        canBorrow: false,
+        availableBorrowingLimit: 0,
+        blockedReason: 'RISK_DATA_UNAVAILABLE',
+      });
+      expect(canReserveBorrowingCapacity(result, 1)).toBe(false);
+    },
+  );
+
+  it('blocks a previously low-risk group until it has been verified', () => {
+    const result = capacity({
+      riskDataAvailable: false,
+      outstandingExposure: 10_000_000,
+    });
+    expect(result).toMatchObject({
+      usedExposure: 10_000_000,
+      availableBorrowingLimit: 0,
+      canBorrow: false,
+      blockedReason: 'RISK_DATA_UNAVAILABLE',
+    });
+  });
+
   it('1. gives the full total limit when there are no loans', () => {
     expect(capacity().availableBorrowingLimit).toBe(100_000_000);
   });
 
   it('2. subtracts ACTIVE outstanding principal', () => {
-    expect(capacity({ outstandingExposure: 20_000_000 }).availableBorrowingLimit).toBe(80_000_000);
+    expect(
+      capacity({ outstandingExposure: 20_000_000 }).availableBorrowingLimit,
+    ).toBe(80_000_000);
   });
 
   it('3. uses outstanding principal rather than original principal', () => {
@@ -54,25 +86,37 @@ describe('BorrowingCapacityService', () => {
   });
 
   it('6. does not classify STOPPED as a reservation', () => {
-    expect(splitBorrowingCapacityLoans([{ status: 'STOPPED' }]).reserved).toHaveLength(0);
+    expect(
+      splitBorrowingCapacityLoans([{ status: 'STOPPED' }]).reserved,
+    ).toHaveLength(0);
   });
 
   it('7. does not classify COMPLETED as a reservation', () => {
-    expect(splitBorrowingCapacityLoans([{ status: 'COMPLETED' }]).reserved).toHaveLength(0);
+    expect(
+      splitBorrowingCapacityLoans([{ status: 'COMPLETED' }]).reserved,
+    ).toHaveLength(0);
   });
 
   it('releasing a cancelled loan reservation twice does not increase capacity twice', async () => {
     const state = [{ loanId: 'loan-a', principal: 40_000_000 }];
     const exposureModel: any = {
       updateOne: jest.fn(async (filter: any) => {
-        const existed = state.some((entry) => entry.loanId === filter['reservations.loanId']);
+        const existed = state.some(
+          (entry) => entry.loanId === filter['reservations.loanId'],
+        );
         for (let index = state.length - 1; index >= 0; index -= 1) {
-          if (state[index].loanId === filter['reservations.loanId']) state.splice(index, 1);
+          if (state[index].loanId === filter['reservations.loanId'])
+            state.splice(index, 1);
         }
         return { modifiedCount: existed ? 1 : 0 };
       }),
     };
-    const service = new BorrowingCapacityService({} as any, exposureModel, {} as any, {} as any);
+    const service = new BorrowingCapacityService(
+      {} as any,
+      exposureModel,
+      {} as any,
+      {} as any,
+    );
     await service.releaseApplication('loan-a');
     await service.releaseApplication('loan-a');
     expect(state).toEqual([]);
@@ -80,15 +124,22 @@ describe('BorrowingCapacityService', () => {
   });
 
   it('8. replaces FUNDED reservation with ACTIVE outstanding without double counting', () => {
-    const funded = capacity({ reservations: [{ loanId: 'loan-a', principal: 30_000_000 }] });
-    const active = capacity({ outstandingExposure: 30_000_000, activeServicingLoanCount: 1 });
+    const funded = capacity({
+      reservations: [{ loanId: 'loan-a', principal: 30_000_000 }],
+    });
+    const active = capacity({
+      outstandingExposure: 30_000_000,
+      activeServicingLoanCount: 1,
+    });
     expect(funded.usedExposure).toBe(active.usedExposure);
   });
 
   it('9. increases available limit after partial principal repayment', () => {
     const before = capacity({ outstandingExposure: 80_000_000 });
     const after = capacity({ outstandingExposure: 50_000_000 });
-    expect(after.availableBorrowingLimit - before.availableBorrowingLimit).toBe(30_000_000);
+    expect(after.availableBorrowingLimit - before.availableBorrowingLimit).toBe(
+      30_000_000,
+    );
   });
 
   it('10. counts no outstanding after REPAID', () => {
@@ -96,7 +147,9 @@ describe('BorrowingCapacityService', () => {
   });
 
   it('11. counts no outstanding after SETTLED', () => {
-    expect(capacity({ outstandingExposure: 0 }).availableBorrowingLimit).toBe(100_000_000);
+    expect(capacity({ outstandingExposure: 0 }).availableBorrowingLimit).toBe(
+      100_000_000,
+    );
   });
 
   it('12. DEFAULTED blocks new borrowing and sets available to zero', () => {
@@ -115,7 +168,10 @@ describe('BorrowingCapacityService', () => {
   });
 
   it('15. rejects when concurrent loan slots are full', () => {
-    const result = capacity({ activeServicingLoanCount: 2, reservations: [{ loanId: 'x', principal: 1 }] });
+    const result = capacity({
+      activeServicingLoanCount: 2,
+      reservations: [{ loanId: 'x', principal: 1 }],
+    });
     expect(result.activeLoanCount).toBe(3);
     expect(canReserveBorrowingCapacity(result, 1)).toBe(false);
   });
@@ -124,16 +180,25 @@ describe('BorrowingCapacityService', () => {
     const state: Array<{ loanId: string; principal: number }> = [];
     let writeQueue = Promise.resolve();
     const query = (read: () => unknown) => ({
-      session() { return this; },
-      lean() { return this; },
+      session() {
+        return this;
+      },
+      lean() {
+        return this;
+      },
       exec: async () => read(),
     });
     const exposureModel: any = {
-      findOne: jest.fn((filter: any) => query(() => {
-        const loanId = filter?.['reservations.loanId'];
-        if (loanId) return state.some((entry) => entry.loanId === loanId) ? { reservations: [...state] } : null;
-        return { reservations: [...state] };
-      })),
+      findOne: jest.fn((filter: any) =>
+        query(() => {
+          const loanId = filter?.['reservations.loanId'];
+          if (loanId)
+            return state.some((entry) => entry.loanId === loanId)
+              ? { reservations: [...state] }
+              : null;
+          return { reservations: [...state] };
+        }),
+      ),
       updateOne: jest.fn((filter: any, update: any) => {
         if (update?.$push?.reservations) {
           const operation = writeQueue.then(() => {
@@ -143,7 +208,9 @@ describe('BorrowingCapacityService', () => {
             const maxLoans = conditions[1].$lt[1];
             if (
               !state.some((entry) => entry.loanId === item.loanId) &&
-              state.reduce((sum, entry) => sum + entry.principal, 0) + item.principal <= amountLimit &&
+              state.reduce((sum, entry) => sum + entry.principal, 0) +
+                item.principal <=
+                amountLimit &&
               state.length < maxLoans
             ) {
               state.push(item);
@@ -177,8 +244,12 @@ describe('BorrowingCapacityService', () => {
       service.reserveApplication('b1', 'loan-a', 30_000_000),
       service.reserveApplication('b1', 'loan-b', 30_000_000),
     ]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    expect(state.reduce((sum, entry) => sum + entry.principal, 0)).toBe(30_000_000);
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(state.reduce((sum, entry) => sum + entry.principal, 0)).toBe(
+      30_000_000,
+    );
   });
 
   it('17. retrying the same loan id does not add a second reservation', async () => {
@@ -186,29 +257,48 @@ describe('BorrowingCapacityService', () => {
     const exposureModel: any = {
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
       findOne: jest.fn((filter: any) => ({
-        session() { return this; },
-        lean() { return this; },
-        exec: async () => filter?.['reservations.loanId'] === 'loan-a'
-          ? { reservations: state }
-          : { reservations: state },
+        session() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
+        exec: async () =>
+          filter?.['reservations.loanId'] === 'loan-a'
+            ? { reservations: state }
+            : { reservations: state },
       })),
     };
-    const service = new BorrowingCapacityService({} as any, exposureModel, {} as any, {} as any);
+    const service = new BorrowingCapacityService(
+      {} as any,
+      exposureModel,
+      {} as any,
+      {} as any,
+    );
     await service.reserveApplication('b1', 'loan-a', 10_000_000);
     expect(exposureModel.updateOne).toHaveBeenCalledTimes(1);
     expect(state).toHaveLength(1);
   });
 
   it('18. score decrease preserves existing exposure and blocks new borrowing', () => {
-    const result = capacity({ totalBorrowingLimit: 100_000_000, outstandingExposure: 150_000_000 });
+    const result = capacity({
+      totalBorrowingLimit: 100_000_000,
+      outstandingExposure: 150_000_000,
+    });
     expect(result.availableBorrowingLimit).toBe(0);
     expect(result.usedExposure).toBe(150_000_000);
     expect(result.canBorrow).toBe(false);
   });
 
   it('19. score increase raises available capacity for future loans', () => {
-    const oldBand = capacity({ totalBorrowingLimit: 50_000_000, outstandingExposure: 40_000_000 });
-    const newBand = capacity({ totalBorrowingLimit: 100_000_000, outstandingExposure: 40_000_000 });
+    const oldBand = capacity({
+      totalBorrowingLimit: 50_000_000,
+      outstandingExposure: 40_000_000,
+    });
+    const newBand = capacity({
+      totalBorrowingLimit: 100_000_000,
+      outstandingExposure: 40_000_000,
+    });
     expect(oldBand.availableBorrowingLimit).toBe(10_000_000);
     expect(newBand.availableBorrowingLimit).toBe(60_000_000);
   });
@@ -216,19 +306,40 @@ describe('BorrowingCapacityService', () => {
   it('20. fails closed when Fineract cannot refresh outstanding balance', async () => {
     const loanModel: any = {
       find: jest.fn(() => ({
-        select() { return this; },
-        lean() { return this; },
-        exec: async () => [{ id: 'loan-a', status: 'ACTIVE', fineractLoanId: 'fn-1' }],
+        select() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
+        exec: async () => [
+          { id: 'loan-a', status: 'ACTIVE', fineractLoanId: 'fn-1' },
+        ],
       })),
       updateOne: jest.fn(),
     };
     const service = new BorrowingCapacityService(
       loanModel,
       {} as any,
-      { getCreditProfile: jest.fn().mockResolvedValue({ score: 560, maxLoanAmount: 50_000_000, band: { rating: 'AVERAGE', totalBorrowingLimit: 100_000_000, maxConcurrentLoans: 3 }, hasDefaultedLoan: false, riskDataAvailable: true, debtGroup: 1 }) } as any,
+      {
+        getCreditProfile: jest.fn().mockResolvedValue({
+          score: 560,
+          maxLoanAmount: 50_000_000,
+          band: {
+            rating: 'AVERAGE',
+            totalBorrowingLimit: 100_000_000,
+            maxConcurrentLoans: 3,
+          },
+          hasDefaultedLoan: false,
+          riskDataAvailable: true,
+          debtGroup: 1,
+        }),
+      } as any,
       { getLoan: jest.fn().mockRejectedValue(new Error('offline')) } as any,
     );
-    await expect(service.getBorrowingCapacity('b1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.getBorrowingCapacity('b1')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 
   it('21. includes OVERDUE in outstanding exposure and concurrent count', () => {
@@ -269,14 +380,32 @@ describe('BorrowingCapacityService', () => {
     fineractBalances: Record<string, { principal: number; status?: string }>,
   ) => {
     const activeLoans = [
-      { id: 'loan-a', status: 'ACTIVE', amount: 40_000_000, fineractLoanId: 'core-a' },
-      { id: 'loan-b', status: 'ACTIVE', amount: 40_000_000, fineractLoanId: 'core-b' },
+      {
+        id: 'loan-a',
+        status: 'ACTIVE',
+        amount: 40_000_000,
+        outstandingPrincipal: 30_000_000,
+        fineractLoanId: 'core-a',
+      },
+      {
+        id: 'loan-b',
+        status: 'ACTIVE',
+        amount: 40_000_000,
+        outstandingPrincipal: 15_000_000,
+        fineractLoanId: 'core-b',
+      },
     ];
     const loanModel: any = {
       find: jest.fn(() => ({
-        session() { return this; },
-        select() { return this; },
-        lean() { return this; },
+        session() {
+          return this;
+        },
+        select() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
         exec: async () => activeLoans,
       })),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
@@ -284,9 +413,15 @@ describe('BorrowingCapacityService', () => {
     const exposureModel: any = {
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
       findOne: jest.fn(() => ({
-        session() { return this; },
-        select() { return this; },
-        lean() { return this; },
+        session() {
+          return this;
+        },
+        select() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
         exec: async () => ({ reservations: [] }),
       })),
     };
@@ -322,8 +457,29 @@ describe('BorrowingCapacityService', () => {
       ),
       loanModel,
       fineractService,
+      creditScoreService,
     };
   };
+
+  it('uses only recorded exposure while verification is pending and grants no credit', async () => {
+    const { service, fineractService, creditScoreService } =
+      liveCapacityService({});
+    creditScoreService.getCreditProfile.mockResolvedValue({
+      ...base,
+      score: base.creditScore,
+      riskDataAvailable: false,
+      debtGroup: null,
+    });
+    await expect(
+      service.getBorrowingCapacity('borrower-1'),
+    ).resolves.toMatchObject({
+      usedExposure: 45_000_000,
+      availableBorrowingLimit: 0,
+      canBorrow: false,
+      blockedReason: 'RISK_DATA_UNAVAILABLE',
+    });
+    expect(fineractService.getLoan).not.toHaveBeenCalled();
+  });
 
   it('25. FULL repayment refreshes exposure and restores 40M borrowing capacity', async () => {
     const balances: Record<string, { principal: number; status?: string }> = {
@@ -377,14 +533,25 @@ describe('BorrowingCapacityService', () => {
     ];
     const existingLoans = [
       { id: 'loan-funding', status: 'FUNDING', amount: 20_000_000 },
-      { id: 'loan-draft', status: 'APPLICATION', applicationStep: 'DRAFT', amount: 10_000_000 },
+      {
+        id: 'loan-draft',
+        status: 'APPLICATION',
+        applicationStep: 'DRAFT',
+        amount: 10_000_000,
+      },
       { id: 'loan-completed', status: 'COMPLETED', amount: 31_000_000 },
     ];
     const loanModel: any = {
       find: jest.fn((filter: any) => ({
-        session() { return this; },
-        select() { return this; },
-        lean() { return this; },
+        session() {
+          return this;
+        },
+        select() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
         exec: async () => {
           if (filter?.status?.$in) {
             return existingLoans.filter((loan) =>
@@ -421,9 +588,15 @@ describe('BorrowingCapacityService', () => {
         return { modifiedCount: 0 };
       }),
       findOne: jest.fn(() => ({
-        session() { return this; },
-        select() { return this; },
-        lean() { return this; },
+        session() {
+          return this;
+        },
+        select() {
+          return this;
+        },
+        lean() {
+          return this;
+        },
         exec: async () => ({ reservations: [...reservations] }),
       })),
     };

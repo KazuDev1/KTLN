@@ -10,7 +10,10 @@ import { Controller, useForm } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { TurnstileWidget } from "@/components/security/turnstile-widget";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetStatus,
+} from "@/components/security/turnstile-widget";
 import { useAuth } from "@/features/auth/auth-context";
 import { appToast, showLoginErrorToast } from "@/lib/toast";
 import {
@@ -34,6 +37,8 @@ export function LoginForm() {
   const [turnstileConfig, setTurnstileConfig] =
     useState<PublicTurnstileConfig | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileStatus, setTurnstileStatus] =
+    useState<TurnstileWidgetStatus>("loading");
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   const loadTurnstileConfig = useCallback(async () => {
@@ -85,7 +90,11 @@ export function LoginForm() {
   }, [isAuthenticated, router]);
 
   async function onSubmit(values: LoginFormValues) {
-    if (turnstileActiveForLogin && !turnstileToken) {
+    if (
+      turnstileActiveForLogin &&
+      turnstileStatus !== "error" &&
+      !turnstileToken
+    ) {
       appToast.error({
         title: tAuth("turnstileRequiredTitle"),
         description: tAuth("turnstileRequiredDescription"),
@@ -113,8 +122,8 @@ export function LoginForm() {
           ? (caughtError as Error & { code?: string }).code
           : undefined;
 
-      // Always reset widget after failed submit so a spent token is never reused
-      if (turnstileActiveForLogin) {
+      // Reset spent widget token after failed submit while avoiding wiping an existing outage error alert
+      if (turnstileActiveForLogin && turnstileToken) {
         setTurnstileToken(null);
         setTurnstileResetSignal((n) => n + 1);
       }
@@ -159,7 +168,7 @@ export function LoginForm() {
         <ThemeToggle />
         <LanguageSwitcher />
       </div>
-      <div className="rounded-2xl border border-border bg-card px-6 py-7 shadow-[var(--shadow-sm)] sm:px-8 sm:py-8">
+      <div className="rounded-2xl border border-border bg-card px-4 py-6 shadow-[var(--shadow-sm)] min-[400px]:px-6 min-[400px]:py-7 sm:px-8 sm:py-8">
         <div className="text-center">
           <span className="relative mx-auto block h-12 w-[168px] overflow-hidden">
             <Image
@@ -282,13 +291,23 @@ export function LoginForm() {
                 action="login"
                 resetSignal={turnstileResetSignal}
                 onTokenChange={setTurnstileToken}
+                onStatusChange={setTurnstileStatus}
+                errorHint={
+                  turnstileConfig.failurePolicy !== "fail_closed"
+                    ? tAuth("turnstileErrorFallbackHint")
+                    : undefined
+                }
               />
             </div>
           ) : null}
 
           <LoadingButton
             className="!mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg border-0 bg-primary text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary-hover disabled:opacity-50"
-            disabled={turnstileActiveForLogin && !turnstileToken}
+            disabled={
+              turnstileActiveForLogin &&
+              turnstileStatus !== "error" &&
+              !turnstileToken
+            }
             loading={isSubmitting || isLoading}
             type="submit"
           >

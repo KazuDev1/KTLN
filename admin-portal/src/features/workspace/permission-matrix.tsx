@@ -252,7 +252,7 @@ export function PermissionMatrix({
             <SelectTrigger
               id="permission-role-select"
               aria-labelledby="permission-role-label"
-              className="h-9 min-w-48 bg-background text-sm"
+              className="h-9 w-full bg-background text-sm sm:w-auto sm:min-w-48"
               disabled={saving || switching}
             >
               <SelectValue placeholder="Chọn vai trò" />

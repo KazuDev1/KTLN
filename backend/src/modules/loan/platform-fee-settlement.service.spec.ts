@@ -10,11 +10,16 @@ describe('PlatformFeeSettlementService', () => {
   let failOnce: string | null;
   let movements: any;
 
-  const loan = () => ({
-    id: 'loan-1', borrowerId: 'borrower-1', amount: toDecimal128(100_000_000),
-    acceptedPlatformFee: toDecimal128(1_500_000), currency: 'VND',
-    fineractLoanId: 'fineract-1', status: 'FUNDED',
-  }) as any;
+  const loan = () =>
+    ({
+      id: 'loan-1',
+      borrowerId: 'borrower-1',
+      amount: toDecimal128(100_000_000),
+      acceptedPlatformFee: toDecimal128(1_500_000),
+      currency: 'VND',
+      fineractLoanId: 'fineract-1',
+      status: 'FUNDED',
+    }) as any;
 
   beforeEach(() => {
     ledger = null;
@@ -28,7 +33,11 @@ describe('PlatformFeeSettlementService', () => {
     movements = {
       createPending: jest.fn(async (input) => {
         if (!pending.has(input.idempotencyKey)) {
-          pending.set(input.idempotencyKey, { ...input, status: 'PENDING', fineractTransactionId: null });
+          pending.set(input.idempotencyKey, {
+            ...input,
+            status: 'PENDING',
+            fineractTransactionId: null,
+          });
         }
         return pending.get(input.idempotencyKey);
       }),
@@ -42,7 +51,10 @@ describe('PlatformFeeSettlementService', () => {
         if (movement.status !== 'COMPLETED') {
           movement.status = 'COMPLETED';
           movement.fineractTransactionId = `tx-${key}`;
-          providerTransferCount.set(key, (providerTransferCount.get(key) ?? 0) + 1);
+          providerTransferCount.set(
+            key,
+            (providerTransferCount.get(key) ?? 0) + 1,
+          );
         }
         return { completed: true, movement };
       }),
@@ -54,17 +66,25 @@ describe('PlatformFeeSettlementService', () => {
       updateOne: jest.fn(() => ({ exec: async () => ({ modifiedCount: 1 }) })),
     };
     const fineract = {
-      getPlatformRevenueSavingsAccountId: jest.fn().mockReturnValue('platform-account'),
+      getPlatformRevenueSavingsAccountId: jest
+        .fn()
+        .mockReturnValue('platform-account'),
       getPlatformFeeChargeId: jest.fn().mockReturnValue('1'),
-      getSettlementSavingsAccountId: jest.fn().mockReturnValue('custody-account'),
+      getSettlementSavingsAccountId: jest
+        .fn()
+        .mockReturnValue('custody-account'),
     };
-    service = new PlatformFeeSettlementService(transactionModel as any, fineract as any, movements);
+    service = new PlatformFeeSettlementService(
+      transactionModel as any,
+      fineract as any,
+      movements,
+    );
   });
 
   it('does not create a fee ledger or move funds for a cancelled loan', async () => {
-    await expect(service.settle({ ...loan(), status: 'CANCELLED' }, 'borrower-account')).rejects.toThrow(
-      'Loan must be in FUNDED state to disburse',
-    );
+    await expect(
+      service.settle({ ...loan(), status: 'CANCELLED' }, 'borrower-account'),
+    ).rejects.toThrow('Loan must be in FUNDED state to disburse');
     expect(ledgerCreates).not.toHaveBeenCalled();
     expect(movements.createPending).not.toHaveBeenCalled();
   });
@@ -72,27 +92,35 @@ describe('PlatformFeeSettlementService', () => {
   it('splits gross custody funds, creates one ledger row and uses stable keys', async () => {
     const currentLoan = loan();
     await service.settle(currentLoan, 'borrower-account');
-    expect(movements.createPending).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      amount: 98_500_000,
-      idempotencyKey: 'DISBURSEMENT:loan-1:BORROWER',
-      fromSavingsAccountId: 'custody-account',
-      toSavingsAccountId: 'borrower-account',
-      type: 'BORROWER_DISBURSEMENT',
-    }));
-    expect(movements.createPending).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      amount: 1_500_000,
-      idempotencyKey: 'PLATFORM_FEE:loan-1',
-      fromSavingsAccountId: 'custody-account',
-      toSavingsAccountId: 'platform-account',
-      type: 'PLATFORM_FEE_COLLECTION',
-    }));
+    expect(movements.createPending).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        amount: 98_500_000,
+        idempotencyKey: 'DISBURSEMENT:loan-1:BORROWER',
+        fromSavingsAccountId: 'custody-account',
+        toSavingsAccountId: 'borrower-account',
+        type: 'BORROWER_DISBURSEMENT',
+      }),
+    );
+    expect(movements.createPending).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        amount: 1_500_000,
+        idempotencyKey: 'PLATFORM_FEE:loan-1',
+        fromSavingsAccountId: 'custody-account',
+        toSavingsAccountId: 'platform-account',
+        type: 'PLATFORM_FEE_COLLECTION',
+      }),
+    );
     expect(currentLoan.amount.toString()).toBe('100000000.00');
     expect(ledgerCreates).toHaveBeenCalledTimes(1);
     expect(ledger.status).toBe('POSTED');
     expect(ledger.externalTransactionId).toBe('tx-PLATFORM_FEE:loan-1');
     await service.settle(currentLoan, 'borrower-account');
     expect(ledgerCreates).toHaveBeenCalledTimes(1);
-    expect([...providerTransferCount.values()].reduce((a, b) => a + b, 0)).toBe(2);
+    expect([...providerTransferCount.values()].reduce((a, b) => a + b, 0)).toBe(
+      2,
+    );
   });
 
   it('marks a one-sided posting for reconciliation and retries without double transfer', async () => {

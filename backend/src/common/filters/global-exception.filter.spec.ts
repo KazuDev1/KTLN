@@ -125,9 +125,11 @@ describe('GlobalExceptionFilter SmartCA OAuth URL privacy', () => {
         host,
       );
 
-      expect(warn).toHaveBeenCalledWith(
-        { event: 'http.request_rejected', status: 400 },
-      );
+      expect(warn).toHaveBeenCalledWith({
+        event: 'http.request_rejected',
+        code: expect.any(String),
+        status: 400,
+      });
       const logged = JSON.stringify(warn.mock.calls);
       expect(logged).not.toContain('unit-test-oauth-code');
       expect(logged).not.toContain('unit-test-oauth-state');

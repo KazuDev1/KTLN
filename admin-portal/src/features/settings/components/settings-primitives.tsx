@@ -90,7 +90,7 @@ export function SettingsRow({
         className,
       )}
     >
-      <div className="min-w-0 space-y-0.5 pr-4">
+      <div className="min-w-0 space-y-0.5 sm:pr-4">
         {htmlFor ? (
           <label
             htmlFor={htmlFor}
@@ -107,7 +107,7 @@ export function SettingsRow({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">{children}</div>
     </div>
   );
 }

@@ -16,9 +16,7 @@ export type AutoInvestConfigChangeType =
   | 'RESTRICTION'
   | 'RESTORE_WITHIN_MANDATE';
 
-export type AutoInvestAuthorizationMethod =
-  | 'SESSION'
-  | 'PIN_SMART_OTP';
+export type AutoInvestAuthorizationMethod = 'SESSION' | 'PIN_SMART_OTP';
 
 const AutoInvestTermRangeSchema =
   SchemaFactory.createForClass(AutoInvestTermRange);

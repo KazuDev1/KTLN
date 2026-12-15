@@ -4,39 +4,124 @@ import {
 } from './loan-application-contract-pdf';
 import type { LoanApplicationDocumentData } from './loan-application-document-data';
 import { DEFAULT_EARLY_SETTLEMENT_POLICY } from '@modules/loan/early-settlement.policy';
+import { LEGAL_PAGE_SPEC } from './pdf/pdf-engine';
+
+async function readBodyPages(pdf: Buffer): Promise<string[]> {
+  const { getDocument } = require('pdfjs-dist/legacy/build/pdf.js');
+  const document = await getDocument({
+    data: new Uint8Array(pdf),
+    disableWorker: true,
+  }).promise;
+  try {
+    const pages: string[] = [];
+    for (let page = 1; page <= document.numPages; page++) {
+      const content = await (await document.getPage(page)).getTextContent();
+      // A page footer can interrupt a sentence that continues on the next page.
+      const body: string[] = [];
+      const footer: string[] = [];
+      for (const item of content.items) {
+        if (!item.str) continue;
+        const target =
+          item.transform[5] <= LEGAL_PAGE_SPEC.footerY + 1 ? footer : body;
+        target.push(item.str);
+      }
+      expect(footer.join(' ')).toContain(
+        `Trang ${page} / ${document.numPages}`,
+      );
+      pages.push(body.join(' ').replace(/\s+/g, ' ').trim());
+    }
+    return pages;
+  } finally {
+    await document.destroy();
+  }
+}
 
 describe('loan application contract PDF', () => {
   it('renders accepted early settlement terms in new application and final agreements', async () => {
     const data: LoanApplicationDocumentData = {
-      contractId: 'early-policy-contract', loanId: 'loan-1', version: 1, generatedAt: new Date('2026-01-01'),
-      borrower: { borrowerId: 'borrower', fullName: 'Borrower', dateOfBirth: null, citizenIdMasked: null,
-        phoneNumber: null, email: null, address: null, ekycStatus: 'APPROVED' },
-      loan: { productId: 1, productName: 'Loan', productShortName: 'Loan', purposeCategory: null, purpose: 'Education',
-        amount: 100_000_000, currency: 'VND', termMonths: 12, requestedInterestRatePerPeriod: 1, annualInterestRate: 12,
-        interestCalculationMethod: null, amortizationType: null, interestType: null,
-        expectedDisbursementDate: '2026-01-01', installmentCount: 1 },
-      repaymentSummary: { principal: 100_000_000, totalInterest: 12_000_000, platformFee: 0,
-        totalFees: 0, totalCost: 12_000_000, totalRepayment: 112_000_000,
-        earlySettlementPolicy: DEFAULT_EARLY_SETTLEMENT_POLICY },
-      repaymentSchedule: [{ installmentNumber: 1, dueDate: '2027-01-01', principal: 100_000_000,
-        interest: 12_000_000, fee: 0, total: 112_000_000 }], supportingDocuments: [],
-      signature: { status: 'PENDING', method: null, signer: null, signedAt: null,
-        transactionReference: null, environment: null, certificateStatus: null },
-      integrity: { documentHash: null, hashAlgorithm: 'SHA-256', previewFingerprint: 'accepted-preview' },
+      contractId: 'early-policy-contract',
+      loanId: 'loan-1',
+      version: 1,
+      generatedAt: new Date('2026-01-01'),
+      borrower: {
+        borrowerId: 'borrower',
+        fullName: 'Borrower',
+        dateOfBirth: null,
+        citizenIdMasked: null,
+        phoneNumber: null,
+        email: null,
+        address: null,
+        ekycStatus: 'APPROVED',
+      },
+      loan: {
+        productId: 1,
+        productName: 'Loan',
+        productShortName: 'Loan',
+        purposeCategory: null,
+        purpose: 'Education',
+        amount: 100_000_000,
+        currency: 'VND',
+        termMonths: 12,
+        requestedInterestRatePerPeriod: 1,
+        annualInterestRate: 12,
+        interestCalculationMethod: null,
+        amortizationType: null,
+        interestType: null,
+        expectedDisbursementDate: '2026-01-01',
+        installmentCount: 1,
+      },
+      repaymentSummary: {
+        principal: 100_000_000,
+        totalInterest: 12_000_000,
+        platformFee: 0,
+        totalFees: 0,
+        totalCost: 12_000_000,
+        totalRepayment: 112_000_000,
+        earlySettlementPolicy: DEFAULT_EARLY_SETTLEMENT_POLICY,
+      },
+      repaymentSchedule: [
+        {
+          installmentNumber: 1,
+          dueDate: '2027-01-01',
+          principal: 100_000_000,
+          interest: 12_000_000,
+          fee: 0,
+          total: 112_000_000,
+        },
+      ],
+      supportingDocuments: [],
+      signature: {
+        status: 'PENDING',
+        method: null,
+        signer: null,
+        signedAt: null,
+        transactionReference: null,
+        environment: null,
+        certificateStatus: null,
+      },
+      integrity: {
+        documentHash: null,
+        hashAlgorithm: 'SHA-256',
+        previewFingerprint: 'accepted-preview',
+      },
     };
-    const { getDocument } = require('pdfjs-dist/legacy/build/pdf.js');
     for (const final of [false, true]) {
-      if (final) data.finalAgreement = { finalizedAt: '2026-01-01', lenders: [], borrowerAcceptance: {
-        signatureId: 'sig', sourceDocumentId: 'signed', sourceDocumentVersion: 1, sourceDocumentHash: 'hash',
-        signedAt: '2026-01-01', verificationMethod: null, verificationReference: null } };
+      if (final)
+        data.finalAgreement = {
+          finalizedAt: '2026-01-01',
+          lenders: [],
+          borrowerAcceptance: {
+            signatureId: 'sig',
+            sourceDocumentId: 'signed',
+            sourceDocumentVersion: 1,
+            sourceDocumentHash: 'hash',
+            signedAt: '2026-01-01',
+            verificationMethod: null,
+            verificationReference: null,
+          },
+        };
       const pdf = renderLoanApplicationContractPdf(data);
-      const document = await getDocument({ data: new Uint8Array(pdf), disableWorker: true }).promise;
-      const pages: string[] = [];
-      for (let page = 1; page <= document.numPages; page++) {
-        const content = await (await document.getPage(page)).getTextContent();
-        pages.push(content.items.map((item: any) => item.str ?? '').join(' '));
-      }
-      const text = pages.join(' ').replace(/\s+/g, ' ');
+      const text = (await readBodyPages(pdf)).join(' ');
       expect(text).toContain('Bên B có quyền tất toán trước hạn');
       expect(text).toContain('dư nợ gốc còn lại tại ngày tất toán');
       expect(text).toContain('Phí trả nợ trước hạn');
@@ -53,7 +138,6 @@ describe('loan application contract PDF', () => {
       expect(text).toContain('chính sách/thỏa thuận của sản phẩm');
       expect(text).toContain('từ ngày đáo hạn trở đi không thu phí');
       expect(text).toContain('100% cho nhà đầu tư');
-      await document.destroy();
     }
   });
   it('generates a deterministic-hash PDF and paginates a long repayment schedule', () => {
@@ -123,25 +207,14 @@ describe('loan application contract PDF', () => {
       },
       version: 1,
     });
-    const { getDocument } = require('pdfjs-dist/legacy/build/pdf.js');
-    const doc = await getDocument({
-      data: new Uint8Array(pdf),
-      disableWorker: true,
-    }).promise;
-    const pages: string[] = [];
-    for (let page = 1; page <= doc.numPages; page++) {
-      const content = await (await doc.getPage(page)).getTextContent();
-      pages.push(content.items.map((item: any) => item.str ?? '').join(' '));
-    }
-    const text = pages.join(' ').replace(/\s+/g, ' ');
+    const text = (await readBodyPages(pdf)).join(' ');
     expect(text).toContain('14,4%/năm');
     expect(text).not.toContain('14.399999999999999');
-    await doc.destroy();
   });
 
   it.each([3, 12, 24])(
     'renders a canonical dossier with %s repayment periods',
-    (periods) => {
+    async (periods) => {
       const data: LoanApplicationDocumentData = {
         contractId: 'contract-canonical',
         loanId: 'loan-canonical',
@@ -165,7 +238,7 @@ describe('loan application contract PDF', () => {
           productShortName: 'P2PC',
           purposeCategory: 'PERSONAL',
           purpose: 'Purchase equipment for work',
-          amount: 2_000_000,
+          amount: periods * 100_000,
           currency: 'VND',
           termMonths: periods,
           requestedInterestRatePerPeriod: 1.5,
@@ -177,16 +250,16 @@ describe('loan application contract PDF', () => {
           installmentCount: periods,
         },
         repaymentSummary: {
-          principal: 2_000_000,
-          totalInterest: 60_000,
+          principal: periods * 100_000,
+          totalInterest: periods * 3_000,
           platformFee: 20_000,
           totalFees: 20_000,
-          totalCost: 80_000,
-          totalRepayment: 2_080_000,
+          totalCost: periods * 3_000 + 20_000,
+          totalRepayment: periods * 103_000,
         },
         repaymentSchedule: Array.from({ length: periods }, (_, index) => ({
           installmentNumber: index + 1,
-          dueDate: '2026-09-01T00:00:00.000Z',
+          dueDate: new Date(Date.UTC(2026, 8 + index, 1)).toISOString(),
           principal: 100_000,
           interest: 3_000,
           fee: 0,
@@ -222,8 +295,17 @@ describe('loan application contract PDF', () => {
       expect(serialized).toMatch(
         /\/BaseFont \/(TimesNewRoman|LiberationSerif|DejaVuSerif|Arial|LiberationSans)/,
       );
-      // Legal body spans 2 pages and Phụ lục A/B starts cleanly on page 3.
-      expect(serialized).toMatch(/\/Count [34]/);
+      const pages = await readBodyPages(pdf);
+      expect([3, 4]).toContain(pages.length);
+      expect(pages[1]).toContain('Đã ký điện tử bằng SmartCA');
+      expect(pages[1]).toContain('borrower-canonical');
+      expect(pages[2]).toMatch(/^PHỤ LỤC A/);
+      const appendices = pages.slice(2).join(' ');
+      const schedule = appendices.split('Tổng cộng')[0];
+      expect(schedule.match(/103\.000 VND/g)).toHaveLength(periods);
+      expect(appendices).toContain('Tổng cộng');
+      expect(appendices).toContain('PHỤ LỤC B');
+      expect(appendices).toContain('hoa-don.pdf');
       expect(pdf.length).toBeGreaterThan(1_000);
     },
   );

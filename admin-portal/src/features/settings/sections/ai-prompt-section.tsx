@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   AlertCircle,
   CheckCircle2,
@@ -81,6 +81,8 @@ export function AiPromptSection({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const t = useTranslations("settings");
+  const locale = useLocale();
+  const intlLocale = locale === "en" ? "en-US" : "vi-VN";
   const { accessToken } = useAuth();
   const saveLock = useRef(false);
 
@@ -136,10 +138,10 @@ export function AiPromptSection({
     if (!value) return null;
     const len = value.systemPrompt.trim().length;
     if (len < 10 || len > 3000) {
-      return "System Prompt phải dài từ 10 đến 3000 ký tự.";
+      return t("aiPrompt.validation.promptLength");
     }
     return null;
-  }, [value]);
+  }, [value, t]);
 
   const temperatureError = useMemo(() => {
     if (!value) return null;
@@ -148,10 +150,10 @@ export function AiPromptSection({
       value.temperature < 0 ||
       value.temperature > 1
     ) {
-      return "Giá trị phải từ 0 đến 1.";
+      return t("aiPrompt.validation.temperatureRange");
     }
     return null;
-  }, [value]);
+  }, [value, t]);
 
   const maxCharsError = useMemo(() => {
     if (!value) return null;
@@ -160,10 +162,10 @@ export function AiPromptSection({
       value.maxOutputChars < 100 ||
       value.maxOutputChars > 1000
     ) {
-      return "Số nguyên từ 100 đến 1000.";
+      return t("aiPrompt.validation.maxCharsRange");
     }
     return null;
-  }, [value]);
+  }, [value, t]);
 
   const maxTokensError = useMemo(() => {
     if (!value) return null;
@@ -172,10 +174,10 @@ export function AiPromptSection({
       value.maxOutputTokens < 128 ||
       value.maxOutputTokens > 2048
     ) {
-      return "Số nguyên từ 128 đến 2048.";
+      return t("aiPrompt.validation.maxTokensRange");
     }
     return null;
-  }, [value]);
+  }, [value, t]);
 
   const firstValidationError =
     promptError || temperatureError || maxCharsError || maxTokensError;
@@ -217,16 +219,19 @@ export function AiPromptSection({
       setPreviewResult(response);
       if (response.ok) {
         appToast.success({
-          title: `Chạy thử thành công qua ${response.providerName || "AI"} (${response.modelId}).`,
+          title: t("aiPrompt.testSuccess", {
+            provider: response.providerName || "AI",
+            model: response.modelId,
+          }),
         });
       } else {
         appToast.error({
-          title: response.message || "Không thể chạy thử khuyến nghị mẫu.",
+          title: response.message || t("aiPrompt.testError"),
         });
       }
     } catch (caught) {
       appToast.error({
-        title: (caught as ApiError).message || "Không thể chạy thử khuyến nghị mẫu.",
+        title: (caught as ApiError).message || t("aiPrompt.testError"),
       });
     } finally {
       setIsPreviewing(false);
@@ -286,7 +291,7 @@ export function AiPromptSection({
               onClick={() => setLoadAttempt((attempt) => attempt + 1)}
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Thử lại
+              {t("aiPrompt.retry")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -318,7 +323,9 @@ export function AiPromptSection({
                 : "text-muted-foreground"
             }
           >
-            {isCustomPrompt ? "Đã tùy chỉnh" : "Mặc định"}
+            {isCustomPrompt
+              ? t("aiPrompt.customized")
+              : t("aiPrompt.defaultBadge")}
           </Badge>
         }
         actions={
@@ -331,7 +338,7 @@ export function AiPromptSection({
               onClick={handleRestoreDefaults}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Khôi phục mặc định
+              {t("aiPrompt.restoreDefaults")}
             </Button>
             <Button
               type="button"
@@ -344,7 +351,9 @@ export function AiPromptSection({
               ) : (
                 <Sparkles className="h-3.5 w-3.5" />
               )}
-              {isPreviewing ? "Đang chạy thử..." : "Chạy thử mẫu"}
+              {isPreviewing
+                ? t("aiPrompt.testingSample")
+                : t("aiPrompt.testSample")}
             </Button>
           </div>
         }
@@ -353,8 +362,8 @@ export function AiPromptSection({
           <div className="grid gap-3 sm:grid-cols-3">
             <SettingsField
               htmlFor="gemini-temperature"
-              label="Temperature (0 – 1)"
-              description="Thấp = bám sát số liệu; cao = văn phong linh hoạt hơn."
+              label={t("aiPrompt.fields.temperatureLabel")}
+              description={t("aiPrompt.fields.temperatureDescription")}
               error={temperatureError}
             >
               <Input
@@ -379,11 +388,14 @@ export function AiPromptSection({
 
             <SettingsField
               htmlFor="gemini-max-chars"
-              label="Giới hạn hiển thị"
-              description="Cắt gọn khuyến nghị nếu vượt quá số ký tự này."
+              label={t("aiPrompt.fields.maxCharsLabel")}
+              description={t("aiPrompt.fields.maxCharsDescription")}
               error={maxCharsError}
             >
-              <InputGroupSuffix suffix="ký tự" invalid={Boolean(maxCharsError)}>
+              <InputGroupSuffix
+                suffix={t("aiPrompt.fields.maxCharsSuffix")}
+                invalid={Boolean(maxCharsError)}
+              >
                 <Input
                   id="gemini-max-chars"
                   type="number"
@@ -407,11 +419,14 @@ export function AiPromptSection({
 
             <SettingsField
               htmlFor="gemini-max-tokens"
-              label="Max Output Tokens"
-              description="Ngân sách token tối đa cho mỗi lần Gemini trả lời."
+              label={t("aiPrompt.fields.maxTokensLabel")}
+              description={t("aiPrompt.fields.maxTokensDescription")}
               error={maxTokensError}
             >
-              <InputGroupSuffix suffix="token" invalid={Boolean(maxTokensError)}>
+              <InputGroupSuffix
+                suffix={t("aiPrompt.fields.maxTokensSuffix")}
+                invalid={Boolean(maxTokensError)}
+              >
                 <Input
                   id="gemini-max-tokens"
                   type="number"
@@ -440,10 +455,12 @@ export function AiPromptSection({
                 htmlFor="gemini-system-prompt"
                 className="text-sm font-medium text-foreground"
               >
-                System Prompt (Chỉ dẫn vai trò & quy tắc)
+                {t("aiPrompt.fields.systemPromptLabel")}
               </label>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {value.systemPrompt.trim().length} / 3000 ký tự
+                {t("aiPrompt.fields.systemPromptCount", {
+                  count: value.systemPrompt.trim().length.toLocaleString(intlLocale),
+                })}
               </span>
             </div>
             <textarea
@@ -457,7 +474,7 @@ export function AiPromptSection({
                 );
                 setError(null);
               }}
-              placeholder="Nhập chỉ dẫn cho Gemini AI..."
+              placeholder={t("aiPrompt.fields.systemPromptPlaceholder")}
               className={cn(
                 "w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 text-foreground shadow-2xs transition-[color,box-shadow]",
                 "placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -471,7 +488,7 @@ export function AiPromptSection({
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Khi chấm điểm, hệ thống tự động đính kèm dữ liệu hồ sơ ẩn danh (xác suất vỡ nợ, tỷ lệ trả nợ trên thu nhập, khoản vay, thu nhập, điểm tín dụng, nhóm nợ, dư nợ, xác thực danh tính, tài liệu) — không gửi tên, CCCD, SĐT hay email người vay.
+                {t("aiPrompt.fields.systemPromptHelp")}
               </p>
             )}
           </div>
@@ -479,8 +496,8 @@ export function AiPromptSection({
       </SettingsSection>
 
       <SettingsSection
-        title="Xem trước kết quả chạy thử"
-        description="Dùng hồ sơ mẫu ẩn danh (30 triệu / 12 tháng, tỷ lệ trả nợ/thu nhập 15,2%, xác suất vỡ nợ 14,2%, thu nhập 18 triệu, điểm 645, tất toán 1 khoản, đã xác thực danh tính, 2 tài liệu PDF) với System Prompt đang nhập."
+        title={t("aiPrompt.preview.title")}
+        description={t("aiPrompt.preview.description")}
         contentClassName="pt-3 pb-3"
       >
         {previewResult ? (
@@ -497,8 +514,16 @@ export function AiPromptSection({
                     ? ` · ${previewResult.credentialLabel}`
                     : ""}
                 </span>
-                <span>Model: {previewResult.modelId}</span>
-                <span>{previewResult.latencyMs} ms</span>
+                <span>
+                  {t("aiPrompt.preview.modelLabel", {
+                    model: previewResult.modelId,
+                  })}
+                </span>
+                <span>
+                  {t("aiPrompt.preview.latencyMs", {
+                    ms: previewResult.latencyMs,
+                  })}
+                </span>
               </div>
             </div>
           ) : (
@@ -508,7 +533,9 @@ export function AiPromptSection({
           )
         ) : (
           <p className="text-xs text-muted-foreground">
-            Bấm nút <strong>Chạy thử mẫu</strong> ở góc trên bên phải để kiểm tra câu trả lời của bot theo quy tắc mới trước khi bấm Lưu.
+            {t("aiPrompt.preview.emptyPrefix")}{" "}
+            <strong>{t("aiPrompt.testSample")}</strong>{" "}
+            {t("aiPrompt.preview.emptySuffix")}
           </p>
         )}
       </SettingsSection>

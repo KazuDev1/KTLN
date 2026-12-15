@@ -257,18 +257,18 @@ export function BorrowerDetailView({
   return (
     <div className="space-y-4">
       {/* 2. Tổng quan tài chính (4 KPI Cards) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Tổng tiền vay lịch sử */}
         <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="text-xs font-medium text-muted-foreground">Tổng vốn vay lịch sử</div>
-          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{formatMoney(borrower.loanSummary.totalAmount)}</div>
+          <div className="mt-1 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">{formatMoney(borrower.loanSummary.totalAmount)}</div>
           <div className="mt-1 text-[11px] text-muted-foreground truncate">{borrower.loanSummary.totalCount} khoản vay đã đăng ký (trừ khoản hủy)</div>
         </div>
 
         {/* Card 2: Dư nợ hiện tại */}
         <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="text-xs font-medium text-muted-foreground">Dư nợ hiện tại</div>
-          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-1 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
           {outstandingInfo.isVerified ? (
             outstandingInfo.display
           ) : (
@@ -283,14 +283,14 @@ export function BorrowerDetailView({
         {/* Card 3: Khoản vay đang hoạt động */}
         <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="text-xs font-medium text-muted-foreground">Khoản vay đang hoạt động</div>
-          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">{borrower.loanSummary.activeCount} khoản</div>
+          <div className="mt-1 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">{borrower.loanSummary.activeCount} khoản</div>
           <div className="mt-1 text-[11px] text-muted-foreground truncate">{counts.funding} đang gọi vốn · {counts.inRepayment} đang trả nợ</div>
         </div>
 
         {/* Card 4: Hạn mức tín dụng */}
         <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="text-xs font-medium text-muted-foreground">Hạn mức tín dụng</div>
-          <div className="mt-1 text-xl font-bold tracking-tight text-foreground truncate">
+          <div className="mt-1 break-words text-lg font-bold tracking-tight text-foreground sm:text-xl">
           {borrower.credit.creditLimit ? (
             formatMoney(borrower.credit.creditLimit)
           ) : (

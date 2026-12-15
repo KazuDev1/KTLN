@@ -1,90 +1,143 @@
+import { createLoanFixture } from './loan-test-fixture';
+import { Logger } from '@nestjs/common';
 import {
   BlockchainGatewayAuthorizationError,
-  BlockchainService,
+  buildLoanApplicationEvidenceInput,
 } from '@modules/blockchain/blockchain.service';
-import { LoanService } from './loan.service';
+
+const loan = {
+  id: 'loan-1',
+  borrowerId: 'borrower-1',
+  amount: '10000000',
+  currency: 'VND',
+  termMonths: 12,
+  loanProductId: 1,
+  submittedAt: '2026-08-13T00:00:00.000Z',
+};
+
+const confirmation = {
+  status: 'CONFIRMED',
+  eventId: 'LOAN_SUBMITTED:loan-1',
+  transactionId: 'A'.repeat(64),
+  blockNumber: '12',
+  recordedAt: '2026-08-13T00:00:00.000Z',
+};
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+async function setup() {
+  const logger = {
+    error: jest.spyOn(Logger.prototype, 'error').mockImplementation(),
+    warn: jest.spyOn(Logger.prototype, 'warn').mockImplementation(),
+  };
+  const blockchain = {
+    recordLoanApplicationSubmitted: jest.fn().mockResolvedValue(confirmation),
+    recordWorkflowEvent: jest
+      .fn()
+      .mockResolvedValue({ status: 'CONFIRMED', eventId: 'workflow-1' }),
+  };
+  // Reflect the actual update rather than returning a predetermined status.
+  let stored = { ...loan };
+  const update = jest.fn(
+    (
+      filter: { id: string; borrowerId: string },
+      change: { $set: Record<string, unknown> },
+    ) => ({
+      exec: async () => {
+        if (filter.id !== stored.id || filter.borrowerId !== stored.borrowerId)
+          return null;
+        stored = { ...stored, ...change.$set };
+        return stored;
+      },
+    }),
+  );
+  const {
+    deps: { submission },
+  } = await createLoanFixture({
+    loans: { findOneAndUpdate: update },
+    blockchain,
+  });
+  return {
+    record: submission.recordLoanApplicationEvidence.bind(submission),
+    update,
+    blockchain,
+    logger,
+  };
+}
 
 describe('LoanService blockchain submission evidence', () => {
   it('marks a submitted loan confirmed and stores Fabric references', async () => {
-    const service = Object.create(LoanService.prototype);
-    const update = jest
-      .fn()
-      .mockResolvedValue({ id: 'loan-1', blockchainStatus: 'CONFIRMED' });
-    service.loans = { findOneAndUpdate: update };
-    service.blockchain = {
-      recordLoanApplicationSubmitted: jest.fn().mockResolvedValue({
-        status: 'CONFIRMED',
-        eventId: 'LOAN_SUBMITTED:loan-1',
-        transactionId: 'A'.repeat(64),
-        blockNumber: '12',
-        recordedAt: '2026-08-13T00:00:00.000Z',
-      }),
-    } as Partial<BlockchainService>;
-
-    const result = await service.recordLoanApplicationEvidence({
-      id: 'loan-1',
-      borrowerId: 'borrower-1',
-      amount: '10000000',
-      currency: 'VND',
-      termMonths: 12,
-      loanProductId: 1,
-      submittedAt: '2026-08-13T00:00:00.000Z',
+    const { record, update, blockchain, logger } = await setup();
+    const result = await record({
+      ...loan,
       acceptedInterestRatePerPeriod: '1.5',
       acceptedRepaymentPreview: { fingerprint: 'preview' },
     });
 
-    expect(result.blockchainStatus).toBe('CONFIRMED');
     expect(update).toHaveBeenCalledTimes(2);
-    expect(update.mock.calls[1][1].$set).toMatchObject({
-      blockchainStatus: 'CONFIRMED',
-      blockchainTxId: 'A'.repeat(64),
-      blockchainBlockNumber: '12',
+    expect(update.mock.calls[0][1].$set).toMatchObject({
+      blockchainStatus: 'PENDING',
+      blockchainEventId: confirmation.eventId,
     });
+    expect(result).toMatchObject({
+      blockchainStatus: 'CONFIRMED',
+      blockchainTxId: confirmation.transactionId,
+      blockchainBlockNumber: confirmation.blockNumber,
+      blockchainRecordedAt: new Date(confirmation.recordedAt),
+      blockchainLastError: null,
+    });
+    expect(blockchain.recordWorkflowEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'LOAN_APPLICATION_SUBMITTED',
+        aggregateId: loan.id,
+        actorId: loan.borrowerId,
+        details: expect.objectContaining({
+          applicationHash:
+            blockchain.recordLoanApplicationSubmitted.mock.calls[0][0]
+              .applicationHash,
+        }),
+      }),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('keeps Mongo submission successful and records FAILED for Gateway authorization rejection', async () => {
-    const service = Object.create(LoanService.prototype);
-    const update = jest
-      .fn()
-      .mockResolvedValue({ id: 'loan-1', blockchainStatus: 'FAILED' });
-    service.loans = { findOneAndUpdate: update };
-    service.logger = { error: jest.fn() };
-    service.blockchain = {
-      recordLoanApplicationSubmitted: jest
-        .fn()
-        .mockRejectedValue(new BlockchainGatewayAuthorizationError(401)),
-    } as Partial<BlockchainService>;
-
-    const result = await service.recordLoanApplicationEvidence({
-      id: 'loan-1',
-      borrowerId: 'borrower-1',
-      amount: '10000000',
-      currency: 'VND',
-      termMonths: 12,
-      loanProductId: 1,
-      submittedAt: '2026-08-13T00:00:00.000Z',
-    });
-
-    expect(result.blockchainStatus).toBe('FAILED');
-    expect(update.mock.calls[1][1].$set.blockchainLastError).toBe(
-      'BLOCKCHAIN_GATEWAY_401',
+    const { record, blockchain, logger } = await setup();
+    blockchain.recordLoanApplicationSubmitted.mockRejectedValueOnce(
+      new BlockchainGatewayAuthorizationError(401),
     );
-    expect(service.logger.error).toHaveBeenCalledWith(
+    expect(await record(loan)).toMatchObject({
+      ...loan,
+      blockchainStatus: 'FAILED',
+      blockchainLastError: 'BLOCKCHAIN_GATEWAY_401',
+    });
+    expect(blockchain.recordWorkflowEvent).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('BLOCKCHAIN_GATEWAY_401'),
     );
   });
 
+  it('preserves confirmed evidence when the separate workflow event fails', async () => {
+    const { record, blockchain, logger } = await setup();
+    blockchain.recordWorkflowEvent.mockRejectedValueOnce(
+      new Error('BLOCKCHAIN_GATEWAY_503: unavailable'),
+    );
+    expect(await record(loan)).toMatchObject({
+      blockchainStatus: 'CONFIRMED',
+      blockchainTxId: confirmation.transactionId,
+      blockchainLastError: null,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('BLOCKCHAIN_GATEWAY_503'),
+    );
+  });
+
   it('creates a stable hash for a complete accepted snapshot', () => {
-    const service = Object.create(LoanService.prototype);
     const baseLoan = {
-      id: 'loan-1',
-      borrowerId: 'borrower-1',
-      amount: '10000000',
-      currency: 'VND',
-      termMonths: 12,
-      loanProductId: 1,
+      ...loan,
       purpose: 'PERSONAL_FINANCE',
-      submittedAt: '2026-08-13T00:00:00.000Z',
       expectedDisbursementDate: '2026-08-14T00:00:00.000Z',
       acceptedInterestRatePerPeriod: '1.5',
       annualInterestRate: '18',
@@ -123,60 +176,45 @@ describe('LoanService blockchain submission evidence', () => {
     };
     const changedTerm = { ...baseLoan, termMonths: 18 };
 
-    expect(
-      service.buildLoanApplicationEvidenceInput(baseLoan).applicationHash,
-    ).toBe(
-      service.buildLoanApplicationEvidenceInput(
-        sameSnapshotWithDifferentObjectOrder,
-      ).applicationHash,
+    const original = buildLoanApplicationEvidenceInput(baseLoan);
+    const reordered = buildLoanApplicationEvidenceInput(
+      sameSnapshotWithDifferentObjectOrder,
     );
-    expect(
-      service.buildLoanApplicationEvidenceInput(changedTerm).applicationHash,
-    ).not.toBe(
-      service.buildLoanApplicationEvidenceInput(baseLoan).applicationHash,
-    );
+    const changed = buildLoanApplicationEvidenceInput(changedTerm);
+    expect(original?.applicationHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(reordered?.applicationHash).toBe(original?.applicationHash);
+    expect(changed?.applicationHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(changed?.applicationHash).not.toBe(original?.applicationHash);
   });
 
   it('reconciles a retry from FAILED to CONFIRMED without changing the loan', async () => {
-    const service = Object.create(LoanService.prototype);
-    const update = jest.fn().mockResolvedValue({
-      id: 'loan-1',
-      blockchainStatus: 'CONFIRMED',
+    const { record, update, blockchain } = await setup();
+    blockchain.recordLoanApplicationSubmitted
+      .mockRejectedValueOnce(new Error('BLOCKCHAIN_GATEWAY_503: unavailable'))
+      .mockResolvedValueOnce({ ...confirmation, idempotentReplay: true });
+
+    const failed = await record(loan);
+    expect(failed).toMatchObject({
+      ...loan,
+      blockchainStatus: 'FAILED',
+      blockchainLastError: 'BLOCKCHAIN_GATEWAY_503',
     });
-    service.loans = { findOneAndUpdate: update };
-    service.logger = { error: jest.fn() };
-    service.blockchain = {
-      recordLoanApplicationSubmitted: jest
-        .fn()
-        .mockRejectedValueOnce(new Error('BLOCKCHAIN_GATEWAY_503: unavailable'))
-        .mockResolvedValueOnce({
-          status: 'CONFIRMED',
-          eventId: 'LOAN_SUBMITTED:loan-1',
-          transactionId: 'A'.repeat(64),
-          blockNumber: '12',
-          recordedAt: '2026-08-13T00:00:00.000Z',
-          idempotentReplay: true,
-        }),
-    } as Partial<BlockchainService>;
-    const loan = {
-      id: 'loan-1',
-      borrowerId: 'borrower-1',
-      amount: '10000000',
-      currency: 'VND',
-      termMonths: 12,
-      loanProductId: 1,
-      submittedAt: '2026-08-13T00:00:00.000Z',
-    };
 
-    await service.recordLoanApplicationEvidence(loan);
-    const result = await service.recordLoanApplicationEvidence(loan);
-
-    expect(result.blockchainStatus).toBe('CONFIRMED');
-    expect(update.mock.calls.at(-1)[1].$set).toMatchObject({
+    const result = await record(failed);
+    expect(result).toMatchObject({
+      ...loan,
       blockchainStatus: 'CONFIRMED',
-      blockchainTxId: 'A'.repeat(64),
-      blockchainBlockNumber: '12',
+      blockchainTxId: confirmation.transactionId,
+      blockchainBlockNumber: confirmation.blockNumber,
       blockchainLastError: null,
     });
+    await record(result);
+    expect(
+      update.mock.calls.map(([, change]) => change.$set.blockchainStatus),
+    ).toEqual(['PENDING', 'FAILED', 'PENDING', 'CONFIRMED']);
+    const calls = blockchain.recordLoanApplicationSubmitted.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toEqual(calls[0][0]);
+    expect(blockchain.recordWorkflowEvent).toHaveBeenCalledTimes(1);
   });
 });

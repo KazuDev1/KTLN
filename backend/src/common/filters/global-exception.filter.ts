@@ -1,3 +1,4 @@
+import { requestId } from '@common/logger/application-console-logger';
 import {
   ArgumentsHost,
   Catch,
@@ -50,14 +51,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         ? (exceptionResponse as ErrorResponseBody)
         : undefined;
 
-    // Only fixed event names and numeric HTTP status reach the console sink.
-    // Response construction below intentionally retains its existing contract.
-    if (!(exception instanceof HttpException)) {
-      this.logger.error({ event: 'http.unhandled_exception', status });
-    } else {
-      this.logger.warn({ event: 'http.request_rejected', status });
-    }
-
     const errorCode = isAppException
       ? exception.code
       : (body?.error ??
@@ -66,6 +59,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         (exception instanceof HttpException
           ? this.httpStatusCode(status)
           : ErrorCatalog.INTERNAL_SERVER_ERROR.code));
+    const log = {
+      status,
+      code: isAppException
+        ? exception.code
+        : (mongoError?.code ?? this.httpStatusCode(status)),
+    };
+    if (exception instanceof HttpException) {
+      this.logger.warn({ event: 'http.request_rejected', ...log });
+    } else {
+      this.logger.error({ event: 'http.unhandled_exception', ...log });
+    }
     const safeMessage = isAppException
       ? body?.message
       : exception instanceof HttpException
@@ -78,6 +82,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     response.status(status).json({
       success: false,
+      requestId: requestId(),
       error: {
         code: errorCode,
         message: safeMessage ?? ErrorCatalog.INTERNAL_SERVER_ERROR.message,

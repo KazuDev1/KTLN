@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useResponsive } from '@/hooks/use-responsive';
 import { startForegroundPolling } from '@/services/foreground-polling';
 import { getPendingOtaRequests, subscribeToOtaActivity } from '@/services/updates/ota-activity';
 import {
@@ -33,6 +34,7 @@ export function OtaUpdateHost() {
   const isHydrated = useAuthStore((state) => state.isHydrated);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const { isDark, theme } = useAppTheme();
+  const { modalMaxWidth } = useResponsive();
   const updatesInfo = Updates.useUpdates();
   const segments = useSegments();
   const navigation = useNavigationContainerRef();
@@ -159,7 +161,7 @@ export function OtaUpdateHost() {
     >
       <View style={styles.backdrop}>
         <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.safeContent}>
-          <View style={[styles.dialog, { backgroundColor: theme.surface, borderColor: dividerColor }]}>
+          <View style={[styles.dialog, { backgroundColor: theme.surface, borderColor: dividerColor, maxWidth: modalMaxWidth }]}>
             <OtaUpdateIcon
               accentColor={theme.primary}
               backgroundColor={softAccentBg}

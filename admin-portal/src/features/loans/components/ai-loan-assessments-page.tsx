@@ -359,7 +359,7 @@ export function AiLoanAssessmentsPage() {
           }}
           value={riskFilter}
         >
-          <SelectTrigger className="h-9 w-[180px]">
+          <SelectTrigger className="h-9 w-full sm:w-[180px]">
             <SelectValue placeholder="Tất cả mức rủi ro AI" />
           </SelectTrigger>
           <SelectContent>
@@ -419,7 +419,67 @@ export function AiLoanAssessmentsPage() {
         </Card>
       ) : (
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex flex-col gap-3 p-3 md:hidden">
+            {items.map((item) => {
+              const rowBusy = busyLoanId === item.id;
+              const canDecide = !busyLoanId && item.reviewReady && item.applicationSignatureStatus === "SIGNED";
+              return (
+                <div key={item.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <CopyableId id={item.referenceCode ?? item.id} label="mã hồ sơ" maxLength={18} prefixLength={10} suffixLength={6} />
+                      <div className="mt-1 break-words font-medium text-foreground">{item.borrower.fullName}</div>
+                    </div>
+                    <Badge className={riskBadgeClass(item.aiRiskLevel, item.aiScoringStatus)} variant="outline">
+                      <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />
+                      {item.aiRiskLevel
+                        ? (RISK_LABELS[item.aiRiskLevel] ?? item.aiRiskLevel)
+                        : item.aiScoringStatus === "RUNNING"
+                          ? "Đang chấm điểm AI"
+                          : item.aiScoringStatus === "RETRY_REQUIRED" || item.aiScoringStatus === "FAILED"
+                            ? "Chưa có kết quả AI"
+                            : "Chưa đánh giá"}
+                    </Badge>
+                  </div>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Sản phẩm vay</dt>
+                    <dd>{formatProductName(item.product.name, item.product.id)}</dd>
+                    <dt className="text-muted-foreground">Số tiền / Kỳ hạn</dt>
+                    <dd className="tabular-nums">{formatMoney(item.amount, item.currency ?? "đ")} · {item.termMonths} tháng</dd>
+                    <dt className="text-muted-foreground">Xác suất vỡ nợ</dt>
+                    <dd className="tabular-nums">{formatProbability(item.aiProbabilityOfDefault)}</dd>
+                    <dt className="text-muted-foreground">Khuyến nghị AI</dt>
+                    <dd>{recommendationLabel(item.aiRecommendation, t)}</dd>
+                    <dt className="text-muted-foreground">Ngày nộp</dt>
+                    <dd>{formatDate(item.submittedAt)}</dd>
+                  </dl>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/loans/${encodeURIComponent(item.id)}`}>Xem hồ sơ</Link>
+                    </Button>
+                    {item.status === "APPLICATION" && item.applicationStep === "RECEIVED" ? (
+                      <Button disabled={Boolean(busyLoanId)} onClick={() => void handleScore(item)} size="sm" variant="default">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {rowBusy ? "Đang gửi…" : "Chấm điểm AI"}
+                      </Button>
+                    ) : (
+                      <>
+                        <Button disabled={!canDecide} onClick={() => void handleApprove(item)} size="sm" variant="default">
+                          <Check className="h-3.5 w-3.5" />
+                          {rowBusy ? "Đang xử lý…" : "Duyệt"}
+                        </Button>
+                        <Button disabled={!canDecide} onClick={() => { setRejectReason(""); setRejectTarget(item); }} size="sm" variant="destructive">
+                          <X className="h-3.5 w-3.5" />
+                          Từ chối
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden min-h-0 flex-1 overflow-auto md:block">
             <Table className="min-w-[1080px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -432,7 +492,7 @@ export function AiLoanAssessmentsPage() {
                   <TableHead className="text-right">Xác suất vỡ nợ</TableHead>
                   <TableHead>Khuyến nghị AI</TableHead>
                   <TableHead>Ngày nộp</TableHead>
-                  <TableHead className="sticky right-0 z-20 bg-card text-right">
+                  <TableHead className="bg-card text-right md:sticky md:right-0 md:z-20">
                     Thao tác
                   </TableHead>
                 </TableRow>
@@ -534,7 +594,7 @@ export function AiLoanAssessmentsPage() {
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                         {formatDate(item.submittedAt)}
                       </TableCell>
-                      <TableCell className="sticky right-0 whitespace-nowrap bg-card text-right">
+                      <TableCell className="whitespace-nowrap bg-card text-right md:sticky md:right-0">
                         <div className="flex items-center justify-end gap-2">
                           <Button asChild size="sm" variant="outline">
                             <Link href={`/loans/${encodeURIComponent(item.id)}`}>

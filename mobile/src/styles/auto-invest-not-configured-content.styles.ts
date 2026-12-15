@@ -28,10 +28,10 @@ export const styles = StyleSheet.create({
   },
   heroDescription: {
     color: 'rgba(255,255,255,0.92)',
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: '500',
     lineHeight: 19,
-    maxWidth: 225,
   },
   roboImage: {
     alignSelf: 'flex-end',
@@ -67,7 +67,7 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     lineHeight: 19,
-    maxWidth: 282,
+    maxWidth: 340,
     textAlign: 'center',
   },
   setupButton: {

@@ -35,7 +35,9 @@ describe('pdf-formatting', () => {
     expect(formatCurrency(1_500_000_000, 'VND')).toBe('1.500.000.000 VND');
     expect(formatCurrency(0, 'VND')).toBe('0 VND');
     expect(formatAmountInWords(50_000_000)).toBe('Năm mươi triệu');
-    expect(formatAmountInWords(1_505_000)).toBe('Một triệu năm trăm linh năm nghìn');
+    expect(formatAmountInWords(1_505_000)).toBe(
+      'Một triệu năm trăm linh năm nghìn',
+    );
     expect(formatAmountInWords(21_000_000)).toBe('Hai mươi mốt triệu');
     expect(formatAmountInWords(0)).toBe('Không');
   });

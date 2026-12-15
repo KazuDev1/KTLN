@@ -27,7 +27,7 @@ export function SettingsSaveBar({
   return (
     <div
       className={cn(
-        "sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card/95 px-4 py-3 pr-16 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:pr-20 animate-in fade-in slide-in-from-bottom-2 duration-200",
+        "sticky bottom-16 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:bottom-4 sm:pr-20 animate-in fade-in slide-in-from-bottom-2 duration-200",
         validationMessage && "border-destructive/40",
         className,
       )}

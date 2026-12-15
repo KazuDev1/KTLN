@@ -20,7 +20,9 @@ export class StaffDashboardService {
     private readonly loanModel: Model<Loan>,
   ) {}
 
-  async getDashboardSummary(days: 7 | 30 = 30): Promise<StaffDashboardResponseDto> {
+  async getDashboardSummary(
+    days: 7 | 30 = 30,
+  ): Promise<StaffDashboardResponseDto> {
     const end = new Date();
     end.setUTCHours(0, 0, 0, 0);
     end.setUTCDate(end.getUTCDate() + 1);
@@ -129,8 +131,13 @@ export class StaffDashboardService {
       totalInvestors,
       pendingReviewLoans,
       activeLoans,
-      lifecycle: Object.fromEntries(rawStatus.map((item) => [item._id, item.count])),
-      defaultedLoans: await this.loanModel.countDocuments({ repaymentStatus: 'DEFAULTED', status: { $in: ['ACTIVE', 'OVERDUE'] } }),
+      lifecycle: Object.fromEntries(
+        rawStatus.map((item) => [item._id, item.count]),
+      ),
+      defaultedLoans: await this.loanModel.countDocuments({
+        repaymentStatus: 'DEFAULTED',
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
+      }),
       attention: {
         pendingReview: pendingReviewLoans,
         pendingEkyc,

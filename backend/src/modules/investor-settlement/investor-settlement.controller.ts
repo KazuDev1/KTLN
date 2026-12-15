@@ -9,7 +9,11 @@ import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.in
 import { AuthService } from '@modules/auth/auth.service';
 import { SecurityRateLimit } from '@common/security/security-rate-limit.decorator';
 import { CreateSettlementRequestDto } from './dto/create-settlement-request.dto';
-import { BorrowerSettlementDecisionDto, BorrowerSettlementRejectDto, InvestorSettlementVoteDto } from './dto/settlement-consent.dto';
+import {
+  BorrowerSettlementDecisionDto,
+  BorrowerSettlementRejectDto,
+  InvestorSettlementVoteDto,
+} from './dto/settlement-consent.dto';
 import { InvestorSettlementService } from './investor-settlement.service';
 
 @ApiBearerAuth()
@@ -17,10 +21,16 @@ import { InvestorSettlementService } from './investor-settlement.service';
 @Roles(P2pRole.INVESTOR, P2pRole.LENDER)
 @Controller({ path: 'investor', version: '1' })
 export class InvestorSettlementController {
-  constructor(private readonly service: InvestorSettlementService, private readonly auth: AuthService) {}
+  constructor(
+    private readonly service: InvestorSettlementService,
+    private readonly auth: AuthService,
+  ) {}
 
   @Get('investments/:investmentId/settlement-request-preview')
-  preview(@CurrentUser() user: AuthenticatedUser, @Param('investmentId') investmentId: string) {
+  preview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('investmentId') investmentId: string,
+  ) {
     return this.service.investorPreview(user.id, investmentId);
   }
 
@@ -30,12 +40,20 @@ export class InvestorSettlementController {
   }
 
   @Get('settlement-requests/:requestId')
-  detail(@CurrentUser() user: AuthenticatedUser, @Param('requestId') requestId: string) {
+  detail(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('requestId') requestId: string,
+  ) {
     return this.service.investorDetail(user.id, requestId);
   }
 
   @Post('investments/:investmentId/settlement-requests')
-  @SecurityRateLimit({ identifiers: ['user', 'param.investmentId'], key: 'investor-settlement-create', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.investmentId'],
+    key: 'investor-settlement-create',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async create(
@@ -44,24 +62,45 @@ export class InvestorSettlementController {
     @Body() input: CreateSettlementRequestDto,
   ) {
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.createRequest(user.id, investmentId, otp.verificationReference ?? null);
+    const otp = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.service.createRequest(
+      user.id,
+      investmentId,
+      otp.verificationReference ?? null,
+    );
   }
 
   @Post('settlement-requests/:requestId/vote')
-  @SecurityRateLimit({ identifiers: ['user', 'param.requestId'], key: 'investor-settlement-vote', limit: 8, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.requestId'],
+    key: 'investor-settlement-vote',
+    limit: 8,
+    ttlSeconds: 300,
+  })
   async vote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId') requestId: string,
     @Body() input: InvestorSettlementVoteDto,
   ) {
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.vote(user.id, requestId, input.decision, otp.verificationReference ?? null);
+    const otp = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.service.vote(
+      user.id,
+      requestId,
+      input.decision,
+      otp.verificationReference ?? null,
+    );
   }
 
   @Post('settlement-requests/:requestId/cancel')
-  cancel(@CurrentUser() user: AuthenticatedUser, @Param('requestId') requestId: string) {
+  cancel(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('requestId') requestId: string,
+  ) {
     return this.service.cancel(user.id, requestId);
   }
 }
@@ -71,7 +110,10 @@ export class InvestorSettlementController {
 @Roles(P2pRole.BORROWER)
 @Controller({ path: 'borrower', version: '1' })
 export class BorrowerInvestorSettlementController {
-  constructor(private readonly service: InvestorSettlementService, private readonly auth: AuthService) {}
+  constructor(
+    private readonly service: InvestorSettlementService,
+    private readonly auth: AuthService,
+  ) {}
 
   @Get('settlement-requests')
   mine(@CurrentUser() user: AuthenticatedUser) {
@@ -79,32 +121,60 @@ export class BorrowerInvestorSettlementController {
   }
 
   @Get('settlement-requests/:requestId')
-  detail(@CurrentUser() user: AuthenticatedUser, @Param('requestId') requestId: string) {
+  detail(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('requestId') requestId: string,
+  ) {
     return this.service.borrowerDetail(user.id, requestId);
   }
 
   @Post('settlement-requests/:requestId/accept')
-  @SecurityRateLimit({ identifiers: ['user', 'param.requestId'], key: 'borrower-investor-settlement-accept', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.requestId'],
+    key: 'borrower-investor-settlement-accept',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   async accept(
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId') requestId: string,
     @Body() input: BorrowerSettlementDecisionDto,
   ) {
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.borrowerDecision(user.id, requestId, 'ACCEPT', otp.verificationReference ?? null, input.quoteId, input.quoteToken);
+    const otp = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.service.borrowerDecision(
+      user.id,
+      requestId,
+      'ACCEPT',
+      otp.verificationReference ?? null,
+      input.quoteId,
+      input.quoteToken,
+    );
   }
 
   @Post('settlement-requests/:requestId/reject')
-  @SecurityRateLimit({ identifiers: ['user', 'param.requestId'], key: 'borrower-investor-settlement-reject', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.requestId'],
+    key: 'borrower-investor-settlement-reject',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   async reject(
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId') requestId: string,
     @Body() input: BorrowerSettlementRejectDto,
   ) {
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.borrowerDecision(user.id, requestId, 'REJECT', otp.verificationReference ?? null);
+    const otp = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.service.borrowerDecision(
+      user.id,
+      requestId,
+      'REJECT',
+      otp.verificationReference ?? null,
+    );
   }
 }
-

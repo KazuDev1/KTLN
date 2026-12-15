@@ -26,15 +26,27 @@ export class BorrowerPayoffController {
   }
 
   @Get(':loanId/payoff-quote')
-  @ApiOperation({ summary: 'Early Settlement quote', description: 'normalInterest, unpaidDueInterest, overduePrincipalInterest, lateInterestOnUnpaidInterest, violationPenalty and unclassifiedOverdueCharges are additive semantic fields. Unknown components are null. earlySettlementFee is separate. lateFees/penaltyFee remain deprecated provider aggregates; overdueInterest remains the legacy unpaid due normal interest alias.' })
+  @ApiOperation({
+    summary: 'Early Settlement quote',
+    description:
+      'normalInterest, unpaidDueInterest, overduePrincipalInterest, lateInterestOnUnpaidInterest, violationPenalty and unclassifiedOverdueCharges are additive semantic fields. Unknown components are null. earlySettlementFee is separate. lateFees/penaltyFee remain deprecated provider aggregates; overdueInterest remains the legacy unpaid due normal interest alias.',
+  })
   @Roles(P2pRole.BORROWER)
-  quote(@CurrentUser() user: AuthenticatedUser, @Param('loanId') loanId: string) {
+  quote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId') loanId: string,
+  ) {
     this.assertPublicLoanId(loanId);
     return this.service.getPayoffQuote(user.id, loanId);
   }
 
   @Post(':loanId/payoff')
-  @SecurityRateLimit({ identifiers: ['user', 'param.loanId'], key: 'borrower-loan-payoff', limit: 5, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.loanId'],
+    key: 'borrower-loan-payoff',
+    limit: 5,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   @Roles(P2pRole.BORROWER)

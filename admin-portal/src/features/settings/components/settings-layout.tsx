@@ -24,9 +24,12 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function SettingsLayout() {
   const { hasPermission, user } = useAuth();
@@ -63,6 +66,7 @@ export function SettingsLayout() {
       return () => window.clearTimeout(timer);
     }
   }, []);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dirtySections, setDirtySections] = useState<Set<SectionId>>(
     new Set(),
   );
@@ -233,16 +237,31 @@ export function SettingsLayout() {
     <PageContainer className="pb-12">
       <div className="grid items-start gap-6 lg:grid-cols-[256px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-5">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-between lg:hidden"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            {t(`navigation.${activeSection}`)}
+            <ChevronDown className={cn("size-4 transition-transform", mobileNavOpen && "rotate-180")} />
+          </Button>
+          <div className={cn(mobileNavOpen ? "mt-2 block" : "hidden", "lg:mt-0 lg:block")}>
           <SettingsSidebar
             activeSection={activeSection}
-            onSectionChange={handleSectionClick}
+            onSectionChange={(section) => {
+              setMobileNavOpen(false);
+              handleSectionClick(section);
+            }}
             dirtySections={dirtySections}
             canReadFinancial={canReadFinancial}
             canReadStaff={canReadStaff}
           />
+          </div>
         </aside>
 
-        <div className="min-w-0 space-y-6">{renderActiveSection()}</div>
+        <div className="@container/settings min-w-0 space-y-6">{renderActiveSection()}</div>
       </div>
 
       <Dialog
@@ -256,12 +275,12 @@ export function SettingsLayout() {
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
             {t("resetConfirmation")}
           </DialogDescription>
-          <div className="mt-5 flex justify-end gap-2">
+          <DialogFooter className="mt-5">
             <DialogClose asChild>
               <Button variant="outline">{tCommon("actions.cancel")}</Button>
             </DialogClose>
             <Button onClick={confirmSwitchSection}>{t("confirm")}</Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </PageContainer>

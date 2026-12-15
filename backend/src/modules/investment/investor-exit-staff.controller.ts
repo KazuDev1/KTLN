@@ -40,7 +40,12 @@ export class InvestorExitStaffController {
 
   @Post(':exitRequestId/reconcile')
   @Permissions(Permission.FINANCIAL_ORCHESTRATION)
-  @SecurityRateLimit({ identifiers: ['user', 'param.exitRequestId'], key: 'staff-investor-exit-reconcile', limit: 5, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.exitRequestId'],
+    key: 'staff-investor-exit-reconcile',
+    limit: 5,
+    ttlSeconds: 300,
+  })
   async reconcile(
     @CurrentUser() user: AuthenticatedUser,
     @Param('exitRequestId') exitRequestId: string,
@@ -48,26 +53,30 @@ export class InvestorExitStaffController {
   ) {
     try {
       const result = await this.exits.reconcileForStaff(exitRequestId);
-      await this.auditLogs.create({
-        action: 'INVESTMENT_EXIT_RECONCILED',
-        actorUserId: user.id,
-        correlationId: `${exitRequestId}:${Date.now()}`,
-        metadata: { reason: input.reason, result: 'SUCCESS' },
-        result: 'SUCCESS',
-        targetId: exitRequestId,
-        targetType: 'INVESTOR_EXIT_REQUEST',
-      }).catch(() => undefined);
+      await this.auditLogs
+        .create({
+          action: 'INVESTMENT_EXIT_RECONCILED',
+          actorUserId: user.id,
+          correlationId: `${exitRequestId}:${Date.now()}`,
+          metadata: { reason: input.reason, result: 'SUCCESS' },
+          result: 'SUCCESS',
+          targetId: exitRequestId,
+          targetType: 'INVESTOR_EXIT_REQUEST',
+        })
+        .catch(() => undefined);
       return result;
     } catch (error) {
-      await this.auditLogs.create({
-        action: 'INVESTMENT_EXIT_RECONCILED',
-        actorUserId: user.id,
-        correlationId: `${exitRequestId}:${Date.now()}`,
-        metadata: { reason: input.reason, result: 'FAILED' },
-        result: 'FAILED',
-        targetId: exitRequestId,
-        targetType: 'INVESTOR_EXIT_REQUEST',
-      }).catch(() => undefined);
+      await this.auditLogs
+        .create({
+          action: 'INVESTMENT_EXIT_RECONCILED',
+          actorUserId: user.id,
+          correlationId: `${exitRequestId}:${Date.now()}`,
+          metadata: { reason: input.reason, result: 'FAILED' },
+          result: 'FAILED',
+          targetId: exitRequestId,
+          targetType: 'INVESTOR_EXIT_REQUEST',
+        })
+        .catch(() => undefined);
       throw error;
     }
   }

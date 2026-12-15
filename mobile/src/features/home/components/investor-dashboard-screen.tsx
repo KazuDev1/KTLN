@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { modernBankingColors, spacing } from '@/theme/tokens';
 import { useCallback, useMemo, useState } from 'react';
 import {
 RefreshControl,
@@ -41,6 +41,8 @@ financeApi,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { formatVnd, fundingPercent } from '@/features/finance/utils/formatters';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getCarouselCardWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 import { styles } from '@/styles/home-screen.styles';
@@ -60,6 +62,9 @@ export function InvestorDashboardScreen() {
   const { locale } = useI18n();
   const { theme, mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const responsive = useResponsive();
+  const { contentMaxWidth, horizontalPadding, isCompact } = responsive;
+  const cardWidth = getCarouselCardWidth(responsive, { gap: spacing.cardGap, maxCardWidth: 380 });
   const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
@@ -418,7 +423,10 @@ export function InvestorDashboardScreen() {
 
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
+        ]}
         refreshControl={
           <RefreshControl
             colors={[theme.primary]}
@@ -431,12 +439,17 @@ export function InvestorDashboardScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={styles.heroCardShadow}>
+        <View style={[styles.heroCardShadow, { marginHorizontal: horizontalPadding }]}>
           <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
             <AppText style={[styles.heroCardTitle, { color: theme.foreground }]}>Số dư khả dụng</AppText>
 
             <View style={styles.balanceRow}>
-              <AppText numberOfLines={1} style={[styles.balanceAmount, { color: theme.foreground }]}>
+              <AppText
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                numberOfLines={1}
+                style={[styles.balanceAmount, { color: theme.foreground }, isCompact && { fontSize: 23 }]}
+              >
                 {showBalance ? formatVnd(walletBalance, locale) : '•••••••• VNĐ'}
               </AppText>
               <TouchableOpacity
@@ -467,7 +480,7 @@ export function InvestorDashboardScreen() {
 
         {/* 4. Section: Cơ hội đầu tư nổi bật (Không bọc khung card ngoài, scroll tràn viền) */}
         <View style={styles.sectionWrap}>
-          <View style={styles.sectionHeaderRow}>
+          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
             <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
               Cơ hội đầu tư nổi bật
             </AppText>
@@ -484,9 +497,11 @@ export function InvestorDashboardScreen() {
 
           {highlightLoans.length > 0 ? (
             <ScrollView
-              contentContainerStyle={styles.horizontalScrollList}
+              contentContainerStyle={[styles.horizontalScrollList, { paddingHorizontal: horizontalPadding }]}
+              decelerationRate="fast"
               horizontal
               showsHorizontalScrollIndicator={false}
+              snapToInterval={cardWidth + spacing.cardGap}
             >
               {highlightLoans.map((item) => (
                 <View
@@ -496,6 +511,7 @@ export function InvestorDashboardScreen() {
                     {
                       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+                      width: cardWidth,
                     },
                   ]}
                 >
@@ -530,7 +546,7 @@ export function InvestorDashboardScreen() {
                       <AppText style={[styles.statMicroLabel, { color: theme.mutedForeground }]}>
                         TIỀN GỌI VỐN
                       </AppText>
-                      <AppText numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
+                      <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.statValue, { color: theme.foreground }]}>
                         {formatVnd(item.amount, locale)}
                       </AppText>
                     </View>

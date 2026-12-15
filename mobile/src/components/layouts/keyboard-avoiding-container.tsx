@@ -1,23 +1,34 @@
 import { ReactNode } from 'react';
 import {
-Keyboard,
-KeyboardAvoidingView,
-Platform,
-ScrollView,
-StyleSheet,
-TouchableWithoutFeedback,
-ViewStyle,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  TouchableWithoutFeedback,
+  ViewStyle,
 } from 'react-native';
+
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 
 export function KeyboardAvoidingContainer({
   children,
   contentContainerStyle,
+  insideModal = false,
+  keyboardVerticalOffset = 0,
 }: {
   children: ReactNode;
-  contentContainerStyle?: ViewStyle;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  insideModal?: boolean;
+  keyboardVerticalOffset?: number;
 }) {
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+    <KeyboardAvoidingView
+      behavior={getSafeKeyboardBehavior(Platform.OS, insideModal)}
+      keyboardVerticalOffset={keyboardVerticalOffset}
+      style={styles.flex}
+    >
       <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
         <ScrollView
           bounces={false}

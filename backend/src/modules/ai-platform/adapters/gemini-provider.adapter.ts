@@ -1,3 +1,4 @@
+import { collectChatStream } from './chat-stream';
 import { Injectable } from '@nestjs/common';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
@@ -17,6 +18,7 @@ import {
   type AiProviderAdapter,
   type AiProviderRuntime,
   type AiStreamEvent,
+  type AiToolCall,
 } from '../ai-platform.types';
 import {
   buildNormalizedExceptionError,
@@ -32,16 +34,20 @@ export class AiAdapterRequestException extends Error {
   }
 }
 
-export function extractGeminiUsageMetadata(payload: unknown): AiNormalizedUsage {
+export function extractGeminiUsageMetadata(
+  payload: unknown,
+): AiNormalizedUsage {
   const meta =
     payload && typeof payload === 'object'
-      ? (payload as {
-          usageMetadata?: {
-            promptTokenCount?: unknown;
-            candidatesTokenCount?: unknown;
-            totalTokenCount?: unknown;
-          };
-        }).usageMetadata
+      ? (
+          payload as {
+            usageMetadata?: {
+              promptTokenCount?: unknown;
+              candidatesTokenCount?: unknown;
+              totalTokenCount?: unknown;
+            };
+          }
+        ).usageMetadata
       : undefined;
 
   const hasFields =
@@ -110,10 +116,11 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     provider: AiProviderRuntime,
     credential?: AiCredentialRuntime,
   ): void {
-    const baseUrl = this.resolveEffectiveBaseUrl(provider, credential);
+    const baseUrl = this.resolveEffectiveBaseUrl(provider);
     if (!/^https?:\/\//i.test(baseUrl)) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, {
-        message: 'Base URL của Google Gemini phải bắt đầu bằng http:// hoặc https://.',
+        message:
+          'Base URL của Google Gemini phải bắt đầu bằng http:// hoặc https://.',
       });
     }
     if (credential) {
@@ -126,10 +133,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
   }
 
-  resolveEffectiveBaseUrl(
-    provider: AiProviderRuntime,
-    _credential?: AiCredentialRuntime,
-  ): string {
+  resolveEffectiveBaseUrl(provider: AiProviderRuntime): string {
     return (provider.baseUrl?.trim() || DEFAULT_GEMINI_BASE_URL).replace(
       /\/+$/,
       '',
@@ -150,7 +154,9 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     action: 'generateContent' | 'streamGenerateContent',
   ): string[] {
     const baseUrl = this.resolveEffectiveBaseUrl(provider);
-    const encodedModel = encodeURIComponent(modelId.trim() || provider.defaultModelId);
+    const encodedModel = encodeURIComponent(
+      modelId.trim() || provider.defaultModelId,
+    );
     const suffix = action === 'streamGenerateContent' ? '?alt=sse' : '';
     const primaryUrl = `${baseUrl}/models/${encodedModel}:${action}${suffix}`;
 
@@ -167,20 +173,47 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
   normalizeResponse(raw: unknown, modelId: string): AiNormalizedResponse {
     const payload = (raw ?? {}) as {
       candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
+        content?: {
+          parts?: Array<{
+            text?: string;
+            thought?: boolean;
+            functionCall?: { name?: unknown; args?: unknown; id?: unknown };
+          }>;
+        };
         finishReason?: string;
       }>;
     };
-    const text = (
-      payload.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? '')
-        .join('') ?? ''
-    ).trim();
+    const parts = payload.candidates?.[0]?.content?.parts ?? [];
+    const text = parts
+      .filter((part) => !part?.thought && typeof part?.text === 'string')
+      .map((part) => part.text ?? '')
+      .join('')
+      .trim();
+
+    const toolCalls: AiToolCall[] = [];
+    parts.forEach((part, idx) => {
+      const fc = part?.functionCall;
+      if (!fc || typeof fc.name !== 'string' || !fc.name.trim()) return;
+      const args =
+        fc.args && typeof fc.args === 'object' && !Array.isArray(fc.args)
+          ? (fc.args as Record<string, unknown>)
+          : {};
+      toolCalls.push({
+        id:
+          typeof fc.id === 'string' && fc.id.trim()
+            ? fc.id.trim()
+            : `gemini_fc_${idx}_${fc.name.trim()}`,
+        name: fc.name.trim(),
+        args,
+      });
+    });
+
     return {
       text,
       modelId,
       finishReason: payload.candidates?.[0]?.finishReason,
       usage: extractGeminiUsageMetadata(raw),
+      ...(toolCalls.length > 0 ? { toolCalls, rawParts: parts } : {}),
     };
   }
 
@@ -199,7 +232,8 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       bodyText,
       invalidAuthPattern:
         /API_KEY_INVALID|API key not valid|UNAUTHENTICATED|invalid api key/i,
-      invalidModelPattern: /model.*not found|not supported for generateContent/i,
+      invalidModelPattern:
+        /model.*not found|not supported for generateContent/i,
     });
   }
 
@@ -208,19 +242,77 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     if (input.systemPrompt?.trim()) {
       systemParts.push(input.systemPrompt.trim());
     }
-    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+    const contents: Array<{ role: 'user' | 'model'; parts: unknown[] }> = [];
+
+    const appendTurn = (
+      role: 'user' | 'model',
+      part: unknown,
+      mergeText = false,
+    ) => {
+      const last = contents[contents.length - 1];
+      if (mergeText && last && last.role === role) {
+        const lastPart = last.parts[last.parts.length - 1] as
+          { text?: string } | undefined;
+        const nextPart = part as { text?: string };
+        if (
+          lastPart &&
+          typeof lastPart.text === 'string' &&
+          typeof nextPart.text === 'string'
+        ) {
+          lastPart.text = `${lastPart.text}\n\n${nextPart.text}`;
+          return;
+        }
+      }
+      if (last && last.role === role && !mergeText) {
+        last.parts.push(part);
+        return;
+      }
+      contents.push({ role, parts: [part] });
+    };
 
     for (const msg of input.messages) {
       if (msg.role === 'system') {
         if (msg.content.trim()) systemParts.push(msg.content.trim());
         continue;
       }
-      const role = msg.role === 'assistant' ? 'model' : 'user';
-      const last = contents[contents.length - 1];
-      if (last && last.role === role) {
-        last.parts[0].text = `${last.parts[0].text}\n\n${msg.content}`;
-      } else {
-        contents.push({ role, parts: [{ text: msg.content }] });
+      if (msg.role === 'tool') {
+        let parsedResult: unknown = msg.content;
+        try {
+          parsedResult = JSON.parse(msg.content);
+        } catch {
+          parsedResult = { text: msg.content };
+        }
+        appendTurn('user', {
+          functionResponse: {
+            name: msg.toolName || 'tool',
+            response: { result: parsedResult },
+          },
+        });
+        continue;
+      }
+      if (msg.role === 'assistant') {
+        if (Array.isArray(msg.rawParts) && msg.rawParts.length > 0) {
+          contents.push({ role: 'model', parts: msg.rawParts });
+          continue;
+        }
+        if (msg.toolCalls && msg.toolCalls.length > 0) {
+          const parts: unknown[] = [];
+          if (msg.content.trim()) {
+            parts.push({ text: msg.content });
+          }
+          for (const tc of msg.toolCalls) {
+            parts.push({ functionCall: { name: tc.name, args: tc.args } });
+          }
+          contents.push({ role: 'model', parts });
+          continue;
+        }
+        if (msg.content.trim()) {
+          appendTurn('model', { text: msg.content }, true);
+        }
+        continue;
+      }
+      if (msg.content.trim()) {
+        appendTurn('user', { text: msg.content }, true);
       }
     }
 
@@ -229,10 +321,16 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
 
     const generationConfig: Record<string, unknown> = {};
-    if (typeof input.temperature === 'number' && Number.isFinite(input.temperature)) {
+    if (
+      typeof input.temperature === 'number' &&
+      Number.isFinite(input.temperature)
+    ) {
       generationConfig.temperature = input.temperature;
     }
-    if (typeof input.maxTokens === 'number' && Number.isFinite(input.maxTokens)) {
+    if (
+      typeof input.maxTokens === 'number' &&
+      Number.isFinite(input.maxTokens)
+    ) {
       generationConfig.maxOutputTokens = Math.round(input.maxTokens);
     }
 
@@ -241,6 +339,20 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         ? { systemInstruction: { parts: [{ text: systemParts.join('\n\n') }] } }
         : {}),
       contents,
+      ...(input.tools && input.tools.length > 0
+        ? {
+            tools: [
+              {
+                functionDeclarations: input.tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  parameters: tool.parameters,
+                })),
+              },
+            ],
+            toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+          }
+        : {}),
       generationConfig,
     };
   }
@@ -257,7 +369,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       input.provider,
       input.credential,
       input.modelId,
-      'generateContent',
+      input.onDelta ? 'streamGenerateContent' : 'generateContent',
     );
     const body = JSON.stringify(this.buildBody(input));
 
@@ -267,6 +379,9 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
           urls[i],
           {
             method: 'POST',
+            signal: input.signal
+              ? AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)])
+              : undefined,
             headers: {
               'Content-Type': 'application/json',
               'x-goog-api-key': input.credential.secret.trim(),
@@ -277,7 +392,10 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
           timeoutMs,
         );
 
-        if ((response.status === 401 || response.status === 403) && i + 1 < urls.length) {
+        if (
+          (response.status === 401 || response.status === 403) &&
+          i + 1 < urls.length
+        ) {
           continue;
         }
 
@@ -288,10 +406,13 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
           );
         }
 
-        const payload =
-          typeof response.json === 'function'
-            ? await response.json().catch(() => null)
-            : null;
+        const payload: unknown =
+          input.onDelta &&
+          response.headers?.get('content-type')?.includes('text/event-stream')
+            ? await collectChatStream(response, 'gemini', input.onDelta)
+            : typeof response.json === 'function'
+              ? await response.json().catch(() => null)
+              : null;
         return this.normalizeResponse(payload, input.modelId);
       } catch (error) {
         if (error instanceof AiAdapterRequestException) throw error;
@@ -303,7 +424,11 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
 
     throw new AiAdapterRequestException(
-      buildNormalizedExceptionError(new Error('No reachable Gemini endpoint'), 'Google Gemini', timeoutMs),
+      buildNormalizedExceptionError(
+        new Error('No reachable Gemini endpoint'),
+        'Google Gemini',
+        timeoutMs,
+      ),
     );
   }
 
@@ -347,12 +472,18 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
           },
           timeoutMs,
         );
-        if ((response.status === 401 || response.status === 403) && i + 1 < urls.length) {
+        if (
+          (response.status === 401 || response.status === 403) &&
+          i + 1 < urls.length
+        ) {
           continue;
         }
         if (!response.ok) {
           const text = await safeReadText(response);
-          yield { type: 'error', error: this.normalizeError(null, response.status, text) };
+          yield {
+            type: 'error',
+            error: this.normalizeError(null, response.status, text),
+          };
           return;
         }
 
@@ -373,16 +504,23 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         if (i + 1 < urls.length) continue;
         yield {
           type: 'error',
-          error: buildNormalizedExceptionError(error, 'Google Gemini', timeoutMs),
+          error: buildNormalizedExceptionError(
+            error,
+            'Google Gemini',
+            timeoutMs,
+          ),
         };
       }
     }
   }
 
-  async listModels(input: AiAdapterListModelsInput): Promise<AiDiscoveredModel[]> {
+  async listModels(
+    input: AiAdapterListModelsInput,
+  ): Promise<AiDiscoveredModel[]> {
     if (!input.credential?.secret) return [];
     const baseUrl = this.resolveEffectiveBaseUrl(input.provider);
-    const timeoutMs = input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
+    const timeoutMs =
+      input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000);
     try {
       const response = await fetchWithTimeout(
         `${baseUrl}/models?pageSize=100`,
@@ -416,7 +554,9 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         const modelId = item.name.replace(/^models\//, '');
         if (excludedPattern.test(modelId)) continue;
         const methods = item.supportedGenerationMethods ?? [];
-        const isEmbedding = methods.includes('embedContent') && !methods.includes('generateContent');
+        const isEmbedding =
+          methods.includes('embedContent') &&
+          !methods.includes('generateContent');
         discovered.push({
           modelId,
           name: item.displayName?.trim() || modelId,
@@ -442,7 +582,9 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
   }
 
-  async testConnection(input: AiAdapterTestInput): Promise<AiAdapterTestResult> {
+  async testConnection(
+    input: AiAdapterTestInput,
+  ): Promise<AiAdapterTestResult> {
     const modelId = input.modelId?.trim() || input.provider.defaultModelId;
     const startedAt = Date.now();
     try {
@@ -453,7 +595,8 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         messages: [{ role: 'user', content: 'Trả lời đúng 1 từ: OK' }],
         temperature: 0,
         maxTokens: 32,
-        timeoutMs: input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
+        timeoutMs:
+          input.timeoutMs ?? Math.min(input.provider.timeoutMs, 10_000),
       });
       const latencyMs = Math.max(1, Date.now() - startedAt);
       return {

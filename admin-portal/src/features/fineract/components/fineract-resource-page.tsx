@@ -312,6 +312,7 @@ export function FineractSavingsAccountsPage() {
                   <Button
                     className={cn(
                       "h-8 min-w-8 px-2 text-xs font-medium",
+                      pageItem !== page && "hidden sm:inline-flex",
                       pageItem === page
                         ? "bg-primary font-semibold text-primary-foreground shadow-xs"
                         : "hover:bg-muted",
@@ -324,7 +325,7 @@ export function FineractSavingsAccountsPage() {
                     {pageItem}
                   </Button>
                 ) : (
-                  <span className="select-none px-1 text-xs text-muted-foreground" key={`ellipsis-${idx}`}>
+                  <span className="hidden select-none px-1 text-xs text-muted-foreground sm:inline" key={`ellipsis-${idx}`}>
                     ...
                   </span>
                 ),

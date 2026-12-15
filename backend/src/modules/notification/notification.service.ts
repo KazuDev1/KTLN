@@ -33,11 +33,15 @@ export class NotificationService {
     data: Record<string, unknown> | null = null,
   ) {
     try {
-      return await this.notifications.findOneAndUpdate(
-        { deduplicationKey },
-        { $setOnInsert: { deduplicationKey, userId, title, body, type, data } },
-        { upsert: true, returnDocument: 'after' },
-      ).exec();
+      return await this.notifications
+        .findOneAndUpdate(
+          { deduplicationKey },
+          {
+            $setOnInsert: { deduplicationKey, userId, title, body, type, data },
+          },
+          { upsert: true, returnDocument: 'after' },
+        )
+        .exec();
     } catch (error) {
       if ((error as { code?: number })?.code !== 11000) throw error;
       return this.notifications.findOne({ deduplicationKey }).exec();

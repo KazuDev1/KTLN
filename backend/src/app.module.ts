@@ -45,6 +45,7 @@ import { AutoInvestModule } from '@modules/auto-invest/auto-invest.module';
 import { InvestorSettlementModule } from '@modules/investor-settlement/investor-settlement.module';
 import { SmartCaModule } from '@modules/smart-ca/smart-ca.module';
 import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
+import { AiCopilotModule } from '@modules/ai-copilot/ai-copilot.module';
 import { TurnstileModule } from '@modules/turnstile/turnstile.module';
 
 @Module({
@@ -98,6 +99,7 @@ import { TurnstileModule } from '@modules/turnstile/turnstile.module';
     InvestorSettlementModule,
     SmartCaModule,
     AiPlatformModule,
+    AiCopilotModule,
     TurnstileModule,
   ],
   providers: [

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { normalizeVietnamesePhoneNumber } from './phone-number.util';
 import { AppException } from '@common/exceptions/app.exception';
 

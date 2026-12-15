@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 
@@ -59,6 +60,7 @@ export function AppHeader({
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const insets = useSafeAreaInsets();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
 
   return (
     <BlurView
@@ -71,6 +73,8 @@ export function AppHeader({
           backgroundColor: theme.surface,
           borderBottomColor: theme.border,
           borderBottomWidth: StyleSheet.hairlineWidth,
+          paddingLeft: Math.max(horizontalPadding, insets.left),
+          paddingRight: Math.max(horizontalPadding, insets.right),
           paddingTop: Math.max(insets.top, 8) + 4,
         },
         isAbsolute && styles.headerAbsolute,
@@ -78,7 +82,7 @@ export function AppHeader({
       ]}
       tint={isDark ? 'dark' : 'light'}
     >
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' }]}>
         <View style={styles.leftGroup}>
           {onBack ? (
             <Pressable

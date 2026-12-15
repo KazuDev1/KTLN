@@ -1,42 +1,37 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, type PipelineStage } from 'mongoose';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import { AppException } from '@common/exceptions/app.exception';
 import {
-  decimalToScaledInteger,
   decimalToSafeNumber,
+  decimalToScaledInteger,
   scaledIntegerToDecimal,
   toDecimal128,
 } from '@common/utils/decimal.util';
-import { Investment } from './schemas/investment.schema';
-import { Loan } from '../loan/schemas/loan.schema';
-import { User } from '@modules/users/schemas/user.schema';
-import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
-import { CreateInvestmentDto } from './dto/create-investment.dto';
-import type { InvestmentStaffQueryDto } from './dto/investment-staff-query.dto';
-import type { InvestmentListQueryDto, InvestmentListResponse } from './dto/investment-list-query.dto';
+import { generateCanonicalId } from '@common/utils/id-generator';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
-import { FineractService } from '@modules/fineract/fineract.service';
-import { AppException } from '@common/exceptions/app.exception';
-import { ErrorCode } from '@common/constants/error-code.constant';
+import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
 import { BankingService } from '@modules/banking/banking.service';
-import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
-import { LoanService } from '@modules/loan/loan.service';
+import { BlockchainService } from '@modules/blockchain/blockchain.service';
 import { ContractService } from '@modules/contract/contract.service';
 import { Contract } from '@modules/contract/schemas/contract.schema';
-import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
-import { Payment } from '@modules/payment/schemas/payment.schema';
-import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
-import { createHash, randomUUID } from 'crypto';
-import { generateCanonicalId } from '@common/utils/id-generator';
-import { assertValidInvestmentAmount } from './investment.policy';
+import { FinancialMovementService } from '@modules/financial-movement/financial-movement.service';
+import { FineractService } from '@modules/fineract/fineract.service';
+import { investorAcceptanceHash } from '@modules/investment/investor-acceptance-hash';
 import { FundingLifecycleService } from '@modules/loan/funding-lifecycle.service';
-import { centsToMoney, outstandingOwnershipCents } from './investment-ownership';
-import { isSecondaryTransferPosition, PRIMARY_COMMITTED_FILTER } from './investment-source';
-import { FinancialMovement } from '@modules/financial-movement/schemas/financial-movement.schema';
-import { BlockchainService } from '@modules/blockchain/blockchain.service';
-
-const escapeRegex = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+import { LoanService } from '@modules/loan/loan.service';
+import { User } from '@modules/users/schemas/user.schema';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { createHash, randomUUID } from 'crypto';
+import { Model } from 'mongoose';
+import { Loan } from '../loan/schemas/loan.schema';
+import { CreateInvestmentDto } from './dto/create-investment.dto';
+import type { InvestmentListQueryDto } from './dto/investment-list-query.dto';
+import type { InvestmentStaffQueryDto } from './dto/investment-staff-query.dto';
+import { InvestmentQueriesService } from './investment-queries.service';
+import { assertValidInvestmentAmount } from './investment.policy';
+import { Investment } from './schemas/investment.schema';
+import { InvestorAcceptance } from './schemas/investor-acceptance.schema';
 
 const COMMITTED_INVESTMENT_STATUSES = [
   'CONFIRMED',
@@ -64,23 +59,23 @@ export type InvestmentFundingInput = Pick<
       | 'transactionPin'
     >
   > & {
-  origin?: 'MANUAL' | 'AUTO_INVEST';
-  autoInvestConfigId?: string;
-  autoInvestExecutionId?: string;
-  mandateId?: string;
-  authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
-};
+    origin?: 'MANUAL' | 'AUTO_INVEST';
+    autoInvestConfigId?: string;
+    autoInvestExecutionId?: string;
+    mandateId?: string;
+    authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+  };
 
 @Injectable()
 export class InvestmentService {
   private readonly logger = new Logger(InvestmentService.name);
 
   constructor(
+    private readonly queries: InvestmentQueriesService,
     @InjectModel(Investment.name)
     private readonly investments: Model<Investment>,
     @InjectModel(Loan.name) private readonly loans: Model<Loan>,
     @InjectModel(User.name) private readonly users: Model<User>,
-    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     private readonly transactions: TransactionManagerService,
     private readonly fineract: FineractService,
@@ -104,584 +99,28 @@ export class InvestmentService {
     @InjectModel(SmartOtpCredential.name)
     private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
     @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
-    @Optional() @InjectModel(FinancialMovement.name) private readonly movements?: Model<FinancialMovement>,
     @Optional() private readonly blockchain?: BlockchainService,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
-  async listForStaff(query: InvestmentStaffQueryDto) {
-    const page = Math.max(1, Number(query.page ?? 1));
-    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
-    const match: Record<string, unknown> = {};
-    if (query.status) match.status = query.status;
-    if (query.loanId) match.loanId = query.loanId;
-    if (query.investorId) match.investorId = query.investorId;
-    if (query.fromDate || query.toDate) {
-      const createdAt: Record<string, Date> = {};
-      if (query.fromDate) createdAt.$gte = new Date(query.fromDate);
-      if (query.toDate) {
-        const to = new Date(query.toDate);
-        to.setUTCHours(23, 59, 59, 999);
-        createdAt.$lte = to;
-      }
-      match.createdAt = createdAt;
-    }
-    if (query.search?.trim()) {
-      const pattern = new RegExp(escapeRegex(query.search.trim()), 'i');
-      const [matchedUsers, matchedLoans] = await Promise.all([
-        typeof this.users?.find === 'function'
-          ? this.users
-              .find({
-                $or: [
-                  { fullName: pattern },
-                  { email: pattern },
-                  { phoneNumber: pattern },
-                  { id: pattern },
-                ],
-              })
-              .select('id -_id')
-              .limit(200)
-              .lean<Array<{ id: string }>>()
-              .exec()
-          : Promise.resolve([] as Array<{ id: string }>),
-        typeof this.loans?.find === 'function'
-          ? this.loans
-              .find({ $or: [{ referenceCode: pattern }, { id: pattern }] })
-              .select('id -_id')
-              .limit(200)
-              .lean<Array<{ id: string }>>()
-              .exec()
-          : Promise.resolve([] as Array<{ id: string }>),
-      ]);
-      const matchedUserIds = matchedUsers.map((u) => u.id);
-      const matchedLoanIds = matchedLoans.map((l) => l.id);
-      match.$or = [
-        ...(matchedUserIds.length
-          ? [{ investorId: { $in: matchedUserIds } }]
-          : []),
-        ...(matchedLoanIds.length ? [{ loanId: { $in: matchedLoanIds } }] : []),
-        { investorId: pattern },
-        { loanId: pattern },
-        { blockchainTxId: pattern },
-      ];
-    }
-
-    const buildEnrichStages = (
-      matchStage: Record<string, unknown>,
-    ): PipelineStage[] => [
-      { $match: matchStage },
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'investorId',
-          foreignField: 'id',
-          as: 'investor',
-        },
-      },
-      {
-        $lookup: {
-          from: 'loans',
-          localField: 'loanId',
-          foreignField: 'id',
-          as: 'loan',
-        },
-      },
-      {
-        $set: {
-          investor: { $arrayElemAt: ['$investor', 0] },
-          loan: { $arrayElemAt: ['$loan', 0] },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          id: 1,
-          investorId: 1,
-          investorName: '$investor.fullName',
-          investorEmail: '$investor.email',
-          loanId: 1,
-          referenceCode: '$loan.referenceCode',
-          loanStatus: '$loan.status',
-          fundingPercentage: {
-            $convert: {
-              input: {
-                $cond: [
-                  {
-                    $and: [
-                      { $gt: ['$loan.amount', 0] },
-                      { $ne: [{ $ifNull: ['$loan.fundedAmount', null] }, null] },
-                    ],
-                  },
-                  {
-                    $multiply: [
-                      { $divide: ['$loan.fundedAmount', '$loan.amount'] },
-                      100,
-                    ],
-                  },
-                  null,
-                ],
-              },
-              to: 'double',
-              onError: null,
-              onNull: null,
-            },
-          },
-          canRefund: {
-            $and: [
-              { $eq: ['$loan.status', 'STOPPED'] },
-              {
-                $or: [
-                  { $in: ['$status', ['CONFIRMED', 'ACTIVE', 'COMPLETED']] },
-                  {
-                    $and: [
-                      { $eq: ['$status', 'CANCELLED'] },
-                      {
-                        $in: [
-                          '$refundState',
-                          ['PENDING', 'RECONCILIATION_REQUIRED'],
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-          canRetryFunding: {
-            $and: [
-              { $in: ['$fundingState', ['PENDING', 'FAILED']] },
-              { $ne: [{ $ifNull: ['$fundingIdempotencyKey', null] }, null] },
-              { $ne: [{ $ifNull: ['$sourceSavingsAccountId', null] }, null] },
-              { $in: ['$loan.status', ['FUNDING', 'FUNDED']] },
-            ],
-          },
-          loanAmount: {
-            $convert: { input: '$loan.amount', to: 'double', onError: null },
-          },
-          loanFundedAmount: {
-            $convert: {
-              input: '$loan.fundedAmount',
-              to: 'double',
-              onError: null,
-            },
-          },
-          amount: {
-            $convert: { input: '$amount', to: 'double', onError: null },
-          },
-          status: 1,
-          fundingState: { $ifNull: ['$fundingState', 'CONFIRMED'] },
-          refundState: { $ifNull: ['$refundState', 'NONE'] },
-          blockchainTxId: 1,
-          createdAt: 1,
-        },
-      },
-    ];
-
-    if (query.groupBy === 'loan') {
-      const [
-        pageLoanRows,
-        totalDocuments,
-        statusBreakdown,
-        committedTotal,
-        distinctLoans,
-      ] = await Promise.all([
-        this.investments
-          .aggregate<{ _id: string; latestCreatedAt: Date }>([
-            { $match: match },
-            { $group: { _id: '$loanId', latestCreatedAt: { $max: '$createdAt' } } },
-            { $sort: { latestCreatedAt: -1, _id: 1 } },
-            { $skip: (page - 1) * limit },
-            { $limit: limit },
-          ])
-          .exec(),
-        this.investments.countDocuments(match).exec(),
-        this.investments
-          .aggregate<{ _id: string; count: number }>([
-            { $match: match },
-            { $group: { _id: '$status', count: { $sum: 1 } } },
-          ])
-          .exec(),
-        this.investments
-          .aggregate<{ total: number }>([
-            {
-              $match: {
-                ...match,
-                ...PRIMARY_COMMITTED_FILTER,
-              },
-            },
-            {
-              $group: {
-                _id: null,
-                total: { $sum: { $toDouble: '$amount' } },
-              },
-            },
-          ])
-          .exec(),
-        this.investments.distinct('loanId', match).exec(),
-      ]);
-
-      const pageLoanIds = pageLoanRows.map((row) => row._id);
-      const pageItems = pageLoanIds.length
-        ? await this.investments
-            .aggregate([
-              ...buildEnrichStages({ ...match, loanId: { $in: pageLoanIds } }),
-              { $sort: { createdAt: -1 } },
-            ])
-            .exec()
-        : [];
-
-      const byLoan = new Map<string, typeof pageItems>();
-      for (const item of pageItems) {
-        const list = byLoan.get(item.loanId);
-        if (list) list.push(item);
-        else byLoan.set(item.loanId, [item]);
-      }
-
-      const groups = pageLoanIds.map((loanId) => {
-        const groupItems = byLoan.get(loanId) ?? [];
-        const first = groupItems[0];
-        return {
-          loanId,
-          referenceCode: first?.referenceCode ?? null,
-          loanStatus: first?.loanStatus ?? null,
-          loanAmount: first?.loanAmount ?? null,
-          loanFundedAmount: first?.loanFundedAmount ?? null,
-          fundingPercentage: first?.fundingPercentage ?? null,
-          investmentCount: groupItems.length,
-          totalAmount: groupItems.reduce(
-            (sum, item) => sum + (Number(item.amount) || 0),
-            0,
-          ),
-          latestCreatedAt: first?.createdAt ?? null,
-          items: groupItems,
-        };
-      });
-
-      const total = totalDocuments ?? 0;
-      const totalGroups = distinctLoans.length;
-      return {
-        items: pageItems,
-        groups,
-        total,
-        totalGroups,
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(totalGroups / limit)),
-        summary: {
-          committedAmount: committedTotal[0]?.total ?? 0,
-          activeLoanCount: totalGroups,
-          statusBreakdown: Object.fromEntries(
-            statusBreakdown.map((row) => [row._id, row.count]),
-          ),
-        },
-      };
-    }
-
-    const pipeline: PipelineStage[] = [
-      ...buildEnrichStages(match),
-      { $sort: { createdAt: -1 } },
-      { $skip: (page - 1) * limit },
-      { $limit: limit },
-    ];
-
-    const [
-      items,
-      totalDocuments,
-      statusBreakdown,
-      committedTotal,
-      distinctLoans,
-    ] = await Promise.all([
-      this.investments.aggregate(pipeline).exec(),
-      this.investments.countDocuments(match).exec(),
-      this.investments
-        .aggregate<{ _id: string; count: number }>([
-          { $match: match },
-          { $group: { _id: '$status', count: { $sum: 1 } } },
-        ])
-        .exec(),
-      this.investments
-        .aggregate<{ total: number }>([
-          {
-            $match: {
-              ...match,
-              ...PRIMARY_COMMITTED_FILTER,
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              total: { $sum: { $toDouble: '$amount' } },
-            },
-          },
-        ])
-        .exec(),
-      this.investments.distinct('loanId', match).exec(),
-    ]);
-
-    const total = totalDocuments ?? 0;
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
-      summary: {
-        committedAmount: committedTotal[0]?.total ?? 0,
-        activeLoanCount: distinctLoans.length,
-        statusBreakdown: Object.fromEntries(
-          statusBreakdown.map((row) => [row._id, row.count]),
-        ),
-      },
-    };
+  listForStaff(query: InvestmentStaffQueryDto) {
+    return this.queries.listForStaff(query);
   }
 
-  async listMine(investorId: string, query?: InvestmentListQueryDto): Promise<any> {
-    const hasPagination = Boolean(query && Object.keys(query).length > 0);
-    const page = Math.max(1, Number(query?.page ?? 1));
-    const limit = Math.min(50, Math.max(1, Number(query?.limit ?? 20)));
-    const filter = {
-      investorId,
-      ...(query?.status ? { status: query.status } : {}),
-    };
-    const sortBy = query?.sortBy ?? 'createdAt';
-    const sortOrder = query?.sortOrder === 'asc' ? 1 : -1;
-    let investmentsQuery = this.investments
-      .find(filter)
-      .sort({ [sortBy]: sortOrder, id: 1 });
-    if (hasPagination) {
-      investmentsQuery = investmentsQuery.skip((page - 1) * limit).limit(limit);
-    }
-    const [investments, totalItems] = await Promise.all([
-      investmentsQuery.exec(),
-      hasPagination
-        ? this.investments.countDocuments(filter).exec()
-        : Promise.resolve(0),
-    ]);
-    const loans = await this.loans
-      .find({ id: { $in: investments.map((item) => item.loanId) } })
-      .select(
-        'id referenceCode borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
-      )
-      .exec();
-    const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId))];
-    const borrowers = borrowerIds.length
-      ? await this.users.find({ id: { $in: borrowerIds } }).select('id fullName').lean().exec()
-      : [];
-    const borrowerMap = new Map(borrowers.map((borrower) => [borrower.id, borrower.fullName]));
-    const byId = new Map<string, Record<string, any>>(
-      loans.map((loan) => {
-        const publicLoan = loan.toJSON() as Record<string, any>;
-        delete publicLoan._id;
-        delete publicLoan.borrowerId;
-        return [
-          loan.id,
-          {
-            ...publicLoan,
-            id: loan.id,
-            amount: this.money(loan.amount),
-            fundedAmount: this.money(loan.fundedAmount),
-            borrowerName: borrowerMap.get(loan.borrowerId) ?? null,
-          },
-        ];
-      }),
-    );
-    const returns = investments.length
-      ? await this.payments
-          .find({
-            investmentId: { $in: investments.map((item) => item.id) },
-            status: 'COMPLETED',
-            type: 'INVESTOR_RETURN',
-            userId: investorId,
-          })
-          .sort({ createdAt: 1, id: 1 })
-          .exec()
-      : [];
-    const returnsByInvestment = new Map<string, Payment[]>();
-    for (const repayment of returns) {
-      const list = returnsByInvestment.get(repayment.investmentId ?? '') ?? [];
-      list.push(repayment);
-      returnsByInvestment.set(repayment.investmentId ?? '', list);
-    }
-    const saleMovements = this.movements && investments.length
-      ? await this.movements.find({ investmentId: { $in: investments.map((item) => item.id) },
-        toUserId: investorId, type: 'INVESTMENT_TRANSFER_PAYOUT', status: 'COMPLETED' }).exec() : [];
-
-    const items = investments.map((investment) => {
-      const loan = byId.get(investment.loanId) ?? null;
-      const repaymentItems = returnsByInvestment.get(investment.id) ?? [];
-      const investedPrincipal = this.money(investment.amount);
-      const principalReturned = repaymentItems.reduce(
-        (total, item) => total + this.money(item.principalAmount),
-        0,
-      );
-      const interestReceived = repaymentItems.reduce(
-        (total, item) => total + this.money(item.interestAmount),
-        0,
-      );
-      const totalReceived = repaymentItems.reduce(
-        (total, item) => total + this.money(item.amount),
-        0,
-      );
-      const refundedAmount = this.money(investment.refundedAmount);
-      const transferredPrincipal = this.money(investment.transferredPrincipal);
-      const sales = saleMovements.filter((movement) => movement.investmentId === investment.id);
-      const transferSaleProceeds = sales.reduce((sum, movement) => sum + this.money(movement.amount), 0);
-      const earlySettlementCompensation = repaymentItems.reduce((sum, item) => sum + this.money(item.earlySettlementFeeAmount), 0);
-      const outstandingCents = outstandingOwnershipCents(investment);
-      const loanAmount = this.money(loan?.amount);
-      const expectedInterestTotal = this.money(
-        loan?.acceptedRepaymentPreview?.totalInterest,
-      );
-      const expectedInterest =
-        loanAmount > 0
-          ? Math.round((expectedInterestTotal * investedPrincipal) / loanAmount)
-          : undefined;
-      const disbursementDate = loan?.actualDisbursementDate ?? null;
-      const maturityDate = disbursementDate
-        ? this.addMonths(
-            new Date(disbursementDate),
-            Number(loan?.termMonths ?? 0),
-          )
-        : null;
-
-      return {
-        acceptedAt: investment.acceptedAt,
-        amount: investment.amount.toString(),
-        refundedAmount: this.money(investment.refundedAmount),
-        transferredPrincipal,
-        investmentSource: isSecondaryTransferPosition(investment) ? 'SECONDARY_TRANSFER' : 'PRIMARY_FUNDING',
-        primaryFundingContributed: isSecondaryTransferPosition(investment) ? 0 : investedPrincipal,
-        secondaryAcquisitionCost: isSecondaryTransferPosition(investment) ? investedPrincipal : 0,
-        principalReceived: principalReturned,
-        refundReceived: refundedAmount,
-        transferSaleProceeds,
-        earlySettlementCompensation,
-        totalCashReceived: totalReceived + refundedAmount + transferSaleProceeds,
-        transferDate: investment.ownershipEffectiveAt ?? null,
-        refundedAt: investment.refundedAt ?? null,
-        refundMovementId: investment.refundMovementId ?? null,
-        refundBatchId: investment.refundBatchId ?? null,
-        refundReason: investment.refundReason ?? null,
-        contractStatus: investment.contractStatus ?? null,
-        createdAt: investment.createdAt,
-        disbursementDate,
-        expectedInterest,
-        fundingDate: investment.acceptedAt ?? investment.createdAt,
-        interestReceived,
-        investedPrincipal,
-        id: investment.id,
-        investorAcceptanceId: investment.investorAcceptanceId,
-        loanId: investment.loanId,
-        loanOfferHash: investment.loanOfferHash,
-        loanOfferId: investment.loanOfferId,
-        loanOfferVersion: investment.loanOfferVersion,
-        loan,
-        maturityDate,
-        outstandingPrincipal: outstandingCents > 0n ? centsToMoney(outstandingCents) : 0,
-        principalReturned,
-        repayments: repaymentItems.map((item) => ({
-          borrowerRepaymentId: item.borrowerRepaymentId,
-          completedAt: item.completedAt,
-          createdAt: item.createdAt,
-          fineractRepaymentTransactionId: item.fineractRepaymentTransactionId,
-          feeAmount: this.money(item.feeAmount),
-          id: item.id,
-          interestAmount: this.money(item.interestAmount),
-          earlySettlementFeeAmount: this.money(item.earlySettlementFeeAmount),
-          penaltyAmount: this.money(item.penaltyAmount),
-          principalAmount: this.money(item.principalAmount),
-          status: item.status,
-          totalAmount: this.money(item.amount),
-        })),
-        referenceCode: investment.referenceCode,
-        signatureMethod: investment.signatureMethod ?? null,
-        signedAt: investment.signedAt,
-        status: investment.status,
-        fundingState: investment.fundingState ?? 'CONFIRMED',
-        refundState: investment.refundState ?? 'NONE',
-        totalReceived: totalReceived + refundedAmount,
-        updatedAt: investment.updatedAt,
-      };
-    });
-    if (!hasPagination) return items;
-    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
-    const response: InvestmentListResponse = {
-      items,
-      pagination: {
-        page,
-        limit,
-        totalItems,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
-      },
-    };
-    return response;
+  listMine(investorId: string, query?: InvestmentListQueryDto) {
+    return this.queries.listMine(investorId, query);
   }
 
-  async summary(investorId: string) {
-    const investments = await this.listMine(investorId);
-    const activeStatuses = new Set(['CONFIRMED', 'ACTIVE']);
-    const currentInvestments = investments.filter((item) =>
-      activeStatuses.has(item.status),
-    );
-    return {
-      activeInvestments: currentInvestments.length,
-      activePrincipal: currentInvestments.reduce(
-        (total, item) => total + item.outstandingPrincipal,
-        0,
-      ),
-      completedInvestments: investments.filter(
-        (item) => ['COMPLETED', 'TRANSFERRED'].includes(item.status),
-      ).length,
-      interestEarned: investments.reduce(
-        (total, item) => total + item.interestReceived,
-        0,
-      ),
-      principalReturned: investments.reduce(
-        (total, item) => total + item.principalReturned,
-        0,
-      ),
-      totalInvested: investments
-        .filter(
-          (item) =>
-            item.status !== 'CANCELLED' && item.fundingState !== 'FAILED',
-        )
-        .reduce((total, item) => total + item.investedPrincipal, 0),
-      totalReceived: investments.reduce(
-        (total, item) => total + item.totalReceived,
-        0,
-      ),
-      principalReceived: investments.reduce((sum, item) => sum + item.principalReceived, 0),
-      interestReceived: investments.reduce((sum, item) => sum + item.interestReceived, 0),
-      refundReceived: investments.reduce((sum, item) => sum + item.refundReceived, 0),
-      transferSaleProceeds: investments.reduce((sum, item) => sum + item.transferSaleProceeds, 0),
-      earlySettlementCompensation: investments.reduce((sum, item) => sum + item.earlySettlementCompensation, 0),
-      totalCashReceived: investments.reduce((sum, item) => sum + item.totalCashReceived, 0),
-      primaryFundingContributed: investments.reduce((sum, item) => sum + item.primaryFundingContributed, 0),
-      secondaryAcquisitionCost: investments.reduce((sum, item) => sum + item.secondaryAcquisitionCost, 0),
-    };
-  }
-
-  private money(value: unknown): number {
-    if (value === null || value === undefined) return 0;
-    const amount = Number(
-      (value as { toString?: () => string })?.toString?.() ?? value,
-    );
-    return Number.isSafeInteger(amount) && amount >= 0 ? amount : 0;
-  }
-
-  private addMonths(date: Date, months: number): string | null {
-    if (!Number.isSafeInteger(months) || months <= 0) return null;
-    const result = new Date(date);
-    result.setMonth(result.getMonth() + months);
-    return result.toISOString();
+  summary(investorId: string) {
+    return this.queries.summary(investorId);
   }
 
   private async borrowerSavingsAccountId(loan: Loan): Promise<string | null> {
     if (loan.receivingAccountId) return String(loan.receivingAccountId);
     if (!this.banking) return null;
-    return (await this.banking.getDefaultBankAccount(loan.borrowerId))?.id ?? null;
+    return (
+      (await this.banking.getDefaultBankAccount(loan.borrowerId))?.id ?? null
+    );
   }
 
   private async committedInvestmentCount(loanId: string, session?: any) {
@@ -710,20 +149,33 @@ export class InvestmentService {
 
     // ── Security prerequisites guard ────────────────────────────
     // Backend is the authority: even if mobile is bypassed, this blocks.
-    const investor = await this.users.findOne({ id: investorId }).select('+transactionPinHash ekycStatus').exec();
+    const investor = await this.users
+      .findOne({ id: investorId })
+      .select('+transactionPinHash ekycStatus')
+      .exec();
     if (!investor) throw new AppException(ErrorCode.USER_NOT_FOUND);
-    if (investor.ekycStatus !== 'APPROVED') throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+    if (investor.ekycStatus !== 'APPROVED')
+      throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
     if (!investor.transactionPinHash) {
-      throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
-        message: 'Transaction PIN chưa được thiết lập',
-      });
+      throw new AppException(
+        ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING,
+        {
+          message: 'Transaction PIN chưa được thiết lập',
+        },
+      );
     }
     if (this.smartOtpCredentials) {
-      const smartOtpCred = await this.smartOtpCredentials.findOne({ userId: investorId }).select('status').exec();
+      const smartOtpCred = await this.smartOtpCredentials
+        .findOne({ userId: investorId })
+        .select('status')
+        .exec();
       if (!smartOtpCred || smartOtpCred.status !== 'ACTIVE') {
-        throw new AppException(ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING, {
-          message: 'Smart OTP chưa được kích hoạt',
-        });
+        throw new AppException(
+          ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING,
+          {
+            message: 'Smart OTP chưa được kích hoạt',
+          },
+        );
       }
     }
 
@@ -741,7 +193,10 @@ export class InvestmentService {
         message: 'Loan is not open for funding (must be FUNDING)',
       });
     }
-    if (!initialLoan.fundingExpiresAt || initialLoan.fundingExpiresAt <= new Date()) {
+    if (
+      !initialLoan.fundingExpiresAt ||
+      initialLoan.fundingExpiresAt <= new Date()
+    ) {
       throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
         message: 'Loan funding deadline has passed or is not configured',
       });
@@ -905,14 +360,14 @@ export class InvestmentService {
 
     const signatureRequired = Boolean(
       input.authorizationMethod !== 'AUTO_INVEST_MANDATE' &&
-        signedOffer &&
-        this.investorAcceptances &&
-        this.contractService,
+      signedOffer &&
+      this.investorAcceptances &&
+      this.contractService,
     );
     const resolvedSignatureMethod =
       input.authorizationMethod === 'AUTO_INVEST_MANDATE'
         ? 'AUTO_INVEST_MANDATE'
-        : input.signatureMethod ?? 'HANDWRITTEN';
+        : (input.signatureMethod ?? 'HANDWRITTEN');
 
     if (
       signatureRequired &&
@@ -968,183 +423,184 @@ export class InvestmentService {
 
     try {
       await this.transactions.runInTransaction(async (session) => {
-      const loan = await this.loans
-        .findOne({ id: loanId })
-        .session(session)
-        .exec();
+        const loan = await this.loans
+          .findOne({ id: loanId })
+          .session(session)
+          .exec();
 
-      if (!loan) {
-        throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-      }
-      if (!['FUNDING'].includes(loan.status)) {
-        throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
-          message: 'Loan is not open for funding (must be FUNDING)',
-        });
-      }
-      const reserveAt = new Date();
-      if (!loan.fundingExpiresAt || loan.fundingExpiresAt <= reserveAt) {
-        throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
-          message: 'Loan funding deadline has passed',
-        });
-      }
+        if (!loan) {
+          throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+        }
+        if (!['FUNDING'].includes(loan.status)) {
+          throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+            message: 'Loan is not open for funding (must be FUNDING)',
+          });
+        }
+        const reserveAt = new Date();
+        if (!loan.fundingExpiresAt || loan.fundingExpiresAt <= reserveAt) {
+          throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
+            message: 'Loan funding deadline has passed',
+          });
+        }
 
-      const amount = toDecimal128(input.amount);
-      const fundedMinor = decimalToScaledInteger(
-        loan.fundedAmount || toDecimal128(0),
-      );
-      const reservedMinor = decimalToScaledInteger(
-        loan.reservedFundingAmount || toDecimal128(0),
-      );
-      const amountMinor = decimalToScaledInteger(amount);
-      const principalMinor = decimalToScaledInteger(loan.amount);
-      const previousCommittedCount = await this.committedInvestmentCount(
-        loan.id,
-        session,
-      );
-
-      if (fundedMinor + reservedMinor + amountMinor > principalMinor) {
-        throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
-          message: 'Investment exceeds the remaining loan amount',
-        });
-      }
-
-      const concurrent = await this.investments
-        .findOne({ fundingIdempotencyKey: idempotencyKey })
-        .session(session)
-        .exec();
-      if (concurrent) {
-        return {
-          investment: concurrent,
-          movementId: concurrent.fundingMovementId,
-        };
-      }
-
-      const updatedLoan = await this.loans.findOneAndUpdate(
-        this.buildFundingConcurrencyFilter(loan, reserveAt),
-        {
-          $set: {
-            reservedFundingAmount: scaledIntegerToDecimal(
-              reservedMinor + amountMinor,
-            ),
-          },
-        },
-        { returnDocument: 'after', session },
-      );
-
-      if (!updatedLoan) {
-        throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
-          message: 'Loan funding changed; retry the investment',
-        });
-      }
-
-      const investment = new this.investments({
-        amount,
-        authorizationMethod: input.authorizationMethod ?? 'SMART_OTP',
-        autoInvestConfigId: input.autoInvestConfigId ?? null,
-        autoInvestExecutionId: input.autoInvestExecutionId ?? null,
-        borrowerId: loan.borrowerId,
-        contractStatus: 'ACTIVE',
-        fundingIdempotencyKey: idempotencyKey,
-        fundingPath:
-          loan.platformFeePolicyVersion == null &&
-          fundedMinor === 0n &&
-          previousCommittedCount === 0 &&
-          amountMinor === principalMinor &&
-          Boolean(borrowerAccountId)
-            ? DIRECT_SINGLE_INVESTOR
-            : 'CUSTODY',
-        id: generateCanonicalId('inv'),
-        investorId,
-        loanId: loan.id,
-        mandateId: input.mandateId ?? null,
-        origin: input.origin ?? 'MANUAL',
-        sourceSavingsAccountId,
-        signatureMethod: resolvedSignatureMethod,
-        signedAt: null,
-        status: 'CONFIRMED',
-        fundingState: 'PENDING',
-        refundState: 'NONE',
-      });
-      await investment.save({ session });
-
-      if (signatureRequired && resolvedSignatureMethod === 'HANDWRITTEN') {
-        uploadedSignature = await this.contractService!.storeInvestorSignature(
+        const amount = toDecimal128(input.amount);
+        const fundedMinor = decimalToScaledInteger(
+          loan.fundedAmount || toDecimal128(0),
+        );
+        const reservedMinor = decimalToScaledInteger(
+          loan.reservedFundingAmount || toDecimal128(0),
+        );
+        const amountMinor = decimalToScaledInteger(amount);
+        const principalMinor = decimalToScaledInteger(loan.amount);
+        const previousCommittedCount = await this.committedInvestmentCount(
           loan.id,
-          investment.id,
-          input.signatureData,
-        );
-      }
-
-      // The investor confirms this exact offer before money movement. The
-      // acceptance is unique per investment and binds the handwritten
-      // or SmartCA signature artifact to the Smart OTP transaction evidence.
-      if (signedOffer && this.investorAcceptances) {
-        const acceptance = await this.ensureInvestorAcceptance(
-          investment,
-          loan,
-          signedOffer,
           session,
-          smartOtpVerificationReference,
-          uploadedSignature,
-          smartCaSignatureEvidence,
         );
-        investment.investorAcceptanceId = acceptance.id;
-        investment.acceptedAt = acceptance.acceptedAt;
-        investment.loanOfferId = acceptance.loanOfferId;
-        investment.loanOfferVersion = acceptance.loanOfferVersion;
-        investment.loanOfferHash = acceptance.loanOfferHash;
-        await investment.save({ session });
-      }
 
-      const movement = await this.financialMovements!.createPending(
-        {
-          amount: input.amount,
-          currency: loan.currency ?? sourceAccount.currencyCode ?? 'VND',
-          fromSavingsAccountId: sourceSavingsAccountId,
-          fromUserId: investorId,
-          idempotencyKey:
-            investment.fundingPath === DIRECT_SINGLE_INVESTOR
-              ? directPayoutMovementKey(loan.id)
-              : idempotencyKey,
-          investmentId: investment.id,
-          loanId: loan.id,
-          toSavingsAccountId:
-            investment.fundingPath === DIRECT_SINGLE_INVESTOR
-              ? borrowerAccountId!
-              : this.fineract.getSettlementSavingsAccountId(),
-          toUserId:
-            investment.fundingPath === DIRECT_SINGLE_INVESTOR
-              ? loan.borrowerId
-              : null,
-          type:
-            investment.fundingPath === DIRECT_SINGLE_INVESTOR
-              ? 'BORROWER_DISBURSEMENT'
-              : 'INVESTMENT_FUNDING',
-        },
-        session,
-      );
-      investment.fundingMovementId = movement.id;
-      await investment.save({ session });
+        if (fundedMinor + reservedMinor + amountMinor > principalMinor) {
+          throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
+            message: 'Investment exceeds the remaining loan amount',
+          });
+        }
 
-      await this.auditLogs.create(
-        [
+        const concurrent = await this.investments
+          .findOne({ fundingIdempotencyKey: idempotencyKey })
+          .session(session)
+          .exec();
+        if (concurrent) {
+          return {
+            investment: concurrent,
+            movementId: concurrent.fundingMovementId,
+          };
+        }
+
+        const updatedLoan = await this.loans.findOneAndUpdate(
+          this.buildFundingConcurrencyFilter(loan, reserveAt),
           {
-            action: 'INVESTMENT_FUNDING_RESERVED',
-            actorUserId: investorId,
-            result: 'SUCCESS',
-            targetId: investment.id,
-            targetType: 'INVESTMENT',
-            metadata: {
-              loanId: loan.id,
-              amount: input.amount,
-              idempotencyKey,
+            $set: {
+              reservedFundingAmount: scaledIntegerToDecimal(
+                reservedMinor + amountMinor,
+              ),
             },
           },
-        ],
-        { session, ordered: true },
-      );
+          { returnDocument: 'after', session },
+        );
 
-      return { investment, movementId: movement.id };
+        if (!updatedLoan) {
+          throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
+            message: 'Loan funding changed; retry the investment',
+          });
+        }
+
+        const investment = new this.investments({
+          amount,
+          authorizationMethod: input.authorizationMethod ?? 'SMART_OTP',
+          autoInvestConfigId: input.autoInvestConfigId ?? null,
+          autoInvestExecutionId: input.autoInvestExecutionId ?? null,
+          borrowerId: loan.borrowerId,
+          contractStatus: 'ACTIVE',
+          fundingIdempotencyKey: idempotencyKey,
+          fundingPath:
+            loan.platformFeePolicyVersion == null &&
+            fundedMinor === 0n &&
+            previousCommittedCount === 0 &&
+            amountMinor === principalMinor &&
+            Boolean(borrowerAccountId)
+              ? DIRECT_SINGLE_INVESTOR
+              : 'CUSTODY',
+          id: generateCanonicalId('inv'),
+          investorId,
+          loanId: loan.id,
+          mandateId: input.mandateId ?? null,
+          origin: input.origin ?? 'MANUAL',
+          sourceSavingsAccountId,
+          signatureMethod: resolvedSignatureMethod,
+          signedAt: null,
+          status: 'CONFIRMED',
+          fundingState: 'PENDING',
+          refundState: 'NONE',
+        });
+        await investment.save({ session });
+
+        if (signatureRequired && resolvedSignatureMethod === 'HANDWRITTEN') {
+          uploadedSignature =
+            await this.contractService!.storeInvestorSignature(
+              loan.id,
+              investment.id,
+              input.signatureData,
+            );
+        }
+
+        // The investor confirms this exact offer before money movement. The
+        // acceptance is unique per investment and binds the handwritten
+        // or SmartCA signature artifact to the Smart OTP transaction evidence.
+        if (signedOffer && this.investorAcceptances) {
+          const acceptance = await this.ensureInvestorAcceptance(
+            investment,
+            loan,
+            signedOffer,
+            session,
+            smartOtpVerificationReference,
+            uploadedSignature,
+            smartCaSignatureEvidence,
+          );
+          investment.investorAcceptanceId = acceptance.id;
+          investment.acceptedAt = acceptance.acceptedAt;
+          investment.loanOfferId = acceptance.loanOfferId;
+          investment.loanOfferVersion = acceptance.loanOfferVersion;
+          investment.loanOfferHash = acceptance.loanOfferHash;
+          await investment.save({ session });
+        }
+
+        const movement = await this.financialMovements!.createPending(
+          {
+            amount: input.amount,
+            currency: loan.currency ?? sourceAccount.currencyCode ?? 'VND',
+            fromSavingsAccountId: sourceSavingsAccountId,
+            fromUserId: investorId,
+            idempotencyKey:
+              investment.fundingPath === DIRECT_SINGLE_INVESTOR
+                ? directPayoutMovementKey(loan.id)
+                : idempotencyKey,
+            investmentId: investment.id,
+            loanId: loan.id,
+            toSavingsAccountId:
+              investment.fundingPath === DIRECT_SINGLE_INVESTOR
+                ? borrowerAccountId!
+                : this.fineract.getSettlementSavingsAccountId(),
+            toUserId:
+              investment.fundingPath === DIRECT_SINGLE_INVESTOR
+                ? loan.borrowerId
+                : null,
+            type:
+              investment.fundingPath === DIRECT_SINGLE_INVESTOR
+                ? 'BORROWER_DISBURSEMENT'
+                : 'INVESTMENT_FUNDING',
+          },
+          session,
+        );
+        investment.fundingMovementId = movement.id;
+        await investment.save({ session });
+
+        await this.auditLogs.create(
+          [
+            {
+              action: 'INVESTMENT_FUNDING_RESERVED',
+              actorUserId: investorId,
+              result: 'SUCCESS',
+              targetId: investment.id,
+              targetType: 'INVESTMENT',
+              metadata: {
+                loanId: loan.id,
+                amount: input.amount,
+                idempotencyKey,
+              },
+            },
+          ],
+          { session, ordered: true },
+        );
+
+        return { investment, movementId: movement.id };
       });
     } catch (error) {
       const signatureToCleanup = uploadedSignature as {
@@ -1247,7 +703,10 @@ export class InvestmentService {
         .session(session)
         .exec();
       if (!current) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
-      if (current.status === 'CANCELLED' && current.refundState === 'REFUNDED') {
+      if (
+        current.status === 'CANCELLED' &&
+        current.refundState === 'REFUNDED'
+      ) {
         return current;
       }
       current.refundMovementId = movement.id;
@@ -1295,8 +754,7 @@ export class InvestmentService {
       investment.status === 'CONFIRMED' &&
       investment.fundingState === 'PENDING';
     const isFundingFailed =
-      investment.status === 'CANCELLED' &&
-      investment.fundingState === 'FAILED';
+      investment.status === 'CANCELLED' && investment.fundingState === 'FAILED';
     const isAlreadyCommitted =
       (['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(investment.status) &&
         !isFundingPending) ||
@@ -1424,7 +882,10 @@ export class InvestmentService {
         amount,
         smartOtpVerificationReference,
       );
-      await this.recordInvestmentBlockchainEvidence(finalized.investment, investorId);
+      await this.recordInvestmentBlockchainEvidence(
+        finalized.investment,
+        investorId,
+      );
       return finalized;
     } catch (error: unknown) {
       // The external transfer is already completed. Do not mark the
@@ -1447,7 +908,11 @@ export class InvestmentService {
     investment: Investment,
     investorId: string,
   ) {
-    if (!this.blockchain || !['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(investment.status)) return;
+    if (
+      !this.blockchain ||
+      !['CONFIRMED', 'ACTIVE', 'COMPLETED'].includes(investment.status)
+    )
+      return;
     try {
       const loan = await this.loans
         .findOne({ id: investment.loanId })
@@ -1457,20 +922,40 @@ export class InvestmentService {
       if (!loan) return;
       const amount = Math.round(Number(investment.amount.toString()));
       const principal = Math.round(Number(loan.amount.toString()));
-      if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(principal) || principal <= 0) return;
-      const ownershipBps = Math.max(1, Math.min(10000, Math.round((amount / principal) * 10000)));
-      const signatureHash = investment.investorAcceptanceId && this.investorAcceptances
-        ? (await this.investorAcceptances.findOne({ id: investment.investorAcceptanceId }).select('signatureHash').lean().exec())?.signatureHash
-        : null;
+      if (
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
+        !Number.isSafeInteger(principal) ||
+        principal <= 0
+      )
+        return;
+      const ownershipBps = Math.max(
+        1,
+        Math.min(10000, Math.round((amount / principal) * 10000)),
+      );
+      const signatureHash =
+        investment.investorAcceptanceId && this.investorAcceptances
+          ? (
+              await this.investorAcceptances
+                .findOne({ id: investment.investorAcceptanceId })
+                .select('signatureHash')
+                .lean()
+                .exec()
+            )?.signatureHash
+          : null;
       const details: Record<string, string> = {
         investmentId: investment.id,
         loanId: loan.id,
         amount: String(amount),
         currency: String(loan.currency ?? 'VND'),
         ownershipBps: String(ownershipBps),
-        signatureMethod: investment.signatureMethod === 'SMART_CA' ? 'SMART_CA' : 'HANDWRITTEN',
+        signatureMethod:
+          investment.signatureMethod === 'SMART_CA'
+            ? 'SMART_CA'
+            : 'HANDWRITTEN',
       };
-      if (investment.loanOfferHash) details.contractHash = investment.loanOfferHash;
+      if (investment.loanOfferHash)
+        details.contractHash = investment.loanOfferHash;
       if (signatureHash) details.signatureHash = signatureHash;
       const event = await this.blockchain.recordWorkflowEvent({
         aggregateType: 'LOAN',
@@ -1484,10 +969,15 @@ export class InvestmentService {
         details,
       });
       if (event.transactionId) {
-        await this.investments.updateOne(
-          { id: investment.id, blockchainTxId: { $in: [null, event.transactionId] } },
-          { $set: { blockchainTxId: event.transactionId } },
-        ).exec();
+        await this.investments
+          .updateOne(
+            {
+              id: investment.id,
+              blockchainTxId: { $in: [null, event.transactionId] },
+            },
+            { $set: { blockchainTxId: event.transactionId } },
+          )
+          .exec();
       }
     } catch {
       this.logger.warn('Blockchain investment event recording failed');
@@ -1500,7 +990,10 @@ export class InvestmentService {
       .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
     const investment = await this.investments
-      .findOne({ loanId, status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] } })
+      .findOne({
+        loanId,
+        status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
+      })
       .sort({ createdAt: 1, id: 1 })
       .exec();
     if (!investment) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
@@ -1515,9 +1008,9 @@ export class InvestmentService {
 
   private async orchestrateIfFullyFunded(
     finalized: {
-    investment: Investment;
-    loanId: string;
-    loanStatus?: string;
+      investment: Investment;
+      loanId: string;
+      loanStatus?: string;
     },
     actorUserId = 'SYSTEM',
   ) {
@@ -1598,12 +1091,12 @@ export class InvestmentService {
                     : disbursementFailed
                       ? 'FAILED'
                       : ['PENDING', 'PROCESSING'].includes(
-                          orchestrated.disbursementStatus ?? '',
-                        )
+                            orchestrated.disbursementStatus ?? '',
+                          )
                         ? 'DISBURSING'
                         : 'WAITING_FOR_GUARDS',
                 fundedOrchestrationFailureCode: disbursementFailed
-                  ? orchestrated.disbursementFailureCode ?? null
+                  ? (orchestrated.disbursementFailureCode ?? null)
                   : null,
               },
             },
@@ -1624,7 +1117,8 @@ export class InvestmentService {
               $set: {
                 fundedOrchestrationFailureCode: failureCode,
                 fundedOrchestrationStatus:
-                  failureCode === ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION ||
+                  failureCode ===
+                    ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION ||
                   failureCode === ErrorCode.FINERACT_UNAVAILABLE
                     ? 'RECONCILIATION_REQUIRED'
                     : 'FAILED',
@@ -1920,14 +1414,14 @@ export class InvestmentService {
         : signature?.signatureObjectKey;
     const signedAt =
       signatureMethod === 'SMART_CA'
-        ? smartCaSignature?.signedAt ?? acceptedAt
+        ? (smartCaSignature?.signedAt ?? acceptedAt)
         : acceptedAt;
 
     const acceptance = await this.investorAcceptances!.findOneAndUpdate(
       { investmentId: investment.id },
       {
         $setOnInsert: {
-          acceptanceHash: this.investorAcceptanceHash(
+          acceptanceHash: investorAcceptanceHash(
             investment,
             offer,
             acceptedAt,
@@ -1948,8 +1442,8 @@ export class InvestmentService {
             investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
               ? `auto-invest-mandate:${investment.mandateId}`
               : smartOtpVerificationReference
-              ? `smart-otp:${smartOtpVerificationReference}`
-              : `smart-otp:${investment.id}`,
+                ? `smart-otp:${smartOtpVerificationReference}`
+                : `smart-otp:${investment.id}`,
           signatureMethod,
           signatureHash: sigHash ?? null,
           signatureObjectKey: sigObjectKey ?? null,
@@ -1959,7 +1453,12 @@ export class InvestmentService {
           signedAt,
         },
       },
-      { returnDocument: 'after', upsert: true, session, setDefaultsOnInsert: true },
+      {
+        returnDocument: 'after',
+        upsert: true,
+        session,
+        setDefaultsOnInsert: true,
+      },
     ).exec();
     if (!acceptance) throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     if (
@@ -1969,9 +1468,10 @@ export class InvestmentService {
       acceptance.loanOfferVersion !== offer.version ||
       acceptance.loanOfferHash !== offer.documentHash ||
       acceptance.amount.toString() !== investment.amount.toString() ||
-      acceptance.verificationMethod !== (investment.authorizationMethod ?? 'SMART_OTP') ||
+      acceptance.verificationMethod !==
+        (investment.authorizationMethod ?? 'SMART_OTP') ||
       acceptance.acceptanceHash !==
-        this.investorAcceptanceHash(
+        investorAcceptanceHash(
           investment,
           offer,
           acceptance.acceptedAt,
@@ -1983,30 +1483,10 @@ export class InvestmentService {
     return acceptance;
   }
 
-  private investorAcceptanceHash(
-    investment: Investment,
-    offer: Contract,
-    acceptedAt: Date,
-    signatureHash?: string,
-  ): string {
-    return createHash('sha256')
-      .update(
-        JSON.stringify({
-          amount: investment.amount.toString(),
-          investorId: investment.investorId,
-          loanId: investment.loanId,
-          loanOfferHash: offer.documentHash,
-          loanOfferId: offer.id,
-          loanOfferVersion: offer.version,
-          investmentId: investment.id,
-          acceptedAt: acceptedAt.toISOString(),
-          ...(signatureHash ? { signatureHash } : {}),
-        }),
-      )
-      .digest('hex');
-  }
-
-  private buildFundingConcurrencyFilter(loan: Loan, reserveBefore?: Date): Record<string, unknown> {
+  private buildFundingConcurrencyFilter(
+    loan: Loan,
+    reserveBefore?: Date,
+  ): Record<string, unknown> {
     const reservedFundingAmount = loan.reservedFundingAmount || toDecimal128(0);
     const filter: Record<string, unknown> = {
       id: loan.id,
@@ -2016,7 +1496,8 @@ export class InvestmentService {
     };
 
     if (reserveBefore) {
-      if (!loan.fundingExpiresAt) return { ...filter, fundingExpiresAt: { $gt: reserveBefore } };
+      if (!loan.fundingExpiresAt)
+        return { ...filter, fundingExpiresAt: { $gt: reserveBefore } };
       filter.fundingExpiresAt = { $gt: reserveBefore };
     }
 

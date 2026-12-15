@@ -17,8 +17,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LockKeyhole, ShieldCheck, X, Zap } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { startForegroundPolling } from '@/services/foreground-polling';
+import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import {
 generateSmartOtp,
@@ -58,6 +60,7 @@ export function TransactionPinModal({
   const theme = useTheme();
   const { isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { isCompact, sheetMaxWidth } = useResponsive();
   const pinInputRef = useRef<TextInput>(null);
 
   const [pin, setPin] = useState('');
@@ -127,6 +130,8 @@ export function TransactionPinModal({
             {
               backgroundColor: isDark ? '#1E293B' : theme.surface,
               borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
+              maxWidth: sheetMaxWidth,
+              paddingHorizontal: isCompact ? 14 : 22,
             },
           ]}
         >
@@ -170,7 +175,7 @@ export function TransactionPinModal({
 
           {/* 6-box PIN digit representation */}
           <View style={styles.pinBoxesContainer}>
-            <View pointerEvents="none" style={styles.pinBoxesRow}>
+            <View pointerEvents="none" style={[styles.pinBoxesRow, isCompact && { gap: 6 }]}>
               {Array.from({ length: 6 }).map((_, index) => {
                 const isFilled = index < pin.length;
                 const isCurrent = index === pin.length;
@@ -179,6 +184,7 @@ export function TransactionPinModal({
                     key={index}
                     style={[
                       styles.pinBox,
+                      isCompact && { height: 48 },
                       {
                         backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : theme.input,
                         borderColor: isCurrent
@@ -282,6 +288,7 @@ export function TransactionSmartOtpModal({
 }: TransactionSmartOtpModalProps) {
   const theme = useTheme();
   const { isDark } = useAppTheme();
+  const { horizontalPadding, isCompact, modalMaxWidth } = useResponsive();
   const otpInputRef = useRef<TextInput>(null);
 
   const [smartOtp, setSmartOtp] = useState('');
@@ -402,10 +409,10 @@ export function TransactionSmartOtpModal({
       visible={visible}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={getSafeKeyboardBehavior(Platform.OS, true)}
         style={styles.otpKeyboardAvoidingView}
       >
-        <View style={styles.otpModalBackdrop}>
+        <View style={[styles.otpModalBackdrop, { paddingHorizontal: horizontalPadding }]}>
           <Pressable
             onPress={() => {
               Keyboard.dismiss();
@@ -428,6 +435,7 @@ export function TransactionSmartOtpModal({
                   backgroundColor: isDark ? '#1E293B' : theme.surface,
                   borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                   borderWidth: isDark ? 1 : 0,
+                  maxWidth: modalMaxWidth,
                 },
               ]}
             >
@@ -480,12 +488,13 @@ export function TransactionSmartOtpModal({
                   onPress={() => otpInputRef.current?.focus()}
                   style={styles.otpDigitsContainer}
                 >
-                  <View style={styles.otpDigitsRow}>
+                  <View style={[styles.otpDigitsRow, isCompact && { gap: 5 }]}>
                     {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
                       <View
                         key={idx}
                         style={[
                           styles.otpDigitBox,
+                          isCompact && { height: 42 },
                           {
                             backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : theme.surface,
                             borderColor:
@@ -680,6 +689,7 @@ export default TransactionAuthModal;
 const styles = StyleSheet.create({
   // PIN Sheet Modal
   pinModalBackdrop: {
+    alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.5)',
     flex: 1,
     justifyContent: 'flex-end',
@@ -695,6 +705,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
+    width: '100%',
   },
   sheetHandleWrap: {
     alignItems: 'center',
@@ -756,9 +767,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 14,
     borderWidth: 1.5,
+    flex: 1,
     height: 54,
     justifyContent: 'center',
-    width: 46,
+    maxWidth: 46,
   },
   pinDot: {
     borderRadius: 6.5,
@@ -814,11 +826,13 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   otpModalScrollContent: {
+    alignItems: 'center',
     flexGrow: 1,
     justifyContent: 'center',
     paddingVertical: 20,
   },
   otpCard: {
+    alignSelf: 'center',
     borderRadius: 24,
     elevation: 8,
     maxWidth: 380,
@@ -913,9 +927,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1.5,
+    flex: 1,
     height: 48,
     justifyContent: 'center',
-    width: 44,
+    maxWidth: 44,
   },
   otpDigitText: {
     fontSize: 20,

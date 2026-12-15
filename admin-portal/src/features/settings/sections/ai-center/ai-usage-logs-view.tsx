@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Activity,
   AlertTriangle,
@@ -23,15 +24,17 @@ import type { Point } from "@/features/analytics/analytics-api";
 import { SettingsSection } from "../../components/settings-primitives";
 import type { AiUsageAnalyticsData } from "../../services/ai-config-api";
 
-function formatNumber(value: number): string {
-  return Math.max(0, Math.round(value)).toLocaleString("vi-VN");
+function formatNumber(value: number, locale: string): string {
+  return Math.max(0, Math.round(value)).toLocaleString(
+    locale === "en" ? "en-US" : "vi-VN",
+  );
 }
 
-function formatDateTime(iso: string | null): string {
+function formatDateTime(iso: string | null, locale: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("vi-VN", {
+  return d.toLocaleString(locale === "en" ? "en-US" : "vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -41,15 +44,18 @@ function formatDateTime(iso: string | null): string {
   });
 }
 
-const TASK_LABELS: Record<string, string> = {
-  general: "Mặc định",
-  loan_recommendation: "Khuyến nghị vay",
-  staff_chatbot: "Chatbot AI",
-  connection_test: "Test kết nối",
-  prompt_preview: "Chạy thử prompt",
-};
+const KNOWN_TASKS = new Set([
+  "general",
+  "loan_recommendation",
+  "staff_chatbot",
+  "connection_test",
+  "prompt_preview",
+]);
 
 export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
+  const t = useTranslations("settings.aiCenter.usage");
+  const locale = useLocale();
+  const intlLocale = locale === "en" ? "en-US" : "vi-VN";
   const [logMode, setLogMode] = useState<"all" | "errors">("all");
   const s = usage.summary;
 
@@ -77,119 +83,132 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
   const visibleLogs = logMode === "errors" ? usage.errorLogs : usage.recentLogs;
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="@container/ai space-y-4">
+      <div className="grid gap-3 @md/ai:grid-cols-2 @3xl/ai:grid-cols-4">
         <Card className="gap-2 py-4">
           <CardHeader className="px-4 pb-0">
             <CardDescription className="flex items-center justify-between text-xs font-medium">
-              <span>Tổng số Request</span>
+              <span>{t("cards.totalRequests")}</span>
               <Activity className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight tabular-nums">
-              {formatNumber(s.totalRequests)}
+              {formatNumber(s.totalRequests, locale)}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pt-0 text-xs text-muted-foreground tabular-nums">
-            Hôm nay: {formatNumber(s.todayRequests)} lượt · Thành công {formatNumber(s.successCount)}
+            {t("cards.todaySummary", {
+              today: formatNumber(s.todayRequests, locale),
+              success: formatNumber(s.successCount, locale),
+            })}
           </CardContent>
         </Card>
 
         <Card className="gap-2 py-4">
           <CardHeader className="px-4 pb-0">
             <CardDescription className="flex items-center justify-between text-xs font-medium">
-              <span>Tỷ lệ Thành công / Lỗi</span>
+              <span>{t("cards.successRate")}</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight tabular-nums">
-              {s.successRate.toLocaleString("vi-VN")}%
+              {s.successRate.toLocaleString(intlLocale)}%
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pt-0 text-xs text-muted-foreground tabular-nums">
-            Error rate: {s.errorRate.toLocaleString("vi-VN")}% ({formatNumber(s.errorCount)} lỗi)
+            {t("cards.errorRateSummary", {
+              rate: s.errorRate.toLocaleString(intlLocale),
+              count: formatNumber(s.errorCount, locale),
+            })}
           </CardContent>
         </Card>
 
         <Card className="gap-2 py-4">
           <CardHeader className="px-4 pb-0">
             <CardDescription className="flex items-center justify-between text-xs font-medium">
-              <span>Độ trễ trung bình</span>
+              <span>{t("cards.avgLatency")}</span>
               <Clock3 className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight tabular-nums">
-              {formatNumber(s.avgLatencyMs)} ms
+              {t("cards.latencyUnit", {
+                ms: formatNumber(s.avgLatencyMs, locale),
+              })}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pt-0 text-xs text-muted-foreground">
-            Lần gọi gần nhất: {formatDateTime(s.lastUsedAt)}
+            {t("cards.lastCalled", {
+              time: formatDateTime(s.lastUsedAt, locale),
+            })}
           </CardContent>
         </Card>
 
         <Card className="gap-2 py-4">
           <CardHeader className="px-4 pb-0">
             <CardDescription className="flex items-center justify-between text-xs font-medium">
-              <span>Token thực tế từ API</span>
+              <span>{t("cards.apiTokens")}</span>
               <Coins className="h-4 w-4 text-primary" />
             </CardDescription>
             <CardTitle className="text-2xl font-bold tracking-tight tabular-nums">
-              {formatNumber(s.totalTokens)}
+              {formatNumber(s.totalTokens, locale)}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pt-0 text-xs text-muted-foreground tabular-nums">
-            Input {formatNumber(s.promptTokens)} · Output {formatNumber(s.completionTokens)}
+            {t("cards.tokensSplit", {
+              prompt: formatNumber(s.promptTokens, locale),
+              completion: formatNumber(s.completionTokens, locale),
+            })}
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-7">
+      <div className="grid gap-4 @3xl/ai:grid-cols-12">
+        <div className="min-w-0 @3xl/ai:col-span-7">
           <AnalyticsChart
-            title="Xu hướng Request & Token theo ngày"
-            description="Thống kê thực tế từ nhật ký thực thi đa nhà cung cấp (không ước tính giả định)."
+            title={t("charts.dailyTitle")}
+            description={t("charts.dailyDescription")}
             rows={dailyChartRows}
             label="date"
             series={[
-              { key: "requests", name: "Lượt gọi (Requests)" },
-              { key: "totalTokens", name: "Token ghi nhận" },
+              { key: "requests", name: t("charts.seriesRequests") },
+              { key: "totalTokens", name: t("charts.seriesTokens") },
             ]}
-            emptyMessage="Chưa phát sinh lượt gọi AI nào."
+            emptyMessage={t("charts.dailyEmpty")}
             zeroValuesAreEmpty
           />
         </div>
-        <div className="min-w-0 xl:col-span-5">
+        <div className="min-w-0 @3xl/ai:col-span-5">
           <AnalyticsChart
-            title="Phân bổ Request theo Provider"
-            description="Tỷ trọng yêu cầu xử lý giữa Google Gemini, Cloudflare Workers AI và các provider khác."
+            title={t("charts.providerTitle")}
+            description={t("charts.providerDescription")}
             rows={providerChartRows}
             label="label"
-            series={[{ key: "requests", name: "Số lượt gọi" }]}
+            series={[{ key: "requests", name: t("charts.providerSeriesRequests") }]}
             allowPie
-            emptyMessage="Chưa có dữ liệu gọi theo provider."
+            emptyMessage={t("charts.providerEmpty")}
             zeroValuesAreEmpty
           />
         </div>
       </div>
 
       <SettingsSection
-        title="Thống kê theo Provider & Model"
-        description="Hiệu năng, tỷ lệ lỗi và token thực tế API trả về theo từng mô hình."
+        title={t("byModel.title")}
+        description={t("byModel.description")}
         contentClassName="pt-4 pb-4"
       >
         {usage.byModel.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
-            Chưa có dữ liệu gọi model nào.
+            {t("byModel.empty")}
           </div>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">Provider / Model</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Requests</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Thành công</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Lỗi</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Latency TB</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Token (In / Out / Tổng)</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Gọi gần nhất</th>
+                  <th className="px-3 py-2.5 font-medium">{t("byModel.colModel")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colRequests")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colSuccess")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colErrors")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colLatency")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colTokens")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("byModel.colLastUsed")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70 bg-card">
@@ -206,25 +225,28 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right font-medium tabular-nums">
-                      {formatNumber(row.requests)}
+                      {formatNumber(row.requests, locale)}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-emerald-700 dark:text-emerald-300">
-                      {formatNumber(row.successCount)}
+                      {formatNumber(row.successCount, locale)}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-destructive">
-                      {formatNumber(row.errorCount)}
+                      {formatNumber(row.errorCount, locale)}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
-                      {formatNumber(row.avgLatencyMs)} ms
+                      {t("cards.latencyUnit", {
+                        ms: formatNumber(row.avgLatencyMs, locale),
+                      })}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
-                      {formatNumber(row.promptTokens)} / {formatNumber(row.completionTokens)} /{" "}
+                      {formatNumber(row.promptTokens, locale)} /{" "}
+                      {formatNumber(row.completionTokens, locale)} /{" "}
                       <span className="font-semibold text-foreground">
-                        {formatNumber(row.totalTokens)}
+                        {formatNumber(row.totalTokens, locale)}
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums text-muted-foreground">
-                      {formatDateTime(row.lastUsedAt)}
+                      {formatDateTime(row.lastUsedAt, locale)}
                     </td>
                   </tr>
                 ))}
@@ -235,8 +257,8 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
       </SettingsSection>
 
       <SettingsSection
-        title="Nhật ký thực thi & Lịch sử lỗi"
-        description="Không lưu hay hiển thị API Key nguyên bản trong nhật ký."
+        title={t("logs.title")}
+        description={t("logs.description")}
         actions={
           <div className="flex items-center gap-1.5">
             <Button
@@ -247,7 +269,7 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
               onClick={() => setLogMode("all")}
             >
               <Cpu className="h-3.5 w-3.5" />
-              Gần đây ({usage.recentLogs.length})
+              {t("logs.recentButton", { count: usage.recentLogs.length })}
             </Button>
             <Button
               type="button"
@@ -257,7 +279,7 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
               onClick={() => setLogMode("errors")}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
-              Chỉ lỗi ({usage.errorLogs.length})
+              {t("logs.errorsButton", { count: usage.errorLogs.length })}
             </Button>
           </div>
         }
@@ -265,33 +287,33 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
       >
         {visibleLogs.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
-            {logMode === "errors"
-              ? "Chưa ghi nhận lỗi thực thi AI nào."
-              : "Chưa có nhật ký thực thi AI nào."}
+            {logMode === "errors" ? t("logs.emptyErrors") : t("logs.emptyAll")}
           </div>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">Thời gian</th>
-                  <th className="px-3 py-2.5 font-medium">Nghiệp vụ</th>
-                  <th className="px-3 py-2.5 font-medium">Provider / Model</th>
-                  <th className="px-3 py-2.5 font-medium">Credential</th>
-                  <th className="px-3 py-2.5 font-medium">Kết quả</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Latency</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Tokens</th>
-                  <th className="px-3 py-2.5 font-medium">Chi tiết</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colTime")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colTask")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colModel")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colCredential")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colResult")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("logs.colLatency")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("logs.colTokens")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("logs.colDetail")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70 bg-card">
                 {visibleLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/20">
                     <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted-foreground">
-                      {formatDateTime(log.createdAt)}
+                      {formatDateTime(log.createdAt, locale)}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      {TASK_LABELS[log.taskKey] ?? log.taskKey}
+                      {KNOWN_TASKS.has(log.taskKey)
+                        ? t(`tasks.${log.taskKey}` as `tasks.${string}`)
+                        : log.taskKey}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -312,28 +334,30 @@ export function AiUsageLogsView({ usage }: { usage: AiUsageAnalyticsData }) {
                           variant="outline"
                           className="border-emerald-500/35 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
                         >
-                          OK {log.httpStatus ? `(${log.httpStatus})` : ""}
+                          {t("logs.okBadge")} {log.httpStatus ? `(${log.httpStatus})` : ""}
                         </Badge>
                       ) : (
                         <Badge
                           variant="outline"
                           className="border-destructive/35 bg-destructive/10 text-[10px] text-destructive"
                         >
-                          {log.errorCategory || "ERROR"}
+                          {log.errorCategory || t("logs.errorFallback")}
                           {log.httpStatus ? ` · ${log.httpStatus}` : ""}
                         </Badge>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums text-muted-foreground">
-                      {formatNumber(log.latencyMs)} ms
+                      {t("cards.latencyUnit", {
+                        ms: formatNumber(log.latencyMs, locale),
+                      })}
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                       {log.tokenUsageAvailable === false
                         ? "—"
-                        : formatNumber(log.totalTokens ?? 0)}
+                        : formatNumber(log.totalTokens ?? 0, locale)}
                     </td>
                     <td className="max-w-[260px] truncate px-3 py-2 text-muted-foreground" title={log.errorMessage ?? ""}>
-                      {log.errorMessage || "Thành công"}
+                      {log.errorMessage || t("logs.successDetail")}
                     </td>
                   </tr>
                 ))}

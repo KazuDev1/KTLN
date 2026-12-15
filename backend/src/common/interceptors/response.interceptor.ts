@@ -1,4 +1,5 @@
 import {
+  StreamableFile,
   CallHandler,
   ExecutionContext,
   Injectable,
@@ -15,18 +16,22 @@ interface StandardResponse<T> {
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<
   T,
-  StandardResponse<T>
+  StandardResponse<T> | StreamableFile
 > {
   intercept(
     _context: ExecutionContext,
     next: CallHandler<T>,
-  ): Observable<StandardResponse<T>> {
+  ): Observable<StandardResponse<T> | StreamableFile> {
     return next.handle().pipe(
-      map((data) => ({
-        success: true,
-        data,
-        timestamp: new Date().toISOString(),
-      })),
+      map((data) =>
+        data instanceof StreamableFile
+          ? data
+          : {
+              success: true,
+              data,
+              timestamp: new Date().toISOString(),
+            },
+      ),
     );
   }
 }

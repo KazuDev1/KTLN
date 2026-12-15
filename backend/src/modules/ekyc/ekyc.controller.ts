@@ -40,7 +40,12 @@ export class EkycController {
   constructor(private readonly ekycService: EkycService) {}
 
   @Post('sessions')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-session-create', limit: 8, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-session-create',
+    limit: 8,
+    ttlSeconds: 900,
+  })
   createSession(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.createSession(user.id);
   }
@@ -93,10 +98,17 @@ export class EkycController {
     res.end(Buffer.from(body));
   }
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }),
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
   )
   @Post('documents/front')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-document-upload', limit: 12, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-document-upload',
+    limit: 12,
+    ttlSeconds: 300,
+  })
   front(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File,
@@ -104,10 +116,17 @@ export class EkycController {
     return this.ekycService.uploadDocument(user.id, 'FRONT', file);
   }
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }),
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
   )
   @Post('documents/back')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-document-upload', limit: 12, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-document-upload',
+    limit: 12,
+    ttlSeconds: 300,
+  })
   back(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File,
@@ -115,7 +134,12 @@ export class EkycController {
     return this.ekycService.uploadDocument(user.id, 'BACK', file);
   }
   @Post('documents/:side/base64')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-document-upload', limit: 12, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-document-upload',
+    limit: 12,
+    ttlSeconds: 300,
+  })
   documentBase64(
     @CurrentUser() user: AuthenticatedUser,
     @Param('side', new ParseEnumPipe(EkycDocumentUploadSide))
@@ -132,31 +156,60 @@ export class EkycController {
     );
   }
   @Post('ocr/front')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-ocr', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-ocr',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   ocrFront(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcrFront(user.id);
   }
   @Post('ocr/back')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-ocr', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-ocr',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   ocrBack(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcrBack(user.id);
   }
   @Post('ocr')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-ocr', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-ocr',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   ocr(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.extractOcr(user.id);
   }
   @Put('profile')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-profile-correction', limit: 5, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-profile-correction',
+    limit: 5,
+    ttlSeconds: 900,
+  })
   updateProfile(
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: ProfileCorrectionDto,
   ) {
     return this.ekycService.updateProfile(user.id, input);
   }
-  @UseInterceptors(AnyFilesInterceptor({ limits: { fileSize: 10 * 1024 * 1024, files: 3, fields: 4, parts: 8 } }))
+  @UseInterceptors(
+    AnyFilesInterceptor({
+      limits: { fileSize: 10 * 1024 * 1024, files: 3, fields: 4, parts: 8 },
+    }),
+  )
   @Post('selfie')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-selfie-upload', limit: 6, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-selfie-upload',
+    limit: 6,
+    ttlSeconds: 900,
+  })
   selfie(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFiles() files: Express.Multer.File[],
@@ -164,7 +217,12 @@ export class EkycController {
     return this.ekycService.liveness(user.id, files);
   }
   @Post('selfie/base64')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-selfie-upload', limit: 6, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-selfie-upload',
+    limit: 6,
+    ttlSeconds: 900,
+  })
   selfieBase64(
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: SelfieBase64Dto,
@@ -178,7 +236,12 @@ export class EkycController {
     return this.ekycService.consent(user.id, input);
   }
   @Post('submit')
-  @SecurityRateLimit({ identifiers: ['user'], key: 'ekyc-submit', limit: 5, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user'],
+    key: 'ekyc-submit',
+    limit: 5,
+    ttlSeconds: 900,
+  })
   submit(@CurrentUser() user: AuthenticatedUser) {
     return this.ekycService.submit(user.id);
   }
@@ -192,7 +255,12 @@ export class EkycController {
   }
   @Public()
   @Post('webhooks/:provider')
-  @SecurityRateLimit({ identifiers: ['ip', 'body.providerSessionId'], key: 'ekyc-webhook', limit: 60, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['ip', 'body.providerSessionId'],
+    key: 'ekyc-webhook',
+    limit: 60,
+    ttlSeconds: 300,
+  })
   webhook(
     @Param('provider') provider: string,
     @Headers('x-ekyc-signature') signature: string | undefined,

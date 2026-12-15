@@ -21,19 +21,29 @@ export class InvestorRescheduleVoteController {
   ) {}
 
   @Get(':requestId')
-  detail(@CurrentUser() user: AuthenticatedUser, @Param('requestId') requestId: string) {
+  detail(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('requestId') requestId: string,
+  ) {
     return this.reschedules.getVoteDetail(requestId, user.id);
   }
 
   @Post(':requestId')
-  @SecurityRateLimit({ identifiers: ['user', 'param.requestId'], key: 'reschedule-vote', limit: 6, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.requestId'],
+    key: 'reschedule-vote',
+    limit: 6,
+    ttlSeconds: 300,
+  })
   async vote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId') requestId: string,
     @Body() input: CastRescheduleVoteDto,
     @Req() request: Request,
   ) {
-    const verification = await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
+    const verification = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
     return this.reschedules.castVote(requestId, user.id, input.decision, {
       verificationReference: verification.verificationReference ?? null,
       ipAddress: request.ip ?? null,

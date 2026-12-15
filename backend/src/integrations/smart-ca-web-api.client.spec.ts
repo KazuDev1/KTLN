@@ -112,7 +112,9 @@ describe('SmartCA documented sp769 sandbox client', () => {
   });
 
   it('lists only valid credentials and does not expose the access token', async () => {
-    const oauth = { getAccessToken: jest.fn().mockResolvedValue('private-token') };
+    const oauth = {
+      getAccessToken: jest.fn().mockResolvedValue('private-token'),
+    };
     const http = {
       postJson: jest
         .fn()
@@ -210,7 +212,9 @@ describe('SmartCA documented sp769 sandbox client', () => {
     expect(result).not.toHaveProperty('signedDocumentBase64');
     expect(result).not.toHaveProperty('signatureValueReference', 'raw');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://rmgateway.vnptit.vn/sca/sp769/csc/signature/sign');
+    expect(url).toBe(
+      'https://rmgateway.vnptit.vn/sca/sp769/csc/signature/sign',
+    );
     expect(new Headers(init.headers).get('Authorization')).toBe(
       'Bearer private-token',
     );

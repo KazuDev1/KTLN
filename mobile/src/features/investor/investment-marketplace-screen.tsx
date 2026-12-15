@@ -32,6 +32,8 @@ import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
 import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
+import { useResponsive } from '@/hooks/use-responsive';
+import { getGridItemWidth } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
@@ -62,7 +64,10 @@ export function InvestmentMarketplaceScreen() {
   const insets = useSafeAreaInsets();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { contentMaxWidth, horizontalPadding, listColumns, sheetMaxWidth, width: viewportWidth } = useResponsive();
   const { locale, t } = useI18n();
+  const listWidth = Math.min(viewportWidth, contentMaxWidth) - horizontalPadding * 2;
+  const tabletCardWidth = listColumns > 1 ? getGridItemWidth(listWidth, listColumns, 10) : undefined;
 
   const [sortOption, setSortOption] = useState<SortOption>('NEWEST');
   const [sortModalVisible, setSortModalVisible] = useState(false);
@@ -175,7 +180,11 @@ export function InvestmentMarketplaceScreen() {
         accessibilityRole="button"
         accessibilityLabel={`Đầu tư vào khoản vay ${loan.id}`}
         onPress={() => handleInvestPress(loan)}
-        style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        style={[
+          styles.card,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+          tabletCardWidth ? { width: tabletCardWidth } : null,
+        ]}
       >
         {/* Header: Tên người vay + Mã/Mục đích + Pill mức rủi ro */}
         <View style={styles.cardTopRow}>
@@ -200,7 +209,7 @@ export function InvestmentMarketplaceScreen() {
         <View style={[styles.metricsStrip, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderColor: dividerColor }]}>
           <View style={[styles.metricCol, { flex: 1.2, alignItems: 'flex-start' }]}>
             <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>SỐ TIỀN VAY</AppText>
-            <AppText numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
+            <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
               {formatVnd(amount, locale)}
             </AppText>
           </View>
@@ -209,7 +218,7 @@ export function InvestmentMarketplaceScreen() {
 
           <View style={[styles.metricCol, { flex: 1, alignItems: 'center' }]}>
             <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.interestRate')}</AppText>
-            <AppText numberOfLines={1} style={[styles.metricVal, { color: modernBankingColors.success }]}>
+            <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: modernBankingColors.success }]}>
               {annualRate.toFixed(1)}%/năm
             </AppText>
           </View>
@@ -218,7 +227,7 @@ export function InvestmentMarketplaceScreen() {
 
           <View style={[styles.metricCol, { flex: 0.9, alignItems: 'flex-end' }]}>
             <AppText numberOfLines={1} style={[styles.microLabel, { color: theme.mutedForeground }]}>{t('ui.investor.term')}</AppText>
-            <AppText numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
+            <AppText adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={1} style={[styles.metricVal, { color: theme.foreground }]}>
               {termMonths} {t('ui.common.months')}
             </AppText>
           </View>
@@ -310,9 +319,15 @@ export function InvestmentMarketplaceScreen() {
       ) : (
         <FlatList
           {...SMOOTH_SCROLL_PROPS}
-          contentContainerStyle={styles.listContent}
+          columnWrapperStyle={listColumns > 1 ? { gap: 10 } : undefined}
+          contentContainerStyle={[
+            styles.listContent,
+            { maxWidth: contentMaxWidth, paddingHorizontal: horizontalPadding },
+          ]}
           data={paginatedLoans}
+          key={listColumns}
           keyExtractor={(item) => item.id}
+          numColumns={listColumns}
           ListFooterComponent={
             <AppPagination
               currentPage={currentPage}
@@ -364,9 +379,12 @@ export function InvestmentMarketplaceScreen() {
             style={[
               styles.modalSheet,
               {
+                alignSelf: 'center',
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
+                maxWidth: sheetMaxWidth,
                 paddingBottom: Math.max(insets.bottom, 20),
+                width: '100%',
               },
             ]}
           >
@@ -527,6 +545,7 @@ const styles = StyleSheet.create({
   },
   metricCol: {
     flex: 1,
+    minWidth: 0,
   },
   metricDivider: {
     height: 22,
@@ -609,6 +628,7 @@ const styles = StyleSheet.create({
 
   /* Bottom Sheet Modal */
   modalOverlay: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'flex-end',
   },

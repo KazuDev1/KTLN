@@ -51,7 +51,6 @@ export class InvestmentController {
     return this.loans.getBorrowerCreditScoreForLoan(loanId);
   }
 
-
   @Get('constraints')
   constraints() {
     return INVESTMENT_POLICY;
@@ -76,12 +75,20 @@ export class InvestmentController {
   }
 
   @Get('investments/:investmentId/exit-preview')
-  exitPreview(@CurrentUser() user: AuthenticatedUser, @Param('investmentId') investmentId: string) {
+  exitPreview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('investmentId') investmentId: string,
+  ) {
     return this.exits!.preview(user.id, investmentId);
   }
 
   @Post('investments/:investmentId/exit-requests')
-  @SecurityRateLimit({ identifiers: ['user', 'param.investmentId'], key: 'investor-exit-create', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.investmentId'],
+    key: 'investor-exit-create',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async createExitRequest(
@@ -89,18 +96,31 @@ export class InvestmentController {
     @Param('investmentId') investmentId: string,
     @Body() input: CreateInvestorExitDto,
   ) {
-    if (!input.acceptTerms) throw new BadRequestException('Transfer terms must be accepted');
-    if (!input.acceptAccruedInterestWaiver) throw new BadRequestException('Accrued interest waiver must be accepted');
+    if (!input.acceptTerms)
+      throw new BadRequestException('Transfer terms must be accepted');
+    if (!input.acceptAccruedInterestWaiver)
+      throw new BadRequestException('Accrued interest waiver must be accepted');
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.exits!.createRequest(user.id, investmentId, {
-      acceptedAt: new Date(),
-      securityMethod: 'TRANSACTION_PIN_AND_SMART_OTP',
-      accruedInterestWaiverAccepted: true,
-      termsHash: createHash('sha256').update('INVESTOR_TRANSFER_MVP_V1:FULL_EXIT:PAR:NO_FEE:WAIVED_TO_BUYER').digest('hex'),
-      termsVersion: 'INVESTOR_TRANSFER_MVP_V1',
-      verificationReference: otp.verificationReference ?? null,
-    }, input.requestedPrincipal);
+    const otp = await this.authService.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.exits!.createRequest(
+      user.id,
+      investmentId,
+      {
+        acceptedAt: new Date(),
+        securityMethod: 'TRANSACTION_PIN_AND_SMART_OTP',
+        accruedInterestWaiverAccepted: true,
+        termsHash: createHash('sha256')
+          .update(
+            'INVESTOR_TRANSFER_MVP_V1:FULL_EXIT:PAR:NO_FEE:WAIVED_TO_BUYER',
+          )
+          .digest('hex'),
+        termsVersion: 'INVESTOR_TRANSFER_MVP_V1',
+        verificationReference: otp.verificationReference ?? null,
+      },
+      input.requestedPrincipal,
+    );
   }
 
   @Get('investment-exits/listings')
@@ -114,12 +134,20 @@ export class InvestmentController {
   }
 
   @Post('investment-exits/:exitRequestId/cancel')
-  cancelExit(@CurrentUser() user: AuthenticatedUser, @Param('exitRequestId') exitRequestId: string) {
+  cancelExit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('exitRequestId') exitRequestId: string,
+  ) {
     return this.exits!.cancelRequest(user.id, exitRequestId);
   }
 
   @Post('investment-exits/:exitRequestId/accept')
-  @SecurityRateLimit({ identifiers: ['user', 'param.exitRequestId'], key: 'investor-exit-accept', limit: 4, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.exitRequestId'],
+    key: 'investor-exit-accept',
+    limit: 4,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async acceptExit(
@@ -127,20 +155,30 @@ export class InvestmentController {
     @Param('exitRequestId') exitRequestId: string,
     @Body() input: AcceptInvestorExitDto,
   ) {
-    if (!input.acceptTerms) throw new BadRequestException('Transfer terms must be accepted');
+    if (!input.acceptTerms)
+      throw new BadRequestException('Transfer terms must be accepted');
     await this.authService.verifyTransactionPin(user.id, input.transactionPin);
-    const otp = await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    const otp = await this.authService.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
     return this.exits!.accept(user.id, exitRequestId, {
       acceptedAt: new Date(),
       securityMethod: 'TRANSACTION_PIN_AND_SMART_OTP',
-      termsHash: createHash('sha256').update('INVESTOR_TRANSFER_MVP_V1:FULL_EXIT:PAR:NO_FEE:WAIVED_TO_BUYER').digest('hex'),
+      termsHash: createHash('sha256')
+        .update('INVESTOR_TRANSFER_MVP_V1:FULL_EXIT:PAR:NO_FEE:WAIVED_TO_BUYER')
+        .digest('hex'),
       termsVersion: 'INVESTOR_TRANSFER_MVP_V1',
       verificationReference: otp.verificationReference ?? null,
     });
   }
 
   @Post('loans/:loanId/investments')
-  @SecurityRateLimit({ identifiers: ['user', 'param.loanId'], key: 'investment-create', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.loanId'],
+    key: 'investment-create',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async create(
@@ -172,7 +210,12 @@ export class InvestmentController {
   }
 
   @Post('investments')
-  @SecurityRateLimit({ identifiers: ['user', 'body.loanId'], key: 'investment-create-direct', limit: 10, ttlSeconds: 300 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'body.loanId'],
+    key: 'investment-create-direct',
+    limit: 10,
+    ttlSeconds: 300,
+  })
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)
   async createDirect(

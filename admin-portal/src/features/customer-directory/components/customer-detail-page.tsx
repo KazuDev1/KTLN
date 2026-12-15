@@ -98,13 +98,14 @@ function EkycDetails({ t, ekyc }: { t: Translate; ekyc: EkycDetail | null }) {
 
 function EkycCardSvgPreview() { const t = useTranslations("workspace"); return <p className="p-4 text-sm text-muted-foreground">{t("missingImage")}</p>; }
 function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
+  const canReveal = hasPermission("USER_READ") && hasPermission("EKYC_CITIZEN_ID_READ");
   const [fetchedImages, setFetchedImages] = useState<Array<{ side: string; url: string }> | null>(null);
   const [loading, setLoading] = useState(false);
   const [previewSlot, setPreviewSlot] = useState<{ label: string; url?: string | null; type: string } | null>(null);
 
   useEffect(() => {
-    if (!ekyc?.id || !accessToken) return;
+    if (!ekyc?.id || !accessToken || !canReveal) return;
     let isMounted = true;
     void Promise.resolve().then(() => setLoading(true));
     apiRequest<{ images?: Array<{ side: string; url: string }> }>(`/api/v1/admin/ekyc/reviews/${encodeURIComponent(ekyc.id)}`, { accessToken })
@@ -119,9 +120,9 @@ function EkycImagesSection({ ekyc }: { ekyc: EkycDetail | null }) {
         if (isMounted) setLoading(false);
       });
     return () => { isMounted = false; };
-  }, [accessToken, ekyc?.id]);
+  }, [accessToken, canReveal, ekyc?.id]);
 
-  if (!ekyc) return null;
+  if (!ekyc || !canReveal) return null;
 
   const images = fetchedImages ?? ekyc.images ?? [];
   const getUrl = (keys: string[], directUrl?: string | null) => {

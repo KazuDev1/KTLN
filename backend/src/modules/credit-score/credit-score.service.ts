@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BorrowerProfile } from '@modules/borrower/schemas/borrower-profile.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
+import { verifiedDebtGroup } from '@modules/loan/loan-debt-group';
 import { SystemSetting } from '@modules/system-settings/schemas/system-setting.schema';
 import { CreditScoreSummaryDto } from './dto/credit-score-summary.dto';
 import {
@@ -38,47 +39,56 @@ export class CreditScoreService {
     return getMaxLoanAmountForCreditScore(score);
   }
   async getActiveBands() {
-    const record = this.settings ? await this.settings.findOne({ section: 'credit-score-limits' }).lean().exec() : null;
+    const record = this.settings
+      ? await this.settings
+          .findOne({ section: 'credit-score-limits' })
+          .lean()
+          .exec()
+      : null;
     return this.resolveBands(record?.value?.bands);
   }
 
   async getCreditProfile(userId: string) {
-    const [profile, currentDebtCount, defaultedDebtCount, policyRecord] = await Promise.all([
-      this.profiles
-        .findOne({ userId })
-        .select('creditScore debtGroup')
-        .lean()
-        .exec(),
-      this.loans
-        ? this.loans
-            .countDocuments({
-              borrowerId: userId,
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
-            })
-            .exec()
-        : Promise.resolve(0),
-      this.loans
-        ? this.loans
-            .countDocuments({
-              borrowerId: userId,
-              repaymentStatus: 'DEFAULTED',
-              status: { $in: ['ACTIVE', 'OVERDUE'] },
-            })
-            .exec()
-        : Promise.resolve(0),
-      this.settings
-        ? this.settings.findOne({ section: 'credit-score-limits' }).lean().exec()
-        : Promise.resolve(null),
-    ]);
+    const [profile, currentDebtCount, defaultedDebtCount, policyRecord] =
+      await Promise.all([
+        this.profiles
+          .findOne({ userId })
+          .select('creditScore debtGroup debtGroupVerificationPending')
+          .lean()
+          .exec(),
+        this.loans
+          ? this.loans
+              .countDocuments({
+                borrowerId: userId,
+                status: { $in: ['ACTIVE', 'OVERDUE'] },
+              })
+              .exec()
+          : Promise.resolve(0),
+        this.loans
+          ? this.loans
+              .countDocuments({
+                borrowerId: userId,
+                repaymentStatus: 'DEFAULTED',
+                status: { $in: ['ACTIVE', 'OVERDUE'] },
+              })
+              .exec()
+          : Promise.resolve(0),
+        this.settings
+          ? this.settings
+              .findOne({ section: 'credit-score-limits' })
+              .lean()
+              .exec()
+          : Promise.resolve(null),
+      ]);
     if (!profile) throw new AppException(ErrorCode.BORROWER_PROFILE_NOT_FOUND);
     const score = normalizeP2pCreditScore(profile.creditScore);
     const bands = this.resolveBands(policyRecord?.value?.bands);
-    const band = bands.find(
-      (candidate) =>
-        score >= candidate.minimumScore && score <= candidate.maximumScore,
-    ) ?? null;
-    const hasCurrentDebt = Number(currentDebtCount) > 0;
-    const debtGroup = profile.debtGroup ?? (hasCurrentDebt ? null : 1);
+    const band =
+      bands.find(
+        (candidate) =>
+          score >= candidate.minimumScore && score <= candidate.maximumScore,
+      ) ?? null;
+    const debtGroup = verifiedDebtGroup(profile, currentDebtCount !== 0);
     return {
       score,
       band,
@@ -86,7 +96,7 @@ export class CreditScoreService {
       maxLoanAmount: band?.maxLoanAmount ?? 0,
       debtGroup,
       hasDefaultedLoan: Number(defaultedDebtCount) > 0,
-      riskDataAvailable: !hasCurrentDebt || profile.debtGroup != null,
+      riskDataAvailable: debtGroup !== null,
     };
   }
   async getBorrowingLimit(userId: string) {
@@ -95,26 +105,41 @@ export class CreditScoreService {
       creditScore: p.score,
       borrowerMaxPrincipal: p.maxLoanAmount,
       maxLoanAmount: p.maxLoanAmount,
-      totalBorrowingLimit:
-        p.band?.totalBorrowingLimit ?? p.maxLoanAmount,
+      totalBorrowingLimit: p.band?.totalBorrowingLimit ?? p.maxLoanAmount,
       maxConcurrentLoans: p.band?.maxConcurrentLoans ?? 1,
     };
   }
-  async getCreditSummary(userId: string, { checkSetup = false } = {}): Promise<CreditScoreSummaryDto> {
+  async getCreditSummary(
+    userId: string,
+    { checkSetup = false } = {},
+  ): Promise<CreditScoreSummaryDto> {
     const p = await this.getCreditProfile(userId);
     if (!p.band) throw new AppException(ErrorCode.CREDIT_SCORE_INVALID);
     const next = p.bands.find((b) => b.minimumScore > p.score);
-    const [user, profile] = checkSetup && this.users ? await Promise.all([
-      this.users.findOne({ id: userId }).select('ekycStatus').lean().exec(),
-      this.profiles.findOne({ userId }).select('monthlyIncome homeOwnership employmentLengthYears').lean().exec(),
-    ]) : [null, null];
+    const [user, profile] =
+      checkSetup && this.users
+        ? await Promise.all([
+            this.users
+              .findOne({ id: userId })
+              .select('ekycStatus')
+              .lean()
+              .exec(),
+            this.profiles
+              .findOne({ userId })
+              .select('monthlyIncome homeOwnership employmentLengthYears')
+              .lean()
+              .exec(),
+          ])
+        : [null, null];
     const needsEkyc = checkSetup && user?.ekycStatus !== 'APPROVED';
-    const needsFinancialProfile = checkSetup && !(
-      Number(profile?.monthlyIncome?.toString()) > 0 &&
-      profile?.homeOwnership &&
-      profile.employmentLengthYears != null &&
-      profile.employmentLengthYears >= 0
-    );
+    const needsFinancialProfile =
+      checkSetup &&
+      !(
+        Number(profile?.monthlyIncome?.toString()) > 0 &&
+        profile?.homeOwnership &&
+        profile.employmentLengthYears != null &&
+        profile.employmentLengthYears >= 0
+      );
     const ready = !needsEkyc && !needsFinancialProfile;
     return {
       needsEkyc,
@@ -135,7 +160,8 @@ export class CreditScoreService {
         p.riskDataAvailable &&
         !p.hasDefaultedLoan &&
         p.band.maxLoanAmount > 0 &&
-        (p.debtGroup ?? 1) < 3,
+        p.debtGroup != null &&
+        p.debtGroup < 3,
       bands: p.bands.map(
         ({
           minimumScore,

@@ -9,7 +9,13 @@ import {
 } from '@nestjs/common';
 import { isEntityIdentifier } from '@common/utils/id-generator';
 import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
-import { ApiBearerAuth, ApiTags, ApiExtraModels, ApiOkResponse, getSchemaPath } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiExtraModels,
+  ApiOkResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { BorrowerObligationDto } from './dto/borrower-obligation.dto';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { RequireApprovedEkyc } from '@common/decorators/require-approved-ekyc.decorator';
@@ -147,9 +153,17 @@ export class LoanController {
 
   @Get(':id/repayment-schedule')
   @ApiExtraModels(BorrowerObligationDto)
-  @ApiOkResponse({ description: 'Official schedule with additive outstanding obligation components. Legacy penalty fields remain unchanged; overdueBreakdown components are cumulative accruals, not remaining balances.', schema: {
-    type: 'object', additionalProperties: true, properties: { obligation: { $ref: getSchemaPath(BorrowerObligationDto) } },
-  } })
+  @ApiOkResponse({
+    description:
+      'Official schedule with additive outstanding obligation components. Legacy penalty fields remain unchanged; overdueBreakdown components are cumulative accruals, not remaining balances.',
+    schema: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        obligation: { $ref: getSchemaPath(BorrowerObligationDto) },
+      },
+    },
+  })
   @Roles(P2pRole.BORROWER)
   schedule(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.service.getOfficialRepaymentSchedule(id, user.id);
@@ -157,7 +171,10 @@ export class LoanController {
 
   @Get(':id/reschedule/eligibility')
   @Roles(P2pRole.BORROWER)
-  rescheduleEligibility(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  rescheduleEligibility(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
     this.assertPublicLoanId(id);
     return this.rescheduleService.eligibility(id, user.id);
   }
@@ -174,7 +191,12 @@ export class LoanController {
   }
 
   @Post(':id/reschedule-requests')
-  @SecurityRateLimit({ identifiers: ['user', 'param.id'], key: 'reschedule-submit', limit: 3, ttlSeconds: 900 })
+  @SecurityRateLimit({
+    identifiers: ['user', 'param.id'],
+    key: 'reschedule-submit',
+    limit: 3,
+    ttlSeconds: 900,
+  })
   @Roles(P2pRole.BORROWER)
   async submitRescheduleRequest(
     @CurrentUser() user: AuthenticatedUser,
@@ -182,7 +204,9 @@ export class LoanController {
     @Body() input: SubmitRescheduleRequestDto,
   ) {
     this.assertPublicLoanId(id);
-    const verification = await this.authService.verifySmartOtp(user.id, { otp: input.smartOtp });
+    const verification = await this.authService.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
     return this.rescheduleService.submit(id, user.id, input, new Date(), {
       verificationReference: verification.verificationReference,
     });

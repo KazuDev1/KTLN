@@ -7,7 +7,11 @@ import { StaffDashboardService } from './staff-dashboard.service';
 
 describe('authoritative dashboard', () => {
   function setup(trend: { _id: string; count: number }[] = []) {
-    const aggregate = jest.fn().mockResolvedValueOnce(trend).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    const aggregate = jest
+      .fn()
+      .mockResolvedValueOnce(trend)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
     const countDocuments = jest.fn().mockResolvedValue(0);
     const service = new StaffDashboardService(
       { countDocuments } as unknown as Model<BorrowerProfile>,
@@ -21,17 +25,30 @@ describe('authoritative dashboard', () => {
     const { service } = setup();
     const result = await service.getDashboardSummary(7);
     expect(result.loanTrend).toEqual([]);
-    expect(result.aiRiskDistribution?.every((row) => row.count === 0)).toBe(true);
+    expect(result.aiRiskDistribution?.every((row) => row.count === 0)).toBe(
+      true,
+    );
     expect(result.loanStatusDistribution).toEqual([]);
     expect(result.lifecycle).toEqual({});
   });
-  it.each([7, 30] as const)('filters %i calendar days before aggregation and keeps a single real point', async (days) => {
-    const { service, aggregate, countDocuments } = setup([{ _id: '2026-10-07', count: 1 }]);
-    const result = await service.getDashboardSummary(days);
-    const match = aggregate.mock.calls[0][0][0].$match.createdAt as { $gte: Date; $lt: Date };
-    expect(match.$lt.getTime() - match.$gte.getTime()).toBe(days * 86400000);
-    expect(result.loanTrend).toEqual([{ date: '2026-10-07', count: 1 }]);
-    expect(countDocuments).toHaveBeenCalledWith({ status: 'ACTIVE' });
-    expect(countDocuments).toHaveBeenCalledWith({ repaymentStatus: 'DEFAULTED', status: { $in: ['ACTIVE', 'OVERDUE'] } });
-  });
+  it.each([7, 30] as const)(
+    'filters %i calendar days before aggregation and keeps a single real point',
+    async (days) => {
+      const { service, aggregate, countDocuments } = setup([
+        { _id: '2026-10-07', count: 1 },
+      ]);
+      const result = await service.getDashboardSummary(days);
+      const match = aggregate.mock.calls[0][0][0].$match.createdAt as {
+        $gte: Date;
+        $lt: Date;
+      };
+      expect(match.$lt.getTime() - match.$gte.getTime()).toBe(days * 86400000);
+      expect(result.loanTrend).toEqual([{ date: '2026-10-07', count: 1 }]);
+      expect(countDocuments).toHaveBeenCalledWith({ status: 'ACTIVE' });
+      expect(countDocuments).toHaveBeenCalledWith({
+        repaymentStatus: 'DEFAULTED',
+        status: { $in: ['ACTIVE', 'OVERDUE'] },
+      });
+    },
+  );
 });

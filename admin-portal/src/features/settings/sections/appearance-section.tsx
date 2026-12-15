@@ -249,7 +249,7 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
                   })
                 }
               >
-                <SelectTrigger id="appearance-language" className="w-[220px]">
+                <SelectTrigger id="appearance-language" className="w-full sm:w-[220px]">
                   <SelectValue placeholder={t("appearance.language")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -284,7 +284,7 @@ export function AppearanceSection({ onDirtyChange }: AppearanceSectionProps) {
                   })
                 }
               >
-                <SelectTrigger id="appearance-density" className="w-[220px]">
+                <SelectTrigger id="appearance-density" className="w-full sm:w-[220px]">
                   <SelectValue placeholder={t("appearance.density")} />
                 </SelectTrigger>
                 <SelectContent>

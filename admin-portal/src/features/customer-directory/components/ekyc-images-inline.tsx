@@ -78,7 +78,8 @@ function CompactEmpty({ message }: { message: string }) {
 }
 
 export function EkycImagesInline({ ekyc }: { ekyc: EkycDetail | null }) {
-  const { accessToken } = useAuth();
+  const { accessToken, hasPermission } = useAuth();
+  const canReveal = hasPermission("USER_READ") && hasPermission("EKYC_CITIZEN_ID_READ");
   const [fetchedImages, setFetchedImages] = useState<Array<{ side: string; url: string }> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -91,7 +92,7 @@ export function EkycImagesInline({ ekyc }: { ekyc: EkycDetail | null }) {
       setHasError(false);
       setIsLoading(Boolean(ekyc?.id && accessToken));
     });
-    if (!ekyc?.id || !accessToken) {
+    if (!ekyc?.id || !accessToken || !canReveal) {
       return () => { isMounted = false; };
     }
 
@@ -110,7 +111,9 @@ export function EkycImagesInline({ ekyc }: { ekyc: EkycDetail | null }) {
       });
 
     return () => { isMounted = false; };
-  }, [accessToken, ekyc?.id]);
+  }, [accessToken, canReveal, ekyc?.id]);
+
+  if (!canReveal) return null;
 
   const images = [...(ekyc?.images ?? []), ...(fetchedImages ?? [])];
   const getUrl = (sides: string[], directUrl?: string | null) => {
@@ -144,7 +147,7 @@ export function EkycImagesInline({ ekyc }: { ekyc: EkycDetail | null }) {
         </div>
         {isLoading ? <span className="text-xs text-muted-foreground">Đang tải ảnh…</span> : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-3">
         {slots.map((slot) => (
           <div className="min-w-0 rounded-md border border-border bg-muted/10 p-3" key={slot.key}>
             <p className="mb-2 text-sm font-medium text-muted-foreground">{slot.label}</p>

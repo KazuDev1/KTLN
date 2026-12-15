@@ -8,6 +8,7 @@ import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
@@ -24,6 +25,7 @@ function toneColor(tone: Tone, theme: ReturnType<typeof useTheme>) {
 export function AppScreen({ children, title, subtitle, backHref, right }: { children: ReactNode; title?: string; subtitle?: string; backHref?: Href; right?: ReactNode }) {
   const router = useRouter();
   const theme = useTheme();
+  const { contentMaxWidth } = useResponsive();
 
   return (
     <ScreenContainer>
@@ -32,7 +34,7 @@ export function AppScreen({ children, title, subtitle, backHref, right }: { chil
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
+        <View style={[styles.content, { maxWidth: contentMaxWidth }]}>
           {title ? (
             <View style={styles.header}>
               <View style={styles.headerLead}>
@@ -83,9 +85,10 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
 
 export function StatCard({ label, value, caption, icon: Icon, tone = 'primary' }: { label: string; value: string; caption?: string; icon?: LucideIcon; tone?: Tone }) {
   const theme = useTheme();
+  const { isCompact } = useResponsive();
   const color = toneColor(tone, theme);
   return (
-    <InfoCard style={styles.statCard}>
+    <InfoCard style={{ ...styles.statCard, minWidth: isCompact ? 130 : 145 }}>
       <View style={styles.statTop}>
         <AppText color="mutedForeground" variant="caption">{label}</AppText>
         {Icon ? <View style={[styles.iconWrap, { backgroundColor: theme.input }]}><Icon color={color} size={18} /></View> : null}

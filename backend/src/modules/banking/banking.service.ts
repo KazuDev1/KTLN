@@ -11,7 +11,11 @@ import type {
 } from '@integrations/integration.types';
 import { FineractService } from '@modules/fineract/fineract.service';
 import { FineractSavingsAccountMapping } from './schemas/fineract-savings-account-mapping.schema';
-import { LOCAL_TEST_OPENING_BALANCE, SIMULATED_BANK, SUPPORTED_BANKS } from './constants/banking.constants';
+import {
+  LOCAL_TEST_OPENING_BALANCE,
+  SIMULATED_BANK,
+  SUPPORTED_BANKS,
+} from './constants/banking.constants';
 import { User } from '@modules/users/schemas/user.schema';
 
 export interface BankAccountDto {
@@ -36,7 +40,7 @@ export class BankingService {
     private readonly mappings: Model<FineractSavingsAccountMapping>,
     private readonly config?: ConfigService,
     @InjectModel(User.name)
-    private readonly users?: Model<User>,
+    _users?: Model<User>,
   ) {}
 
   listBanks() {
@@ -73,9 +77,14 @@ export class BankingService {
         .getSavingsAccount(mapping.fineractSavingsAccountId)
         .catch(() => null);
       if (!core) {
-        if (this.config?.get<string>('integrations.fineractProvider') === 'development') {
+        if (
+          this.config?.get<string>('integrations.fineractProvider') ===
+          'development'
+        ) {
           try {
-            accounts.push(await this.ensureDefaultSavingsAccountForUser(userId));
+            accounts.push(
+              await this.ensureDefaultSavingsAccountForUser(userId),
+            );
           } catch {
             // Keep the existing list behavior when the development adapter is unavailable.
           }
@@ -95,7 +104,8 @@ export class BankingService {
       null;
     if (
       account ||
-      this.config?.get<string>('integrations.fineractProvider') !== 'development'
+      this.config?.get<string>('integrations.fineractProvider') !==
+        'development'
     ) {
       return account;
     }
@@ -136,7 +146,8 @@ export class BankingService {
       const initialBalance = LOCAL_TEST_OPENING_BALANCE;
       account = await this.fineract.createSavingsAccount({
         clientId: client.id,
-        ...(this.config?.get<string>('integrations.fineractProvider') === 'development'
+        ...(this.config?.get<string>('integrations.fineractProvider') ===
+        'development'
           ? { initialBalance }
           : {}),
         productId: product.id,

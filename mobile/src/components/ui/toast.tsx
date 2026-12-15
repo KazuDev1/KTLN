@@ -1,8 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2 } from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
 
@@ -18,6 +20,8 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { formMaxWidth, horizontalPadding } = useResponsive();
   const [message, setMessage] = useState<string | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,7 +60,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {message ? (
-        <View pointerEvents="none" style={styles.portal}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.portal,
+            {
+              left: Math.max(horizontalPadding, insets.left),
+              right: Math.max(horizontalPadding, insets.right),
+              top: Math.max(insets.top, spacing.md) + spacing.xs,
+            },
+          ]}
+        >
           <Animated.View
             accessibilityRole="alert"
             style={[
@@ -64,6 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {
                 backgroundColor: theme.surfaceElevated,
                 borderColor: theme.border,
+                maxWidth: formMaxWidth,
                 opacity,
                 shadowColor: theme.shadow,
                 transform: [

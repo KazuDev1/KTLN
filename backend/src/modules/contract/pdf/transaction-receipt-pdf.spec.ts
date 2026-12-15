@@ -27,7 +27,8 @@ describe('transaction-receipt-pdf', () => {
         accountLabel: 'STK ****8821 - Vietcombank',
       },
       loanReference: 'LN-2026-000184',
-      description: 'Giải ngân khoản vay hợp đồng CT-2026-000184 sau khấu trừ phí nền tảng',
+      description:
+        'Giải ngân khoản vay hợp đồng CT-2026-000184 sau khấu trừ phí nền tảng',
       verificationReference: 'FIN-TX-9901824',
     };
 

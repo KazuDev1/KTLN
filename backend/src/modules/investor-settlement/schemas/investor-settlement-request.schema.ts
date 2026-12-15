@@ -1,7 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes } from 'mongoose';
 import { generateCanonicalId } from '@common/utils/id-generator';
-import { PublicDocument, configureSchema } from '@infra/database/schemas/base/base.schema';
+import {
+  PublicDocument,
+  configureSchema,
+} from '@infra/database/schemas/base/base.schema';
 
 export const INVESTOR_SETTLEMENT_STATES = [
   'INVESTOR_VOTING',
@@ -20,7 +23,12 @@ export const INVESTOR_SETTLEMENT_STATES = [
 
 @Schema({ collection: 'investor_settlement_requests', timestamps: true })
 export class InvestorSettlementRequest extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('isr'), required: true, unique: true, index: true })
+  @Prop({
+    default: () => generateCanonicalId('isr'),
+    required: true,
+    unique: true,
+    index: true,
+  })
   id!: string;
 
   @Prop({ required: true, index: true, type: String })
@@ -35,10 +43,20 @@ export class InvestorSettlementRequest extends PublicDocument {
   @Prop({ required: true, index: true, type: String })
   initiatingInvestmentId!: string;
 
-  @Prop({ default: 'INVESTOR_REQUEST', enum: ['INVESTOR_REQUEST'], required: true, type: String })
+  @Prop({
+    default: 'INVESTOR_REQUEST',
+    enum: ['INVESTOR_REQUEST'],
+    required: true,
+    type: String,
+  })
   settlementInitiator!: 'INVESTOR_REQUEST';
 
-  @Prop({ enum: INVESTOR_SETTLEMENT_STATES, index: true, required: true, type: String })
+  @Prop({
+    enum: INVESTOR_SETTLEMENT_STATES,
+    index: true,
+    required: true,
+    type: String,
+  })
   status!: (typeof INVESTOR_SETTLEMENT_STATES)[number];
 
   @Prop({ required: true, type: Date })
@@ -97,5 +115,12 @@ export const InvestorSettlementRequestSchema = configureSchema(
   SchemaFactory.createForClass(InvestorSettlementRequest),
 );
 InvestorSettlementRequestSchema.index({ loanId: 1, createdAt: -1 });
-InvestorSettlementRequestSchema.index({ initiatorInvestorId: 1, createdAt: -1 });
-InvestorSettlementRequestSchema.index({ borrowerId: 1, status: 1, createdAt: -1 });
+InvestorSettlementRequestSchema.index({
+  initiatorInvestorId: 1,
+  createdAt: -1,
+});
+InvestorSettlementRequestSchema.index({
+  borrowerId: 1,
+  status: 1,
+  createdAt: -1,
+});

@@ -124,13 +124,13 @@ export function Breadcrumbs() {
   });
 
   return (
-    <div className="hidden items-center md:flex">
+    <div className="hidden items-center sm:flex">
       <Breadcrumb aria-label="Đường dẫn điều hướng">
         <BreadcrumbList className="flex-nowrap whitespace-nowrap">
           {items.map((item, index) => (
             <Fragment key={item.href}>
-              {index > 0 ? <BreadcrumbSeparator /> : null}
-              <BreadcrumbItem className="min-w-0">
+              {index > 0 ? <BreadcrumbSeparator className="hidden md:inline-flex" /> : null}
+              <BreadcrumbItem className={item.isLink ? "hidden min-w-0 md:inline-flex" : "min-w-0"}>
                 {item.isLink ? (
                   <BreadcrumbLink asChild className="whitespace-nowrap">
                     <Link href={item.href}>{item.label}</Link>

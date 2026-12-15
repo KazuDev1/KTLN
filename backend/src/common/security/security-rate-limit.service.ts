@@ -1,18 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'crypto';
 import { Model } from 'mongoose';
-import {
-  SecurityRateLimitBucket,
-} from './security-rate-limit.decorator';
+import { SecurityRateLimitBucket } from './security-rate-limit.decorator';
 import { SecurityRateLimitRecord } from './schemas/security-rate-limit.schema';
 
 @Injectable()
-export class SecurityRateLimitService {
+export class SecurityRateLimitService implements OnModuleInit {
   constructor(
     @InjectModel(SecurityRateLimitRecord.name)
     private readonly records: Model<SecurityRateLimitRecord>,
   ) {}
+
+  async onModuleInit() {
+    if (process.env.NODE_ENV !== 'production') return;
+    const { toCreate } = await this.records.diffIndexes();
+    if (toCreate.length) {
+      throw new Error(
+        'Required security_rate_limits indexes are missing or incompatible. Run npm run check:mongo-indexes before deployment.',
+      );
+    }
+  }
 
   async consume(
     bucket: SecurityRateLimitBucket,
@@ -41,7 +49,10 @@ export class SecurityRateLimitService {
       .findOneAndUpdate(
         {
           bucketHash,
-          $or: [{ expiresAt: { $lte: now } }, { expiresAt: { $exists: false } }],
+          $or: [
+            { expiresAt: { $lte: now } },
+            { expiresAt: { $exists: false } },
+          ],
         },
         { $set: { count: 1, expiresAt } },
         { returnDocument: 'after' },

@@ -1,23 +1,24 @@
-import { Test } from '@nestjs/testing';
+import { Permission } from '@common/constants/permission.constant';
+import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@common/guards/permissions.guard';
+import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
+import { RolesGuard } from '@common/guards/roles.guard';
+import type { AuthService } from '@modules/auth/auth.service';
+import { createAnalyticsFixture } from '@modules/staff/analytics/analytics-test.fixture';
 import {
   INestApplication,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { config } from 'dotenv';
+import type { Server } from 'http';
+import { Connection, createConnection, Types } from 'mongoose';
+import { resolve } from 'path';
 import request from 'supertest';
 import { StaffAnalyticsController } from './staff-analytics.controller';
 import { StaffAnalyticsService } from './staff-analytics.service';
-import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
-import { PrincipalTypeGuard } from '@common/guards/principal-type.guard';
-import { RolesGuard } from '@common/guards/roles.guard';
-import { PermissionsGuard } from '@common/guards/permissions.guard';
-import { Permission } from '@common/constants/permission.constant';
-import { createConnection, Connection, Types } from 'mongoose';
-import { config } from 'dotenv';
-import { resolve } from 'path';
-import type { Server } from 'http';
-import type { AuthService } from '@modules/auth/auth.service';
 
 config({ path: resolve(process.cwd(), '.env'), quiet: true });
 const enabled =
@@ -48,7 +49,7 @@ enabled(
         providers: [
           {
             provide: StaffAnalyticsService,
-            useValue: new StaffAnalyticsService(connection),
+            useValue: createAnalyticsFixture(connection).service,
           },
         ],
       }).compile();
@@ -126,10 +127,9 @@ enabled(
           metrics: { id: string; status: string; value: string | null }[];
         }
       ).metrics;
-      expect(metrics.find((row) => row.id === 'grossDisbursed')).toMatchObject({
-        value: expect.any(String),
-        status: 'AVAILABLE',
-      });
+      const gross = metrics.find((row) => row.id === 'grossDisbursed');
+      expect(gross?.status).toBe('AVAILABLE');
+      expect(typeof gross?.value).toBe('string');
     });
     it('streams full CSV with source/period metadata and no private fields', async () => {
       const result = await request(server)
@@ -145,8 +145,7 @@ enabled(
       request(server)
         .get(`${route}/policies`)
         .auth('financial-staff', { type: 'bearer' })
-        .expect(403),
-    );
+        .expect(403));
     it.each(['limit=101', 'page=0', 'from=bad', 'kind=unknown'])(
       'validates unsupported query %s',
       (query) =>

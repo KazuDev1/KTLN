@@ -25,12 +25,14 @@ type SmartOtpCredentialLocalData,
 } from '@/features/auth/services/smart-otp-storage';
 import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { startForegroundPolling } from '@/services/foreground-polling';
 import { useAppTheme } from '@/theme/theme-provider';
 
 function SmartOtpSkeleton() {
   const theme = useTheme();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const [pulseAnim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
@@ -54,10 +56,10 @@ function SmartOtpSkeleton() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.skeletonContent}
+      contentContainerStyle={[styles.skeletonContent, { paddingHorizontal: horizontalPadding }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: contentMaxWidth }]}>
         <View style={styles.skeletonHeader}>
           <View style={styles.skeletonTitleRow}>
             <Animated.View
@@ -114,6 +116,7 @@ function toLocalCredential(response: {
 export function SmartOtpScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const toast = useToast();
@@ -253,10 +256,10 @@ export function SmartOtpScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.contentColumn, styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: contentMaxWidth }]}>
           <View style={styles.titleRow}>
             <View style={[styles.titleIcon, { backgroundColor: `${theme.primary}18` }]}>
               <ShieldCheck color={theme.primary} size={18} />

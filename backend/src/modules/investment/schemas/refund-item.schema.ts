@@ -16,7 +16,12 @@ export const REFUND_ITEM_STATUSES = [
 
 @Schema({ collection: 'refund_items', timestamps: true })
 export class RefundItem extends PublicDocument {
-  @Prop({ default: () => generateCanonicalId('rfi'), required: true, unique: true, index: true })
+  @Prop({
+    default: () => generateCanonicalId('rfi'),
+    required: true,
+    unique: true,
+    index: true,
+  })
   id!: string;
 
   @Prop({ required: true, index: true, type: String }) batchId!: string;
@@ -25,15 +30,23 @@ export class RefundItem extends PublicDocument {
   @Prop({ required: true, index: true, type: String }) investorId!: string;
   @Prop({ required: true, type: String }) sourceAccountId!: string;
   @Prop({ default: null, type: String }) destinationAccountId!: string | null;
-  @Prop({ default: null, type: String }) preferredDestinationAccountId!: string | null;
+  @Prop({ default: null, type: String }) preferredDestinationAccountId!:
+    string | null;
   @Prop({ default: 'VND', required: true, type: String }) currency!: string;
-  @Prop({ required: true, type: SchemaTypes.Decimal128 }) amount!: Types.Decimal128;
+  @Prop({ required: true, type: SchemaTypes.Decimal128 })
+  amount!: Types.Decimal128;
 
-  @Prop({ default: 'PENDING', enum: REFUND_ITEM_STATUSES, index: true, type: String })
+  @Prop({
+    default: 'PENDING',
+    enum: REFUND_ITEM_STATUSES,
+    index: true,
+    type: String,
+  })
   status!: (typeof REFUND_ITEM_STATUSES)[number];
 
   @Prop({ default: null, type: String }) movementId!: string | null;
-  @Prop({ required: true, unique: true, type: String }) externalReference!: string;
+  @Prop({ required: true, unique: true, type: String })
+  externalReference!: string;
   @Prop({ default: null, type: String }) errorCode!: string | null;
   @Prop({ default: null, type: String }) errorMessage!: string | null;
   @Prop({ default: 0, type: Number }) retryCount!: number;

@@ -136,10 +136,12 @@ export class ObjectStorageService implements OnModuleInit {
           },
         }),
       );
-    } catch (error) {
-      this.logger.error(
-        `[MinIO/S3 Storage] Failed to upload loan supporting document (Bucket: [redacted], Key: [redacted]): ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      this.logger.error({
+        event: 'storage.upload_failed',
+        provider: 'S3',
+        code: ErrorCode.LOAN_DOCUMENT_UNAVAILABLE,
+      });
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
     return {
@@ -372,7 +374,10 @@ export class ObjectStorageService implements OnModuleInit {
   async deleteLoanContractSignature(objectKey: string): Promise<boolean> {
     try {
       await this.client.send(
-        new DeleteObjectCommand({ Bucket: this.contractBucket, Key: objectKey }),
+        new DeleteObjectCommand({
+          Bucket: this.contractBucket,
+          Key: objectKey,
+        }),
       );
       return true;
     } catch {
