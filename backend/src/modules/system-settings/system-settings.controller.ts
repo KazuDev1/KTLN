@@ -9,18 +9,12 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { StaffOnly } from '@common/decorators/staff-only.decorator';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { AiAssistantSettingsService } from './ai-assistant-settings.service';
-import { DatabaseMaintenanceService } from './database-maintenance.service';
 import { OverduePolicyService } from './overdue-policy.service';
 import { SystemSettingsService } from './system-settings.service';
 
 class SaveSettingsSectionDto {
   @IsObject()
   value!: Record<string, unknown>;
-}
-
-class ResetLocalDatabaseDto {
-  @IsString()
-  confirmation!: string;
 }
 
 class TestAiAssistantKeyDto {
@@ -76,22 +70,9 @@ class PreviewAiAssistantPromptDto {
 export class SystemSettingsController {
   constructor(
     private readonly service: SystemSettingsService,
-    private readonly databaseMaintenance: DatabaseMaintenanceService,
     private readonly overduePolicy: OverduePolicyService,
     private readonly aiAssistantSettings: AiAssistantSettingsService,
   ) {}
-
-  @Post('reset-local-database')
-  @ApiOperation({ summary: 'Reset local application data (development only)' })
-  resetLocalDatabase(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() body: ResetLocalDatabaseDto,
-  ) {
-    return this.databaseMaintenance.resetLocalDatabase(
-      body.confirmation,
-      user.id,
-    );
-  }
 
   @Post('ai-assistant/test')
   @ApiOperation({ summary: 'Test connectivity of a Gemini API key' })

@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -263,15 +264,82 @@ function AiChatSession({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const launcherGesture = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const launcherWasDragged = useRef(false);
   const autoScrollRef = useRef(true);
 
   const [open, setOpen] = useState(false);
+  const [launcherPosition, setLauncherPosition] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const [draggingLauncher, setDraggingLauncher] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [busyActionToken, setBusyActionToken] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>(() =>
     loadAiChatHistory(userId),
   );
+
+  function startLauncherGesture(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+
+    const button = event.currentTarget;
+    launcherGesture.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: button.offsetLeft,
+      top: button.offsetTop,
+    };
+    launcherWasDragged.current = false;
+    button.setPointerCapture(event.pointerId);
+  }
+
+  function moveLauncher(event: ReactPointerEvent<HTMLButtonElement>) {
+    const gesture = launcherGesture.current;
+    if (gesture?.pointerId !== event.pointerId) return;
+
+    const deltaX = event.clientX - gesture.startX;
+    const deltaY = event.clientY - gesture.startY;
+    if (!launcherWasDragged.current) {
+      if (Math.hypot(deltaX, deltaY) < 6) return;
+      launcherWasDragged.current = true;
+      setDraggingLauncher(true);
+    }
+
+    const button = event.currentTarget;
+    const viewport = document.documentElement;
+    const margin = 8;
+    setLauncherPosition({
+      left: Math.max(
+        margin,
+        Math.min(
+          gesture.left + deltaX,
+          viewport.clientWidth - button.offsetWidth - margin,
+        ),
+      ),
+      top: Math.max(
+        margin,
+        Math.min(
+          gesture.top + deltaY,
+          viewport.clientHeight - button.offsetHeight - margin,
+        ),
+      ),
+    });
+  }
+
+  function finishLauncherGesture(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (launcherGesture.current?.pointerId !== event.pointerId) return;
+    launcherGesture.current = null;
+    setDraggingLauncher(false);
+  }
 
   useEffect(() => {
     saveAiChatHistory(userId, messages);
@@ -1072,11 +1140,32 @@ function AiChatSession({
         <button
           ref={launcherRef}
           type="button"
-          onClick={() => setOpen(true)}
+          onPointerDown={startLauncherGesture}
+          onPointerMove={moveLauncher}
+          onPointerUp={finishLauncherGesture}
+          onPointerCancel={finishLauncherGesture}
+          onLostPointerCapture={finishLauncherGesture}
+          onClick={(event) => {
+            if (event.detail === 0 || !launcherWasDragged.current) setOpen(true);
+          }}
           aria-label="Mở trò chuyện với PERA AI"
           aria-expanded={false}
           title="Trò chuyện với PERA AI"
-          className="fixed bottom-3.5 right-3.5 z-40 flex size-12 sm:size-14 items-center justify-center rounded-full bg-[#15181c] text-white ring-2 ring-white/15 shadow-[0_10px_28px_-4px_rgba(15,23,42,0.45)] transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-5"
+          style={
+            launcherPosition
+              ? {
+                  left: `clamp(8px, ${launcherPosition.left}px, calc(100% - var(--launcher-size) - 8px))`,
+                  top: `clamp(8px, ${launcherPosition.top}px, calc(100dvh - var(--launcher-size) - 8px))`,
+                }
+              : undefined
+          }
+          className={cn(
+            "fixed z-40 flex size-[var(--launcher-size)] touch-none select-none items-center justify-center rounded-full bg-[#15181c] text-white ring-2 ring-white/15 shadow-[0_10px_28px_-4px_rgba(15,23,42,0.45)] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [--launcher-size:3rem] sm:[--launcher-size:3.5rem]",
+            !launcherPosition && "bottom-3.5 right-3.5 sm:right-5",
+            draggingLauncher
+              ? "cursor-grabbing"
+              : "cursor-grab hover:scale-105 active:scale-95",
+          )}
         >
           <GhostMascot className="size-12" />
           <span

@@ -9,7 +9,6 @@ import { AppearanceSection } from "../sections/appearance-section";
 import { FontSection } from "../sections/font-section";
 import { RolesSection } from "../sections/roles-section";
 import { StorageSection } from "../sections/storage-section";
-import { DangerZoneSection } from "../sections/danger-zone-section";
 import { OverdueSection } from "../sections/overdue-section";
 import { CreditScoreLimitsSection } from "../sections/credit-score-limits-section";
 import { PlatformFeeSection } from "../sections/platform-fee-section";
@@ -50,7 +49,6 @@ export function SettingsLayout() {
         "font",
         "roles",
         "storage",
-        "dangerZone",
         "overdue",
         "creditScoreLimits",
         "earlySettlement",
@@ -211,8 +209,6 @@ export function SettingsLayout() {
         return <RolesSection />;
       case "storage":
         return <StorageSection />;
-      case "dangerZone":
-        return <DangerZoneSection />;
       default:
         return null;
     }

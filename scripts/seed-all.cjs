@@ -18,6 +18,7 @@ const steps = [
   ['seed-servicing-fixtures.cjs', 'reconciliation', '--apply'],
   ['seed-servicing-fixtures.cjs', 'payoff', '--apply'],
   ['seed-production-history.cjs', '--apply'],
+  ['seed-turnstile.cjs'],
 ];
 
 if (flag === '--dry-run') {
