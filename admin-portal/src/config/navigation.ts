@@ -1,6 +1,5 @@
 import {
   Banknote,
-  Bot,
   Building2,
   Clock,
   FileCheck2,
@@ -89,7 +88,6 @@ export const navigationGroups: NavigationGroup[] = [
     titleKey: "groups.configuration",
     items: [
       item("/banking", Landmark, "banking"),
-      { href: "/chatbot", icon: Bot, titleKey: "items.chatbot" },
       item("/settings", Settings, "settings", "SYSTEM_CONFIG_MANAGE"),
     ],
   },

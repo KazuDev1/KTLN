@@ -265,9 +265,7 @@ function AiChatSession({
   const launcherRef = useRef<HTMLButtonElement>(null);
   const autoScrollRef = useRef(true);
 
-  const standalone = pathname === "/chatbot";
-  const [popupOpen, setOpen] = useState(false);
-  const open = standalone || popupOpen;
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [busyActionToken, setBusyActionToken] = useState<string | null>(null);
@@ -637,18 +635,14 @@ function AiChatSession({
     <>
       {open ? (
         <section
-          role={standalone ? "region" : "dialog"}
+          role="dialog"
           aria-labelledby={titleId}
           onKeyDown={(event) => {
-            if (!standalone && event.key === "Escape") {
+            if (event.key === "Escape") {
               closePanel();
             }
           }}
-          className={
-            standalone
-              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card"
-              : "fixed inset-2 z-40 flex max-h-[calc(100dvh-1rem)] flex-col sm:inset-auto sm:bottom-4 sm:right-5 sm:h-[min(786.5px,calc(100dvh-2rem))] sm:w-[min(544.5px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_22px_55px_-12px_rgba(15,23,42,0.3)] animate-in fade-in slide-in-from-bottom-3 duration-200"
-          }
+          className="fixed inset-2 z-40 flex max-h-[calc(100dvh-1rem)] flex-col sm:inset-auto sm:bottom-4 sm:right-5 sm:h-[min(786.5px,calc(100dvh-2rem))] sm:w-[min(544.5px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border/80 bg-card shadow-[0_22px_55px_-12px_rgba(15,23,42,0.3)] animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <header className="flex items-center justify-between gap-1 bg-[#15181c] px-2 py-3 text-white sm:gap-3 sm:px-4 sm:py-3.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -699,17 +693,15 @@ function AiChatSession({
                   <Plus className="size-4" />
                 </button>
               ) : null}
-              {!standalone && (
-                <button
-                  type="button"
-                  title="Đóng (Esc)"
-                  aria-label="Đóng khung chat"
-                  onClick={closePanel}
-                  className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
+              <button
+                type="button"
+                title="Đóng (Esc)"
+                aria-label="Đóng khung chat"
+                onClick={closePanel}
+                className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+              >
+                <X className="size-4" />
+              </button>
             </div>
           </header>
           {historyOpen && (

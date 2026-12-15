@@ -4,7 +4,7 @@ import { FineractService } from '@modules/fineract/fineract.service';
 import { User } from '@modules/users/schemas/user.schema';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, type QueryFilter } from 'mongoose';
 import { BorrowerProfile } from '../borrower/schemas/borrower-profile.schema';
 import {
   STAFF_LOAN_REVIEW_STATUSES,
@@ -46,25 +46,29 @@ export class LoanReviewQueriesService {
 
   private readonly reviewListStatuses = STAFF_LOAN_REVIEW_STATUSES;
 
-  private needsHumanReviewFilter(): Record<string, unknown> {
+  private needsHumanReviewConditions(): QueryFilter<Loan>[] {
+    return [
+      SUBMITTED_APPLICATION_FILTER,
+      { applicationSignatureStatus: 'SIGNED' },
+      {
+        $or: [
+          { requiresHumanDecision: true },
+          { requiresHumanDecision: { $exists: false } },
+        ],
+      },
+      {
+        $or: [
+          { decisionOutcome: 'PENDING' },
+          { decisionOutcome: null },
+          { decisionOutcome: { $exists: false } },
+        ],
+      },
+    ];
+  }
+
+  private needsHumanReviewFilter(): QueryFilter<Loan> {
     return {
-      $and: [
-        SUBMITTED_APPLICATION_FILTER,
-        { applicationSignatureStatus: 'SIGNED' },
-        {
-          $or: [
-            { requiresHumanDecision: true },
-            { requiresHumanDecision: { $exists: false } },
-          ],
-        },
-        {
-          $or: [
-            { decisionOutcome: 'PENDING' },
-            { decisionOutcome: null },
-            { decisionOutcome: { $exists: false } },
-          ],
-        },
-      ],
+      $and: this.needsHumanReviewConditions(),
     };
   }
 
@@ -188,14 +192,9 @@ export class LoanReviewQueriesService {
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const reviewScope = query.reviewScope ?? 'NEEDS_REVIEW';
-    const needsHumanReviewFilter = this.needsHumanReviewFilter();
-    const needsHumanReviewConditions = Array.isArray(
-      needsHumanReviewFilter.$and,
-    )
-      ? (needsHumanReviewFilter.$and as unknown[])
-      : [];
-    const filter: Record<string, unknown> & { $and?: unknown[] } = query.status
-      ? { status: query.status }
+    const needsHumanReviewConditions = this.needsHumanReviewConditions();
+    const filter: QueryFilter<Loan> = query.status
+      ? { status: query.status as Loan['status'] }
       : {};
     if (reviewScope === 'NEEDS_REVIEW') {
       filter.$and = [...needsHumanReviewConditions];
@@ -206,8 +205,10 @@ export class LoanReviewQueriesService {
       filter.aiRiskLevel = query.aiRiskLevel;
       filter.aiScoringStatus = 'COMPLETED';
     }
-    if (query.repaymentStatus) filter.repaymentStatus = query.repaymentStatus;
-    const analyticsConditions: Record<string, unknown>[] = [];
+    if (query.repaymentStatus) {
+      filter.repaymentStatus = query.repaymentStatus as Loan['repaymentStatus'];
+    }
+    const analyticsConditions: QueryFilter<Loan>[] = [];
     if (query.statusGroup) {
       analyticsConditions.push({
         status: { $in: [...LOAN_STATUS_GROUPS[query.statusGroup]] },
