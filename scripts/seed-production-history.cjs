@@ -1188,7 +1188,7 @@ async function main() {
       now,
     );
 
-    const passwordPlain = process.env.SEED_CUSTOMER_PASSWORD || 'Test123@';
+    const passwordPlain = process.env.SEED_CUSTOMER_PASSWORD || 'TestClient123@';
     const smartOtpKey = process.env.SMART_OTP_ENCRYPTION_KEY;
     if (!smartOtpKey) {
       throw new Error('SMART_OTP_ENCRYPTION_KEY is required in backend/.env');
@@ -1453,8 +1453,8 @@ async function main() {
       autoCount += 1;
       const cfgStatus = autoCount <= 35 ? 'ACTIVE' : (autoCount <= 43 ? 'PAUSED' : 'CANCELLED');
       const totalBudget = (150 + Math.floor(rand() * 850)) * 1_000_000;
-      const activePrincipal = cfgStatus === 'CANCELLED' ? 0 : Math.round(totalBudget * (0.25 + rand() * 0.45));
-      const eligibleAmount = Math.max(0, totalBudget - activePrincipal);
+      const activePrincipal = cfgStatus === 'CANCELLED' ? 0 : totalBudget;
+      const eligibleAmount = 0;
       const signedAt = addDays(new Date(invUser.createdAt || HISTORY_START), 2);
       autoInvestConfigs.push({
         id: stableId('autocfg', invUser.id),
@@ -2021,6 +2021,8 @@ async function main() {
       const fundingExp = category === 'FUNDING'
         ? (catIndex < 12 ? addDays(now, 1 + (catIndex % 2)) : addDays(now, 5 + Math.floor(rand() * 10)))
         : null;
+      const appCtrId = category === 'FUNDING' ? stableId('ctr', `${loanId}:app`) : null;
+      const appDocHash = appCtrId ? sha256Hex(`application-pdf:${loanId}:v1`) : null;
 
       const loanDoc = {
         id: loanId,
@@ -2049,6 +2051,10 @@ async function main() {
         overdueDays,
         rescheduleCount,
         applicationSignatureStatus: category === 'REJECTED' && rand() < 0.2 ? 'PENDING' : 'SIGNED',
+        currentApplicationContractId: appCtrId,
+        currentApplicationContractVersion: appCtrId ? 1 : null,
+        signedApplicationContractHash: appDocHash,
+        applicationContractSignedAt: appCtrId ? createdAt : null,
         requiresHumanDecision: category === 'REVIEW',
         decisionMode: category === 'REVIEW' ? 'MANUAL' : 'ASSISTED',
         decisionOutcome,
@@ -2084,6 +2090,38 @@ async function main() {
         seedSource: SEED_SOURCE,
       };
       loans.push(loanDoc);
+
+      // Application contract for seeded FUNDING loans so manual/auto invest finds a signed offer
+      if (appCtrId) {
+        contracts.push({
+          id: appCtrId,
+          referenceCode: stableRefCode('HD', appCtrId),
+          userId: borrower.id,
+          loanId,
+          type: 'LOAN',
+          scope: 'APPLICATION',
+          status: 'ACTIVE',
+          version: 1,
+          documentHash: appDocHash,
+          signedContractHash: appDocHash,
+          signedContractVersion: 1,
+          signedByUserId: borrower.id,
+          signedAt: createdAt,
+          generatedAt: createdAt,
+          signatureMethod: 'HANDWRITTEN',
+          termsSnapshot: {
+            amount,
+            termMonths,
+            annualInterestRate,
+            currency: 'VND',
+          },
+          identitySnapshot: {
+            fullName: borrower.fullName,
+          },
+          createdAt,
+          updatedAt: createdAt,
+        });
+      }
 
       // Contracts for funded / active / settled loans
       let contractDoc = null;
