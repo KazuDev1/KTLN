@@ -70,7 +70,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "239409a7-3f56-42c6-9b1c-9b3f0ae373fc"
+        "projectId": "cfb84d85-dd4b-4806-af3d-bc696592d233"
       }
     },
     "owner": "huy_fusion_dream",
@@ -79,7 +79,7 @@
     },
     "updates": {
       "checkAutomatically": "NEVER",
-      "url": "https://u.expo.dev/239409a7-3f56-42c6-9b1c-9b3f0ae373fc"
+      "url": "https://u.expo.dev/cfb84d85-dd4b-4806-af3d-bc696592d233"
     }
   }
 }
