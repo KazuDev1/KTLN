@@ -47,8 +47,8 @@ import { LoanSignaturePad, type LoanSignaturePadHandle } from '@/features/financ
 import { formatSigningDateTime, formatVnd } from '@/features/finance/utils/formatters';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
+import { TransactionSmartOtpModal } from '@/features/auth/components/transaction-auth-modal';
 import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
-import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 import { useI18n } from '@/i18n/i18n-provider';
 
 const SMART_CA_TERMINAL_STATUSES = new Set(['SIGNED', 'CANCELLED', 'EXPIRED', 'FAILED']);
@@ -148,8 +148,11 @@ export function InvestConfirmationScreen() {
   const [agreed, setAgreed] = useState<boolean>(true);
 
   const [pin, setPin] = useState<string>('');
+  const [verifiedPin, setVerifiedPin] = useState<string | null>(null);
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
+  const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const pinInputRef = useRef<TextInput>(null);
+  const otpOpenTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentUserId = useAuthStore((state) => state.currentUser?.id ?? null);
   const [signatureModalVisible, setSignatureModalVisible] = useState<boolean>(false);
@@ -409,6 +412,7 @@ export function InvestConfirmationScreen() {
     return () => {
       showSub.remove();
       hideSub.remove();
+      if (otpOpenTimeoutRef.current) clearTimeout(otpOpenTimeoutRef.current);
     };
   }, []);
 
@@ -437,6 +441,8 @@ export function InvestConfirmationScreen() {
       return;
     }
     setPin('');
+    setVerifiedPin(null);
+    setOtpModalVisible(false);
     setErrorMessage(null);
     setSmartCaTransaction(undefined);
     setSignatureModalVisible(true);
@@ -475,25 +481,25 @@ export function InvestConfirmationScreen() {
   };
 
   const handlePinChange = (val: string) => {
+    if (pinVerifying || submitting) return;
     const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPin(cleaned);
+    if (cleaned.length < 6) setErrorMessage(null);
     if (cleaned.length === 6) {
       Keyboard.dismiss();
-      void handleExecuteInvestment(cleaned);
+      void handleVerifyPinForOtp(cleaned);
     }
   };
 
-  const handleExecuteInvestment = async (pinValue: string) => {
+  const handleVerifyPinForOtp = async (pinValue: string) => {
     if (submitting || pinVerifying) return;
     if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
-    if (signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
     }
 
     setPinVerifying(true);
-    setSubmitting(true);
     setErrorMessage(null);
     let smartOtpSetupMessage: string | null = null;
     try {
@@ -512,45 +518,12 @@ export function InvestConfirmationScreen() {
         smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
         throw new Error(smartOtpSetupMessage);
       }
-      let currentOtp: string;
-      try {
-        currentOtp = generateSmartOtp(credential);
-      } catch {
-        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
-        throw new Error(smartOtpSetupMessage);
-      }
-      if (!/^\d{6}$/.test(currentOtp)) {
-        smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
-        throw new Error(smartOtpSetupMessage);
-      }
-
-      const smartCaTxId = signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
-
-      const investment = await financeApi.createInvestment(
-        loanId,
-        investmentAmount,
-        currentOtp,
-        pinValue,
-        signatureMethod,
-        sourceSavingsAccountId,
-        idempotencyKey,
-        signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
-        smartCaTxId,
-      );
-
+      setVerifiedPin(pinValue);
       setPin('');
       setPinModalVisible(false);
-      setSignatureData(null);
-      setSmartCaTransaction(undefined);
-      router.replace({
-        pathname: '/(app)/investments/contract',
-        params: {
-          loanId,
-          quantity: String(quantity),
-          amount: String(investmentAmount),
-          investmentId: investment.id,
-        },
-      });
+      setKeyboardHeight(0);
+      if (otpOpenTimeoutRef.current) clearTimeout(otpOpenTimeoutRef.current);
+      otpOpenTimeoutRef.current = setTimeout(() => setOtpModalVisible(true), 150);
     } catch (reason) {
       setPin('');
       setErrorMessage(smartOtpSetupMessage ?? apiErrorMessage(reason));
@@ -572,8 +545,67 @@ export function InvestConfirmationScreen() {
       }
     } finally {
       setPinVerifying(false);
+    }
+  };
+
+  const handleExecuteInvestment = async (pinValue: string, smartOtpValue: string) => {
+    if (submitting || pinVerifying) return;
+    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
+    if (!loanId) {
+      setErrorMessage(t('ui.investor.loanNotFound'));
+      return;
+    }
+    if (!pinValue || !/^\d{6}$/.test(smartOtpValue)) {
+      setErrorMessage(t('ui.investor.smartOtpGenerationFailed'));
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const smartCaTxId = signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
+
+      const investment = await financeApi.createInvestment(
+        loanId,
+        investmentAmount,
+        smartOtpValue,
+        pinValue,
+        signatureMethod,
+        sourceSavingsAccountId,
+        idempotencyKey,
+        signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
+        smartCaTxId,
+      );
+
+      setPin('');
+      setVerifiedPin(null);
+      setPinModalVisible(false);
+      setOtpModalVisible(false);
+      setSignatureData(null);
+      setSmartCaTransaction(undefined);
+      router.replace({
+        pathname: '/(app)/investments/contract',
+        params: {
+          loanId,
+          quantity: String(quantity),
+          amount: String(investmentAmount),
+          investmentId: investment.id,
+        },
+      });
+    } catch (reason) {
+      setErrorMessage(apiErrorMessage(reason));
+    } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCloseOtpModal = () => {
+    if (submitting) return;
+    Keyboard.dismiss();
+    setOtpModalVisible(false);
+    setVerifiedPin(null);
+    setErrorMessage(null);
   };
 
   const handleClosePinModal = () => {
@@ -745,7 +777,11 @@ export function InvestConfirmationScreen() {
 
             <View style={styles.pinShieldWrap}>
               <View style={[styles.pinShieldIconBox, { backgroundColor: theme.input }]}>
-                <LockKeyhole color={theme.foreground} size={22} />
+                {pinVerifying ? (
+                  <ActivityIndicator color={theme.primary} />
+                ) : (
+                  <LockKeyhole color={theme.foreground} size={22} />
+                )}
               </View>
             </View>
 
@@ -801,12 +837,32 @@ export function InvestConfirmationScreen() {
               </AppText>
             </TouchableOpacity>
 
-            <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
-              {t('ui.investor.pinGuide')}
-            </AppText>
+            {errorMessage ? (
+              <AppText style={[styles.pinGuideText, { color: modernBankingColors.error }]}>
+                {errorMessage}
+              </AppText>
+            ) : (
+              <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
+                {t('ui.investor.pinGuide')}
+              </AppText>
+            )}
           </View>
         </View>
       </Modal>
+
+      <TransactionSmartOtpModal
+        errorMessage={errorMessage}
+        onClose={handleCloseOtpModal}
+        onSubmit={(smartOtp) =>
+          void handleExecuteInvestment(verifiedPin ?? '', smartOtp)
+        }
+        submitButtonText={t('ui.common.confirm')}
+        subtitle={purpose || t('ui.investor.confirmationTitle')}
+        title="Xác thực ký Smart OTP"
+        userId={currentUserId}
+        visible={otpModalVisible}
+        working={submitting}
+      />
 
       <Modal
         animationType="slide"

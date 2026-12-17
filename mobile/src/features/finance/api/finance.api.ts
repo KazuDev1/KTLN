@@ -766,6 +766,8 @@ export type ApiInvestment = {
   repayments: ApiInvestorRepayment[];
   referenceCode?: string;
   contractStatus?: string;
+  authorizationMethod?: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+  mandateId?: string | null;
   signatureMethod?: string;
   signedAt?: string;
   acceptedAt?: string | null;
@@ -1045,16 +1047,25 @@ export type ApiRescheduleVoteDetail = {
   voter: { votingPrincipal: number; votingWeight: number; decision: 'APPROVE' | 'REJECT' | null; votedAt: string | null };
 };
 
+export type ApiAutoInvestSignedMandate = {
+  loanProductIds: number[];
+  maxInterestRate: number;
+  minInterestRate: number;
+  perBorrowerLimit: number;
+  perLoanAmount: number;
+  riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
+  termRanges: { maxMonths: number; minMonths: number }[];
+  totalBudget: number;
+};
+
 export type ApiAutoInvestConfig = {
   activePrincipal: string;
-  autoReinvest: boolean;
   changeType?:
     | 'INITIAL_MANDATE'
     | 'MANDATE_EXPANSION'
     | 'RESTRICTION'
     | 'RESTORE_WITHIN_MANDATE';
   configVersion: number;
-  eligibleAmount: string;
   id: string;
   investorId: string;
   loanProductIds: number[];
@@ -1064,17 +1075,33 @@ export type ApiAutoInvestConfig = {
   minInterestRate: string;
   perBorrowerLimit: string;
   perLoanAmount: string;
-  reservedAmount: string;
+  remainingBudget?: number;
   requiresSignature?: boolean;
+  reservedAmount: string;
   riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
   signedAt: string;
+  signedMandate?: ApiAutoInvestSignedMandate;
+  sourceSavingsAccountId?: string | null;
   status: 'ACTIVE' | 'PAUSED' | 'CANCELLED';
   termRanges: { maxMonths: number; minMonths: number }[];
   totalBudget: string;
 };
 
+export type ApiAutoInvestExecution = {
+  amount: number;
+  createdAt: string;
+  failureCode: string | null;
+  id: string;
+  investmentId: string | null;
+  loanAnnualInterestRate: number | null;
+  loanId: string;
+  loanPurpose: string | null;
+  loanReferenceCode: string | null;
+  loanTermMonths: number | null;
+  status: 'RESERVED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'RECONCILIATION_REQUIRED';
+};
+
 export type SetupAutoInvestRequest = {
-  autoReinvest: boolean;
   loanProductIds: number[];
   maxInterestRate: number;
   minInterestRate: number;
@@ -1082,6 +1109,7 @@ export type SetupAutoInvestRequest = {
   perLoanAmount: number;
   riskLevels: ('LOW' | 'MEDIUM' | 'HIGH')[];
   smartOtp: string;
+  sourceSavingsAccountId?: string;
   termRanges: { maxMonths: number; minMonths: number }[];
   totalBudget: number;
   transactionPin: string;
@@ -1094,13 +1122,6 @@ export type UpdateAutoInvestRequest = Omit<
   configVersion: number;
   smartOtp?: string;
   transactionPin?: string;
-};
-
-export type TopUpAutoInvestRequest = {
-  amount: number;
-  idempotencyKey: string;
-  smartOtp: string;
-  transactionPin: string;
 };
 
 export class FinanceApiError extends Error {
@@ -1179,6 +1200,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const financeApi = {
   autoInvest: () => request<ApiAutoInvestConfig | null>('/api/v1/investor/auto-invest'),
+  autoInvestExecutions: () => request<ApiAutoInvestExecution[]>('/api/v1/investor/auto-invest/executions'),
   setupAutoInvest: (input: SetupAutoInvestRequest) =>
     request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/setup', {
       body: JSON.stringify(input),
@@ -1191,10 +1213,7 @@ export const financeApi = {
     }),
   pauseAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/pause', { method: 'PATCH' }),
   resumeAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/resume', { method: 'PATCH' }),
-  topUpAutoInvest: (input: TopUpAutoInvestRequest) => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/top-up', {
-    body: JSON.stringify(input),
-    method: 'POST',
-  }),
+  cancelAutoInvest: () => request<ApiAutoInvestConfig>('/api/v1/investor/auto-invest/cancel', { method: 'PATCH' }),
   supportedBanks: () => request<ApiSupportedBank[]>('/api/v1/banking/banks'),
   bankAccounts: () => request<{ accounts: ApiBankAccount[] }>('/api/v1/banking/accounts'),
   linkBankAccount: (bankCode: string) => request<ApiBankAccount>('/api/v1/banking/accounts/link', {

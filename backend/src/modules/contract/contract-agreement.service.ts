@@ -150,6 +150,15 @@ export class ContractAgreementService {
         }
 
         if (
+          isAutoInvest &&
+          !['AUTO_INVEST_MANDATE', 'HANDWRITTEN'].includes(
+            acceptance.signatureMethod,
+          )
+        ) {
+          return true;
+        }
+
+        if (
           !isAutoInvest &&
           (!['HANDWRITTEN', 'SMART_CA'].includes(acceptance.signatureMethod) ||
             (acceptance.signatureMethod === 'HANDWRITTEN' &&

@@ -37,31 +37,14 @@ type RepaymentBreakdown = {
 
 export function calculateAutoInvestRepaymentCounters(input: {
   activePrincipal: bigint;
-  autoReinvest: boolean;
-  eligibleAmount: bigint;
-  interestReturned: bigint;
   principalReturned: bigint;
-  reservedAmount: bigint;
-  totalBudget: bigint;
 }) {
   const nextActivePrincipal =
     input.activePrincipal > input.principalReturned
       ? input.activePrincipal - input.principalReturned
       : 0n;
-  const remainingCapacity =
-    input.totalBudget > nextActivePrincipal + input.reservedAmount
-      ? input.totalBudget - nextActivePrincipal - input.reservedAmount
-      : 0n;
-  const reinvestableReturn = input.autoReinvest
-    ? input.principalReturned + input.interestReturned
-    : 0n;
-  const requestedEligible = input.eligibleAmount + reinvestableReturn;
   return {
     activePrincipal: nextActivePrincipal,
-    eligibleAmount:
-      requestedEligible < remainingCapacity
-        ? requestedEligible
-        : remainingCapacity,
   };
 }
 
@@ -940,22 +923,11 @@ export class InvestorRepaymentAllocationService {
           .exec();
         if (config) {
           const activePrincipal = this.vnd(config.activePrincipal) ?? 0n;
-          const reservedAmount = this.vnd(config.reservedAmount) ?? 0n;
-          const totalBudget = this.vnd(config.totalBudget) ?? 0n;
-          const eligibleAmount = this.vnd(config.eligibleAmount) ?? 0n;
           const next = calculateAutoInvestRepaymentCounters({
             activePrincipal,
-            // Repayments follow the investor's current preference. Historical
-            // mandate versions remain audit evidence, not runtime policy.
-            autoReinvest: config.autoReinvest,
-            eligibleAmount,
-            interestReturned: payoutInterest + payoutCompensation,
             principalReturned: payoutPrincipal,
-            reservedAmount,
-            totalBudget,
           });
           config.activePrincipal = toDecimal128(Number(next.activePrincipal));
-          config.eligibleAmount = toDecimal128(Number(next.eligibleAmount));
           await config.save({ session });
         }
       }
@@ -1057,28 +1029,18 @@ export class InvestorRepaymentAllocationService {
       if (config && !config.earlySettlementAppliedKeys?.includes(key)) {
         const next = calculateAutoInvestRepaymentCounters({
           activePrincipal: this.vnd(config.activePrincipal) ?? 0n,
-          autoReinvest: config.autoReinvest,
-          eligibleAmount: this.vnd(config.eligibleAmount) ?? 0n,
-          interestReturned: interest + compensation,
           principalReturned: principal,
-          reservedAmount: this.vnd(config.reservedAmount) ?? 0n,
-          totalBudget: this.vnd(config.totalBudget) ?? 0n,
         });
         const result = await this.autoInvestConfigs
           .updateOne(
             {
               id: config.id,
               activePrincipal: config.activePrincipal,
-              eligibleAmount: config.eligibleAmount,
-              reservedAmount: config.reservedAmount,
-              totalBudget: config.totalBudget,
-              autoReinvest: config.autoReinvest,
               earlySettlementAppliedKeys: { $ne: key },
             },
             {
               $set: {
                 activePrincipal: toDecimal128(Number(next.activePrincipal)),
-                eligibleAmount: toDecimal128(Number(next.eligibleAmount)),
               },
               $addToSet: { earlySettlementAppliedKeys: key },
             },

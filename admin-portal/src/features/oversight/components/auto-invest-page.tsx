@@ -232,7 +232,7 @@ export function AutoInvestPage() {
         item.mandateCode,
         CONFIG_STATUS_LABELS[item.status] ?? item.status,
         item.totalBudget,
-        item.eligibleAmount,
+        item.remainingBudget,
         item.activePrincipal,
         item.perLoanAmount,
         `${item.minInterestRate}% - ${item.maxInterestRate}%`,
@@ -450,7 +450,7 @@ export function AutoInvestPage() {
                               {formatMoney(item.activePrincipal)}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              Khả dụng {formatMoney(item.eligibleAmount)}
+                              Còn lại {formatMoney(item.remainingBudget)}
                             </div>
                           </TableCell>
                           <TableCell className="min-w-[200px]">
@@ -467,14 +467,6 @@ export function AutoInvestPage() {
                                   {RISK_LABELS[risk] ?? risk}
                                 </Badge>
                               ))}
-                              {item.autoReinvest ? (
-                                <Badge
-                                  className="border-primary/25 bg-primary/10 px-1.5 py-0 text-[10px] text-primary"
-                                  variant="outline"
-                                >
-                                  Tái đầu tư
-                                </Badge>
-                              ) : null}
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-right tabular-nums">

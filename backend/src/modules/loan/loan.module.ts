@@ -5,6 +5,10 @@ import {
 } from '@infra/database/schemas/audit/audit-log.schema';
 import { IntegrationsModule } from '@integrations/integrations.module';
 import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
+import {
+  AutoInvestConfig,
+  AutoInvestConfigSchema,
+} from '@modules/auto-invest/schemas/auto-invest-config.schema';
 import { AuthModule } from '@modules/auth/auth.module';
 import { BankingModule } from '@modules/banking/banking.module';
 import { BlockchainModule } from '@modules/blockchain/blockchain.module';
@@ -154,6 +158,7 @@ import { StaffLoanController } from './staff-loan.controller';
       { name: Contract.name, schema: ContractSchema },
       { name: Payment.name, schema: PaymentSchema },
       { name: Investment.name, schema: InvestmentSchema },
+      { name: AutoInvestConfig.name, schema: AutoInvestConfigSchema },
       { name: FinancialMovement.name, schema: FinancialMovementSchema },
       { name: EkycProfile.name, schema: EkycProfileSchema },
       { name: StaffUser.name, schema: StaffUserSchema },

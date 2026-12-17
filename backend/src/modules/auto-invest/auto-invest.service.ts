@@ -3,49 +3,30 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'crypto';
 import { Model } from 'mongoose';
+import { ErrorCode } from '@common/constants/error-code.constant';
+import { AppException } from '@common/exceptions/app.exception';
 import { toDecimal128 } from '@common/utils/decimal.util';
+import { generateReferenceCode } from '@common/utils/id-generator';
+import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
+import { BankingService } from '@modules/banking/banking.service';
 import { INVESTMENT_POLICY } from '@modules/investment/investment.policy';
+import { Loan } from '@modules/loan/schemas/loan.schema';
+import { User } from '@modules/users/schemas/user.schema';
 import {
   SetupAutoInvestDto,
   UpdateAutoInvestDto,
 } from './dto/setup-auto-invest.dto';
 import { AutoInvestConfig } from './schemas/auto-invest-config.schema';
-import { AutoInvestExecution } from './schemas/auto-invest-execution.schema';
-import { AutoInvestBudgetTransaction } from './schemas/auto-invest-budget-transaction.schema';
-import { BankingService } from '@modules/banking/banking.service';
 import {
   AutoInvestConfigChangeType,
   AutoInvestConfigVersion,
 } from './schemas/auto-invest-config-version.schema';
-
-export function calculateEligibleAmountAfterConfigChange(input: {
-  activePrincipal: number;
-  currentEligibleAmount: number;
-  currentTotalBudget: number;
-  nextAutoReinvest: boolean;
-  nextTotalBudget: number;
-  reservedAmount: number;
-}): number {
-  const isBudgetIncrease = input.nextTotalBudget > input.currentTotalBudget;
-  const budgetIncrease = Math.max(
-    0,
-    input.nextTotalBudget - input.currentTotalBudget,
-  );
-  const remainingCapacity = Math.max(
-    0,
-    input.nextTotalBudget - input.activePrincipal - input.reservedAmount,
-  );
-  if (!isBudgetIncrease) {
-    return Math.min(input.currentEligibleAmount, remainingCapacity);
-  }
-  return input.nextAutoReinvest
-    ? remainingCapacity
-    : Math.min(input.currentEligibleAmount + budgetIncrease, remainingCapacity);
-}
+import { AutoInvestExecution } from './schemas/auto-invest-execution.schema';
 
 @Injectable()
 export class AutoInvestService {
@@ -54,21 +35,36 @@ export class AutoInvestService {
     private readonly configs: Model<AutoInvestConfig>,
     @InjectModel(AutoInvestExecution.name)
     private readonly executions: Model<AutoInvestExecution>,
-    @InjectModel(AutoInvestBudgetTransaction.name)
-    private readonly budgetTransactions: Model<AutoInvestBudgetTransaction>,
     private readonly banking: BankingService,
     @InjectModel(AutoInvestConfigVersion.name)
     private readonly configVersions: Model<AutoInvestConfigVersion>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly users?: Model<User>,
+    @Optional()
+    @InjectModel(SmartOtpCredential.name)
+    private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
+    @Optional()
+    @InjectModel(Loan.name)
+    private readonly loans?: Model<Loan>,
   ) {}
 
   async get(investorId: string) {
     const config = await this.configs.findOne({ investorId }).exec();
-    if (!config) return null;
-    if (!this.isConfigured(config)) return null;
-    const matchedLoansCount = await this.executions.countDocuments({
-      configId: config.id,
-      status: 'COMPLETED',
-    });
+    if (
+      !config ||
+      config.status === 'CANCELLED' ||
+      !this.isConfigured(config)
+    ) {
+      return null;
+    }
+    const [matchedLoansCount, signedMandateDoc] = await Promise.all([
+      this.executions.countDocuments({
+        configId: config.id,
+        status: 'COMPLETED',
+      }),
+      this.getSignedMandate(config),
+    ]);
     const result = config.toJSON();
     const configVersion =
       Number.isInteger(result.configVersion) && result.configVersion >= 1
@@ -88,6 +84,9 @@ export class AutoInvestService {
         )
         .exec();
     }
+    const totalBudget = Number(config.totalBudget?.toString() ?? 0);
+    const activePrincipal = Number(config.activePrincipal?.toString() ?? 0);
+    const reservedAmount = Number(config.reservedAmount?.toString() ?? 0);
     return {
       ...result,
       configVersion,
@@ -95,31 +94,125 @@ export class AutoInvestService {
         ? result.loanProductIds
         : [],
       matchedLoansCount,
+      remainingBudget: Math.max(
+        0,
+        totalBudget - activePrincipal - reservedAmount,
+      ),
       riskLevels: Array.isArray(result.riskLevels) ? result.riskLevels : [],
+      signedMandate: {
+        loanProductIds: Array.isArray(signedMandateDoc.loanProductIds)
+          ? signedMandateDoc.loanProductIds
+          : [],
+        maxInterestRate: Number(signedMandateDoc.maxInterestRate.toString()),
+        minInterestRate: Number(signedMandateDoc.minInterestRate.toString()),
+        perBorrowerLimit: Number(signedMandateDoc.perBorrowerLimit.toString()),
+        perLoanAmount: Number(signedMandateDoc.perLoanAmount.toString()),
+        riskLevels: Array.isArray(signedMandateDoc.riskLevels)
+          ? signedMandateDoc.riskLevels
+          : [],
+        termRanges: Array.isArray(signedMandateDoc.termRanges)
+          ? signedMandateDoc.termRanges.map((r) => ({
+              minMonths: r.minMonths,
+              maxMonths: r.maxMonths,
+            }))
+          : [],
+        totalBudget: Number(signedMandateDoc.totalBudget.toString()),
+      },
       termRanges: Array.isArray(result.termRanges) ? result.termRanges : [],
     };
   }
 
-  async setup(investorId: string, input: SetupAutoInvestDto) {
+  async listMyExecutions(investorId: string) {
+    const rows = await this.executions
+      .find({ investorId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean()
+      .exec();
+    const loanIds = [...new Set(rows.map((row) => row.loanId))];
+    const loanDocs =
+      loanIds.length && this.loans
+        ? await this.loans
+            .find({ id: { $in: loanIds } })
+            .select(
+              'id referenceCode purpose annualInterestRate termMonths -_id',
+            )
+            .lean()
+            .exec()
+        : [];
+    const loanMap = new Map(loanDocs.map((loan) => [loan.id, loan]));
+    return rows.map((row) => {
+      const loan = loanMap.get(row.loanId);
+      return {
+        amount: Number(row.amount?.toString?.() ?? 0),
+        createdAt: row.createdAt,
+        failureCode: row.failureCode ?? null,
+        id: row.id,
+        investmentId: row.investmentId ?? null,
+        loanAnnualInterestRate: loan
+          ? Number(loan.annualInterestRate?.toString?.() ?? 0)
+          : null,
+        loanId: row.loanId,
+        loanPurpose: loan?.purpose ?? null,
+        loanReferenceCode: loan?.referenceCode ?? null,
+        loanTermMonths: loan?.termMonths ?? null,
+        status: row.status,
+      };
+    });
+  }
+
+  async setup(
+    investorId: string,
+    input: SetupAutoInvestDto,
+    smartOtpVerificationReference?: string,
+  ) {
     this.validateSetup(input);
     const existing = await this.configs.findOne({ investorId }).exec();
-    if (existing && this.isConfigured(existing)) {
-      throw new ConflictException('Auto Invest is already configured');
-    }
     if (
       existing &&
-      (Number(existing.activePrincipal?.toString() ?? 0) > 0 ||
-        Number(existing.reservedAmount?.toString() ?? 0) > 0)
+      existing.status !== 'CANCELLED' &&
+      this.isConfigured(existing)
     ) {
+      throw new ConflictException('Auto Invest is already configured');
+    }
+    const existingCommitted = existing
+      ? Number(existing.activePrincipal?.toString() ?? 0) +
+        Number(existing.reservedAmount?.toString() ?? 0)
+      : 0;
+    if (existing && existing.status !== 'CANCELLED' && existingCommitted > 0) {
       throw new ConflictException(
         'Incomplete Auto Invest configuration still has committed investments',
       );
     }
+    if (existing && input.totalBudget < existingCommitted) {
+      throw new BadRequestException(
+        `Total budget cannot be below committed amount ${existingCommitted}`,
+      );
+    }
+
+    const sourceSavingsAccountId = await this.resolveActiveSourceAccountId(
+      investorId,
+      input.sourceSavingsAccountId,
+    );
     const signedAt = new Date();
-    const mandatePayload = this.mandatePayload(investorId, input);
-    const mandateDocumentHash = createHash('sha256')
-      .update(JSON.stringify({ ...mandatePayload, signedAt }))
-      .digest('hex');
+    const mandateCode =
+      existing && existing.status === 'CANCELLED'
+        ? generateReferenceCode('AUT')
+        : (existing?.mandateCode ?? generateReferenceCode('AUT'));
+    const nextConfigVersion = (existing?.configVersion ?? 0) + 1;
+    const mandatePayload = this.mandatePayload(
+      investorId,
+      input,
+      sourceSavingsAccountId,
+    );
+    const mandateDocumentHash = this.hashMandate({
+      ...mandatePayload,
+      changeType: 'INITIAL_MANDATE',
+      mandateCode,
+      signedAt: signedAt.toISOString(),
+      smartOtpVerificationReference: smartOtpVerificationReference ?? null,
+      version: nextConfigVersion,
+    });
 
     const config = await this.configs
       .findOneAndUpdate(
@@ -128,11 +221,12 @@ export class AutoInvestService {
           $set: {
             ...mandatePayload,
             cancelledAt: null,
-            eligibleAmount: toDecimal128(input.totalBudget),
+            mandateCode,
             mandateDocumentHash,
             pausedAt: null,
             signedAt,
-            sourceSavingsAccountId: input.sourceSavingsAccountId ?? null,
+            smartOtpVerificationReference:
+              smartOtpVerificationReference ?? null,
             status: 'ACTIVE',
             totalBudget: toDecimal128(input.totalBudget),
             perLoanAmount: toDecimal128(input.perLoanAmount),
@@ -152,52 +246,70 @@ export class AutoInvestService {
     const version = await this.configVersions.create(
       this.versionPayload(
         config.id,
-        1,
+        nextConfigVersion,
         mandatePayload,
         mandateDocumentHash,
         signedAt,
         'INITIAL_MANDATE',
         'PIN_SMART_OTP',
         null,
+        smartOtpVerificationReference ?? null,
       ),
     );
     config.currentConfigVersionId = version.id;
     config.currentSignedConfigVersionId = version.id;
-    config.configVersion = 1;
+    config.configVersion = nextConfigVersion;
     await config.save();
     return config;
   }
 
   /**
-   * Validate all deterministic mandate rules before the controller consumes
-   * the one-time transaction credentials. This keeps a rejected edit/setup
-   * from burning a valid Smart OTP for the current TOTP window.
+   * Validate all deterministic mandate rules and security prerequisites before
+   * the controller consumes the one-time transaction credentials.
    */
   async validateForSigning(
     investorId: string,
     input: SetupAutoInvestDto | UpdateAutoInvestDto,
   ) {
     this.validateSetup(input);
+    await this.assertSecurityPrerequisites(investorId);
+    await this.resolveActiveSourceAccountId(
+      investorId,
+      input.sourceSavingsAccountId,
+    );
 
     if (!('configVersion' in input)) {
       const existing = await this.configs.findOne({ investorId }).exec();
-      if (existing && this.isConfigured(existing)) {
-        throw new ConflictException('Auto Invest is already configured');
-      }
       if (
         existing &&
-        (Number(existing.activePrincipal?.toString() ?? 0) > 0 ||
-          Number(existing.reservedAmount?.toString() ?? 0) > 0)
+        existing.status !== 'CANCELLED' &&
+        this.isConfigured(existing)
+      ) {
+        throw new ConflictException('Auto Invest is already configured');
+      }
+      const existingCommitted = existing
+        ? Number(existing.activePrincipal?.toString() ?? 0) +
+          Number(existing.reservedAmount?.toString() ?? 0)
+        : 0;
+      if (
+        existing &&
+        existing.status !== 'CANCELLED' &&
+        existingCommitted > 0
       ) {
         throw new ConflictException(
           'Incomplete Auto Invest configuration still has committed investments',
+        );
+      }
+      if (existing && input.totalBudget < existingCommitted) {
+        throw new BadRequestException(
+          `Total budget cannot be below committed amount ${existingCommitted}`,
         );
       }
       return;
     }
 
     const current = await this.configs.findOne({ investorId }).exec();
-    if (!current) {
+    if (!current || current.status === 'CANCELLED') {
       throw new NotFoundException('Auto Invest configuration not found');
     }
     if (current.configVersion !== input.configVersion) {
@@ -208,11 +320,10 @@ export class AutoInvestService {
 
     const committed =
       Number(current.activePrincipal.toString()) +
-      Number(current.reservedAmount.toString()) +
-      Number(current.eligibleAmount.toString());
+      Number(current.reservedAmount.toString());
     if (input.totalBudget < committed) {
       throw new BadRequestException(
-        `Total budget cannot be below committed and eligible amount ${committed}`,
+        `Total budget cannot be below committed amount ${committed}`,
       );
     }
   }
@@ -221,31 +332,42 @@ export class AutoInvestService {
     return this.changeStatus(investorId, 'ACTIVE', 'PAUSED');
   }
 
-  async update(investorId: string, input: UpdateAutoInvestDto) {
+  async update(
+    investorId: string,
+    input: UpdateAutoInvestDto,
+    smartOtpVerificationReference?: string,
+  ) {
     this.validateSetup(input);
     const current = await this.configs.findOne({ investorId }).exec();
-    if (!current)
+    if (!current || current.status === 'CANCELLED') {
       throw new NotFoundException('Auto Invest configuration not found');
+    }
     if (current.configVersion !== input.configVersion) {
       throw new ConflictException(
         'Auto Invest configuration changed; reload and try again',
       );
     }
+    const committed =
+      Number(current.activePrincipal.toString()) +
+      Number(current.reservedAmount.toString());
+    if (input.totalBudget < committed) {
+      throw new BadRequestException(
+        `Total budget cannot be below committed amount ${committed}`,
+      );
+    }
 
-    const activePrincipal = Number(current.activePrincipal.toString());
-    const reservedAmount = Number(current.reservedAmount.toString());
-    const eligibleAmount = Number(current.eligibleAmount.toString());
-    const currentTotalBudget = Number(current.totalBudget.toString());
-    const nextEligibleAmount = calculateEligibleAmountAfterConfigChange({
-      activePrincipal,
-      currentEligibleAmount: eligibleAmount,
-      currentTotalBudget,
-      nextAutoReinvest: input.autoReinvest,
-      nextTotalBudget: input.totalBudget,
-      reservedAmount,
-    });
+    const sourceSavingsAccountId = await this.resolveActiveSourceAccountId(
+      investorId,
+      input.sourceSavingsAccountId ??
+        current.sourceSavingsAccountId ??
+        undefined,
+    );
     const changedAt = new Date();
-    const mandatePayload = this.mandatePayload(investorId, input);
+    const mandatePayload = this.mandatePayload(
+      investorId,
+      input,
+      sourceSavingsAccountId,
+    );
     const signedMandate = await this.getSignedMandate(current);
     const requiresSignature = this.expandsBeyond(signedMandate, input);
     const expandsCurrent = this.expandsBeyond(current, input);
@@ -255,12 +377,18 @@ export class AutoInvestService {
         ? 'RESTORE_WITHIN_MANDATE'
         : 'RESTRICTION';
     const signedAt = requiresSignature ? changedAt : null;
+    const verificationRef = requiresSignature
+      ? (smartOtpVerificationReference ?? null)
+      : null;
+    const nextVersion = input.configVersion + 1;
     const mandateDocumentHash = this.hashMandate({
       ...mandatePayload,
       changeType,
-      signedAt,
+      mandateCode: current.mandateCode,
+      signedAt: signedAt ? signedAt.toISOString() : null,
+      smartOtpVerificationReference: verificationRef,
+      version: nextVersion,
     });
-    const nextVersion = input.configVersion + 1;
     const version = await this.configVersions.create(
       this.versionPayload(
         current.id,
@@ -273,15 +401,16 @@ export class AutoInvestService {
         current.currentSignedConfigVersionId ??
           current.currentConfigVersionId ??
           null,
+        verificationRef,
       ),
     );
     const updated = await this.configs
       .findOneAndUpdate(
         {
           investorId,
+          status: { $ne: 'CANCELLED' },
           configVersion: input.configVersion,
           activePrincipal: current.activePrincipal,
-          eligibleAmount: current.eligibleAmount,
           reservedAmount: current.reservedAmount,
         },
         {
@@ -293,6 +422,7 @@ export class AutoInvestService {
                   currentSignedConfigVersionId: version.id,
                   mandateDocumentHash,
                   signedAt,
+                  smartOtpVerificationReference: verificationRef,
                 }
               : {}),
             maxInterestRate: toDecimal128(input.maxInterestRate, 4),
@@ -300,9 +430,6 @@ export class AutoInvestService {
             perBorrowerLimit: toDecimal128(input.perBorrowerLimit),
             perLoanAmount: toDecimal128(input.perLoanAmount),
             totalBudget: toDecimal128(input.totalBudget),
-            ...(nextEligibleAmount !== eligibleAmount
-              ? { eligibleAmount: toDecimal128(nextEligibleAmount) }
-              : {}),
           },
           $inc: {
             configVersion: 1,
@@ -332,7 +459,7 @@ export class AutoInvestService {
     input: UpdateAutoInvestDto,
   ): Promise<boolean> {
     const current = await this.configs.findOne({ investorId }).exec();
-    if (!current) {
+    if (!current || current.status === 'CANCELLED') {
       throw new NotFoundException('Auto Invest configuration not found');
     }
     if (current.configVersion !== input.configVersion) {
@@ -348,142 +475,85 @@ export class AutoInvestService {
     return this.changeStatus(investorId, 'PAUSED', 'ACTIVE');
   }
 
-  async topUp(investorId: string, amount: number, idempotencyKey: string) {
-    if (amount % INVESTMENT_POLICY.inMultiplesOf !== 0) {
-      throw new BadRequestException(
-        'Top-up amount must be a multiple of 100000 VND',
-      );
-    }
-    const config = await this.configs
-      .findOne({ investorId, status: { $ne: 'CANCELLED' } })
+  async cancel(investorId: string) {
+    const current = await this.configs
+      .findOne({ investorId, status: { $in: ['ACTIVE', 'PAUSED'] } })
       .exec();
-    if (!config)
+    if (!current) {
       throw new NotFoundException('Auto Invest configuration not found');
-    const existing = await this.budgetTransactions
-      .findOne({ investorId, idempotencyKey })
-      .exec();
-    if (existing) {
-      if (Number(existing.amount.toString()) !== amount) {
-        throw new ConflictException(
-          'Idempotency key was already used with another amount',
-        );
-      }
-      if (existing.status === 'COMPLETED') return config;
-      return this.completeTopUp(existing);
     }
-
-    const accounts = await this.banking.listAccounts(investorId);
-    const sourceAccount = config.sourceSavingsAccountId
-      ? accounts.accounts.find(
-          (account) => account.id === config.sourceSavingsAccountId,
-        )
-      : (accounts.accounts.find((account) => account.isDefault) ??
-        accounts.accounts[0]);
-    if (!sourceAccount || sourceAccount.status.toUpperCase() !== 'ACTIVE') {
-      throw new BadRequestException(
-        'A valid source savings account is required',
-      );
-    }
-    const reserved = Number(config.reservedAmount.toString());
-    const eligible = Number(config.eligibleAmount.toString());
-    const walletAssignable = Math.max(
-      0,
-      sourceAccount.availableBalance - eligible - reserved,
-    );
-    if (walletAssignable < amount) {
-      throw new BadRequestException(
-        'Source savings account balance is insufficient',
-      );
-    }
-    const total = Number(config.totalBudget.toString());
-    const active = Number(config.activePrincipal.toString());
-    const maximumTopUp = Math.max(0, total - active - reserved - eligible);
-    if (amount > maximumTopUp) {
-      throw new BadRequestException(
-        `Top-up amount exceeds maximum ${maximumTopUp}`,
-      );
-    }
-    let transaction: AutoInvestBudgetTransaction;
-    try {
-      transaction = await this.budgetTransactions.create({
-        amount: toDecimal128(amount),
-        configId: config.id,
-        idempotencyKey,
-        investorId,
-        sourceSavingsAccountId: sourceAccount.id,
-        status: 'PROCESSING',
-      });
-    } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
-        const duplicate = await this.budgetTransactions
-          .findOne({ investorId, idempotencyKey })
-          .exec();
-        if (duplicate && Number(duplicate.amount.toString()) !== amount) {
-          throw new ConflictException(
-            'Idempotency key was already used with another amount',
-          );
-        }
-        if (!duplicate) throw error;
-        if (duplicate.status === 'COMPLETED') {
-          return this.configs.findOne({ investorId }).exec();
-        }
-        return this.completeTopUp(duplicate);
-      }
-      throw error;
-    }
-
-    return this.completeTopUp(transaction);
-  }
-
-  private async completeTopUp(transaction: AutoInvestBudgetTransaction) {
-    const amount = Number(transaction.amount.toString());
     const updated = await this.configs
       .findOneAndUpdate(
         {
-          id: transaction.configId,
-          status: { $ne: 'CANCELLED' },
-          appliedTopUpTransactionIds: { $ne: transaction.id },
-          $expr: {
-            $lte: [
-              { $add: ['$eligibleAmount', transaction.amount] },
-              {
-                $subtract: [
-                  '$totalBudget',
-                  { $add: ['$activePrincipal', '$reservedAmount'] },
-                ],
-              },
-            ],
-          },
+          investorId,
+          status: { $in: ['ACTIVE', 'PAUSED'] },
+          $expr: { $eq: ['$reservedAmount', toDecimal128(0)] },
         },
         {
-          $addToSet: { appliedTopUpTransactionIds: transaction.id },
-          $inc: { eligibleAmount: toDecimal128(amount) },
+          $set: {
+            cancelledAt: new Date(),
+            pausedAt: null,
+            status: 'CANCELLED',
+          },
+          $inc: { configVersion: 1 },
         },
         { returnDocument: 'after' },
       )
       .exec();
-
-    const applied =
-      updated ??
-      (await this.configs
-        .findOne({
-          id: transaction.configId,
-          appliedTopUpTransactionIds: transaction.id,
-        })
-        .exec());
-    if (!applied) {
+    if (!updated) {
       throw new ConflictException(
-        'Auto Invest balance changed; retry the top-up',
+        'Cannot cancel Auto Invest while orders are being matched',
       );
     }
+    return updated;
+  }
 
-    await this.budgetTransactions
-      .updateOne(
-        { id: transaction.id, status: 'PROCESSING' },
-        { $set: { status: 'COMPLETED' } },
-      )
-      .exec();
-    return applied;
+  private async assertSecurityPrerequisites(investorId: string) {
+    if (this.users) {
+      const investor = await this.users
+        .findOne({ id: investorId })
+        .select('+transactionPinHash ekycStatus')
+        .exec();
+      if (!investor) throw new AppException(ErrorCode.USER_NOT_FOUND);
+      if (investor.ekycStatus !== 'APPROVED') {
+        throw new AppException(ErrorCode.EKYC_NOT_APPROVED);
+      }
+      if (!investor.transactionPinHash) {
+        throw new AppException(
+          ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING,
+          { message: 'Transaction PIN chưa được thiết lập' },
+        );
+      }
+    }
+    if (this.smartOtpCredentials) {
+      const smartOtpCred = await this.smartOtpCredentials
+        .findOne({ userId: investorId })
+        .select('status')
+        .exec();
+      if (!smartOtpCred || smartOtpCred.status !== 'ACTIVE') {
+        throw new AppException(
+          ErrorCode.INVESTMENT_SECURITY_PREREQUISITES_MISSING,
+          { message: 'Smart OTP chưa được kích hoạt' },
+        );
+      }
+    }
+  }
+
+  private async resolveActiveSourceAccountId(
+    investorId: string,
+    requestedAccountId?: string,
+  ): Promise<string> {
+    const accounts = await this.banking.listAccounts(investorId);
+    const sourceAccount = requestedAccountId
+      ? accounts.accounts.find((account) => account.id === requestedAccountId)
+      : (accounts.accounts.find((account) => account.isDefault) ??
+        accounts.accounts[0]);
+    if (!sourceAccount || sourceAccount.status.toUpperCase() !== 'ACTIVE') {
+      throw new BadRequestException(
+        'A valid active source savings account is required',
+      );
+    }
+    return sourceAccount.id;
   }
 
   private async changeStatus(
@@ -598,9 +668,9 @@ export class AutoInvestService {
   private mandatePayload(
     investorId: string,
     input: Omit<SetupAutoInvestDto, 'transactionPin' | 'smartOtp'>,
+    sourceSavingsAccountId: string,
   ) {
     return {
-      autoReinvest: input.autoReinvest,
       investorId,
       loanProductIds: [...new Set(input.loanProductIds)].sort((a, b) => a - b),
       maxInterestRate: input.maxInterestRate,
@@ -608,13 +678,22 @@ export class AutoInvestService {
       perBorrowerLimit: input.perBorrowerLimit,
       perLoanAmount: input.perLoanAmount,
       riskLevels: [...new Set(input.riskLevels)].sort(),
-      termRanges: input.termRanges,
+      sourceSavingsAccountId,
+      termRanges: [...input.termRanges]
+        .map((r) => ({ minMonths: r.minMonths, maxMonths: r.maxMonths }))
+        .sort((a, b) => a.minMonths - b.minMonths),
       totalBudget: input.totalBudget,
     };
   }
 
   private hashMandate(payload: Record<string, unknown>) {
-    return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const ordered = Object.keys(payload)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, key) => {
+        acc[key] = payload[key];
+        return acc;
+      }, {});
+    return createHash('sha256').update(JSON.stringify(ordered)).digest('hex');
   }
 
   private versionPayload(
@@ -626,6 +705,7 @@ export class AutoInvestService {
     changeType: AutoInvestConfigChangeType,
     authorizationMethod: 'SESSION' | 'PIN_SMART_OTP',
     parentSignedVersionId: string | null,
+    smartOtpVerificationReference: string | null,
   ) {
     return {
       ...payload,
@@ -635,6 +715,7 @@ export class AutoInvestService {
       mandateId,
       parentSignedVersionId,
       signedAt,
+      smartOtpVerificationReference,
       version,
       totalBudget: toDecimal128(payload.totalBudget),
       perLoanAmount: toDecimal128(payload.perLoanAmount),
@@ -672,8 +753,7 @@ export class AutoInvestService {
       input.riskLevels.some(
         (riskLevel) => !reference.riskLevels.includes(riskLevel),
       ) ||
-      this.hasExpandedTermRanges(reference.termRanges, input.termRanges) ||
-      (!reference.autoReinvest && input.autoReinvest)
+      this.hasExpandedTermRanges(reference.termRanges, input.termRanges)
     );
   }
 }

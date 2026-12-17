@@ -60,8 +60,8 @@ export class AutoInvestConfigVersion extends PublicDocument {
   @Prop({ required: true, type: [Number] })
   loanProductIds!: number[];
 
-  @Prop({ default: false })
-  autoReinvest!: boolean;
+  @Prop({ default: null, type: String })
+  sourceSavingsAccountId!: string | null;
 
   @Prop({
     enum: [
@@ -81,6 +81,9 @@ export class AutoInvestConfigVersion extends PublicDocument {
     type: String,
   })
   authorizationMethod!: AutoInvestAuthorizationMethod;
+
+  @Prop({ default: null, type: String })
+  smartOtpVerificationReference!: string | null;
 
   @Prop({ default: null, index: true, type: String })
   parentSignedVersionId!: string | null;

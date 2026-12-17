@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { decimalToSafeNumber, toDecimal128 } from '@common/utils/decimal.util';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
+import { BankingService } from '@modules/banking/banking.service';
 import { InvestmentService } from '@modules/investment/investment.service';
 import { Investment } from '@modules/investment/schemas/investment.schema';
 import { Loan } from '@modules/loan/schemas/loan.schema';
@@ -33,6 +34,7 @@ export class AutoInvestMatchingService {
     @InjectModel(Investment.name)
     private readonly investmentModel: Model<Investment>,
     private readonly investments: InvestmentService,
+    @Optional() private readonly banking?: BankingService,
   ) {}
 
   async matchLoan(loanId: string) {
@@ -115,42 +117,71 @@ export class AutoInvestMatchingService {
   }
 
   private async availableCapacity(config: AutoInvestConfig, loan: Loan) {
+    const remainingBudget =
+      decimalToSafeNumber(config.totalBudget) -
+      decimalToSafeNumber(config.activePrincipal) -
+      decimalToSafeNumber(config.reservedAmount);
+    if (remainingBudget < AUTO_INVEST_UNIT_AMOUNT) return 0;
+
+    let walletCap = Number.POSITIVE_INFINITY;
+    if (this.banking) {
+      const { accounts } = await this.banking
+        .listAccounts(config.investorId)
+        .catch(() => ({ accounts: [] }));
+      const sourceAccount = config.sourceSavingsAccountId
+        ? accounts.find(
+            (account) => account.id === config.sourceSavingsAccountId,
+          )
+        : (accounts.find((account) => account.isDefault) ?? accounts[0]);
+      if (!sourceAccount || sourceAccount.status.toUpperCase() !== 'ACTIVE') {
+        return 0;
+      }
+      walletCap =
+        Math.floor(
+          Math.max(0, sourceAccount.availableBalance ?? 0) /
+            AUTO_INVEST_UNIT_AMOUNT,
+        ) * AUTO_INVEST_UNIT_AMOUNT;
+      if (walletCap < AUTO_INVEST_UNIT_AMOUNT) return 0;
+    }
+
     const borrowerInvestments = await this.investmentModel
       .find({
         borrowerId: loan.borrowerId,
         investorId: config.investorId,
         status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
       })
-      .select('amount loanId principalReturned')
+      .select('amount loanId principalReturned transferredPrincipal')
       .lean()
       .exec();
+    const outstandingOf = (investment: {
+      amount: unknown;
+      principalReturned?: unknown;
+      transferredPrincipal?: unknown;
+    }) =>
+      Math.max(
+        0,
+        decimalToSafeNumber(investment.amount as any) -
+          decimalToSafeNumber(
+            (investment.principalReturned ?? toDecimal128(0)) as any,
+          ) -
+          decimalToSafeNumber(
+            (investment.transferredPrincipal ?? toDecimal128(0)) as any,
+          ),
+      );
     const borrowerExposure = borrowerInvestments.reduce(
-      (sum, investment) =>
-        sum +
-        Math.max(
-          0,
-          decimalToSafeNumber(investment.amount) -
-            decimalToSafeNumber(
-              investment.principalReturned ?? toDecimal128(0),
-            ),
-        ),
+      (sum, investment) => sum + outstandingOf(investment),
       0,
     );
     const loanExposure = borrowerInvestments
       .filter((investment) => investment.loanId === loan.id)
-      .reduce(
-        (sum, investment) => sum + decimalToSafeNumber(investment.amount),
-        0,
-      );
+      .reduce((sum, investment) => sum + outstandingOf(investment), 0);
     return Math.max(
       0,
       Math.min(
         decimalToSafeNumber(config.perLoanAmount) - loanExposure,
         decimalToSafeNumber(config.perBorrowerLimit) - borrowerExposure,
-        decimalToSafeNumber(config.eligibleAmount),
-        decimalToSafeNumber(config.totalBudget) -
-          decimalToSafeNumber(config.activePrincipal) -
-          decimalToSafeNumber(config.reservedAmount),
+        remainingBudget,
+        walletCap,
       ),
     );
   }
@@ -198,21 +229,26 @@ export class AutoInvestMatchingService {
     batchId: string,
   ) {
     const { amount, config } = allocation;
-    const eligible = decimalToSafeNumber(config.eligibleAmount);
     const reserved = decimalToSafeNumber(config.reservedAmount);
+    const amountDecimal = toDecimal128(amount);
     const claimed = await this.configs
       .findOneAndUpdate(
         {
           id: config.id,
           status: 'ACTIVE',
           activePrincipal: config.activePrincipal,
-          eligibleAmount: config.eligibleAmount,
           reservedAmount: config.reservedAmount,
+          totalBudget: config.totalBudget,
           currentConfigVersionId: config.currentConfigVersionId,
+          $expr: {
+            $lte: [
+              { $add: ['$activePrincipal', '$reservedAmount', amountDecimal] },
+              '$totalBudget',
+            ],
+          },
         },
         {
           $set: {
-            eligibleAmount: toDecimal128(eligible - amount),
             reservedAmount: toDecimal128(reserved + amount),
           },
         },
@@ -312,7 +348,6 @@ export class AutoInvestMatchingService {
             { id: config.id },
             {
               $inc: {
-                eligibleAmount: toDecimal128(amount),
                 reservedAmount: toDecimal128(-amount),
               },
             },

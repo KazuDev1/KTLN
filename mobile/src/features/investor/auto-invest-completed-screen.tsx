@@ -12,17 +12,13 @@ import { styles } from '@/styles/auto-invest-completed-screen.styles';
 import { useAppTheme } from '@/theme/theme-provider';
 
 type CompletedParams = {
-  autoReinvest?: string;
   budget?: string;
   mandateCode?: string;
   maximumRate?: string;
   minimumRate?: string;
   perBorrower?: string;
   perLoan?: string;
-  loanProductIds?: string;
-  riskLevels?: string;
   signedAt?: string;
-  termRanges?: string;
 };
 
 export function AutoInvestCompletedScreen() {
@@ -34,9 +30,7 @@ export function AutoInvestCompletedScreen() {
 
   const [docModalVisible, setDocModalVisible] = useState(false);
 
-  const mandateCode =
-    params.mandateCode ||
-    `AUT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-882319`;
+  const mandateCode = params.mandateCode || '—';
   const signedDate = params.signedAt ? new Date(params.signedAt) : new Date();
   const formattedSignedAt = `${signedDate.toLocaleTimeString('vi-VN', {
     hour: '2-digit',
@@ -76,8 +70,8 @@ export function AutoInvestCompletedScreen() {
 
           <AppText style={styles.title}>Thiết lập & Ký hợp đồng thành công!</AppText>
           <AppText style={styles.description}>
-            Hợp đồng khung ủy quyền đã có hiệu lực. Hệ thống sẽ tự động tìm kiếm và giải ngân vào các khoản vay phù hợp
-            với tiêu chí của bạn.
+            Hợp đồng khung ủy quyền đã có hiệu lực. Hệ thống sẽ tự động tìm kiếm và giải ngân từ số dư ví khả dụng khi
+            có khoản vay phù hợp trong trần hạn mức.
           </AppText>
 
           {/* Signed Standing Mandate Receipt Card */}
@@ -111,7 +105,7 @@ export function AutoInvestCompletedScreen() {
 
             <View style={styles.receiptRow}>
               <AppText style={styles.receiptLabel}>Cơ chế khớp lệnh</AppText>
-              <AppText style={styles.receiptValue}>Giải ngân & Ký hợp đồng con tự động</AppText>
+              <AppText style={styles.receiptValue}>Tự động quay vòng trong trần {params.budget ? `${params.budget} VND` : 'đã ký'}</AppText>
             </View>
 
             <TouchableOpacity
@@ -132,8 +126,7 @@ export function AutoInvestCompletedScreen() {
             <View style={styles.statusCopy}>
               <AppText style={styles.statusTitle}>Đầu tư tự động đang hoạt động</AppText>
               <AppText style={styles.statusDescription}>
-                Mỗi khi khớp lệnh thành công, hệ thống sẽ gửi thông báo và hóa đơn đầu tư kèm hợp đồng chi tiết vào danh
-                mục của bạn.
+                Mỗi khi khớp lệnh thành công, hệ thống sẽ gửi thông báo và lưu hợp đồng chi tiết vào danh mục đầu tư của bạn.
               </AppText>
             </View>
           </View>
@@ -184,10 +177,16 @@ export function AutoInvestCompletedScreen() {
                   <AppText style={styles.digitalStampTitle}>CHỨNG THƯ ỦY QUYỀN CÔNG NGHỆ</AppText>
                 </View>
                 <AppText style={styles.digitalStampLine}>• Mã ủy quyền: {mandateCode}</AppText>
-                <AppText style={styles.digitalStampLine}>• Bên ủy quyền: Nhà đầu tư (Xác thực qua Smart OTP)</AppText>
+                <AppText style={styles.digitalStampLine}>• Bên ủy quyền: Nhà đầu tư (Xác thực qua Smart OTP & PIN)</AppText>
                 <AppText style={styles.digitalStampLine}>• Thời gian xác thực: {formattedSignedAt}</AppText>
                 <AppText style={styles.digitalStampLine}>
-                  • Nền tảng tiếp nhận ủy quyền: PERA (Hệ thống kết nối P2P)
+                  • Trần dư nợ ủy quyền: {params.budget ? `${params.budget} VND` : 'Theo cấu hình đã lưu'}
+                </AppText>
+                <AppText style={styles.digitalStampLine}>
+                  • Hạn mức mỗi khoản / người vay: {params.perLoan ?? '—'} / {params.perBorrower ?? '—'} VND
+                </AppText>
+                <AppText style={styles.digitalStampLine}>
+                  • Dải lãi suất: {params.minimumRate ?? '0'}% – {params.maximumRate ?? '20'}%/năm
                 </AppText>
               </View>
 
@@ -195,16 +194,15 @@ export function AutoInvestCompletedScreen() {
                 Tóm tắt nội dung thỏa thuận ủy quyền:
               </AppText>
               <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
-                1. Bên A (Bên cho vay) ủy quyền kỹ thuật cho Hệ thống PERA tự động gửi lệnh khớp và ký kết hợp đồng
-                vay trực tiếp với Bên vay theo Bộ luật Dân sự khi khoản vay đáp ứng 100% bộ lọc tiêu chí đã cài đặt.
+                1. Bên A (Bên cho vay) ủy quyền kỹ thuật cho Hệ thống PERA tự động khớp lệnh và xác nhận tham gia hợp
+                đồng vay trực tiếp với Bên vay khi khoản vay đáp ứng 100% tiêu chí đã cài đặt.
               </AppText>
               <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
-                2. Dòng tiền được xử lý qua Ngân hàng/Trung gian thanh toán liên kết, tách bạch hoàn toàn với PERA.
-                Nền tảng xuất chứng nhận đầu tư và hợp đồng vay trực tiếp ngay khi khớp lệnh thành công.
+                2. Tiền được trích từ số dư khả dụng trong ví liên kết tại thời điểm khớp lệnh, không phong tỏa trước;
+                tổng dư nợ đang hoạt động không vượt quá trần ủy quyền đã ký.
               </AppText>
               <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
-                3. Thỏa thuận ủy quyền có hiệu lực kể từ thời điểm xác thực Smart OTP thành công cho đến khi Bên A chủ
-                động bấm tắt chức năng Đầu tư tự động trên ứng dụng.
+                3. Thỏa thuận có hiệu lực cho đến khi Bên A tạm dừng hoặc hủy bỏ ủy quyền trên ứng dụng.
               </AppText>
             </ScrollView>
 

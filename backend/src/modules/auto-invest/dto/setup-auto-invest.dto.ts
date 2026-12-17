@@ -3,7 +3,6 @@ import { OmitType } from '@nestjs/swagger';
 import {
   ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -69,31 +68,9 @@ export class SetupAutoInvestDto {
   @IsInt({ each: true })
   loanProductIds!: number[];
 
-  @IsBoolean()
-  autoReinvest!: boolean;
-
   @IsOptional()
   @IsString()
   sourceSavingsAccountId?: string;
-
-  @IsString()
-  @Matches(/^\d{6}$/)
-  transactionPin!: string;
-
-  @IsString()
-  @Matches(/^\d{6}$/)
-  smartOtp!: string;
-}
-
-export class TopUpAutoInvestDto {
-  @Type(() => Number)
-  @IsInt()
-  @Min(100_000)
-  amount!: number;
-
-  @IsString()
-  @Matches(/^[A-Za-z0-9:_-]{8,128}$/)
-  idempotencyKey!: string;
 
   @IsString()
   @Matches(/^\d{6}$/)

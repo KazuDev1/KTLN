@@ -211,8 +211,7 @@ export function BankingLoanProductsPage() {
     <PageContainer className="flex min-h-0 flex-1 flex-col gap-3.5">
       <PageHeader
         description="Danh mục sản phẩm vay đang hoạt động được đồng bộ từ lõi ngân hàng Apache Fineract."
-        eyebrow="LÕI NGÂN HÀNG FINERACT"
-        title="Ngân hàng & Sản phẩm vay"
+        title="Sản phẩm vay"
       />
 
       <section

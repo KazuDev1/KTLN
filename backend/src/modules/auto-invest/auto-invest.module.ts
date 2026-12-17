@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '@modules/auth/auth.module';
+import {
+  SmartOtpCredential,
+  SmartOtpCredentialSchema,
+} from '@modules/auth/schemas/smart-otp-credential.schema';
 import { AutoInvestController } from './auto-invest.controller';
 import { AutoInvestStaffController } from './auto-invest-staff.controller';
 import { AutoInvestService } from './auto-invest.service';
@@ -24,10 +28,6 @@ import {
 } from '@modules/investment/schemas/investment.schema';
 import { BankingModule } from '@modules/banking/banking.module';
 import {
-  AutoInvestBudgetTransaction,
-  AutoInvestBudgetTransactionSchema,
-} from './schemas/auto-invest-budget-transaction.schema';
-import {
   AutoInvestConfigVersion,
   AutoInvestConfigVersionSchema,
 } from './schemas/auto-invest-config-version.schema';
@@ -49,10 +49,7 @@ import {
       { name: Loan.name, schema: LoanSchema },
       { name: Investment.name, schema: InvestmentSchema },
       { name: User.name, schema: UserSchema },
-      {
-        name: AutoInvestBudgetTransaction.name,
-        schema: AutoInvestBudgetTransactionSchema,
-      },
+      { name: SmartOtpCredential.name, schema: SmartOtpCredentialSchema },
     ]),
   ],
   providers: [

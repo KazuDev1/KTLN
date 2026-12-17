@@ -5,15 +5,29 @@ import { FileText, X } from 'lucide-react-native';
 import { AppText } from '@/components/ui/app-text';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
 
+export type AutoInvestMandateSummary = {
+  interestRateRange?: string;
+  loanProducts?: string;
+  mandateCode?: string;
+  perBorrowerLimit?: string;
+  perLoanAmount?: string;
+  risks?: string;
+  signedAt?: string;
+  terms?: string;
+  totalBudget?: string;
+};
+
 type AutoInvestMandateModalProps = {
   onClose: () => void;
   primaryColor: string;
+  summary?: AutoInvestMandateSummary;
   visible: boolean;
 };
 
 export function AutoInvestMandateModal({
   onClose,
   primaryColor,
+  summary,
   visible,
 }: AutoInvestMandateModalProps) {
   return (
@@ -42,7 +56,9 @@ export function AutoInvestMandateModal({
               <AppText style={[styles.docMainTitle, { marginTop: 12, color: primaryColor }]}>
                 THỎA THUẬN ỦY QUYỀN KHỚP LỆNH ĐẦU TƯ TỰ ĐỘNG
               </AppText>
-              <AppText style={styles.docSubTitle}>Số: PERA/P2P-MANDATE/2026</AppText>
+              <AppText style={styles.docSubTitle}>
+                Số: {summary?.mandateCode || 'PERA/P2P-MANDATE/2026'}
+              </AppText>
             </View>
 
             <AppText style={styles.docSectionTitle}>Điều 1. Các bên tham gia thỏa thuận</AppText>
@@ -57,36 +73,44 @@ export function AutoInvestMandateModal({
 
             <AppText style={styles.docSectionTitle}>Điều 2. Phạm vi ủy quyền công nghệ khớp lệnh</AppText>
             <AppText style={styles.docParagraph}>
-              Bên A ủy quyền cho hệ thống thuật toán của Bên B thay mặt Bên A tự động tìm kiếm, khớp lệnh và ký điện
-              tử tham gia Hợp đồng vay trực tiếp với Bên vay theo Bộ luật Dân sự khi khoản vay đáp ứng 100% các tiêu chí:
+              Bên A ủy quyền cho hệ thống thuật toán của Bên B thay mặt Bên A tự động tìm kiếm, khớp lệnh và xác nhận
+              tham gia Hợp đồng vay trực tiếp với Bên vay theo Bộ luật Dân sự khi khoản vay đáp ứng 100% các tiêu chí:
             </AppText>
             <AppText style={styles.docBulletItem}>
-              • Tổng hạn mức đầu tư tối đa: Không vượt quá ngân sách đã thiết lập.
+              • Trần tổng dư nợ ủy quyền: {summary?.totalBudget ? `${summary.totalBudget} VND` : 'Theo hạn mức đã thiết lập'} (không phong tỏa số dư ví; vốn thu hồi tiếp tục quay vòng trong trần này).
             </AppText>
             <AppText style={styles.docBulletItem}>
-              • Lãi suất danh nghĩa: Nằm trong dải lãi suất tối thiểu và tối đa đã cấu hình.
+              • Hạn mức mỗi khoản / mỗi người vay: {summary?.perLoanAmount ? `${summary.perLoanAmount} VND` : '—'} / {summary?.perBorrowerLimit ? `${summary.perBorrowerLimit} VND` : '—'}.
             </AppText>
             <AppText style={styles.docBulletItem}>
-              • Kỳ hạn vay và Phân hạng rủi ro tín dụng: Đúng theo các tiêu chí Bên A đã phê duyệt.
+              • Lãi suất danh nghĩa: {summary?.interestRateRange || 'Trong dải lãi suất đã cấu hình'}.
+            </AppText>
+            <AppText style={styles.docBulletItem}>
+              • Kỳ hạn & Phân hạng rủi ro: {summary?.terms || '—'} · Rủi ro: {summary?.risks || '—'}.
+            </AppText>
+            {summary?.loanProducts ? (
+              <AppText style={styles.docBulletItem}>
+                • Sản phẩm vay áp dụng: {summary.loanProducts}.
+              </AppText>
+            ) : null}
+
+            <AppText style={styles.docSectionTitle}>Điều 3. Dòng tiền & Chữ ký điện tử</AppText>
+            <AppText style={styles.docParagraph}>
+              Toàn bộ dòng tiền cho vay được trích trực tiếp từ số dư khả dụng trên tài khoản tiết kiệm liên kết của
+              Bên A chỉ tại thời điểm khớp lệnh thành công, tách bạch hoàn toàn với tài khoản của PERA.
             </AppText>
 
-            <AppText style={styles.docSectionTitle}>Điều 3. Dòng tiền & Chữ ký số</AppText>
+            <AppText style={styles.docSectionTitle}>Điều 4. Quyền tạm dừng, chỉnh sửa và hủy bỏ ủy quyền</AppText>
             <AppText style={styles.docParagraph}>
-              Toàn bộ dòng tiền cho vay được luân chuyển an toàn thông qua Ngân hàng thương mại / Trung gian thanh toán
-              liên kết, tách bạch hoàn toàn với tài khoản của PERA. Hệ thống đóng dấu chứng thực công nghệ cho giao
-              dịch nhằm phục vụ đối soát và lưu trữ bằng chứng điện tử.
-            </AppText>
-
-            <AppText style={styles.docSectionTitle}>Điều 4. Quyền chấm dứt và Hủy bỏ ủy quyền</AppText>
-            <AppText style={styles.docParagraph}>
-              Bên A có toàn quyền tắt chế độ Đầu tư tự động hoặc thay đổi các tiêu chí bộ lọc bất kỳ lúc nào trên ứng
-              dụng. Việc chấm dứt ủy quyền có hiệu lực ngay lập tức đối với các khoản vay chưa khớp lệnh.
+              Bên A có toàn quyền tạm dừng, chỉnh sửa tiêu chí hoặc hủy bỏ ủy quyền bất kỳ lúc nào trên ứng dụng. Việc
+              chấm dứt có hiệu lực ngay với các khoản vay chưa khớp lệnh; các khoản đã khớp tiếp tục vận hành đến tất toán.
             </AppText>
 
             <AppText style={styles.docSectionTitle}>Điều 5. Giá trị pháp lý của Chữ ký điện tử</AppText>
             <AppText style={styles.docParagraph}>
               Thỏa thuận này được xác lập dưới dạng thông điệp dữ liệu điện tử theo Luật Giao dịch điện tử, được bảo
-              vệ thông qua xác thực bảo mật đa yếu tố (Mã PIN & Smart OTP).
+              vệ thông qua xác thực đa yếu tố (Mã PIN & Smart OTP).
+              {summary?.signedAt ? ` Thời điểm xác thực: ${summary.signedAt}.` : ''}
             </AppText>
           </ScrollView>
 

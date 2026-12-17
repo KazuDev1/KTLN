@@ -51,8 +51,8 @@ export function SettingsScreen() {
   const securityRows = [
     ...(currentUser?.role === 'investor' ? [{
       icon: <ArrowLeftRight color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
-      label: 'Đặt lệnh tự động',
-      onPress: () => router.push('/settings/orders'),
+      label: 'Đầu tư tự động',
+      onPress: () => router.push('/(app)/investments/auto-invest'),
     }] : []),
     {
       icon: <LockKeyhole color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={14} />,
