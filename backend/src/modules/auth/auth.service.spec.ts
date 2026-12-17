@@ -47,8 +47,6 @@ function createService(overrides?: {
     get: jest.fn((key: string) => {
       const values: Record<string, unknown> = {
         'app.environment': 'development',
-        'auth.registrationTestOtpEnabled': true,
-        'auth.registrationTestOtpValue': '123456',
         ...overrides?.configValues,
       };
       return values[key];
@@ -104,18 +102,28 @@ const validRegistration = {
 };
 
 describe('AuthService registration', () => {
-  it('rejects an invalid development OTP before accessing persistence', async () => {
-    const { service } = createService();
+  it('accepts simulated 6-digit OTP codes without requiring ENABLE_TEST_REGISTRATION_OTP', async () => {
+    const runInTransaction = jest
+      .fn()
+      .mockRejectedValue(new Error('persistence marker'));
+    const transactions = {
+      runInTransaction,
+    } as unknown as TransactionManagerService;
+    const users = {
+      findOne: jest.fn(() => ({ exec: jest.fn().mockResolvedValue(null) })),
+    } as unknown as Model<User>;
+    const { service } = createService({ transactions, users });
 
     await expect(
       service.register({
         ...validRegistration,
         otpCode: '000000',
       }),
-    ).rejects.toMatchObject({ status: 400 });
+    ).rejects.toThrow('persistence marker');
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts OTP 123456 and proceeds to persistence', async () => {
+  it('accepts simulated OTP and proceeds to persistence', async () => {
     const runInTransaction = jest
       .fn()
       .mockRejectedValue(new Error('persistence marker'));
@@ -133,7 +141,7 @@ describe('AuthService registration', () => {
     expect(runInTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts the explicitly configured test OTP when NODE_ENV is production', async () => {
+  it('accepts simulated registration OTP even when NODE_ENV is production', async () => {
     const runInTransaction = jest
       .fn()
       .mockRejectedValue(new Error('persistence marker'));

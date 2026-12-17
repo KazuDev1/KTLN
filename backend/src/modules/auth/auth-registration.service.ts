@@ -22,7 +22,6 @@ import { Model } from 'mongoose';
 import { FineractClientMapping } from '../fineract/schemas/fineract-client.schema';
 import { AuthIdentityService } from './auth-identity.service';
 import { RegisterDto } from './dto/register.dto';
-import { assertValidTestRegistrationOtp } from './registration-otp.policy';
 import { P2pDevelopmentCredential } from './schemas/p2p-development-credential.schema';
 import { RegistrationJob } from './schemas/registration-job.schema';
 @Injectable()
@@ -49,11 +48,6 @@ export class AuthRegistrationService {
   ) {}
 
   async register(input: RegisterDto) {
-    assertValidTestRegistrationOtp({
-      enabled: this.config.get<boolean>('auth.registrationTestOtpEnabled'),
-      expectedOtp: this.config.get<string>('auth.registrationTestOtpValue'),
-      providedOtp: input.otpCode,
-    });
     this.validateRegistration(input);
 
     const phoneNumber = normalizeVietnamesePhoneNumber(input.phoneNumber);
