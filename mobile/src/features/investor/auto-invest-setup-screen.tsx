@@ -4,7 +4,6 @@ import {
 ActivityIndicator,
 Pressable,
 ScrollView,
-Switch,
 TextInput,
 TouchableOpacity,
 View,
@@ -169,14 +168,9 @@ export function AutoInvestSetupScreen() {
   const [termCriteria, setTermCriteria] = useState<AutoInvestTermCriterion[]>([]);
   const [riskLevels, setRiskLevels] = useState<AutoInvestRiskLevel[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<number[]>([]);
-  const [autoReinvest, setAutoReinvest] = useState(false);
   const [configVersion, setConfigVersion] = useState<number | null>(null);
-  const [originalLimits, setOriginalLimits] = useState<{
-    budget: number;
-    perBorrower: number;
-    perLoan: number;
-  } | null>(null);
   const [originalConfig, setOriginalConfig] = useState<string | null>(null);
+  const [signedMandate, setSignedMandate] = useState<string | null>(null);
 
   const loadProducts = useCallback(() => financeApi.investorLoanProducts(), []);
   const { data: products, error, loading, reload } = useFinanceResource(loadProducts);
@@ -189,12 +183,10 @@ export function AutoInvestSetupScreen() {
       setBudget(formatNumberWithDots(String(Number(config.totalBudget))));
       setPerLoan(formatNumberWithDots(String(Number(config.perLoanAmount))));
       setPerBorrower(formatNumberWithDots(String(Number(config.perBorrowerLimit))));
-      setOriginalLimits({
-        budget: Number(config.totalBudget),
-        perBorrower: Number(config.perBorrowerLimit),
-        perLoan: Number(config.perLoanAmount),
-      });
       setOriginalConfig(JSON.stringify(config));
+      if (config.signedMandate) {
+        setSignedMandate(JSON.stringify(config.signedMandate));
+      }
       setMinimumRate(Number(config.minInterestRate));
       setMaximumRate(Number(config.maxInterestRate));
       setMinRateText(String(Number(config.minInterestRate)));
@@ -213,7 +205,6 @@ export function AutoInvestSetupScreen() {
       );
       setRiskLevels(Array.isArray(config.riskLevels) ? config.riskLevels : []);
       setSelectedProducts(Array.isArray(config.loanProductIds) ? config.loanProductIds : []);
-      setAutoReinvest(config.autoReinvest);
       setConfigVersion(
         Number.isInteger(config.configVersion) && config.configVersion >= 1
           ? config.configVersion
@@ -350,17 +341,10 @@ export function AutoInvestSetupScreen() {
     router.push({
       pathname: '/investments/auto-invest-confirmation',
       params: {
-        autoReinvest: String(autoReinvest),
         budget,
         ...(configVersion === null ? {} : { configVersion: String(configVersion) }),
-        ...(originalLimits
-          ? {
-              originalBudget: String(originalLimits.budget),
-              originalPerBorrower: String(originalLimits.perBorrower),
-              originalPerLoan: String(originalLimits.perLoan),
-            }
-          : {}),
         ...(originalConfig ? { originalConfig } : {}),
+        ...(signedMandate ? { signedMandate } : {}),
         mode: isEditMode ? 'edit' : 'setup',
         maximumRate: String(maximumRate),
         minimumRate: String(minimumRate),
@@ -617,18 +601,6 @@ export function AutoInvestSetupScreen() {
             <AppText style={contentStyles.errorText}>Hiện chưa có sản phẩm vay khả dụng.</AppText>
           </View>
         )}
-
-        {/* Section 3: Tùy chọn nâng cao */}
-        <SectionTitle number={3} primaryColor={theme.primary} title="Tùy chọn nâng cao" />
-        <View style={contentStyles.toggleRow}>
-          <AppText style={contentStyles.toggleLabel}>Tự động tái đầu tư tiền hoàn trả</AppText>
-          <Switch
-            onValueChange={setAutoReinvest}
-            thumbColor={modernBankingColors.white}
-            trackColor={{ false: modernBankingColors.textMuted, true: theme.primary }}
-            value={autoReinvest}
-          />
-        </View>
 
         {/* Nút tiếp tục: luôn hiển thị, bị mờ và vô hiệu hóa khi chưa đạt yêu cầu */}
         <Pressable

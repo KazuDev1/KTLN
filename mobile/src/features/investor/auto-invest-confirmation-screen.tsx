@@ -46,20 +46,17 @@ import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
 
 type ConfirmationParams = {
-  autoReinvest?: string;
   budget?: string;
   configVersion?: string;
   maximumRate?: string;
   minimumRate?: string;
   mode?: string;
-  originalBudget?: string;
   originalConfig?: string;
-  originalPerBorrower?: string;
-  originalPerLoan?: string;
   perBorrower?: string;
   perLoan?: string;
   loanProductIds?: string;
   riskLevels?: string;
+  signedMandate?: string;
   termRanges?: string;
 };
 
@@ -154,6 +151,9 @@ export function AutoInvestConfirmationScreen() {
   const isDark = mode === 'dark';
   const params = useLocalSearchParams<ConfirmationParams>();
   const originalConfig = parseOriginalConfig(params.originalConfig);
+  const signedMandate = parseOriginalConfig(params.signedMandate);
+  const signatureBaseline =
+    Object.keys(signedMandate).length > 0 ? signedMandate : originalConfig;
   const isEditMode = params.mode === 'edit';
   const riskLevels = parseStringArray(params.riskLevels).filter(
     (level): level is AutoInvestRiskLevel =>
@@ -170,17 +170,25 @@ export function AutoInvestConfirmationScreen() {
   const originalProductIds = Array.isArray(originalConfig.loanProductIds)
     ? originalConfig.loanProductIds.map(Number)
     : [];
+  const baselineTermRanges = Array.isArray(signatureBaseline.termRanges)
+    ? (signatureBaseline.termRanges as TermRange[])
+    : [];
+  const baselineRiskLevels = Array.isArray(signatureBaseline.riskLevels)
+    ? signatureBaseline.riskLevels.map(String)
+    : [];
+  const baselineProductIds = Array.isArray(signatureBaseline.loanProductIds)
+    ? signatureBaseline.loanProductIds.map(Number)
+    : [];
   const requiresSignature =
     !isEditMode ||
-    parseMoney(params.budget) > Number(params.originalBudget ?? 0) ||
-    parseMoney(params.perLoan) > Number(params.originalPerLoan ?? 0) ||
-    parseMoney(params.perBorrower) > Number(params.originalPerBorrower ?? 0) ||
-    Number(params.minimumRate ?? 0) < Number(originalConfig.minInterestRate ?? 0) ||
-    Number(params.maximumRate ?? 0) > Number(originalConfig.maxInterestRate ?? 0) ||
-    loanProductIds.some((productId) => !originalProductIds.includes(productId)) ||
-    riskLevels.some((riskLevel) => !originalRiskLevels.includes(riskLevel)) ||
-    expandsTermRanges(originalTermRanges, termRanges) ||
-    (!Boolean(originalConfig.autoReinvest) && params.autoReinvest === 'true');
+    parseMoney(params.budget) > Number(signatureBaseline.totalBudget ?? 0) ||
+    parseMoney(params.perLoan) > Number(signatureBaseline.perLoanAmount ?? 0) ||
+    parseMoney(params.perBorrower) > Number(signatureBaseline.perBorrowerLimit ?? 0) ||
+    Number(params.minimumRate ?? 0) < Number(signatureBaseline.minInterestRate ?? 0) ||
+    Number(params.maximumRate ?? 0) > Number(signatureBaseline.maxInterestRate ?? 0) ||
+    loanProductIds.some((productId) => !baselineProductIds.includes(productId)) ||
+    riskLevels.some((riskLevel) => !baselineRiskLevels.includes(riskLevel)) ||
+    expandsTermRanges(baselineTermRanges, termRanges);
   const loadProducts = React.useCallback(() => financeApi.investorLoanProducts(), []);
   const { data: products, loading: productsLoading } = useFinanceResource(loadProducts);
   const productNames = products
@@ -300,10 +308,8 @@ export function AutoInvestConfirmationScreen() {
       );
       return;
     }
-    const deviceOtp = verifySignature && userId ? await generateCurrentSmartOtp(userId) : null;
-    const otpToVerify = deviceOtp ?? smartOtp;
-    if (verifySignature && !/^\d{6}$/.test(otpToVerify)) {
-      setErrorMessage('Mã Smart OTP không hợp lệ hoặc đã hết hạn.');
+    if (verifySignature && !/^\d{6}$/.test(smartOtp)) {
+      setErrorMessage('Vui lòng nhập đầy đủ mã Smart OTP 6 chữ số.');
       return;
     }
 
@@ -312,7 +318,6 @@ export function AutoInvestConfirmationScreen() {
 
     try {
       const setupInput = {
-        autoReinvest: params.autoReinvest === 'true',
         loanProductIds,
         maxInterestRate: Number(params.maximumRate ?? 0),
         minInterestRate: Number(params.minimumRate ?? 0),
@@ -322,7 +327,7 @@ export function AutoInvestConfirmationScreen() {
         termRanges,
         totalBudget: parseMoney(params.budget),
         ...(verifySignature
-          ? { smartOtp: otpToVerify, transactionPin: pin }
+          ? { smartOtp, transactionPin: pin }
           : {}),
       };
       const config = params.mode === 'edit'
@@ -332,7 +337,7 @@ export function AutoInvestConfirmationScreen() {
           })
         : await financeApi.setupAutoInvest({
             ...setupInput,
-            smartOtp: otpToVerify,
+            smartOtp,
             transactionPin: pin,
           });
       setSubmitting(false);
@@ -429,7 +434,7 @@ export function AutoInvestConfirmationScreen() {
             label="Sản phẩm vay"
             value={productsLoading ? 'Đang tải...' : `${isEditMode ? `${originalProductNames.join(', ') || '—'} → ` : ''}${productNames.join(', ') || '—'}`}
           />
-          <SummaryRow label="Tái đầu tư" value={`${isEditMode ? `${originalConfig.autoReinvest ? 'Cả gốc và lãi' : 'Không'} → ` : ''}${params.autoReinvest === 'true' ? 'Cả gốc và lãi' : 'Không'}`} />
+          <SummaryRow label="Cơ chế vốn" value="Tự động quay vòng trong hạn mức (không phong tỏa ví)" />
         </View>
 
         {requiresSignature ? (
@@ -538,6 +543,15 @@ export function AutoInvestConfirmationScreen() {
       <AutoInvestMandateModal
         onClose={() => setDocModalVisible(false)}
         primaryColor={theme.primary}
+        summary={{
+          interestRateRange: `${params.minimumRate ?? '0'}% – ${params.maximumRate ?? '20'}%/năm`,
+          loanProducts: productNames.join(', '),
+          perBorrowerLimit: params.perBorrower,
+          perLoanAmount: params.perLoan,
+          risks: riskLabel(riskLevels),
+          terms: termLabels.join(', '),
+          totalBudget: params.budget,
+        }}
         visible={docModalVisible}
       />
 

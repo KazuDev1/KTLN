@@ -40,8 +40,13 @@ export function AutoInvestScreen() {
       config.mandateCode &&
       config.signedAt,
   );
-  const walletAvailableBalance =
-    data?.bankAccounts.accounts.find((account) => account.isDefault)?.availableBalance ?? 0;
+  const preferredAccount =
+    (config?.sourceSavingsAccountId
+      ? data?.bankAccounts.accounts.find((account) => account.id === config.sourceSavingsAccountId)
+      : undefined) ??
+    data?.bankAccounts.accounts.find((account) => account.isDefault) ??
+    data?.bankAccounts.accounts[0];
+  const walletAvailableBalance = preferredAccount?.availableBalance ?? 0;
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -69,10 +74,14 @@ export function AutoInvestScreen() {
           config={{
             budget: Number(config.totalBudget),
             investedAmount: Number(config.activePrincipal),
-            availableAmount: Math.max(
-              0,
-              Number(config.totalBudget) - Number(config.activePrincipal) - Number(config.reservedAmount),
-            ),
+            availableAmount:
+              config.remainingBudget ??
+              Math.max(
+                0,
+                Number(config.totalBudget) -
+                  Number(config.activePrincipal) -
+                  Number(config.reservedAmount),
+              ),
             matchedLoansCount: config.matchedLoansCount,
             isPaused: config.status === 'PAUSED',
             perLoan: Number(config.perLoanAmount),
@@ -96,22 +105,20 @@ export function AutoInvestScreen() {
                     .join(', ')
                 : 'Chưa thiết lập',
             perBorrower: Number(config.perBorrowerLimit),
-            autoReinvest: config.autoReinvest,
-            eligibleAmount: Number(config.eligibleAmount),
             reservedAmount: Number(config.reservedAmount),
             walletAvailableBalance,
           }}
-          onEditPress={() => router.push({
-            pathname: '/investments/auto-invest-setup',
-            params: { mode: 'edit' },
-          })}
-          onHistoryPress={() => {
-            // Chuyển đến lịch sử đầu tư hoặc thông báo
-          }}
-          onTopUpBudget={async (input) => {
-            await financeApi.topUpAutoInvest(input);
+          onCancelPress={async () => {
+            await financeApi.cancelAutoInvest();
             await reload();
           }}
+          onEditPress={() =>
+            router.push({
+              pathname: '/investments/auto-invest-setup',
+              params: { mode: 'edit' },
+            })
+          }
+          onLoadHistory={() => financeApi.autoInvestExecutions()}
           onTogglePausePress={async () => {
             if (config.status === 'PAUSED') await financeApi.resumeAutoInvest();
             else await financeApi.pauseAutoInvest();

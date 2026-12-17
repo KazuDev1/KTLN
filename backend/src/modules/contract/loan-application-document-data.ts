@@ -93,7 +93,11 @@ export type LoanApplicationDocumentData = {
       acceptedAt: string;
       verificationMethod: string;
       verificationReference: string | null;
-      signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+      signatureMethod?:
+        | 'HANDWRITTEN'
+        | 'SMART_CA'
+        | 'AUTO_INVEST_MANDATE'
+        | null;
       signatureImage?: Buffer | null;
     }>;
   };

@@ -348,16 +348,13 @@ describe('Investor Exit Round 2 actual orchestration with persistence/provider f
       id: 'CFG',
       investorId: 'A',
       activePrincipal: d(50_000_000),
-      eligibleAmount: d(0),
       reservedAmount: d(0),
       totalBudget: d(50_000_000),
-      autoReinvest: true,
     });
     const r = await s.list();
     await s.buy(r.id);
     await s.buy(r.id);
     expect(config.activePrincipal.toString()).toBe('28000000.00');
-    expect(config.eligibleAmount.toString()).toBe('22000000.00');
     expect(config.transferExposureAppliedKeys).toHaveLength(1);
     expect(
       s.investments.rows.find((p: any) => p.investorId === 'B')
@@ -372,10 +369,8 @@ describe('Investor Exit Round 2 actual orchestration with persistence/provider f
       id: 'CFG',
       investorId: 'A',
       activePrincipal: d(50_000_000),
-      eligibleAmount: d(0),
       reservedAmount: d(0),
       totalBudget: d(50_000_000),
-      autoReinvest: true,
     });
     const r = await s.list();
     const original = s.requests.findOneAndUpdate;

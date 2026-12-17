@@ -346,7 +346,10 @@ function renderFinalAcceptanceSection(
         'Phương thức ký',
         lender.signatureMethod === 'SMART_CA'
           ? 'Ký điện tử bằng SmartCA'
-          : 'Chữ ký tay điện tử',
+          : lender.signatureMethod === 'AUTO_INVEST_MANDATE' ||
+              lender.verificationMethod === 'AUTO_INVEST_MANDATE'
+            ? 'Ủy quyền đầu tư tự động'
+            : 'Chữ ký tay điện tử',
         'Phương thức xác thực',
         lender.verificationMethod ?? 'SMART OTP',
       ],
@@ -360,6 +363,14 @@ function renderFinalAcceptanceSection(
     if (lender.signatureMethod === 'SMART_CA') {
       doc.paragraph(
         `Xác nhận ký điện tử SmartCA ngày ${formatDate(lender.acceptedAt)}.`,
+        { size: 8.8, style: 'italic', color: doc.palette.muted, afterGap: 6 },
+      );
+    } else if (
+      lender.signatureMethod === 'AUTO_INVEST_MANDATE' ||
+      lender.verificationMethod === 'AUTO_INVEST_MANDATE'
+    ) {
+      doc.paragraph(
+        `Xác nhận tự động theo Thỏa thuận ủy quyền (${lender.verificationReference ?? 'AUTO_INVEST_MANDATE'}) ngày ${formatDate(lender.acceptedAt)}.`,
         { size: 8.8, style: 'italic', color: doc.palette.muted, afterGap: 6 },
       );
     } else if (

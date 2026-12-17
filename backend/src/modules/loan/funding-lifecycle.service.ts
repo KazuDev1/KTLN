@@ -1,12 +1,9 @@
 import { acceptanceMode } from '@config/admin-acceptance';
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { releaseAutoInvestRefundExposure } from '@modules/auto-invest/auto-invest-refund-exposure';
+import { AutoInvestConfig } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 import { AppException } from '@common/exceptions/app.exception';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import {
@@ -56,6 +53,9 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     private readonly banking: BankingService,
     private readonly notifications: NotificationService,
     private readonly settings: SystemSettingsService,
+    @Optional()
+    @InjectModel(AutoInvestConfig.name)
+    private readonly autoInvestConfigs?: Model<AutoInvestConfig>,
   ) {}
 
   async staffSummary(loan: Loan) {
@@ -928,6 +928,11 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         ) {
           investment.status = 'CANCELLED';
           investment.refundState = 'REFUNDED';
+          await releaseAutoInvestRefundExposure(
+            this.autoInvestConfigs,
+            investment,
+            session,
+          );
         }
         await investment.save({ session });
         const loan = await this.loans

@@ -268,7 +268,7 @@ export interface AutoInvestConfigItem {
   mandateCode: string;
   status: "ACTIVE" | "PAUSED" | "CANCELLED";
   totalBudget: number;
-  eligibleAmount: number;
+  remainingBudget: number;
   activePrincipal: number;
   reservedAmount: number;
   perLoanAmount: number;
@@ -277,7 +277,6 @@ export interface AutoInvestConfigItem {
   maxInterestRate: number;
   riskLevels: Array<"LOW" | "MEDIUM" | "HIGH">;
   termRanges: Array<{ minMonths: number; maxMonths: number }>;
-  autoReinvest: boolean;
   matchedCount: number;
   matchedTotalAmount: number;
   lastMatchedAt: string | null;

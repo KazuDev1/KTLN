@@ -390,11 +390,16 @@ export function InvestmentDetailScreen() {
             <View style={styles.cashflowRow}>
             <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.acceptanceMethod')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
-                {investment.signatureMethod === 'SMART_OTP'
-                  ? t('ui.investor.acceptanceEvidence')
-                  : investment.signatureMethod === 'SMART_CA'
-                    ? t('ui.investor.signatureSmartCa')
-                    : t('ui.investor.signatureElectronic')}
+                {investment.signatureMethod === 'AUTO_INVEST_MANDATE' ||
+                investment.authorizationMethod === 'AUTO_INVEST_MANDATE'
+                  ? investment.mandateId
+                    ? `Ủy quyền đầu tư tự động (${investment.mandateId})`
+                    : 'Ủy quyền đầu tư tự động'
+                  : investment.signatureMethod === 'SMART_OTP'
+                    ? t('ui.investor.acceptanceEvidence')
+                    : investment.signatureMethod === 'SMART_CA'
+                      ? t('ui.investor.signatureSmartCa')
+                      : t('ui.investor.signatureElectronic')}
               </AppText>
             </View>
             <View style={styles.cashflowRow}>

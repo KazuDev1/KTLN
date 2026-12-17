@@ -154,6 +154,9 @@ export class AutoInvestStaffService {
     const items = docs.map((doc) => {
       const user = investorMap.get(doc.investorId);
       const stat = executionMap.get(doc.id);
+      const totalBudget = toNum(doc.totalBudget);
+      const activePrincipal = toNum(doc.activePrincipal);
+      const reservedAmount = toNum(doc.reservedAmount);
       return {
         id: doc.id,
         investorId: doc.investorId,
@@ -162,10 +165,13 @@ export class AutoInvestStaffService {
         investorPhone: user?.phoneNumber ?? null,
         mandateCode: doc.mandateCode,
         status: doc.status,
-        totalBudget: toNum(doc.totalBudget),
-        eligibleAmount: toNum(doc.eligibleAmount),
-        activePrincipal: toNum(doc.activePrincipal),
-        reservedAmount: toNum(doc.reservedAmount),
+        totalBudget,
+        remainingBudget: Math.max(
+          0,
+          totalBudget - activePrincipal - reservedAmount,
+        ),
+        activePrincipal,
+        reservedAmount,
         perLoanAmount: toNum(doc.perLoanAmount),
         perBorrowerLimit: toNum(doc.perBorrowerLimit),
         minInterestRate: toNum(doc.minInterestRate),
@@ -175,7 +181,6 @@ export class AutoInvestStaffService {
           minMonths: r.minMonths,
           maxMonths: r.maxMonths,
         })),
-        autoReinvest: Boolean(doc.autoReinvest),
         matchedCount: stat?.matchedCount ?? 0,
         matchedTotalAmount: stat?.matchedTotalAmount ?? 0,
         lastMatchedAt: doc.lastMatchedAt ?? null,

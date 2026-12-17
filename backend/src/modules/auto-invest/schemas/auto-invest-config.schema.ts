@@ -28,6 +28,10 @@ const AutoInvestTermRangeSchema =
 export class AutoInvestConfig extends PublicDocument {
   @Prop({ type: [String], default: [] })
   earlySettlementAppliedKeys!: string[];
+
+  /** Atomic same-document marker for exposure released by loan funding cancellation/expiry refund. */
+  @Prop({ type: [String], default: [] })
+  refundExposureAppliedKeys!: string[];
   @Prop({
     default: () => generateCanonicalId('autocfg'),
     index: true,
@@ -47,9 +51,6 @@ export class AutoInvestConfig extends PublicDocument {
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   totalBudget!: Types.Decimal128;
-
-  @Prop({ required: true, type: SchemaTypes.Decimal128 })
-  eligibleAmount!: Types.Decimal128;
 
   @Prop({
     default: () => Types.Decimal128.fromString('0'),
@@ -88,9 +89,6 @@ export class AutoInvestConfig extends PublicDocument {
   @Prop({ required: true, type: [Number] })
   loanProductIds!: number[];
 
-  @Prop({ default: false })
-  autoReinvest!: boolean;
-
   @Prop({ default: null, type: String })
   sourceSavingsAccountId!: string | null;
 
@@ -106,6 +104,9 @@ export class AutoInvestConfig extends PublicDocument {
 
   @Prop({ required: true })
   mandateDocumentHash!: string;
+
+  @Prop({ default: null, type: String })
+  smartOtpVerificationReference!: string | null;
 
   @Prop({ required: true })
   signedAt!: Date;
@@ -128,10 +129,6 @@ export class AutoInvestConfig extends PublicDocument {
   /** Successful match time used for least-recently-matched ordering. */
   @Prop({ default: null, index: true, type: Date })
   lastMatchedAt!: Date | null;
-
-  /** Durable idempotency markers for top-ups applied to eligibleAmount. */
-  @Prop({ default: [], select: false, type: [String] })
-  appliedTopUpTransactionIds!: string[];
 }
 
 export const AutoInvestConfigSchema = configureSchema(

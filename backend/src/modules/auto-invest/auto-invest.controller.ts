@@ -5,23 +5,27 @@ import {
   Get,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { RequireApprovedEkyc } from '@common/decorators/require-approved-ekyc.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { P2pRole } from '@common/constants/role.constant';
+import { ApprovedEkycGuard } from '@common/guards/approved-ekyc.guard';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
 import { AuthService } from '@modules/auth/auth.service';
 import { AutoInvestService } from './auto-invest.service';
 import {
   SetupAutoInvestDto,
-  TopUpAutoInvestDto,
   UpdateAutoInvestDto,
 } from './dto/setup-auto-invest.dto';
 
 @ApiBearerAuth()
 @ApiTags('Auto Invest')
 @Roles(P2pRole.INVESTOR, P2pRole.LENDER)
+@RequireApprovedEkyc()
+@UseGuards(ApprovedEkycGuard)
 @Controller({ path: 'investor/auto-invest', version: '1' })
 export class AutoInvestController {
   constructor(
@@ -34,6 +38,11 @@ export class AutoInvestController {
     return this.service.get(user.id);
   }
 
+  @Get('executions')
+  executions(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.listMyExecutions(user.id);
+  }
+
   @Post('setup')
   async setup(
     @CurrentUser() user: AuthenticatedUser,
@@ -41,8 +50,10 @@ export class AutoInvestController {
   ) {
     await this.service.validateForSigning(user.id, input);
     await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.setup(user.id, input);
+    const otp = await this.auth.verifySmartOtp(user.id, {
+      otp: input.smartOtp,
+    });
+    return this.service.setup(user.id, input, otp.verificationReference);
   }
 
   @Patch('pause')
@@ -60,6 +71,7 @@ export class AutoInvestController {
       user.id,
       input,
     );
+    let verificationReference: string | undefined;
     if (requiresSignature) {
       if (!input.transactionPin || !input.smartOtp) {
         throw new BadRequestException(
@@ -67,9 +79,12 @@ export class AutoInvestController {
         );
       }
       await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-      await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
+      const otp = await this.auth.verifySmartOtp(user.id, {
+        otp: input.smartOtp,
+      });
+      verificationReference = otp.verificationReference;
     }
-    return this.service.update(user.id, input);
+    return this.service.update(user.id, input, verificationReference);
   }
 
   @Patch('resume')
@@ -77,13 +92,8 @@ export class AutoInvestController {
     return this.service.resume(user.id);
   }
 
-  @Post('top-up')
-  async topUp(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() input: TopUpAutoInvestDto,
-  ) {
-    await this.auth.verifyTransactionPin(user.id, input.transactionPin);
-    await this.auth.verifySmartOtp(user.id, { otp: input.smartOtp });
-    return this.service.topUp(user.id, input.amount, input.idempotencyKey);
+  @Patch('cancel')
+  cancel(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.cancel(user.id);
   }
 }

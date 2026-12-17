@@ -10,6 +10,8 @@ import { generateCanonicalId } from '@common/utils/id-generator';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { SmartOtpCredential } from '@modules/auth/schemas/smart-otp-credential.schema';
+import { releaseAutoInvestRefundExposure } from '@modules/auto-invest/auto-invest-refund-exposure';
+import { AutoInvestConfig } from '@modules/auto-invest/schemas/auto-invest-config.schema';
 import { BankingService } from '@modules/banking/banking.service';
 import { BlockchainService } from '@modules/blockchain/blockchain.service';
 import { ContractService } from '@modules/contract/contract.service';
@@ -100,6 +102,9 @@ export class InvestmentService {
     private readonly smartOtpCredentials?: Model<SmartOtpCredential>,
     @Optional() private readonly fundingLifecycle?: FundingLifecycleService,
     @Optional() private readonly blockchain?: BlockchainService,
+    @Optional()
+    @InjectModel(AutoInvestConfig.name)
+    private readonly autoInvestConfigs?: Model<AutoInvestConfig>,
   ) {}
 
   /** Staff oversight view across every investor subscription on the platform. */
@@ -713,6 +718,11 @@ export class InvestmentService {
       current.status = 'CANCELLED';
       current.refundState = 'REFUNDED';
       await current.save({ session });
+      await releaseAutoInvestRefundExposure(
+        this.autoInvestConfigs,
+        current,
+        session,
+      );
       const currentLoan = await this.loans
         .findOne({ id: loan.id })
         .session(session)
@@ -952,8 +962,12 @@ export class InvestmentService {
         signatureMethod:
           investment.signatureMethod === 'SMART_CA'
             ? 'SMART_CA'
-            : 'HANDWRITTEN',
+            : investment.authorizationMethod === 'AUTO_INVEST_MANDATE' ||
+                investment.signatureMethod === 'AUTO_INVEST_MANDATE'
+              ? 'AUTO_INVEST_MANDATE'
+              : 'HANDWRITTEN',
       };
+      if (investment.mandateId) details.mandateId = investment.mandateId;
       if (investment.loanOfferHash)
         details.contractHash = investment.loanOfferHash;
       if (signatureHash) details.signatureHash = signatureHash;
@@ -1403,7 +1417,12 @@ export class InvestmentService {
     const acceptedAt = new Date();
     const acceptanceId = generateCanonicalId('accept');
     const signatureMethod =
-      investment.signatureMethod === 'SMART_CA' ? 'SMART_CA' : 'HANDWRITTEN';
+      investment.signatureMethod === 'SMART_CA'
+        ? 'SMART_CA'
+        : investment.authorizationMethod === 'AUTO_INVEST_MANDATE' ||
+            investment.signatureMethod === 'AUTO_INVEST_MANDATE'
+          ? 'AUTO_INVEST_MANDATE'
+          : 'HANDWRITTEN';
     const sigHash =
       signatureMethod === 'SMART_CA'
         ? smartCaSignature?.signatureHash

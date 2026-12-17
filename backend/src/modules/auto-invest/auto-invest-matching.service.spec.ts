@@ -23,7 +23,6 @@ describe('AutoInvestMatchingService', () => {
   const config = {
     activePrincipal: toDecimal128(0),
     configVersion: 1,
-    eligibleAmount: toDecimal128(1_000_000),
     id: 'autocfg-1',
     investorId: 'investor-1',
     loanProductIds: [1],
@@ -37,10 +36,10 @@ describe('AutoInvestMatchingService', () => {
     sourceSavingsAccountId: 'savings-1',
     status: 'ACTIVE',
     termRanges: [{ minMonths: 4, maxMonths: 6 }],
-    totalBudget: toDecimal128(10_000_000),
+    totalBudget: toDecimal128(1_000_000),
   };
 
-  function createSubject(claimed: unknown = config) {
+  function createSubject(claimed: unknown = config, availableBalance = 10_000_000) {
     const createdExecutionInputs: Record<string, unknown>[] = [];
     const loans = { findOne: jest.fn().mockReturnValue(execQuery(loan)) };
     const configs = {
@@ -70,7 +69,20 @@ describe('AutoInvestMatchingService', () => {
     const investments = {
       create: jest.fn().mockResolvedValue({ id: 'inv-1' }),
     };
+    const banking = {
+      listAccounts: jest.fn().mockResolvedValue({
+        accounts: [
+          {
+            availableBalance,
+            id: 'savings-1',
+            isDefault: true,
+            status: 'ACTIVE',
+          },
+        ],
+      }),
+    };
     return {
+      banking,
       configs,
       createdExecutionInputs,
       executions,
@@ -83,6 +95,7 @@ describe('AutoInvestMatchingService', () => {
         loans as any,
         investmentModel as any,
         investments as any,
+        banking as any,
       ),
     };
   }
@@ -127,7 +140,6 @@ describe('AutoInvestMatchingService', () => {
       { id: 'autocfg-1' },
       {
         $inc: {
-          eligibleAmount: toDecimal128(500_000),
           reservedAmount: toDecimal128(-500_000),
         },
       },
@@ -345,5 +357,20 @@ describe('AutoInvestMatchingService', () => {
         },
       },
     );
+  });
+
+  it('caps investment to floored wallet balance and skips investors with less than 100k', async () => {
+    const capped = createSubject(config, 250_000);
+    await capped.service.matchLoan('loan-1');
+    expect(capped.investments.create).toHaveBeenCalledWith(
+      'investor-1',
+      'loan-1',
+      expect.objectContaining({ amount: 200_000 }),
+    );
+
+    const empty = createSubject(config, 99_999);
+    await empty.service.matchLoan('loan-1');
+    expect(empty.investments.create).not.toHaveBeenCalled();
+    expect(empty.executions.create).not.toHaveBeenCalled();
   });
 });

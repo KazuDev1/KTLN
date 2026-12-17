@@ -55,10 +55,10 @@ export class InvestorAcceptance extends PublicDocument {
 
   @Prop({
     default: 'HANDWRITTEN',
-    enum: ['HANDWRITTEN', 'SMART_CA'],
+    enum: ['HANDWRITTEN', 'SMART_CA', 'AUTO_INVEST_MANDATE'],
     type: String,
   })
-  signatureMethod!: 'HANDWRITTEN' | 'SMART_CA';
+  signatureMethod!: 'HANDWRITTEN' | 'SMART_CA' | 'AUTO_INVEST_MANDATE';
 
   @Prop({ default: null, type: String })
   smartCaTransactionId?: string | null;

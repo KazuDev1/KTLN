@@ -1266,15 +1266,6 @@ export class InvestorExitService {
       const active = decimalToScaledInteger(config.activePrincipal);
       if (amount > active)
         throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
-      const capacity =
-        decimalToScaledInteger(config.totalBudget) -
-        (active - amount) -
-        decimalToScaledInteger(config.reservedAmount);
-      const requested =
-        decimalToScaledInteger(config.eligibleAmount) +
-        (config.autoReinvest ? amount : 0n);
-      const eligible =
-        capacity <= 0n ? 0n : requested < capacity ? requested : capacity;
       // The accounting marker and monetary change commit atomically on the same document.
       const result = await this.autoInvestConfigs
         .updateOne(
@@ -1282,16 +1273,11 @@ export class InvestorExitService {
             id: config.id,
             investorId: seller.investorId,
             activePrincipal: config.activePrincipal,
-            reservedAmount: config.reservedAmount,
-            eligibleAmount: config.eligibleAmount,
-            totalBudget: config.totalBudget,
-            autoReinvest: config.autoReinvest,
             transferExposureAppliedKeys: { $ne: key },
           },
           {
             $set: {
               activePrincipal: decimalFromCents(active - amount),
-              eligibleAmount: decimalFromCents(eligible),
             },
             $addToSet: { transferExposureAppliedKeys: key },
           },
