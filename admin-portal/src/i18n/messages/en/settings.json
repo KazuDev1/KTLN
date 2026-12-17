@@ -41,8 +41,7 @@
     "apiWebhooks": "API & Webhooks",
     "storage": "Storage",
     "system": "System",
-    "about": "About",
-    "dangerZone": "Danger Zone"
+    "about": "About"
   },
   "general": {
     "title": "General Settings",
@@ -304,25 +303,6 @@
     "repository": "Source Code Repository",
     "support": "Help & Support Contact",
     "copyright": "Copyright"
-  },
-  "dangerZone": {
-    "title": "Danger Zone",
-    "description": "Irreversible administrative actions that impact the entire platform.",
-    "restoreDefaults": "Restore Default Settings",
-    "exportConfig": "Export Current Configuration",
-    "importConfig": "Import Configuration Archive",
-    "resetConfig": "Factory Reset Configuration",
-    "confirmRestore": "Are you sure you want to restore default settings? This will overwrite your system configs.",
-    "confirmReset": "WARNING: This will wipe all system settings configuration. Proceed with caution!",
-    "resetDatabase": "Reset local database",
-    "resetDatabaseDescription": "Deletes local application data while preserving staff accounts, roles, permissions, and system settings.",
-    "resetDatabaseTitle": "Reset local database?",
-    "resetDatabaseConfirmation": "This action cannot be undone. Type {confirmation} to continue.",
-    "resetDatabaseConfirmationInput": "Database reset confirmation",
-    "resetDatabaseAction": "Reset database",
-    "databaseResetSuccess": "Local database reset successfully",
-    "databaseResetSuccessDescription": "Deleted {count} application records. The page will reload.",
-    "databaseResetError": "Could not reset the local database."
   },
   "aiAssistant": {
     "title": "AI Configuration Center",

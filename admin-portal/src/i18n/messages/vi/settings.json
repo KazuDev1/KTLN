@@ -29,7 +29,7 @@
     "creditScoreLimits": "Hạn mức tín dụng người vay",
     "platformFee": "Phí nền tảng",
     "funding": "Thời hạn gọi vốn",
-    "aiAssistant": "Cấu hình AI (Đa nhà cung cấp)",
+    "aiAssistant": "Cấu hình AI",
     "aiPrompt": "Prompt & Quy tắc AI",
     "aiUsage": "Thống kê & Nhật ký AI",
     "turnstile": "Cloudflare Turnstile",
@@ -41,8 +41,7 @@
     "apiWebhooks": "Kết nối API và thông báo tự động",
     "storage": "Lưu trữ",
     "system": "Hệ thống",
-    "about": "Giới thiệu",
-    "dangerZone": "Vùng nguy hiểm"
+    "about": "Giới thiệu"
   },
   "general": {
     "title": "Thông tin chung",
@@ -304,25 +303,6 @@
     "repository": "Kho mã nguồn dự án",
     "support": "Thông tin liên hệ hỗ trợ",
     "copyright": "Bản quyền"
-  },
-  "dangerZone": {
-    "title": "Vùng nguy hiểm",
-    "description": "Các hành động hành chính nghiêm trọng có ảnh hưởng toàn hệ thống và không thể khôi phục.",
-    "restoreDefaults": "Khôi phục cấu hình mặc định",
-    "exportConfig": "Xuất tệp cấu hình hiện tại",
-    "importConfig": "Nhập tệp cấu hình lưu trữ",
-    "resetConfig": "Khôi phục cài đặt gốc hệ thống",
-    "confirmRestore": "Bạn có chắc chắn muốn khôi phục cấu hình mặc định? Hành động này sẽ ghi đè cấu hình hiện tại.",
-    "confirmReset": "CẢNH BÁO: Hành động này sẽ xóa sạch cấu hình cài đặt hệ thống. Vui lòng hết sức cẩn thận!",
-    "resetDatabase": "Đặt lại cơ sở dữ liệu cục bộ",
-    "resetDatabaseDescription": "Xóa dữ liệu nghiệp vụ cục bộ, giữ tài khoản nhân viên, vai trò, quyền và cài đặt hệ thống.",
-    "resetDatabaseTitle": "Đặt lại cơ sở dữ liệu cục bộ?",
-    "resetDatabaseConfirmation": "Thao tác này không thể hoàn tác. Nhập {confirmation} để tiếp tục.",
-    "resetDatabaseConfirmationInput": "Ô xác nhận đặt lại cơ sở dữ liệu",
-    "resetDatabaseAction": "Đặt lại cơ sở dữ liệu",
-    "databaseResetSuccess": "Đặt lại cơ sở dữ liệu cục bộ thành công",
-    "databaseResetSuccessDescription": "Đã xóa {count} bản ghi nghiệp vụ. Trang sẽ tải lại.",
-    "databaseResetError": "Không thể đặt lại cơ sở dữ liệu cục bộ."
   },
   "aiAssistant": {
     "title": "Trung tâm cấu hình AI",

@@ -6,7 +6,6 @@ import { AiPlatformModule } from '@modules/ai-platform/ai-platform.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AiAssistantSettingsService } from './ai-assistant-settings.service';
-import { DatabaseMaintenanceService } from './database-maintenance.service';
 import { GeminiDiagnosticsService } from './gemini-diagnostics.service';
 import { GeminiNormalizationService } from './gemini-normalization.service';
 import { GeminiUsageService } from './gemini-usage.service';
@@ -40,7 +39,6 @@ import { SystemSettingsService } from './system-settings.service';
     ]),
   ],
   providers: [
-    DatabaseMaintenanceService,
     SystemSettingsService,
     LegalLendingPolicyService,
     OverduePolicyService,

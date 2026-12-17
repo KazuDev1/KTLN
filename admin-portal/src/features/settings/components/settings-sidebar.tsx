@@ -4,13 +4,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Fragment, useMemo, useState, type ElementType } from "react";
 import {
-  AlertTriangle,
   ArrowUpRight,
   BarChart3,
   CalendarClock,
   FolderArchive,
   HardDrive,
-  History,
   Landmark,
   MessageSquareText,
   Palette,
@@ -35,7 +33,6 @@ export type SectionId =
   | "font"
   | "roles"
   | "storage"
-  | "dangerZone"
   | "overdue"
   | "creditScoreLimits"
   | "earlySettlement"
@@ -53,7 +50,6 @@ type NavItem =
       label: string;
       icon: ElementType;
       keywords: string[];
-      tone?: "destructive";
     }
   | {
       kind: "link";
@@ -314,46 +310,6 @@ export function SettingsSidebar({
           },
         ],
       },
-      {
-        id: "audit",
-        label: "Lịch sử & Kiểm soát",
-        items: [
-          {
-            kind: "link",
-            href: "/policy-history",
-            label: tSidebar("items.policyHistory"),
-            icon: History,
-            keywords: [
-              "policy history",
-              "audit",
-              "lịch sử chính sách",
-              "phiên bản",
-            ],
-            visible: true,
-          },
-        ],
-      },
-      {
-        id: "advanced",
-        label: "Nâng cao",
-        items: [
-          {
-            kind: "section",
-            id: "dangerZone",
-            label: t("navigation.dangerZone"),
-            icon: AlertTriangle,
-            keywords: [
-              "danger",
-              "reset",
-              "restore",
-              "export",
-              "vùng nguy hiểm",
-              "đặt lại",
-            ],
-            tone: "destructive",
-          },
-        ],
-      },
     ],
     [t, tSidebar, canReadFinancial, canReadStaff],
   );
@@ -426,7 +382,6 @@ export function SettingsSidebar({
 
                 const isActive = activeSection === item.id;
                 const isDirty = dirtySections.has(item.id);
-                const isDestructive = item.tone === "destructive";
 
                 return (
                   <button
@@ -437,25 +392,15 @@ export function SettingsSidebar({
                     className={cn(
                       "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors",
                       isActive
-                        ? isDestructive
-                          ? "bg-destructive/10 font-semibold text-destructive"
-                          : "bg-accent font-semibold text-accent-foreground"
-                        : isDestructive
-                          ? "text-destructive/85 hover:bg-destructive/10 hover:text-destructive"
-                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                        ? "bg-accent font-semibold text-accent-foreground"
+                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Icon
                         className={cn(
                           "size-4 shrink-0",
-                          isActive
-                            ? isDestructive
-                              ? "text-destructive"
-                              : "text-foreground"
-                            : isDestructive
-                              ? "text-destructive/80"
-                              : "text-muted-foreground",
+                          isActive ? "text-foreground" : "text-muted-foreground",
                         )}
                       />
                       <span className="truncate">{item.label}</span>

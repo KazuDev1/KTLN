@@ -288,11 +288,6 @@ export function EarlySettlementSection({
               }
             />
           </SettingsRow>
-
-          <PolicyNotice variant="info" title="Phạm vi áp dụng">
-            Áp dụng cho khoản vay mới. Chính sách đã ký được lưu cùng hợp đồng
-            vay; các thay đổi tại đây không cập nhật hợp đồng cũ.
-          </PolicyNotice>
         </div>
       </SettingsSection>
 

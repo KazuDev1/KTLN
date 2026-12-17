@@ -37,7 +37,7 @@ Mỗi hàng liệt kê toàn bộ controller và service/worker thuộc module �
 | `payment` | `PaymentController`, `PaymentStaffController`, `BorrowerPayoffController` | `PaymentService`, `InvestorRepaymentAllocationService` |
 | `smart-ca` | `SmartCaController`, `SmartCaOAuthController` | `SmartCaAccountService`, `SmartCaOAuthService` |
 | `staff` | `StaffAuthController`, `StaffUserController`, `StaffRolesController`, `StaffCustomerDirectoryController`, `StaffDashboardController`, `StaffAnalyticsController`, `StaffFinancialController`, `StaffStorageController`, `StaffGlobalSearchController`, `ExpansionController` | `StaffAuthService`, `StaffUserService`, `StaffRolesService`, `StaffCustomerDirectoryService`, `StaffDashboardService`, `StaffAnalyticsService`, `StaffGlobalSearchService`, `ExpansionService` |
-| `system-settings` | `SystemSettingsController` | `SystemSettingsService`, `OverduePolicyService`, `LegalLendingPolicyService`, `DatabaseMaintenanceService` |
+| `system-settings` | `SystemSettingsController` | `SystemSettingsService`, `OverduePolicyService`, `LegalLendingPolicyService` |
 | `users` | — | — (`User` schema) |
 
 `StaffAuthorizationService` thuộc module auth; staff module dùng qua `StaffAuthorizationModule`. Worker theo lịch/lifecycle được Nest khởi tạo từ provider của module tương ứng.

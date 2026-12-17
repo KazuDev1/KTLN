@@ -551,6 +551,45 @@ textarea[data-ai-chat-input]:focus-visible {
   display: none;
 }
 
+.explorer-scrollbar {
+  --scrollbar-thumb: #75859b;
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-gutter: stable;
+}
+
+.dark .explorer-scrollbar {
+  --scrollbar-thumb: #64748b;
+}
+
+@media (prefers-contrast: more) {
+  .explorer-scrollbar {
+    --scrollbar-thumb: var(--foreground);
+    --scrollbar-track: var(--card);
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  .explorer-scrollbar {
+    scrollbar-width: auto;
+  }
+
+  .explorer-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .explorer-scrollbar::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .explorer-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
 /* Unified shadcn-style data table & surface defaults for all operational screens */
 .admin-standard-screen [data-ui="app-card"] {
   border-radius: var(--radius-xl, 12px);
