@@ -29,7 +29,8 @@ export async function releaseAutoInvestRefundExposure(
     if (!config || config.refundExposureAppliedKeys?.includes(key)) return;
 
     const currentCents = decimalToScaledInteger(config.activePrincipal);
-    const nextCents = currentCents > amountCents ? currentCents - amountCents : 0n;
+    const nextCents =
+      currentCents > amountCents ? currentCents - amountCents : 0n;
     const result = await configs
       .updateOne(
         {

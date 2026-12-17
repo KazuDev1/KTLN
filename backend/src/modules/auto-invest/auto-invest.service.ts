@@ -51,7 +51,11 @@ export class AutoInvestService {
 
   async get(investorId: string) {
     const config = await this.configs.findOne({ investorId }).exec();
-    if (!config || config.status === 'CANCELLED' || !this.isConfigured(config)) {
+    if (
+      !config ||
+      config.status === 'CANCELLED' ||
+      !this.isConfigured(config)
+    ) {
       return null;
     }
     const [matchedLoansCount, signedMandateDoc] = await Promise.all([
@@ -130,7 +134,9 @@ export class AutoInvestService {
       loanIds.length && this.loans
         ? await this.loans
             .find({ id: { $in: loanIds } })
-            .select('id referenceCode purpose annualInterestRate termMonths -_id')
+            .select(
+              'id referenceCode purpose annualInterestRate termMonths -_id',
+            )
             .lean()
             .exec()
         : [];
@@ -173,11 +179,7 @@ export class AutoInvestService {
       ? Number(existing.activePrincipal?.toString() ?? 0) +
         Number(existing.reservedAmount?.toString() ?? 0)
       : 0;
-    if (
-      existing &&
-      existing.status !== 'CANCELLED' &&
-      existingCommitted > 0
-    ) {
+    if (existing && existing.status !== 'CANCELLED' && existingCommitted > 0) {
       throw new ConflictException(
         'Incomplete Auto Invest configuration still has committed investments',
       );
@@ -356,7 +358,9 @@ export class AutoInvestService {
 
     const sourceSavingsAccountId = await this.resolveActiveSourceAccountId(
       investorId,
-      input.sourceSavingsAccountId ?? current.sourceSavingsAccountId ?? undefined,
+      input.sourceSavingsAccountId ??
+        current.sourceSavingsAccountId ??
+        undefined,
     );
     const changedAt = new Date();
     const mandatePayload = this.mandatePayload(

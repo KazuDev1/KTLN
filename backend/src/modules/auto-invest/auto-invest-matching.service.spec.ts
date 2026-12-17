@@ -39,7 +39,10 @@ describe('AutoInvestMatchingService', () => {
     totalBudget: toDecimal128(1_000_000),
   };
 
-  function createSubject(claimed: unknown = config, availableBalance = 10_000_000) {
+  function createSubject(
+    claimed: unknown = config,
+    availableBalance = 10_000_000,
+  ) {
     const createdExecutionInputs: Record<string, unknown>[] = [];
     const loans = { findOne: jest.fn().mockReturnValue(execQuery(loan)) };
     const configs = {
