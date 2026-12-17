@@ -33,7 +33,7 @@ export class ContractInvestorService {
   ): Promise<void> {
     const loan = await this.loans
       .findOne({ id: loanId })
-      .select('id borrowerId status currentApplicationContractId')
+      .select('id borrowerId status currentApplicationContractId fundingStartedAt')
       .lean()
       .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);

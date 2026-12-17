@@ -40,9 +40,9 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
 import { useAppTheme } from '@/theme/theme-provider';
 import { accountSecurityApi } from '@/features/auth/api/account-security.api';
+import { TransactionSmartOtpModal } from '@/features/auth/components/transaction-auth-modal';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
-import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 
 type ConfirmationParams = {
   budget?: string;
@@ -221,11 +221,14 @@ export function AutoInvestConfirmationScreen() {
   const [riskAcknowledged, setRiskAcknowledged] = useState<boolean>(false);
   const [docModalVisible, setDocModalVisible] = useState<boolean>(false);
 
-  // Signing Verification States (PIN -> auto Smart OTP, matching manual handwritten investment)
+  // Signing Verification States (PIN -> Smart OTP confirmation modal)
   const [pin, setPin] = useState<string>('');
+  const [verifiedPin, setVerifiedPin] = useState<string | null>(null);
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
+  const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
   const pinInputRef = useRef<TextInput>(null);
+  const otpOpenTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
@@ -240,6 +243,7 @@ export function AutoInvestConfirmationScreen() {
     return () => {
       showSub.remove();
       hideSub.remove();
+      if (otpOpenTimeoutRef.current) clearTimeout(otpOpenTimeoutRef.current);
     };
   }, []);
 
@@ -272,6 +276,14 @@ export function AutoInvestConfirmationScreen() {
     setKeyboardHeight(0);
   };
 
+  const handleCloseOtpModal = () => {
+    if (submitting) return;
+    Keyboard.dismiss();
+    setOtpModalVisible(false);
+    setVerifiedPin(null);
+    setErrorMessage(null);
+  };
+
   const handleStartSigning = () => {
     if (!requiresSignature) {
       void handleExecuteSigning(false);
@@ -286,7 +298,9 @@ export function AutoInvestConfirmationScreen() {
     }
 
     setPin('');
+    setVerifiedPin(null);
     setErrorMessage(null);
+    setOtpModalVisible(false);
     setPinModalVisible(true);
     setTimeout(() => pinInputRef.current?.focus(), 120);
   };
@@ -298,11 +312,67 @@ export function AutoInvestConfirmationScreen() {
     if (cleaned.length < 6) setErrorMessage(null);
     if (cleaned.length === 6) {
       Keyboard.dismiss();
-      void handleExecuteSigning(true, cleaned);
+      void handleVerifyPinForOtp(cleaned);
     }
   };
 
-  async function handleExecuteSigning(verifySignature = true, pinValue = pin) {
+  async function handleVerifyPinForOtp(pinValue: string) {
+    if (submitting) return;
+    setSubmitting(true);
+    setErrorMessage(null);
+    let smartOtpSetupMessage: string | null = null;
+    try {
+      await accountSecurityApi.verifyTransactionPin(pinValue);
+      if (!userId) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+      const securityStatus = await accountSecurityApi.getStatus();
+      if (!securityStatus.smartOtpEnabled) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpNotActive');
+        throw new Error(smartOtpSetupMessage);
+      }
+      const credential = await smartOtpStorage.getSmartOtpSecret(userId);
+      if (!credential) {
+        smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+        throw new Error(smartOtpSetupMessage);
+      }
+      setVerifiedPin(pinValue);
+      setPin('');
+      setPinModalVisible(false);
+      setKeyboardHeight(0);
+      if (otpOpenTimeoutRef.current) clearTimeout(otpOpenTimeoutRef.current);
+      otpOpenTimeoutRef.current = setTimeout(() => setOtpModalVisible(true), 150);
+    } catch (error) {
+      setPin('');
+      const message = smartOtpSetupMessage ?? apiErrorMessage(error);
+      setErrorMessage(message);
+      if (smartOtpSetupMessage) {
+        Alert.alert(
+          t('ui.investor.smartOtpUnavailableTitle'),
+          smartOtpSetupMessage,
+          [
+            { text: t('ui.common.cancel'), style: 'cancel' },
+            {
+              text: t('ui.investor.smartOtpReactivate'),
+              onPress: () => {
+                setPinModalVisible(false);
+                router.push('/settings/smart-otp');
+              },
+            },
+          ],
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleExecuteSigning(
+    verifySignature = true,
+    pinValue = verifiedPin ?? '',
+    smartOtpValue = '',
+  ) {
     if (submitting) return;
     const parsedConfigVersion = Number(params.configVersion);
     if (
@@ -314,41 +384,15 @@ export function AutoInvestConfirmationScreen() {
       );
       return;
     }
+    if (verifySignature && (!pinValue || !/^\d{6}$/.test(smartOtpValue))) {
+      setErrorMessage('Vui lòng nhập đầy đủ mã Smart OTP 6 chữ số.');
+      return;
+    }
 
     setSubmitting(true);
     setErrorMessage(null);
-    let smartOtpSetupMessage: string | null = null;
 
     try {
-      let currentOtp: string | undefined;
-      if (verifySignature) {
-        await accountSecurityApi.verifyTransactionPin(pinValue);
-        if (!userId) {
-          smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
-          throw new Error(smartOtpSetupMessage);
-        }
-        const securityStatus = await accountSecurityApi.getStatus();
-        if (!securityStatus.smartOtpEnabled) {
-          smartOtpSetupMessage = t('ui.investor.smartOtpNotActive');
-          throw new Error(smartOtpSetupMessage);
-        }
-        const credential = await smartOtpStorage.getSmartOtpSecret(userId);
-        if (!credential) {
-          smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
-          throw new Error(smartOtpSetupMessage);
-        }
-        try {
-          currentOtp = generateSmartOtp(credential);
-        } catch {
-          smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
-          throw new Error(smartOtpSetupMessage);
-        }
-        if (!/^\d{6}$/.test(currentOtp)) {
-          smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
-          throw new Error(smartOtpSetupMessage);
-        }
-      }
-
       const setupInput = {
         loanProductIds,
         maxInterestRate: Number(params.maximumRate ?? 0),
@@ -359,7 +403,7 @@ export function AutoInvestConfirmationScreen() {
         termRanges,
         totalBudget: parseMoney(params.budget),
         ...(verifySignature
-          ? { smartOtp: currentOtp!, transactionPin: pinValue }
+          ? { smartOtp: smartOtpValue, transactionPin: pinValue }
           : {}),
       };
       const config = params.mode === 'edit'
@@ -369,11 +413,13 @@ export function AutoInvestConfirmationScreen() {
           })
         : await financeApi.setupAutoInvest({
             ...setupInput,
-            smartOtp: currentOtp!,
+            smartOtp: smartOtpValue,
             transactionPin: pinValue,
           });
       setPin('');
+      setVerifiedPin(null);
       setPinModalVisible(false);
+      setOtpModalVisible(false);
       setKeyboardHeight(0);
 
       const isOperationalChange =
@@ -404,26 +450,10 @@ export function AutoInvestConfirmationScreen() {
         },
       });
     } catch (error) {
-      setPin('');
-      const message = smartOtpSetupMessage ?? apiErrorMessage(error);
+      const message = apiErrorMessage(error);
       setErrorMessage(message);
       if (!verifySignature) {
         Alert.alert('Không thể cập nhật cấu hình', message);
-      } else if (smartOtpSetupMessage) {
-        Alert.alert(
-          t('ui.investor.smartOtpUnavailableTitle'),
-          smartOtpSetupMessage,
-          [
-            { text: t('ui.common.cancel'), style: 'cancel' },
-            {
-              text: t('ui.investor.smartOtpReactivate'),
-              onPress: () => {
-                setPinModalVisible(false);
-                router.push('/settings/smart-otp');
-              },
-            },
-          ],
-        );
       }
     } finally {
       setSubmitting(false);
@@ -717,12 +747,26 @@ export function AutoInvestConfirmationScreen() {
               <AppText style={styles.otpErrorMessage}>{errorMessage}</AppText>
             ) : (
               <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
-                {submitting ? 'Đang xác thực Smart OTP và lưu cấu hình...' : t('ui.investor.pinGuide')}
+                {submitting ? 'Đang kiểm tra mã PIN...' : t('ui.investor.pinGuide')}
               </AppText>
             )}
           </View>
         </View>
       </Modal>
+
+      <TransactionSmartOtpModal
+        errorMessage={errorMessage}
+        onClose={handleCloseOtpModal}
+        onSubmit={(smartOtp) =>
+          void handleExecuteSigning(true, verifiedPin ?? '', smartOtp)
+        }
+        submitButtonText="Xác nhận"
+        subtitle="Ký Hợp đồng khung ủy quyền đầu tư"
+        title="Xác thực ký Smart OTP"
+        userId={userId}
+        visible={otpModalVisible}
+        working={submitting}
+      />
     </View>
   );
 }
