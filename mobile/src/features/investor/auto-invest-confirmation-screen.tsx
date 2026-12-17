@@ -1,10 +1,9 @@
-import { startForegroundPolling } from '@/services/foreground-polling';
 import { modernBankingColors } from '@/theme/tokens';
-import React,{ useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+ActivityIndicator,
 Alert,
 Keyboard,
-KeyboardAvoidingView,
 Modal,
 Platform,
 Pressable,
@@ -24,13 +23,12 @@ LockKeyhole,
 Pencil,
 ShieldCheck,
 X,
-Zap,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
-import { financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
+import { apiErrorMessage, financeApi, useFinanceResource } from '@/features/finance/api/finance.api';
 import { getLoanProductNameTranslationKey } from '@/features/finance/utils/loan-product-translations';
 import {
 AUTO_INVEST_RISK_OPTIONS,
@@ -40,10 +38,11 @@ import { AutoInvestMandateModal } from '@/features/investor/components/AutoInves
 import { useI18n } from '@/i18n';
 import { useResponsive } from '@/hooks/use-responsive';
 import { styles } from '@/styles/auto-invest-confirmation-screen.styles';
-import { getSafeKeyboardBehavior } from '@/theme/responsive';
 import { useAppTheme } from '@/theme/theme-provider';
+import { accountSecurityApi } from '@/features/auth/api/account-security.api';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { generateCurrentSmartOtp } from '@/features/auth/services/smart-otp-generator';
+import { smartOtpStorage } from '@/features/auth/services/smart-otp-storage';
+import { generateSmartOtp } from '@/features/auth/services/smart-otp-generator';
 
 type ConfirmationParams = {
   budget?: string;
@@ -145,7 +144,7 @@ export function AutoInvestConfirmationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { mode, theme } = useAppTheme();
-  const { contentMaxWidth, horizontalPadding, isCompact, modalMaxWidth, sheetMaxWidth } = useResponsive();
+  const { contentMaxWidth, horizontalPadding, isCompact, sheetMaxWidth } = useResponsive();
   const userId = useAuthStore((state) => state.currentUser?.id);
   const { t } = useI18n();
   const isDark = mode === 'dark';
@@ -222,39 +221,38 @@ export function AutoInvestConfirmationScreen() {
   const [riskAcknowledged, setRiskAcknowledged] = useState<boolean>(false);
   const [docModalVisible, setDocModalVisible] = useState<boolean>(false);
 
-  // Signing Verification States (PIN & Smart OTP)
+  // Signing Verification States (PIN -> auto Smart OTP, matching manual handwritten investment)
   const [pin, setPin] = useState<string>('');
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
+  const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
   const pinInputRef = useRef<TextInput>(null);
-
-  const [smartOtp, setSmartOtp] = useState<string>('');
-  const [otpModalVisible, setOtpModalVisible] = useState<boolean>(false);
-  const [otpTimer, setOtpTimer] = useState<number>(30);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const otpInputRef = useRef<TextInput>(null);
 
-  // OTP Timer countdown
   useEffect(() => {
-    if (!otpModalVisible) return;
-    const updateRemainingTime = () => {
-      const epochSeconds = Math.floor(Date.now() / 1000);
-      setOtpTimer(30 - (epochSeconds % 30));
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const height = e?.endCoordinates?.height ?? 0;
+      if (height > 0) setKeyboardHeight(height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
     };
-    return startForegroundPolling(updateRemainingTime, 1000, true);
-  }, [otpModalVisible]);
+  }, []);
 
   useEffect(() => {
-    if (!otpModalVisible) return;
-    const timeout = setTimeout(() => otpInputRef.current?.focus(), 80);
-    return () => clearTimeout(timeout);
-  }, [otpModalVisible]);
-
-  useEffect(() => {
-    if (pinModalVisible) {
-      const t = setTimeout(() => pinInputRef.current?.focus(), 120);
-      return () => clearTimeout(t);
-    }
+    if (!pinModalVisible) return;
+    const t0 = setTimeout(() => pinInputRef.current?.focus(), 80);
+    const t1 = setTimeout(() => pinInputRef.current?.focus(), 200);
+    const t2 = setTimeout(() => pinInputRef.current?.focus(), 350);
+    return () => {
+      clearTimeout(t0);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [pinModalVisible]);
 
   const handleBack = () => {
@@ -263,6 +261,15 @@ export function AutoInvestConfirmationScreen() {
       return;
     }
     router.replace('/investments/auto-invest-setup');
+  };
+
+  const handleClosePinModal = () => {
+    if (submitting) return;
+    Keyboard.dismiss();
+    setPinModalVisible(false);
+    setPin('');
+    setErrorMessage(null);
+    setKeyboardHeight(0);
   };
 
   const handleStartSigning = () => {
@@ -279,25 +286,24 @@ export function AutoInvestConfirmationScreen() {
     }
 
     setPin('');
+    setErrorMessage(null);
     setPinModalVisible(true);
+    setTimeout(() => pinInputRef.current?.focus(), 120);
   };
 
   const handlePinChange = (val: string) => {
+    if (submitting) return;
     const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
     setPin(cleaned);
+    if (cleaned.length < 6) setErrorMessage(null);
     if (cleaned.length === 6) {
       Keyboard.dismiss();
-      setTimeout(() => {
-        setPinModalVisible(false);
-        setSmartOtp('');
-        setOtpTimer(30);
-        setErrorMessage(null);
-        setOtpModalVisible(true);
-      }, 250);
+      void handleExecuteSigning(true, cleaned);
     }
   };
 
-  async function handleExecuteSigning(verifySignature = true) {
+  async function handleExecuteSigning(verifySignature = true, pinValue = pin) {
+    if (submitting) return;
     const parsedConfigVersion = Number(params.configVersion);
     if (
       params.mode === 'edit' &&
@@ -308,15 +314,41 @@ export function AutoInvestConfirmationScreen() {
       );
       return;
     }
-    if (verifySignature && !/^\d{6}$/.test(smartOtp)) {
-      setErrorMessage('Vui lòng nhập đầy đủ mã Smart OTP 6 chữ số.');
-      return;
-    }
 
     setSubmitting(true);
     setErrorMessage(null);
+    let smartOtpSetupMessage: string | null = null;
 
     try {
+      let currentOtp: string | undefined;
+      if (verifySignature) {
+        await accountSecurityApi.verifyTransactionPin(pinValue);
+        if (!userId) {
+          smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+          throw new Error(smartOtpSetupMessage);
+        }
+        const securityStatus = await accountSecurityApi.getStatus();
+        if (!securityStatus.smartOtpEnabled) {
+          smartOtpSetupMessage = t('ui.investor.smartOtpNotActive');
+          throw new Error(smartOtpSetupMessage);
+        }
+        const credential = await smartOtpStorage.getSmartOtpSecret(userId);
+        if (!credential) {
+          smartOtpSetupMessage = t('ui.investor.smartOtpCredentialMissing');
+          throw new Error(smartOtpSetupMessage);
+        }
+        try {
+          currentOtp = generateSmartOtp(credential);
+        } catch {
+          smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+          throw new Error(smartOtpSetupMessage);
+        }
+        if (!/^\d{6}$/.test(currentOtp)) {
+          smartOtpSetupMessage = t('ui.investor.smartOtpGenerationFailed');
+          throw new Error(smartOtpSetupMessage);
+        }
+      }
+
       const setupInput = {
         loanProductIds,
         maxInterestRate: Number(params.maximumRate ?? 0),
@@ -327,7 +359,7 @@ export function AutoInvestConfirmationScreen() {
         termRanges,
         totalBudget: parseMoney(params.budget),
         ...(verifySignature
-          ? { smartOtp, transactionPin: pin }
+          ? { smartOtp: currentOtp!, transactionPin: pinValue }
           : {}),
       };
       const config = params.mode === 'edit'
@@ -337,12 +369,12 @@ export function AutoInvestConfirmationScreen() {
           })
         : await financeApi.setupAutoInvest({
             ...setupInput,
-            smartOtp,
-            transactionPin: pin,
+            smartOtp: currentOtp!,
+            transactionPin: pinValue,
           });
-      setSubmitting(false);
       setPin('');
-      setOtpModalVisible(false);
+      setPinModalVisible(false);
+      setKeyboardHeight(0);
 
       const isOperationalChange =
         params.mode === 'edit' &&
@@ -372,8 +404,29 @@ export function AutoInvestConfirmationScreen() {
         },
       });
     } catch (error) {
+      setPin('');
+      const message = smartOtpSetupMessage ?? apiErrorMessage(error);
+      setErrorMessage(message);
+      if (!verifySignature) {
+        Alert.alert('Không thể cập nhật cấu hình', message);
+      } else if (smartOtpSetupMessage) {
+        Alert.alert(
+          t('ui.investor.smartOtpUnavailableTitle'),
+          smartOtpSetupMessage,
+          [
+            { text: t('ui.common.cancel'), style: 'cancel' },
+            {
+              text: t('ui.investor.smartOtpReactivate'),
+              onPress: () => {
+                setPinModalVisible(false);
+                router.push('/settings/smart-otp');
+              },
+            },
+          ],
+        );
+      }
+    } finally {
       setSubmitting(false);
-      setErrorMessage(error instanceof Error ? error.message : 'Không thể kích hoạt Auto Invest.');
     }
   }
 
@@ -555,15 +608,25 @@ export function AutoInvestConfirmationScreen() {
         visible={docModalVisible}
       />
 
-      {/* 2. PIN Verification Modal (Step 1 of Signing) */}
+      {/* 2. PIN & Smart OTP Verification Modal (matching manual handwritten investment flow) */}
       <Modal
         animationType="slide"
-        onRequestClose={() => setPinModalVisible(false)}
+        onRequestClose={handleClosePinModal}
+        onShow={() => {
+          pinInputRef.current?.focus();
+          setTimeout(() => pinInputRef.current?.focus(), 120);
+        }}
+        statusBarTranslucent
         transparent
         visible={pinModalVisible}
       >
-        <View style={styles.modalBackdrop}>
-          <Pressable onPress={() => setPinModalVisible(false)} style={StyleSheet.absoluteFill} />
+        <View
+          style={[
+            styles.modalBackdrop,
+            keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+          ]}
+        >
+          <Pressable onPress={handleClosePinModal} style={StyleSheet.absoluteFill} />
           <View
             style={[
               styles.pinSheetCard,
@@ -581,10 +644,11 @@ export function AutoInvestConfirmationScreen() {
             <View style={styles.sheetTitleRow}>
               <View style={{ width: 32 }} />
               <AppText style={[styles.sheetTitle, { color: theme.foreground }]}>
-                Nhập mã PIN giao dịch
+                {t('ui.investor.pinTitle')}
               </AppText>
               <TouchableOpacity
-                onPress={() => setPinModalVisible(false)}
+                hitSlop={10}
+                onPress={handleClosePinModal}
                 style={styles.closeBtn}
               >
                 <X color={theme.mutedForeground} size={20} />
@@ -592,17 +656,21 @@ export function AutoInvestConfirmationScreen() {
             </View>
 
             <AppText style={[styles.sheetSubtitle, { color: theme.mutedForeground }]}>
-              Nhập mã PIN gồm 6 chữ số để xác thực ký hợp đồng
+              Nhập mã PIN để xác thực ký Hợp đồng ủy quyền đầu tư
             </AppText>
 
             <View style={styles.pinShieldWrap}>
               <View style={[styles.pinShieldIconBox, { backgroundColor: `${theme.primary}18` }]}>
-                <LockKeyhole color={theme.primary} size={24} />
+                {submitting ? (
+                  <ActivityIndicator color={theme.primary} />
+                ) : (
+                  <LockKeyhole color={theme.primary} size={24} />
+                )}
               </View>
             </View>
 
             <View style={styles.pinBoxesContainer}>
-              <View style={[styles.pinBoxesRow, isCompact && { gap: 6 }]}>
+              <View pointerEvents="none" style={[styles.pinBoxesRow, isCompact && { gap: 6 }]}>
                 {Array.from({ length: 6 }).map((_, index) => {
                   const isFilled = index < pin.length;
                   const isCurrent = index === pin.length;
@@ -633,6 +701,7 @@ export function AutoInvestConfirmationScreen() {
               <TextInput
                 autoFocus
                 caretHidden
+                editable={!submitting}
                 inputMode="numeric"
                 keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
                 maxLength={6}
@@ -644,171 +713,15 @@ export function AutoInvestConfirmationScreen() {
               />
             </View>
 
-            <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
-              Mã PIN giúp bảo vệ và xác nhận bạn chính là người ủy quyền
-            </AppText>
+            {errorMessage ? (
+              <AppText style={styles.otpErrorMessage}>{errorMessage}</AppText>
+            ) : (
+              <AppText style={[styles.pinGuideText, { color: theme.mutedForeground }]}>
+                {submitting ? 'Đang xác thực Smart OTP và lưu cấu hình...' : t('ui.investor.pinGuide')}
+              </AppText>
+            )}
           </View>
         </View>
-      </Modal>
-
-      {/* 3. Smart OTP Verification Modal (Step 2 of Signing - Non-repudiation) */}
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setOtpModalVisible(false)}
-        transparent
-        visible={otpModalVisible}
-      >
-        <KeyboardAvoidingView
-          behavior={getSafeKeyboardBehavior(Platform.OS, true)}
-          style={styles.otpKeyboardAvoidingView}
-        >
-          <View style={[styles.otpModalBackdrop, { paddingHorizontal: horizontalPadding }]}>
-            <Pressable
-              onPress={() => {
-                Keyboard.dismiss();
-                setOtpModalVisible(false);
-              }}
-              style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
-            />
-            <ScrollView
-              bounces={false}
-              contentContainerStyle={styles.otpModalScrollContent}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              style={styles.otpModalScroll}
-            >
-              <Pressable style={[styles.otpCard, { backgroundColor: theme.surface, maxWidth: modalMaxWidth }]}>
-                <View style={[styles.otpHeaderBar, { backgroundColor: theme.primary }]}>
-                  <View style={styles.otpHeaderLeft}>
-                    <View style={styles.otpShieldBox}>
-                      <ShieldCheck color={modernBankingColors.white} size={18} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <AppText style={styles.otpHeaderTitle}>Xác thực ký Smart OTP</AppText>
-                      <AppText numberOfLines={1} style={styles.otpHeaderSub}>
-                        Ký Hợp đồng khung ủy quyền đầu tư
-                      </AppText>
-                    </View>
-                  </View>
-
-                  <View style={styles.otpTimerBadge}>
-                    <AppText style={styles.otpTimerBadgeText}>{otpTimer}</AppText>
-                  </View>
-                </View>
-
-                <View style={styles.otpBody}>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={async () => {
-                      const otp = userId ? await generateCurrentSmartOtp(userId) : null;
-                      if (!otp) {
-                        setErrorMessage(
-                          'Smart OTP chưa được kích hoạt trên thiết bị. Vui lòng thiết lập trong mục Bảo mật.',
-                        );
-                        return;
-                      }
-                      setErrorMessage(null);
-                      setSmartOtp(otp);
-                    }}
-                    style={[styles.autoFillPill, { backgroundColor: theme.input }]}
-                  >
-                    <Zap color={theme.foreground} size={13} />
-                    <AppText style={[styles.autoFillText, { color: theme.foreground }]}>
-                      Lấy mã Smart OTP trên thiết bị
-                    </AppText>
-                  </TouchableOpacity>
-
-                  <AppText style={[styles.otpActionLabel, { color: theme.mutedForeground }]}>
-                    Nhập mã Smart OTP 6 chữ số hiển thị trên thiết bị
-                  </AppText>
-
-                  <TextInput
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    onChangeText={(value) => {
-                      setSmartOtp(value.replace(/\D/g, '').slice(0, 6));
-                      setErrorMessage(null);
-                    }}
-                    ref={otpInputRef}
-                    secureTextEntry
-                    style={[styles.otpInput, { borderColor: theme.border, color: theme.foreground }]}
-                    value={smartOtp}
-                  />
-
-                  <View style={[styles.otpDigitsRow, isCompact && { gap: 5 }]}>
-                    {Array.from({ length: 6 }, (_, idx) => smartOtp[idx] ?? '').map((digit, idx) => (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.otpDigitBox,
-                          isCompact && { height: 42 },
-                          {
-                            backgroundColor: theme.surface,
-                            borderColor: idx === smartOtp.length ? theme.primary : theme.border,
-                          },
-                        ]}
-                      >
-                        <AppText style={[styles.otpDigitText, { color: theme.foreground }]}>
-                          {digit}
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-
-                  <View style={[styles.otpProgressTrack, { backgroundColor: theme.border }]}>
-                    <View
-                      style={[
-                        styles.otpProgressFill,
-                        {
-                          backgroundColor: theme.primary,
-                          width: `${(otpTimer / 30) * 100}%`,
-                        },
-                      ]}
-                    />
-                  </View>
-
-                  <AppText style={[styles.otpTimerText, { color: theme.mutedForeground }]}>
-                    Mã xác thực có hiệu lực trong {otpTimer}s
-                  </AppText>
-
-                  {errorMessage ? (
-                    <AppText style={styles.otpErrorMessage}>{errorMessage}</AppText>
-                  ) : null}
-
-                  <View style={styles.otpActionButtons}>
-                    <TouchableOpacity
-                      disabled={submitting}
-                      onPress={() => setOtpModalVisible(false)}
-                      style={[styles.otpCancelBtn, { backgroundColor: theme.input }]}
-                    >
-                      <AppText style={[styles.otpCancelText, { color: theme.mutedForeground }]}>
-                        Hủy
-                      </AppText>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      disabled={submitting || smartOtp.length !== 6 || otpTimer <= 0}
-                      onPress={() => void handleExecuteSigning(true)}
-                      style={[
-                        styles.otpConfirmBtn,
-                        {
-                          backgroundColor:
-                            smartOtp.length === 6 && otpTimer > 0 ? theme.primary : theme.border,
-                        },
-                      ]}
-                    >
-                      <AppText style={styles.otpConfirmText}>
-                        {submitting ? 'Đang ký...' : 'Xác nhận'}
-                      </AppText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
