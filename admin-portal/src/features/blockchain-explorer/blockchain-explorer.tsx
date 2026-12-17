@@ -2,30 +2,39 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowDown,
-  ArrowRight,
   Blocks,
   Check,
-  CheckCheck,
   Copy,
-  Database,
-  FileCheck2,
-  Fingerprint,
-  GitBranch,
-  Globe2,
-  KeyRound,
+  Eye,
+  EyeOff,
   Loader2,
-  LockKeyhole,
   Search,
-  Server,
   ShieldCheck,
   Unplug,
-  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetStatus,
+} from "@/components/security/turnstile-widget";
 import { transportRequest, type ApiError } from "@/services/api-transport";
+import {
+  getPublicTurnstileConfig,
+  type PublicTurnstileConfig,
+} from "@/services/turnstile-api";
+import {
+  fetchMyExplorerLoans,
+  type ExplorerLoanItem,
+} from "./explorer-loans";
+import {
+  readExplorerSession,
+  readRememberedPhone,
+  refreshExplorerSession,
+  saveExplorerSession,
+  saveRememberedPhone,
+  type ExplorerSession,
+} from "./explorer-session";
 
 type Overview = {
   technology: string;
@@ -37,6 +46,7 @@ type Overview = {
   connection: string;
   observedAt: string;
 };
+
 type Evidence = {
   loanId: string;
   storedStatus: string;
@@ -51,63 +61,133 @@ type Evidence = {
   source: string;
   checkedAt: string;
 };
-type Session = { accessToken: string; refreshToken: string };
-const steps = [
-  {
-    icon: FileCheck2,
-    title: "Gửi hồ sơ",
-    text: "Người vay nộp hồ sơ trên PERA.",
-  },
-  {
-    icon: Server,
-    title: "Backend PERA",
-    text: "Chuẩn hóa và băm snapshot hồ sơ.",
-  },
-  {
-    icon: GitBranch,
-    title: "Fabric Gateway",
-    text: "Chuyển yêu cầu tới mạng Fabric.",
-  },
-  {
-    icon: Blocks,
-    title: "Hyperledger Fabric",
-    text: "Thực thi quy tắc của chaincode.",
-  },
-  {
-    icon: CheckCheck,
-    title: "Transaction commit",
-    text: "Giao dịch được ghi vào ledger.",
-  },
-  {
-    icon: Database,
-    title: "Lưu bằng chứng",
-    text: "Lưu tham chiếu giao dịch tại PERA.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Xác minh",
-    text: "Đọc ledger và đối chiếu tham chiếu.",
-  },
+
+type LoginResponse = {
+  accessToken: string;
+  refreshToken: string;
+  user?: {
+    fullName?: string | null;
+    phoneNumber?: string | null;
+  } | null;
+};
+
+type Session = ExplorerSession;
+
+type ExplorerEpochRef = { current: { value: number } };
+type ExplorerSessionRef = { current: Session | null };
+
+type ExpiredSessionSetters = {
+  setSession: (value: Session | null) => void;
+  setSessionKey: (value: number) => void;
+  setEvidence: (value: Evidence | null) => void;
+  setBusy: (value: boolean) => void;
+  setMyLoans: (value: ExplorerLoanItem[]) => void;
+  setLoansError: (value: "forbidden" | "failed" | null) => void;
+  setLoansLoadedForKey: (value: number) => void;
+  setTurnstileToken: (value: string | null) => void;
+  setMessage: (value: string) => void;
+};
+
+async function refreshActiveExplorerSession(
+  attempted: Session,
+  expectedEpoch: number,
+  authEpoch: ExplorerEpochRef,
+  sessionRef: ExplorerSessionRef,
+  setSession: (value: Session | null) => void,
+): Promise<Session | null> {
+  if (authEpoch.current.value !== expectedEpoch) return null;
+  if (
+    sessionRef.current &&
+    sessionRef.current.accessToken &&
+    sessionRef.current.accessToken !== attempted.accessToken
+  ) {
+    return sessionRef.current;
+  }
+  if (typeof refreshExplorerSession !== "function" || !attempted.refreshToken) {
+    return null;
+  }
+  try {
+    const refreshed = await refreshExplorerSession(
+      attempted.refreshToken,
+      attempted,
+    );
+    if (authEpoch.current.value !== expectedEpoch) return null;
+    sessionRef.current = refreshed;
+    if (typeof saveExplorerSession === "function") {
+      saveExplorerSession(refreshed);
+    }
+    setSession(refreshed);
+    return refreshed;
+  } catch {
+    return null;
+  }
+}
+
+function clearExpiredExplorerSession(
+  expectedEpoch: number,
+  authEpoch: ExplorerEpochRef,
+  sessionRef: ExplorerSessionRef,
+  setters: ExpiredSessionSetters,
+) {
+  if (authEpoch.current.value !== expectedEpoch) return;
+  authEpoch.current.value++;
+  sessionRef.current = null;
+  if (typeof saveExplorerSession === "function") {
+    saveExplorerSession(null);
+  }
+  setters.setSession(null);
+  setters.setSessionKey(0);
+  setters.setEvidence(null);
+  setters.setBusy(false);
+  setters.setMyLoans([]);
+  setters.setLoansError(null);
+  setters.setLoansLoadedForKey(0);
+  setters.setTurnstileToken(null);
+  setters.setMessage("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+}
+
+const flowSteps = [
+  "Gửi hồ sơ đã ký trên PERA",
+  "Backend chuẩn hóa và băm SHA-256",
+  "Fabric Gateway chuyển lệnh an toàn",
+  "Hyperledger Fabric chạy chaincode",
+  "Đóng block và ghi vào ledger",
+  "Lưu Transaction ID và số block",
+  "Đọc lại ledger để đối chiếu xác minh",
 ];
+
 const verificationLabels: Record<string, string> = {
-  LEDGER_MATCH: "Đã tìm thấy bằng chứng trên ledger",
-  LEDGER_NOT_FOUND: "Không tìm thấy bằng chứng trên ledger",
+  LEDGER_MATCH: "Hợp lệ · Đã xác minh trên Hyperledger Fabric",
+  LEDGER_NOT_FOUND: "Không tìm thấy bằng chứng trên sổ cái",
   DISABLED: "Chưa bật kết nối Blockchain",
   UNAVAILABLE: "Tạm thời không kết nối được Gateway",
-  MISMATCH: "Đối chiếu bằng chứng không khớp",
-  NOT_CHECKED: "Chưa xác minh trên ledger",
+  MISMATCH: "Cảnh báo · Bằng chứng đối chiếu không khớp",
+  NOT_CHECKED: "Chưa xác minh được trên sổ cái",
 };
+
 const storedLabels: Record<string, string> = {
-  CONFIRMED: "Đã xác nhận lúc ghi nhận",
-  PENDING: "Đang chờ ghi nhận",
-  FAILED: "Ghi nhận thất bại",
-  SKIPPED: "Đã bỏ qua ghi nhận",
+  CONFIRMED: "Đã ghi nhận",
+  PENDING: "Đang chờ ghi",
+  FAILED: "Ghi thất bại",
+  SKIPPED: "Đã bỏ qua",
   NOT_RECORDED: "Chưa ghi nhận",
 };
-function date(value: string | null) {
-  if (!value || !Number.isFinite(Date.parse(value))) return "Chưa có dữ liệu";
+
+function formatDate(value: string | null) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "—";
   return new Date(value).toLocaleString("vi-VN");
 }
+
+function formatAmount(raw: ExplorerLoanItem["amount"]) {
+  if (raw == null) return "—";
+  const value =
+    typeof raw === "object" && "$numberDecimal" in raw
+      ? Number(raw.$numberDecimal)
+      : Number(raw);
+  if (!Number.isFinite(value)) return "—";
+  return `${new Intl.NumberFormat("vi-VN").format(value)} đ`;
+}
+
 function request<T>(path: string, accessToken?: string, signal?: AbortSignal) {
   return transportRequest<T>(`/api/v1/blockchain-explorer/${path}`, {
     accessToken,
@@ -122,17 +202,35 @@ export function BlockchainExplorer() {
   const [overviewError, setOverviewError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [phone, setPhone] = useState("");
+  const [rememberPhone, setRememberPhone] = useState(false);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [query, setQuery] = useState("");
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [busy, setBusy] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<"tx" | "hash" | null>(null);
+  const [myLoans, setMyLoans] = useState<ExplorerLoanItem[]>([]);
+  const [loansError, setLoansError] = useState<"forbidden" | "failed" | null>(
+    null,
+  );
+  const [loansLoadedForKey, setLoansLoadedForKey] = useState(0);
+  const [sessionKey, setSessionKey] = useState(0);
+  const [turnstileConfig, setTurnstileConfig] =
+    useState<PublicTurnstileConfig | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileStatus, setTurnstileStatus] =
+    useState<TurnstileWidgetStatus>("loading");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const sequence = useRef({ value: 0 });
+  const authEpoch = useRef({ value: 0 });
+  const sessionRef = useRef<Session | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
     const requests = sequence.current;
+    const epochs = authEpoch.current;
     request<Overview>("overview", undefined, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setOverview(result);
@@ -143,30 +241,236 @@ export function BlockchainExplorer() {
     return () => {
       controller.abort();
       requests.value++;
+      epochs.value++;
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof getPublicTurnstileConfig !== "function") return;
+    let cancelled = false;
+    getPublicTurnstileConfig()
+      .then((cfg) => {
+        if (!cancelled) setTurnstileConfig(cfg);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const canReadSession = typeof readExplorerSession === "function";
+    const canReadPhone = typeof readRememberedPhone === "function";
+    if (!canReadSession && !canReadPhone) return;
+    let cancelled = false;
+    const mountEpoch = authEpoch.current.value;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (canReadPhone) {
+        const savedPhone = readRememberedPhone();
+        if (savedPhone) {
+          setPhone(savedPhone);
+          setRememberPhone(true);
+        }
+      }
+      if (!canReadSession || authEpoch.current.value !== mountEpoch) return;
+      const restored = readExplorerSession();
+      if (!restored) return;
+      const nextEpoch = ++authEpoch.current.value;
+      sessionRef.current = restored;
+      setSession(restored);
+      setSessionKey(nextEpoch);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionKey || typeof fetchMyExplorerLoans !== "function") return;
+    const activeSession = sessionRef.current;
+    if (!activeSession) return;
+
+    const controller = new AbortController();
+    const epoch = authEpoch.current.value;
+
+    async function loadLoans(currentSession: Session) {
+      try {
+        let result: { items: ExplorerLoanItem[] };
+        try {
+          result = await fetchMyExplorerLoans(
+            currentSession.accessToken,
+            controller.signal,
+          );
+        } catch (err) {
+          if (controller.signal.aborted) return;
+          if ((err as ApiError).status === 401) {
+            const refreshed = await refreshActiveExplorerSession(
+              currentSession,
+              epoch,
+              authEpoch,
+              sessionRef,
+              setSession,
+            );
+            if (controller.signal.aborted) return;
+            if (!refreshed) {
+              clearExpiredExplorerSession(epoch, authEpoch, sessionRef, {
+                setSession,
+                setSessionKey,
+                setEvidence,
+                setBusy,
+                setMyLoans,
+                setLoansError,
+                setLoansLoadedForKey,
+                setTurnstileToken,
+                setMessage,
+              });
+              return;
+            }
+            result = await fetchMyExplorerLoans(
+              refreshed.accessToken,
+              controller.signal,
+            );
+          } else {
+            throw err;
+          }
+        }
+
+        if (controller.signal.aborted || authEpoch.current.value !== epoch) {
+          return;
+        }
+        const sorted = [...(result.items ?? [])].sort((a, b) => {
+          const aConfirmed = a.blockchainStatus === "CONFIRMED" ? 0 : 1;
+          const bConfirmed = b.blockchainStatus === "CONFIRMED" ? 0 : 1;
+          return aConfirmed - bConfirmed;
+        });
+        setMyLoans(sorted);
+        setLoansError(null);
+      } catch (err) {
+        if (controller.signal.aborted || authEpoch.current.value !== epoch) {
+          return;
+        }
+        const status = (err as ApiError).status;
+        if (status === 401) {
+          clearExpiredExplorerSession(epoch, authEpoch, sessionRef, {
+            setSession,
+            setSessionKey,
+            setEvidence,
+            setBusy,
+            setMyLoans,
+            setLoansError,
+            setLoansLoadedForKey,
+            setTurnstileToken,
+            setMessage,
+          });
+          return;
+        }
+        setMyLoans([]);
+        setLoansError(status === 403 ? "forbidden" : "failed");
+      } finally {
+        if (!controller.signal.aborted && authEpoch.current.value === epoch) {
+          setLoansLoadedForKey(sessionKey);
+        }
+      }
+    }
+
+    void loadLoans(activeSession);
+    return () => controller.abort();
+  }, [sessionKey]);
+
+  const turnstileActiveForLogin = Boolean(
+    turnstileConfig?.enabled &&
+      turnstileConfig.siteKey &&
+      turnstileConfig.enabledActions.login,
+  );
+
+  const loansLoading = Boolean(
+    session &&
+      sessionKey > 0 &&
+      loansLoadedForKey !== sessionKey &&
+      typeof fetchMyExplorerLoans === "function",
+  );
+
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      turnstileActiveForLogin &&
+      turnstileStatus !== "error" &&
+      !turnstileToken
+    ) {
+      setMessage("Vui lòng hoàn tất xác minh bảo mật trước khi đăng nhập.");
+      return;
+    }
     const current = ++sequence.current.value;
     setLoginBusy(true);
     setMessage("");
     try {
-      const result = await transportRequest<Session>("/api/v1/auth/login", {
-        method: "POST",
-        credentials: "omit",
-        body: JSON.stringify({ phoneNumber: phone, password }),
-      });
+      const result = await transportRequest<LoginResponse>(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          credentials: "omit",
+          body: JSON.stringify({
+            phoneNumber: phone,
+            password,
+            ...(turnstileToken ? { turnstileToken } : {}),
+          }),
+        },
+      );
       if (sequence.current.value !== current) return;
-      setSession({
+      const nextSession: Session = {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
-      });
+        userName: result.user?.fullName ?? null,
+        userPhone: result.user?.phoneNumber ?? null,
+      };
+      const nextEpoch = ++authEpoch.current.value;
+      sessionRef.current = nextSession;
+      if (typeof saveExplorerSession === "function") {
+        saveExplorerSession(nextSession);
+      }
+      setSession(nextSession);
+      setSessionKey(nextEpoch);
+      const savedPhone = (result.user?.phoneNumber ?? phone).trim();
+      if (rememberPhone && savedPhone) {
+        if (typeof saveRememberedPhone === "function") {
+          saveRememberedPhone(savedPhone);
+        }
+        setPhone(savedPhone);
+      } else {
+        if (typeof saveRememberedPhone === "function") {
+          saveRememberedPhone(null);
+        }
+        setPhone("");
+      }
       setPassword("");
-      setPhone("");
+      setShowPassword(false);
+      setTurnstileToken(null);
+      setTurnstileResetSignal((n) => n + 1);
     } catch (error) {
       if (sequence.current.value !== current) return;
+      const apiError = error as ApiError;
+      if (turnstileActiveForLogin && turnstileToken) {
+        setTurnstileToken(null);
+        setTurnstileResetSignal((n) => n + 1);
+      }
+      if (
+        apiError.code === "TURNSTILE_REQUIRED" ||
+        apiError.code === "TURNSTILE_VERIFICATION_FAILED"
+      ) {
+        if (typeof getPublicTurnstileConfig === "function") {
+          getPublicTurnstileConfig()
+            .then((cfg) => setTurnstileConfig(cfg))
+            .catch(() => undefined);
+        }
+        setMessage(
+          apiError.message ||
+            "Vui lòng hoàn tất xác minh bảo mật Cloudflare Turnstile.",
+        );
+        return;
+      }
       setMessage(
-        (error as ApiError).status === 429
+        apiError.status === 429
           ? "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau."
           : "Chưa đăng nhập được. Kiểm tra số điện thoại, mật khẩu hoặc kết nối PERA.",
       );
@@ -174,14 +478,28 @@ export function BlockchainExplorer() {
       if (sequence.current.value === current) setLoginBusy(false);
     }
   }
+
   async function logout() {
-    const previous = session;
+    const previous = sessionRef.current ?? session;
     sequence.current.value++;
+    authEpoch.current.value++;
+    sessionRef.current = null;
+    if (typeof saveExplorerSession === "function") {
+      saveExplorerSession(null);
+    }
     setSession(null);
+    setSessionKey(0);
     setEvidence(null);
     setMessage("");
     setBusy(false);
     setQuery("");
+    setShowPassword(false);
+    setCopiedField(null);
+    setMyLoans([]);
+    setLoansError(null);
+    setLoansLoadedForKey(0);
+    setTurnstileToken(null);
+    setTurnstileResetSignal((n) => n + 1);
     if (previous)
       await transportRequest("/api/v1/auth/logout", {
         method: "POST",
@@ -189,419 +507,636 @@ export function BlockchainExplorer() {
         body: JSON.stringify({ refreshToken: previous.refreshToken }),
       }).catch(() => undefined);
   }
-  async function lookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session) return;
+
+  async function verifyQuery(rawQuery: string) {
+    const activeSession = sessionRef.current ?? session;
+    if (!activeSession) return;
     const current = ++sequence.current.value;
+    const epoch = authEpoch.current.value;
+    const path = `evidence?q=${encodeURIComponent(rawQuery.trim())}`;
     setBusy(true);
     setEvidence(null);
     setMessage("");
-    setCopied(false);
+    setCopiedField(null);
     try {
-      const result = await request<Evidence>(
-        `evidence?q=${encodeURIComponent(query.trim())}`,
-        session.accessToken,
-      );
-      if (sequence.current.value === current) setEvidence(result);
+      let result: Evidence;
+      try {
+        result = await request<Evidence>(path, activeSession.accessToken);
+      } catch (error) {
+        if (sequence.current.value !== current) return;
+        if ((error as ApiError).status === 401) {
+          const refreshed = await refreshActiveExplorerSession(
+            activeSession,
+            epoch,
+            authEpoch,
+            sessionRef,
+            setSession,
+          );
+          if (sequence.current.value !== current) return;
+          if (!refreshed) throw error;
+          result = await request<Evidence>(path, refreshed.accessToken);
+        } else {
+          throw error;
+        }
+      }
+      if (sequence.current.value === current && authEpoch.current.value === epoch) {
+        setEvidence(result);
+      }
     } catch (error) {
       if (sequence.current.value !== current) return;
       const status = (error as ApiError).status;
-      if (status === 401) setSession(null);
+      if (status === 401) {
+        clearExpiredExplorerSession(epoch, authEpoch, sessionRef, {
+          setSession,
+          setSessionKey,
+          setEvidence,
+          setBusy,
+          setMyLoans,
+          setLoansError,
+          setLoansLoadedForKey,
+          setTurnstileToken,
+          setMessage,
+        });
+        return;
+      }
       setMessage(
         status === 404
           ? "Không tìm thấy giao dịch hoặc hồ sơ trong phạm vi tài khoản của bạn."
-          : status === 401
-            ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-            : status === 403
-              ? "Tài khoản này không có quyền tra cứu hồ sơ."
-              : status === 429
-                ? "Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau."
-                : status === 400
-                  ? "Mã tra cứu không hợp lệ. Chỉ nhập chữ, số, dấu gạch ngang hoặc gạch dưới."
-                  : "Chưa thể tra cứu. Vui lòng kiểm tra kết nối và thử lại.",
+          : status === 403
+            ? "Tài khoản này không có quyền tra cứu hồ sơ."
+            : status === 429
+              ? "Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau."
+              : status === 400
+                ? "Mã tra cứu không hợp lệ. Chỉ nhập chữ, số, dấu gạch ngang hoặc gạch dưới."
+                : "Chưa thể tra cứu. Vui lòng kiểm tra kết nối và thử lại.",
       );
     } finally {
       if (sequence.current.value === current) setBusy(false);
     }
   }
+
+  async function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await verifyQuery(query);
+  }
+
+  async function copyText(field: "tx" | "hash", text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+    } catch {
+      setMessage("Chưa sao chép được. Bạn có thể bôi đen mã để sao chép.");
+    }
+  }
+
   const verified = evidence?.verification === "LEDGER_MATCH";
+  const gatewayOnline = overview?.connection === "GATEWAY_REACHABLE";
   const connection = overviewError
-    ? "Không kết nối được PERA"
+    ? "Mất kết nối PERA"
     : !overview
-      ? "Đang kiểm tra kết nối…"
-      : overview.connection === "GATEWAY_REACHABLE"
-        ? "Gateway đang phản hồi"
+      ? "Đang kiểm tra mạng…"
+      : gatewayOnline
+        ? "Fabric Gateway sẵn sàng"
         : overview.connection === "DISABLED"
-          ? "Chưa bật kết nối Blockchain"
+          ? "Blockchain đang tắt"
           : "Gateway tạm mất kết nối";
+
   return (
-    <div lang="vi" className="min-h-screen bg-background text-foreground">
-      <header className="border-b bg-card/80">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-8">
-          <a
-            href="/blockchain-explorer"
-            className="flex items-center gap-3"
-            aria-label="PERA Blockchain Explorer"
+    <div lang="vi" className="min-h-screen bg-muted/20 text-foreground">
+      {!session ? (
+        <main className="mx-auto flex min-h-screen max-w-md items-center justify-center px-5 py-10">
+          <section
+            aria-labelledby="explorer-login-title"
+            className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-sm"
           >
-            <span className="rounded-xl bg-primary p-2 text-primary-foreground">
-              <Blocks className="size-6" />
-            </span>
-            <span className="text-xl font-bold tracking-tight">
-              PERA{" "}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">
-                Explorer
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-primary p-2 text-primary-foreground">
+                <Blocks className="size-5" />
               </span>
-            </span>
-          </a>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LockKeyhole className="size-4" /> Bằng chứng minh bạch · Dữ liệu
-            riêng tư
-          </span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-8 sm:py-14">
-        <section className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-cyan-500/10 p-6 sm:p-10">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium">
-            <Globe2 className="size-3.5" /> PERA / HYPERLEDGER FABRIC
-          </div>
-          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-5xl">
-            Mỗi bằng chứng.
-            <br />
-            <span className="text-primary">Một dấu vết đáng tin.</span>
-          </h1>
-          <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
-            Khám phá cách PERA ghi nhận hồ sơ vay và tra cứu bằng chứng của bạn
-            trên Blockchain, từ lúc gửi hồ sơ đến khi đối chiếu với ledger.
-          </p>
-          <div className="mt-7 flex items-center gap-2 text-sm" role="status">
-            {!overview && !overviewError ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : overview?.connection === "GATEWAY_REACHABLE" ? (
-              <Check className="size-4 text-emerald-600" />
-            ) : (
-              <Unplug className="size-4 text-muted-foreground" />
-            )}
-            {connection}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Kết nối Gateway không đồng nghĩa với việc ledger đã được xác minh.
-          </p>
-        </section>
-        <section
-          aria-label="Tổng quan mạng"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {[
-            [
-              "Công nghệ / tên mạng",
-              overview?.networkName ?? overview?.technology,
-            ],
-            [
-              "Channel / Chaincode",
-              overview?.channel && overview.chaincode
-                ? `${overview.channel} / ${overview.chaincode}`
-                : null,
-            ],
-            [
-              "Giao dịch / Chiều cao ledger",
-              overview?.transactionCount != null &&
-              overview.ledgerHeight != null
-                ? `${overview.transactionCount} / ${overview.ledgerHeight}`
-                : null,
-            ],
-            ["Cập nhật tổng quan", overview ? date(overview.observedAt) : null],
-          ].map(([label, value]) => (
-            <Card key={label}>
-              <CardContent className="p-5">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-3 break-words text-sm font-medium">
-                  {value ?? "Chưa có dữ liệu"}
+              <div>
+                <h1
+                  id="explorer-login-title"
+                  className="text-lg font-semibold tracking-tight"
+                >
+                  PERA Explorer
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Đăng nhập để tra cứu bằng chứng Blockchain.
                 </p>
-              </CardContent>
-            </Card>
-          ))}
-        </section>
-        <section aria-labelledby="flow-title">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-                Từ hồ sơ đến bằng chứng
-              </p>
-              <h2 id="flow-title" className="mt-2 text-2xl font-semibold">
-                Blockchain hoạt động như thế nào?
-              </h2>
-            </div>
-            <span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">
-              Sơ đồ kiến trúc
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((step, index) => (
-              <div
-                key={step.title}
-                className="relative rounded-2xl border bg-card p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <step.icon className="size-5 text-primary" />
-                  <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">
-                    0{index + 1}
-                  </span>
-                </div>
-                <h3 className="mt-4 text-sm font-semibold">{step.title}</h3>
-                <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                  {step.text}
-                </p>
-                {index < steps.length - 1 && (
-                  <ArrowRight
-                    aria-hidden
-                    className="absolute right-4 top-1/2 size-3 text-muted-foreground/40"
-                  />
-                )}
               </div>
-            ))}
-            <div className="flex items-center gap-3 rounded-2xl border border-dashed p-5 text-xs leading-6 text-muted-foreground">
-              <Fingerprint className="size-8 shrink-0 text-primary/60" /> Đây là
-              luồng thiết kế, không phải trạng thái đang chạy của một giao dịch.
             </div>
-          </div>
-        </section>
-        <section
-          id="lookup"
-          aria-labelledby="lookup-title"
-          className="rounded-3xl border bg-card p-5 sm:p-8"
-        >
-          <div className="flex items-start gap-3">
-            <Search className="mt-1 size-6 text-primary" />
-            <div>
-              <h2 id="lookup-title" className="text-2xl font-semibold">
-                Tra cứu bằng chứng của bạn
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Dùng tài khoản PERA thông thường. Chỉ hồ sơ do bạn sở hữu được
-                phép tra cứu.
-              </p>
-            </div>
-          </div>
-          {!session ? (
-            <form
-              onSubmit={login}
-              className="mt-6 grid max-w-3xl items-end gap-4 sm:grid-cols-3"
-            >
-              <label className="space-y-2 text-sm">
-                Số điện thoại
+            <form onSubmit={login} className="mt-6 space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="explorer-phone"
+                  className="block text-sm font-medium"
+                >
+                  Số điện thoại
+                </label>
                 <Input
+                  id="explorer-phone"
+                  name="phoneNumber"
+                  type="tel"
                   autoComplete="username"
                   inputMode="tel"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  enterKeyHint="next"
+                  placeholder="Nhập số điện thoại"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   required
                   maxLength={32}
                 />
-              </label>
-              <label className="space-y-2 text-sm">
-                Mật khẩu
-                <Input
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  maxLength={256}
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="explorer-password"
+                  className="block text-sm font-medium"
+                >
+                  Mật khẩu
+                </label>
+                <div className="relative">
+                  <Input
+                    id="explorer-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
+                    placeholder="Nhập mật khẩu"
+                    className="pr-10"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    maxLength={256}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"
+                    }
+                    aria-pressed={showPassword}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <label
+                htmlFor="explorer-remember-phone"
+                className="flex cursor-pointer select-none items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <input
+                  id="explorer-remember-phone"
+                  name="rememberPhone"
+                  type="checkbox"
+                  checked={rememberPhone}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRememberPhone(checked);
+                    if (!checked && typeof saveRememberedPhone === "function") {
+                      saveRememberedPhone(null);
+                    }
+                  }}
+                  className="size-4 cursor-pointer rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
+                <span>Ghi nhớ số điện thoại</span>
               </label>
-              <Button type="submit" disabled={loginBusy}>
-                {loginBusy ? (
+              {turnstileActiveForLogin && turnstileConfig && (
+                <TurnstileWidget
+                  enabled={turnstileActiveForLogin}
+                  siteKey={turnstileConfig.siteKey}
+                  theme={turnstileConfig.theme}
+                  size={turnstileConfig.size}
+                  language={turnstileConfig.language}
+                  action="login"
+                  resetSignal={turnstileResetSignal}
+                  onTokenChange={setTurnstileToken}
+                  onStatusChange={setTurnstileStatus}
+                />
+              )}
+              {message && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                  {message}
+                </p>
+              )}
+              <Button type="submit" className="w-full" disabled={loginBusy}>
+                {loginBusy && (
                   <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <KeyRound className="mr-2 size-4" />
                 )}
-                Đăng nhập PERA
+                Đăng nhập
               </Button>
-              <p className="text-xs leading-5 text-muted-foreground sm:col-span-3">
-                Phiên tra cứu chỉ được giữ trong bộ nhớ của tab này. Tải lại
-                trang sẽ cần đăng nhập lại.
-              </p>
             </form>
-          ) : (
-            <>
-              <div className="mt-5 flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <ShieldCheck className="size-4" />
-                  Đã đăng nhập tài khoản PERA
+          </section>
+        </main>
+      ) : (
+        <>
+          <header className="sticky top-0 z-10 border-b bg-card/90 backdrop-blur">
+            <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
+              <div className="flex items-center gap-3">
+                <a
+                  href="/blockchain-explorer"
+                  className="flex items-center gap-2.5"
+                  aria-label="PERA Blockchain Explorer"
+                >
+                  <span className="rounded-lg bg-primary p-1.5 text-primary-foreground">
+                    <Blocks className="size-4" />
+                  </span>
+                  <span className="font-semibold tracking-tight">
+                    PERA Explorer
+                  </span>
+                </a>
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-0.5 text-xs text-muted-foreground"
+                >
+                  {gatewayOnline ? (
+                    <Check className="size-3 text-emerald-600" />
+                  ) : (
+                    <Unplug className="size-3 text-muted-foreground" />
+                  )}
+                  {connection}
                 </span>
-                <Button variant="ghost" onClick={() => void logout()}>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-xs text-muted-foreground sm:text-sm">
+                  {session.userName || session.userPhone || "Tài khoản PERA"}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white"
+                  onClick={() => void logout()}
+                >
                   Đăng xuất
                 </Button>
               </div>
-              <form
-                onSubmit={lookup}
-                className="mt-3 flex flex-col gap-3 sm:flex-row"
-              >
-                <Input
-                  aria-label="Mã giao dịch Blockchain hoặc mã hồ sơ vay"
-                  className="h-12 flex-1"
-                  placeholder="Nhập mã giao dịch Blockchain hoặc mã hồ sơ vay..."
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  required
-                  maxLength={128}
-                  pattern="[A-Za-z0-9_\-]+"
-                />
-                <Button className="h-12" type="submit" disabled={busy}>
-                  {busy ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Search className="mr-2 size-4" />
-                  )}
-                  Tra cứu
-                </Button>
-              </form>
-            </>
-          )}
-          {message && (
-            <p
-              role="alert"
-              className="mt-5 rounded-xl border bg-muted/50 p-4 text-sm"
-            >
-              {message}
-            </p>
-          )}
-          {busy && (
-            <p role="status" className="mt-6 text-sm text-muted-foreground">
-              Đang tìm hồ sơ và đọc bằng chứng từ Gateway…
-            </p>
-          )}
-          {!evidence && !busy && !message && (
-            <div className="mt-6 flex items-center gap-3 rounded-xl bg-muted/40 p-5 text-sm text-muted-foreground">
-              <LockKeyhole className="size-5 shrink-0" />
-              {session
-                ? "Nhập mã hồ sơ hoặc transaction ID để bắt đầu. Không có danh sách giao dịch cá nhân công khai."
-                : "Đăng nhập để xem bằng chứng. Bạn vẫn có thể khám phá sơ đồ và thông tin tổng quan bên ngoài."}
             </div>
-          )}
-          {evidence && (
-            <div className="mt-7 space-y-5" aria-live="polite">
-              <div
-                className={`rounded-xl border p-4 ${verified ? "border-emerald-500/30 bg-emerald-500/10" : "bg-muted/40"}`}
-              >
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <ShieldCheck className="size-4" />
-                  {verificationLabels[evidence.verification] ??
-                    "Chưa thể xác minh"}
-                </p>
-                <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                  {verified
-                    ? "Đã đọc bằng chứng từ Fabric Gateway và đối chiếu mã hồ sơ, chủ sở hữu, mã giao dịch nếu đã lưu. Chưa tính lại hash nội dung hồ sơ và chưa xác minh PDF, chữ ký hoặc thanh toán."
-                    : "Thông tin bên dưới có thể là tham chiếu đã lưu tại PERA; chưa có căn cứ xác minh trực tiếp trên ledger."}
-                </p>
-              </div>
-              <dl className="grid gap-5 sm:grid-cols-2">
-                {[
-                  ["Mã hồ sơ", evidence.loanId],
-                  [
-                    "Trạng thái đã lưu tại PERA",
-                    storedLabels[evidence.storedStatus] ?? "Chưa xác định",
-                  ],
-                  ["Transaction ID", evidence.transactionId],
-                  ["Event ID", evidence.eventId],
-                  ["Số block (tham chiếu đã lưu)", evidence.blockNumber],
-                  ["Thời điểm ghi nhận", date(evidence.recordedAt)],
-                  ["Application hash (từ ledger)", evidence.applicationHash],
-                  [
-                    "Channel / Chaincode",
-                    evidence.channel && evidence.chaincode
-                      ? `${evidence.channel} / ${evidence.chaincode}`
-                      : null,
-                  ],
-                  ["Lần đối chiếu", date(evidence.checkedAt)],
-                ].map(([label, value]) => (
-                  <div key={label} className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="mt-2 break-all font-mono text-sm leading-6">
-                      {value ?? "Chưa có dữ liệu"}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {evidence.transactionId && (
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        evidence.transactionId!,
-                      );
-                      setCopied(true);
-                    } catch {
-                      setMessage(
-                        "Chưa sao chép được. Bạn có thể chọn mã giao dịch để sao chép thủ công.",
-                      );
-                    }
-                  }}
+          </header>
+
+          <main className="mx-auto max-w-[1720px] px-4 py-5 sm:px-6 lg:px-10">
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+              <div className="min-w-0 space-y-6 lg:sticky lg:top-20 lg:col-span-7">
+                <section
+                  aria-labelledby="explorer-main-title"
+                  className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
-                  {copied ? (
-                    <Check className="mr-2 size-4" />
-                  ) : (
-                    <Copy className="mr-2 size-4" />
-                  )}
-                  {copied ? "Đã sao chép" : "Sao chép transaction ID"}
-                </Button>
-              )}
-            </div>
-          )}
-        </section>
-        <section aria-labelledby="timeline-title">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-            Phạm vi ghi nhận hiện tại
-          </p>
-          <h2 id="timeline-title" className="mt-2 text-2xl font-semibold">
-            Dấu vết trong vòng đời khoản vay
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            PERA hiện tích hợp bằng chứng snapshot khi nộp hồ sơ. Các bước
-            nghiệp vụ khác chưa có luồng ghi on-chain được nối từ ứng dụng.
-          </p>
-          <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              "Nộp hồ sơ vay",
-              "Ký hợp đồng",
-              "Phê duyệt khoản vay",
-              "Góp vốn",
-              "Giải ngân",
-              "Trả nợ",
-              "Tất toán",
-            ].map((title, i) => (
-              <li key={title} className="rounded-2xl border p-5">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs">
-                    {i + 1}
-                  </span>
-                  {title}
+                  <h1
+                    id="explorer-main-title"
+                    className="text-xl font-semibold tracking-tight sm:text-2xl"
+                  >
+                    Tra cứu bằng chứng Blockchain
+                  </h1>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nhập mã hồ sơ vay hoặc Transaction ID, hoặc chọn nhanh một
+                    hồ sơ trong danh sách.
+                  </p>
+
+              <search>
+                <form
+                  onSubmit={lookup}
+                  className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+                >
+                  <Input
+                    aria-label="Mã hồ sơ vay hoặc Transaction ID"
+                    className="h-11 flex-1"
+                    placeholder="Ví dụ: LN-261215-46KA68 hoặc mã giao dịch..."
+                    enterKeyHint="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    required
+                    maxLength={128}
+                    pattern="[A-Za-z0-9_\-]+"
+                  />
+                  <Button className="h-11 px-5" type="submit" disabled={busy}>
+                    {busy ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : (
+                      <Search className="mr-2 size-4" />
+                    )}
+                    Kiểm tra
+                  </Button>
+                </form>
+              </search>
+
+              {!evidence && !busy && !message && (
+                <div className="mt-6 rounded-xl border border-dashed bg-muted/20 px-4 py-8 text-center">
+                  <ShieldCheck className="mx-auto size-8 text-muted-foreground/60" />
+                  <p className="mt-2.5 text-sm font-medium text-foreground">
+                    Chưa có hồ sơ nào được chọn
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Chọn một hồ sơ ở danh sách bên cạnh hoặc nhập mã hồ sơ /
+                    Transaction ID rồi bấm &ldquo;Kiểm tra&rdquo;.
+                  </p>
                 </div>
-                <p className="mt-3 text-xs leading-6 text-muted-foreground">
-                  {i === 0
-                    ? verified
-                      ? "Đã đọc bằng chứng của hồ sơ vừa tra cứu trên ledger."
-                      : "Đã tích hợp ghi snapshot; cần tra cứu để biết trạng thái hồ sơ."
-                    : "Chưa hỗ trợ ghi nhận on-chain từ ứng dụng."}
+              )}
+
+              {message && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive"
+                >
+                  {message}
                 </p>
-                {i === 0 && (
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs text-primary">
-                    <Wallet className="size-3" /> Snapshot hồ sơ
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-        <footer className="flex flex-wrap justify-between gap-3 border-t pt-6 text-xs text-muted-foreground">
-          <span>PERA · Blockchain Explorer</span>
-          <span className="flex items-center gap-1">
-            <ArrowDown className="size-3" /> Chỉ đọc bằng chứng · Không tạo giao
-            dịch
-          </span>
-        </footer>
-      </main>
+              )}
+
+              {busy && (
+                <div
+                  role="status"
+                  className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                  <Loader2 className="size-4 animate-spin" />
+                  Đang đọc và đối chiếu bằng chứng trên Hyperledger Fabric…
+                </div>
+              )}
+
+              {evidence && (
+                <div
+                  className="mt-6 space-y-4 border-t pt-5"
+                  aria-live="polite"
+                >
+                  <div
+                    className={`flex items-start gap-3 rounded-xl border p-4 ${
+                      verified
+                        ? "border-emerald-500/40 bg-emerald-500/10"
+                        : "bg-muted/40"
+                    }`}
+                  >
+                    <ShieldCheck
+                      className={`mt-0.5 size-5 shrink-0 ${
+                        verified ? "text-emerald-600" : "text-muted-foreground"
+                      }`}
+                    />
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {verificationLabels[evidence.verification] ??
+                          "Chưa thể xác minh"}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        {verified
+                          ? "Mã hồ sơ và dấu vân tay dữ liệu đã khớp với bản ghi lưu trên Hyperledger Fabric."
+                          : "Chưa đối chiếu được trực tiếp trên sổ cái. Vui lòng kiểm tra lại kết nối Gateway hoặc trạng thái hồ sơ."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <dl className="grid gap-3 rounded-xl border bg-muted/20 p-4 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Mã hồ sơ vay
+                      </dt>
+                      <dd className="mt-1 font-mono font-medium">
+                        {evidence.loanId}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Trạng thái ghi nhận
+                      </dt>
+                      <dd className="mt-1 font-medium">
+                        {storedLabels[evidence.storedStatus] ?? "Chưa xác định"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Thời điểm ghi sổ cái
+                      </dt>
+                      <dd className="mt-1">{formatDate(evidence.recordedAt)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Số block / Đối chiếu lúc
+                      </dt>
+                      <dd className="mt-1">
+                        {evidence.blockNumber
+                          ? `#${evidence.blockNumber} · `
+                          : ""}
+                        {formatDate(evidence.checkedAt)}
+                      </dd>
+                    </div>
+                    {evidence.channel && evidence.chaincode && (
+                      <div className="sm:col-span-2">
+                        <dt className="text-xs text-muted-foreground">
+                          Channel / Chaincode
+                        </dt>
+                        <dd className="mt-1 font-mono text-xs">
+                          {evidence.channel} / {evidence.chaincode}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  {evidence.transactionId && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background p-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-muted-foreground">
+                          Transaction ID
+                        </p>
+                        <p className="mt-1 break-all font-mono text-xs sm:text-sm">
+                          {evidence.transactionId}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void copyText("tx", evidence.transactionId!)
+                        }
+                      >
+                        {copiedField === "tx" ? (
+                          <Check className="mr-1.5 size-3.5" />
+                        ) : (
+                          <Copy className="mr-1.5 size-3.5" />
+                        )}
+                        {copiedField === "tx" ? "Đã chép" : "Sao chép"}
+                      </Button>
+                    </div>
+                  )}
+
+                  {evidence.applicationHash && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background p-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-muted-foreground">
+                          Mã băm hồ sơ (SHA-256)
+                        </p>
+                        <p className="mt-1 break-all font-mono text-xs sm:text-sm">
+                          {evidence.applicationHash}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void copyText("hash", evidence.applicationHash!)
+                        }
+                      >
+                        {copiedField === "hash" ? (
+                          <Check className="mr-1.5 size-3.5" />
+                        ) : (
+                          <Copy className="mr-1.5 size-3.5" />
+                        )}
+                        {copiedField === "hash" ? "Đã chép" : "Sao chép"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+                </section>
+
+                <details className="rounded-2xl border bg-card px-5 py-4 text-sm shadow-sm">
+                  <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+                    Cách Blockchain PERA hoạt động &amp; thông tin mạng
+                  </summary>
+                  <div className="mt-4 space-y-4 border-t pt-4">
+                    <dl className="grid gap-3 text-xs sm:grid-cols-2">
+                      <div>
+                        <dt className="text-muted-foreground">
+                          Công nghệ / Mạng
+                        </dt>
+                        <dd className="mt-0.5 font-medium">
+                          {overview?.networkName ??
+                            overview?.technology ??
+                            "Hyperledger Fabric"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">
+                          Channel / Chaincode
+                        </dt>
+                        <dd className="mt-0.5 font-mono">
+                          {overview?.channel && overview.chaincode
+                            ? `${overview.channel} / ${overview.chaincode}`
+                            : "p2pchannel / p2p-loan"}
+                        </dd>
+                      </div>
+                    </dl>
+                    <ol className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+                      {flowSteps.map((label, idx) => (
+                        <li key={label} className="flex items-center gap-2">
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px] text-foreground">
+                            {idx + 1}
+                          </span>
+                          {label}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </details>
+              </div>
+
+              <div className="min-w-0 lg:col-span-5">
+                <section
+                  aria-labelledby="my-loans-title"
+                  className="flex flex-col rounded-2xl border bg-card p-5 shadow-sm sm:p-6 lg:max-h-[calc(100dvh-7.5rem)]"
+                >
+                  <div className="flex shrink-0 items-center justify-between gap-2">
+                    <div>
+                      <h2 id="my-loans-title" className="text-base font-semibold">
+                        Hồ sơ của bạn
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Bấm &ldquo;Kiểm tra&rdquo; ở một hồ sơ bất kỳ để đối
+                        chiếu ngay với sổ cái.
+                      </p>
+                    </div>
+                    {myLoans.length > 0 && (
+                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        {myLoans.length} hồ sơ
+                      </span>
+                    )}
+                  </div>
+
+                  {loansLoading ? (
+                    <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang tải danh sách hồ sơ…
+                    </div>
+                  ) : loansError === "forbidden" ? (
+                    <p className="mt-4 rounded-xl bg-muted/40 p-3.5 text-sm text-muted-foreground">
+                      Tài khoản nhà đầu tư không có hồ sơ đi vay. Hãy dùng tài
+                      khoản người vay để xem danh sách hồ sơ của mình.
+                    </p>
+                  ) : loansError === "failed" ? (
+                    <p className="mt-4 rounded-xl bg-muted/40 p-3.5 text-sm text-muted-foreground">
+                      Chưa tải được danh sách hồ sơ. Bạn vẫn có thể nhập mã hồ
+                      sơ trực tiếp ở ô tra cứu.
+                    </p>
+                  ) : myLoans.length === 0 ? (
+                    <p className="mt-4 rounded-xl bg-muted/40 p-3.5 text-sm text-muted-foreground">
+                      Tài khoản này chưa có hồ sơ vay nào.
+                    </p>
+                  ) : (
+                    <ul className="explorer-scrollbar mt-3 min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain rounded-xl border">
+                      {myLoans.map((loan) => {
+                        const code = loan.referenceCode || loan.id;
+                        const recorded = loan.blockchainStatus === "CONFIRMED";
+                        const selected = evidence?.loanId === loan.id;
+                        return (
+                          <li
+                            key={loan.id}
+                            className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${
+                              selected ? "bg-primary/5" : ""
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-semibold">
+                                  {code}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                                    recorded
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                      : "bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  {recorded
+                                    ? "Đã ghi Blockchain"
+                                    : "Chưa ghi Blockchain"}
+                                </span>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {formatAmount(loan.amount)} · {loan.termMonths}{" "}
+                                tháng · Trạng thái: {loan.status}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant={selected ? "default" : "outline"}
+                              size="sm"
+                              className="shrink-0"
+                              disabled={busy}
+                              onClick={() => {
+                                setQuery(code);
+                                void verifyQuery(code);
+                              }}
+                            >
+                              {selected ? "Đang xem" : "Kiểm tra"}
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            </div>
+          </main>
+        </>
+      )}
     </div>
   );
 }
