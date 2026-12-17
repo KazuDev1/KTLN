@@ -30,7 +30,7 @@ function parseArgs(argv) {
   let dryRun = false;
   let force = false;
   let skipImages = false;
-  let password = process.env.SEED_CUSTOMER_PASSWORD || 'Test123@';
+  let password = process.env.SEED_CUSTOMER_PASSWORD || 'TestClient123@';
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];

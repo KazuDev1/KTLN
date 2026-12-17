@@ -38,11 +38,14 @@ export class AutoInvestMatchingService {
   ) {}
 
   async matchLoan(loanId: string) {
+    const now = new Date();
     const loan = await this.loans
       .findOne({
         id: loanId,
         status: 'FUNDING',
         fundingStartedAt: { $ne: null },
+        fundingExpiresAt: { $gt: now },
+        currentApplicationContractId: { $ne: null },
       })
       .exec();
     if (!loan) return [];

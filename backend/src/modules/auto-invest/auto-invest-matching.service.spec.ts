@@ -376,4 +376,26 @@ describe('AutoInvestMatchingService', () => {
     expect(empty.investments.create).not.toHaveBeenCalled();
     expect(empty.executions.create).not.toHaveBeenCalled();
   });
+
+  it('queries only non-expired funding loans with signed application contracts', async () => {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    jest.useFakeTimers().setSystemTime(now);
+    try {
+      const subject = createSubject();
+      subject.loans.findOne.mockReturnValue(execQuery(null));
+
+      await subject.service.matchLoan('loan-unready');
+
+      expect(subject.loans.findOne).toHaveBeenCalledWith({
+        id: 'loan-unready',
+        status: 'FUNDING',
+        fundingStartedAt: { $ne: null },
+        fundingExpiresAt: { $gt: now },
+        currentApplicationContractId: { $ne: null },
+      });
+      expect(subject.investments.create).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

@@ -172,4 +172,22 @@ describe('AutoInvestWorkerService', () => {
     expect(matching.matchLoan).toHaveBeenNthCalledWith(2, 'loan-low-newer');
     expect(matching.matchLoan).toHaveBeenNthCalledWith(3, 'loan-medium');
   });
+
+  it('excludes expired funding loans and loans without signed application contracts', async () => {
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    jest.useFakeTimers().setSystemTime(now);
+    const loans = { find: jest.fn().mockReturnValue(loanQuery([])) };
+    const matching = { matchLoan: jest.fn() };
+    const service = new AutoInvestWorkerService(loans as any, matching as any);
+    const worker = service as unknown as TestableWorker;
+
+    await worker.tick();
+
+    expect(loans.find).toHaveBeenCalledWith({
+      status: 'FUNDING',
+      fundingStartedAt: { $ne: null },
+      fundingExpiresAt: { $gt: now },
+      currentApplicationContractId: { $ne: null },
+    });
+  });
 });
