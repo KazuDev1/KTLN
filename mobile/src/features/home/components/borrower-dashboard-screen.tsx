@@ -1,8 +1,6 @@
-import { modernBankingColors, spacing } from '@/theme/tokens';
+import { cardLayout, modernBankingColors, spacing } from '@/theme/tokens';
 import React,{ useCallback, useMemo, useState } from 'react';
 import {
-Animated,
-Pressable,
 RefreshControl,
 ScrollView,
 StyleSheet,
@@ -21,8 +19,6 @@ CalendarDays,
 ChevronRight,
 ClipboardCheck,
 Clock,
-Eye,
-EyeOff,
 FileCheck2,
 FilePlus,FolderKanban,
 Gauge,LockKeyhole,
@@ -32,18 +28,22 @@ ShieldCheck,Tag,
 UserCheck,
 Wallet
 } from 'lucide-react-native';
-import Svg,{ Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppHeader } from '@/components/navigation/app-header';
 import { HomeHeaderActions } from '@/components/navigation/home-header-actions';
 import {
+HomeAssetHeroCard,
+HomeAssetHeroMetric,
+formatGreetingName,
+} from '@/features/home/components/home-asset-hero-card';
+import {
 QuickFeaturesCategory,
 QuickFeaturesGrid,
 QuickFeatureItem,
 } from '@/features/home/components/quick-features-grid';
-import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import {
 financeApi,
 useFinanceResource,
@@ -83,20 +83,11 @@ export function BorrowerDashboardScreen() {
   const responsive = useResponsive();
   const { contentMaxWidth, horizontalPadding, isCompact } = responsive;
   const cardWidth = getCarouselCardWidth(responsive, { gap: spacing.cardGap, maxCardWidth: 380 });
-  const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
   const [referenceTime, setReferenceTime] = useState(() => Date.now());
-  const heroCardScale = React.useRef(new Animated.Value(1)).current;
-
-  const animateHeroCardPress = useCallback((pressed: boolean) => {
-    Animated.spring(heroCardScale, {
-      bounciness: 3,
-      speed: 24,
-      toValue: pressed ? 0.985 : 1,
-      useNativeDriver: true,
-    }).start();
-  }, [heroCardScale]);
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const displayName = formatGreetingName(currentUser?.fullName);
 
   // Fetch danh sách khoản vay của người vay
   const loansResource = useFinanceResource(
@@ -158,10 +149,12 @@ export function BorrowerDashboardScreen() {
   const creditSummary = creditSummaryResource.data;
   const reloadCreditSummary = creditSummaryResource.reload;
   const reloadBorrowingCapacity = borrowingCapacityResource.reload;
+  const reloadNotifications = notificationsResource.reload;
   useFocusEffect(useCallback(() => {
     reloadCreditSummary();
     reloadBorrowingCapacity();
-  }, [reloadCreditSummary, reloadBorrowingCapacity]));
+    reloadNotifications();
+  }, [reloadCreditSummary, reloadBorrowingCapacity, reloadNotifications]));
   const missingCreditSteps = [
     creditSummary?.needsEkyc ? 'eKYC' : null,
     creditSummary?.needsFinancialProfile ? (locale === 'vi' ? 'hồ sơ tài chính' : 'your financial profile') : null,
@@ -195,6 +188,42 @@ export function BorrowerDashboardScreen() {
     }
     return 0;
   }, [borrowingCapacityResource.data, loansResource.data]);
+
+  const borrowerHeroMetrics = useMemo<HomeAssetHeroMetric[]>(() => [
+    {
+      key: 'debt',
+      label: locale === 'vi' ? 'Tổng dư nợ' : 'Total debt',
+      value: formatVnd(totalDebt, locale),
+    },
+    {
+      key: 'totalLimit',
+      label: locale === 'vi' ? 'Tổng hạn mức' : 'Total limit',
+      value:
+        creditSummary && !creditSetupMessage
+          ? formatVnd(
+              borrowingCapacityResource.data?.totalBorrowingLimit ??
+                creditSummary.maxLoanAmount ??
+                availableCreditLimit,
+              locale,
+            )
+          : '--',
+    },
+    {
+      key: 'creditScore',
+      label: locale === 'vi' ? 'Điểm tín dụng' : 'Credit score',
+      value:
+        creditSummary && !creditSetupMessage
+          ? `${creditSummary.score}`
+          : '--',
+    },
+  ], [
+    availableCreditLimit,
+    borrowingCapacityResource.data?.totalBorrowingLimit,
+    creditSetupMessage,
+    creditSummary,
+    locale,
+    totalDebt,
+  ]);
 
   // Danh sách khoản vay đang hoạt động / cần thanh toán (chỉ hiển thị khi đã giải ngân)
   const activeLoans: DueRepaymentItem[] = useMemo(() => {
@@ -574,13 +603,8 @@ export function BorrowerDashboardScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* 1. AppHeader chuẩn với PERA và lời chào */}
       <AppHeader
-        subtitle={
-          currentUser?.fullName
-            ? `Xin chào, ${currentUser.fullName}`
-            : 'Xin chào, Người vay A'
-        }
+        title={locale === 'en' ? 'Home & Overview' : 'Trang chủ & Tổng quan'}
         rightAction={(
           <HomeHeaderActions
             hasUnreadNotifications={
@@ -609,106 +633,43 @@ export function BorrowerDashboardScreen() {
       >
 
         {/* 2. Hero Card: Hạn mức khả dụng & Tổng dư nợ */}
-        <Animated.View
-          style={[
-            styles.heroCardShadow,
-            { marginHorizontal: horizontalPadding, transform: [{ scale: heroCardScale }] },
-          ]}
-        >
-          <Pressable
-            accessibilityHint="Mở chi tiết điểm tín dụng và hạn mức vay"
-            accessibilityLabel="Hạn mức khả dụng"
-            accessibilityRole="button"
-            onPress={() => router.push('/(app)/(tabs)/credit-score' as Href)}
-            onPressIn={() => animateHeroCardPress(true)}
-            onPressOut={() => animateHeroCardPress(false)}
-            style={({ pressed }) => [
-              styles.creditLimitCard,
-              { opacity: pressed ? 0.96 : 1 },
-            ]}
-          >
-            <View
-              pointerEvents="none"
-              style={[
-                styles.creditLimitWaves,
-                isCompact && { height: 70, width: 112 },
-              ]}
-            >
-              <Svg height="100%" viewBox="0 0 145 90" width="100%">
-                <Path
-                  d="M0 90C21 56 42 49 66 61c21 11 36 21 54 13 10-4 18-13 25-24v40H0Z"
-                  fill="#DBEAFE"
-                  opacity={0.42}
-                />
-                <Path
-                  d="M54 90c17-25 39-45 57-54 13-7 23-9 34-10v64H54Z"
-                  fill="#EFF6FF"
-                  opacity={0.82}
-                />
-                <Path
-                  d="M94 90c17-21 33-36 51-44v44H94Z"
-                  fill="#BFDBFE"
-                  opacity={0.2}
-                />
-              </Svg>
-            </View>
-
-            <View style={styles.creditLimitHeader}>
-              <View style={styles.creditLimitWalletIcon}>
-                <Wallet color="#1D4ED8" size={21} strokeWidth={2} />
-              </View>
-              <AppText style={styles.creditLimitTitle}>Hạn mức khả dụng</AppText>
-            </View>
-
-            {creditSetupMessage ? (
-              <View style={{ gap: 4, paddingTop: 10, paddingBottom: 12 }}>
-                <AppText variant="bodyStrong">
-                  {locale === 'vi' ? 'Chưa có hạn mức vay' : 'No borrowing limit yet'}
-                </AppText>
-                <AppText color="mutedForeground" style={{ fontSize: 13, lineHeight: 19 }}>
-                  {creditSetupMessage}
-                </AppText>
-              </View>
-            ) : !creditSummary ? (
-              <AppText>{locale === 'vi' ? 'Chưa tải được hạn mức vay.' : 'Borrowing limit unavailable.'}</AppText>
-            ) : (
-            <View style={styles.creditLimitBalanceRow}>
-              <AppText
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                numberOfLines={1}
-                style={[styles.creditLimitAmount, isCompact && { fontSize: 23 }]}
-              >
-                {showBalance ? formatVnd(availableCreditLimit, locale) : '•••••••• VNĐ'}
-              </AppText>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                hitSlop={{ bottom: 12, left: 12, right: 12, top: 12 }}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  setShowBalance((visible) => !visible);
-                }}
-                style={styles.creditLimitEyeButton}
-              >
-                {showBalance ? (
-                  <Eye color="#1D4ED8" size={21} strokeWidth={2} />
-                ) : (
-                  <EyeOff color="#1D4ED8" size={21} strokeWidth={2} />
-                )}
-              </TouchableOpacity>
-            </View>
-
-            )}
-            <View style={styles.creditLimitDivider} />
-
-            <View style={styles.creditLimitFooter}>
-              <AppText style={styles.creditLimitDebtLabel}>Tổng dư nợ hiện tại:</AppText>
-              <AppText style={styles.creditLimitDebtAmount}>
-                {showBalance ? formatVnd(totalDebt, locale) : '•••••••• VNĐ'}
-              </AppText>
-            </View>
-          </Pressable>
-        </Animated.View>
+        <HomeAssetHeroCard
+          actionLabel={locale === 'vi' ? 'Tín dụng' : 'Credit'}
+          formattedTotalValue={formatVnd(availableCreditLimit, locale)}
+          greeting={
+            displayName
+              ? locale === 'vi'
+                ? `Xin chào, ${displayName}`
+                : `Hello, ${displayName}`
+              : locale === 'vi'
+                ? 'Xin chào!'
+                : 'Hello!'
+          }
+          hideBalance={!showBalance}
+          holderName={displayName || undefined}
+          horizontalMargin={horizontalPadding}
+          isCompact={isCompact}
+          metrics={borrowerHeroMetrics}
+          noticeMessage={
+            creditSetupMessage ??
+            (!creditSummary
+              ? locale === 'vi'
+                ? 'Chưa tải được hạn mức vay.'
+                : 'Borrowing limit unavailable.'
+              : undefined)
+          }
+          noticeTitle={
+            creditSetupMessage
+              ? locale === 'vi'
+                ? 'Chưa có hạn mức vay'
+                : 'No borrowing limit yet'
+              : undefined
+          }
+          onActionPress={() => router.push('/(app)/(tabs)/credit-score' as Href)}
+          onToggleHideBalance={() => setShowBalance((visible) => !visible)}
+          roleBadge={locale === 'vi' ? 'NGƯỜI VAY' : 'BORROWER'}
+          totalValueLabel={locale === 'vi' ? 'Hạn mức khả dụng' : 'Available limit'}
+        />
 
         {/* 3. Section: Tính năng thường dùng (Dạng Card 4x2) */}
         <QuickFeaturesGrid
@@ -718,28 +679,6 @@ export function BorrowerDashboardScreen() {
 
         {/* 4. Section: Hiển thị có điều kiện (Không bọc khung card ngoài, scroll tràn viền) */}
         <View style={styles.sectionWrap}>
-          {/* Header hàng tiêu đề */}
-          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
-            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-              {hasActiveLoans ? 'Khoản cần thanh toán sắp tới' : 'Gói vay đề xuất'}
-            </AppText>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                if (hasActiveLoans) {
-                  router.push('/(app)/loans/my-loans' as Href);
-                } else {
-                  router.push('/(app)/loans/apply' as Href);
-                }
-              }}
-              style={styles.seeAllButton}
-            >
-              <AppText style={[styles.seeAllText, { color: theme.foreground }]}>
-                Xem tất cả
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
           {/* Trường hợp 1: Người vay đang có khoản vay -> Hiển thị "Khoản cần thanh toán sắp tới" */}
           {hasActiveLoans ? (
             <ScrollView
@@ -755,7 +694,7 @@ export function BorrowerDashboardScreen() {
                   style={[
                     styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
+                      backgroundColor: theme.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                       width: cardWidth,
                     },
@@ -812,7 +751,7 @@ export function BorrowerDashboardScreen() {
                     style={[
                       styles.statsBox,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
+                        backgroundColor: theme.surfaceSecondary,
                         borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : modernBankingColors.border,
                       },
                     ]}
@@ -908,7 +847,7 @@ export function BorrowerDashboardScreen() {
                   style={[
                     styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
+                      backgroundColor: theme.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                       width: cardWidth,
                     },
@@ -939,7 +878,7 @@ export function BorrowerDashboardScreen() {
                     style={[
                       styles.statsBox,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
+                        backgroundColor: theme.surfaceSecondary,
                         borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : modernBankingColors.border,
                       },
                     ]}
@@ -1007,27 +946,29 @@ export function BorrowerDashboardScreen() {
 
         {/* Section: Ba thông báo mới nhất từ API */}
         <View style={styles.sectionWrap}>
-          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
-            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>Thông báo gần đây</AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              activeOpacity={0.7}
-              onPress={() => router.push('/(app)/notifications' as Href)}
-              style={styles.seeAllButton}
-            >
-              <AppText style={[styles.seeAllText, { color: theme.foreground }]}>Xem tất cả</AppText>
-            </TouchableOpacity>
-          </View>
           <View
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
-              borderRadius: 8,
-              borderWidth: 1,
+              borderRadius: cardLayout.radius,
+              borderWidth: StyleSheet.hairlineWidth,
               marginHorizontal: horizontalPadding,
-              paddingHorizontal: 12,
+              paddingHorizontal: cardLayout.inset,
+              paddingTop: 10,
             }}
           >
+            <View style={[styles.sectionHeaderRow, { marginBottom: 8, paddingHorizontal: 0 }]}>
+              <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>Thông báo gần đây</AppText>
+              <TouchableOpacity
+                accessibilityRole="button"
+                activeOpacity={0.7}
+                onPress={() => router.push('/(app)/notifications' as Href)}
+                style={styles.seeAllButton}
+              >
+                <AppText style={[styles.seeAllText, { color: theme.primary }]}>Xem tất cả</AppText>
+              </TouchableOpacity>
+            </View>
+            <View style={{ backgroundColor: theme.border, height: StyleSheet.hairlineWidth }} />
             {latestNotifications.length > 0 ? latestNotifications.map((notification, index) => (
               <React.Fragment key={notification.id}>
                 <TouchableOpacity

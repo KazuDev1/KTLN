@@ -1,4 +1,4 @@
-import { modernBankingColors, typography } from '@/theme/tokens';
+import { cardLayout, modernBankingColors, typography } from '@/theme/tokens';
 import { ChevronRight, Eye, EyeOff, Fingerprint, KeyRound, LockKeyhole, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -105,16 +105,16 @@ export function SecurityScreen() {
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 8,
-          paddingBottom: 32,
+          paddingHorizontal: cardLayout.gutter,
+          paddingTop: 6,
+          paddingBottom: 20,
           alignItems: 'center',
         }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ width: '100%', maxWidth: 520 }}>
           {/* Section 1: Mật khẩu & Mã PIN */}
-          <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
+          <View style={{ width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -138,7 +138,7 @@ export function SecurityScreen() {
                   <LockKeyhole color={isDark ? '#60A5FA' : modernBankingColors.primary} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '600' }} variant="bodyStrong">
                     Mật khẩu & Mã PIN
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
@@ -166,7 +166,7 @@ export function SecurityScreen() {
                 >
                   <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                     {row.icon}
-                    <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
+                    <AppText color="foreground" style={{ fontSize: 14.5, flexShrink: 1 }} variant="body">
                       {row.label}
                     </AppText>
                   </View>
@@ -186,7 +186,7 @@ export function SecurityScreen() {
           </View>
 
           {/* Section 2: Sinh trắc học & Xác thực */}
-          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -210,7 +210,7 @@ export function SecurityScreen() {
                   <Fingerprint color={isDark ? '#2DD4BF' : '#0D9488'} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '600' }} variant="bodyStrong">
                     {t('settings.security.biometrics.title')}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
@@ -233,7 +233,7 @@ export function SecurityScreen() {
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, flex: 1 }}>
                 <Fingerprint color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />
-                <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
+                <AppText color="foreground" style={{ fontSize: 14.5, flexShrink: 1 }} variant="body">
                   {t('settings.security.biometrics.login')}
                 </AppText>
               </View>
@@ -264,7 +264,7 @@ export function SecurityScreen() {
             >
               <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8, flex: 1 }}>
                 <ShieldCheck color={isDark ? modernBankingColors.textMuted : modernBankingColors.textSecondary} size={16} />
-                <AppText color="foreground" style={{ fontSize: 13.5, flexShrink: 1 }} variant="body">
+                <AppText color="foreground" style={{ fontSize: 14.5, flexShrink: 1 }} variant="body">
                   {t('settings.security.biometrics.transaction')}
                 </AppText>
               </View>
@@ -278,7 +278,7 @@ export function SecurityScreen() {
           </View>
 
           {/* Section 3: Thiết bị & Đăng nhập */}
-          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }}>
             <View
               style={{
                 alignItems: 'center',
@@ -302,7 +302,7 @@ export function SecurityScreen() {
                   <Smartphone color={isDark ? '#818CF8' : '#4F46E5'} size={16} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
+                  <AppText style={{ fontSize: 15.5, fontWeight: '600' }} variant="bodyStrong">
                     {t('settings.security.devices.title')}
                   </AppText>
                   <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
@@ -351,7 +351,7 @@ export function SecurityScreen() {
             </View>
           </View>
 
-          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingBottom: 11 }}>
+          <View style={{ marginTop: 8, width: '100%', backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingBottom: 11 }}>
             <FontPicker />
           </View>
         </View>
@@ -418,9 +418,9 @@ export function ChangePasswordScreen() {
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 8,
-          paddingBottom: 32,
+          paddingHorizontal: cardLayout.gutter,
+          paddingTop: 6,
+          paddingBottom: 20,
           alignItems: 'center',
         }}
         keyboardShouldPersistTaps="handled"
@@ -428,7 +428,7 @@ export function ChangePasswordScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
+        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }}>
           <View
             style={{
               alignItems: 'center',
@@ -452,7 +452,7 @@ export function ChangePasswordScreen() {
                 <LockKeyhole color={isDark ? '#60A5FA' : modernBankingColors.primary} size={18} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ fontSize: 15.5, fontWeight: '600' }} variant="bodyStrong">
                   {t('settings.security.changePassword.cardTitle')}
                 </AppText>
                 <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">
@@ -577,9 +577,9 @@ export function TransactionPinScreen() {
 
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 12,
-          paddingTop: 8,
-          paddingBottom: 32,
+          paddingHorizontal: cardLayout.gutter,
+          paddingTop: 6,
+          paddingBottom: 20,
           alignItems: 'center',
         }}
         keyboardShouldPersistTaps="handled"
@@ -587,7 +587,7 @@ export function TransactionPinScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 }}>
+        <View style={{ width: '100%', maxWidth: 520, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: cardLayout.radius, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }}>
           <View
             style={{
               alignItems: 'center',
@@ -611,7 +611,7 @@ export function TransactionPinScreen() {
                 <KeyRound color={isDark ? '#2DD4BF' : '#0D9488'} size={18} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={{ fontSize: 15.5, fontWeight: '700' }} variant="bodyStrong">
+                <AppText style={{ fontSize: 15.5, fontWeight: '600' }} variant="bodyStrong">
                   {t('settings.security.transactionPin.cardTitle')}
                 </AppText>
                 <AppText color="mutedForeground" style={{ fontSize: 13, marginTop: 2 }} variant="caption">

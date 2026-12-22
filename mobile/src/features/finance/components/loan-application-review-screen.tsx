@@ -1,6 +1,6 @@
 import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { startForegroundPolling } from '@/services/foreground-polling';
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -397,7 +397,6 @@ export function LoanApplicationReviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <LoadingState />
@@ -411,7 +410,6 @@ export function LoanApplicationReviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <ErrorState
@@ -429,7 +427,6 @@ export function LoanApplicationReviewScreen() {
       {/* Header */}
       <GradientHeader
         onBack={() => router.back()}
-        showBrand={false}
         title={t('finance.loanApplicationReview.title')}
       />
 
@@ -1223,7 +1220,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   sectionBlock: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     paddingBottom: 6,

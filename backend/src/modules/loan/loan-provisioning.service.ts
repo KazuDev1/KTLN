@@ -2,7 +2,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Injectable, Logger } from '@nestjs/common';
 import { decimalToSafeNumber } from '@common/utils/decimal.util';
 import type { FineractLoanProduct } from '@integrations/integration.types';
-import { productChargesForSchedule } from './loan-schedule-input';
+import {
+  productChargesForSchedule,
+  repaymentProduct,
+} from './loan-schedule-input';
 import { formatFineractDate } from './fineract-date';
 import { Model, Types } from 'mongoose';
 import { Loan } from './schemas/loan.schema';
@@ -163,8 +166,10 @@ export class LoanProvisioningService {
         coreLoanAccountNo = existingFineractLoan.accountNo;
       } else {
         const products = await this.fineract.listLoanProducts();
-        const product = products.find((p) => p.id === activeLoan.loanProductId);
-        if (!product) {
+        const coreProduct = products.find(
+          (p) => p.id === activeLoan.loanProductId,
+        );
+        if (!coreProduct) {
           activeLoan.fineractProvisioningStatus = 'FAILED';
           await activeLoan.save();
           throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, {
@@ -172,6 +177,9 @@ export class LoanProvisioningService {
           });
         }
 
+        const product = activeLoan.productAmortizationType
+          ? repaymentProduct(coreProduct, activeLoan.productAmortizationType)
+          : coreProduct;
         if (product.currency?.code !== activeLoan.currency) {
           activeLoan.fineractProvisioningStatus = 'FAILED';
           await activeLoan.save();

@@ -267,6 +267,21 @@ describe('LoanService service', () => {
       expect(products[0].interestType).toBe('Flat');
     });
 
+    it('offers equal principal even when the declining product defaults to EMI', async () => {
+      const product = {
+        ...sampleFineractProduct,
+        interestType: {
+          id: 0,
+          code: 'interestType.declining.balance',
+          value: 'Declining Balance',
+        },
+      };
+      fineractService.listLoanProducts.mockResolvedValue([product]);
+      const [offer] = await service.listProducts('user-1');
+      expect(offer.amortizationType).toBe('Equal principal');
+      expect(product.amortizationType.id).toBe(1);
+    });
+
     it('8. Fineract tr? empty list -> valid empty result', async () => {
       fineractService.listLoanProducts.mockResolvedValue([]);
       const products = await service.listProducts('user-1');

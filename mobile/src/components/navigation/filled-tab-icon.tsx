@@ -1,6 +1,6 @@
 import Svg,{ Circle, Path, Rect } from 'react-native-svg';
 
-type FilledTabIconName = 'account' | 'chart' | 'credit' | 'home' | 'loans' | 'notifications' | 'receipt' | 'wallet';
+type FilledTabIconName = 'account' | 'chart' | 'contracts' | 'credit' | 'home' | 'loans' | 'notifications' | 'receipt' | 'wallet';
 
 export function FilledTabIcon({
   backgroundColor,
@@ -50,6 +50,15 @@ export function FilledTabIcon({
           <Path d="M5 2.5h14v19l-2.3-1.6-2.4 1.6-2.3-1.6-2.4 1.6-2.3-1.6L5 21.5v-19Z" fill={color} />
           <Path d="M8 8h5M8 11h4" stroke={backgroundColor} strokeLinecap="round" strokeWidth="1.5" />
           <Path d="m14.5 15 1.3 1.3 2.5-2.7" stroke={backgroundColor} strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+        </>
+      ) : null}
+
+      {name === 'contracts' ? (
+        <>
+          <Path d="M6.5 2.5h8.2L19.5 7.3v12.2a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Z" fill={color} />
+          <Path d="M14.2 2.5v4a1.2 1.2 0 0 0 1.2 1.2h4.1" fill={backgroundColor} fillOpacity={0.35} />
+          <Path d="M8 11.2h8M8 14.4h5.5" stroke={backgroundColor} strokeLinecap="round" strokeWidth="1.6" />
+          <Path d="m14.6 17.5 1.1 1.1 2.4-2.5" stroke={backgroundColor} strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
         </>
       ) : null}
 

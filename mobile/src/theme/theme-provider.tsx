@@ -7,7 +7,7 @@ import { FONT_OPTIONS, loadFontFamily, type FontId, type FontPreference } from '
 
 const THEME_STORAGE_KEY = 'app_theme';
 const FONT_STORAGE_KEY = 'app_font';
-const DEFAULT_FONT: FontId = 'lora';
+const DEFAULT_FONT: FontId = 'roboto';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -33,27 +33,47 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   const [mode, setStoredMode] = useState<ThemeMode>('system');
   const [font, setStoredFont] = useState<FontPreference | null>(null);
   const [loadedFont, setLoadedFont] = useState<FontId | null>(null);
+  const [isReady, setIsReady] = useState(false);
   const resolvedMode = mode === 'system' ? (systemColorScheme === 'dark' ? 'dark' : 'light') : mode;
 
   useEffect(() => {
-    void SecureStore.getItemAsync(THEME_STORAGE_KEY).then((savedMode) => {
-      if (isThemeMode(savedMode)) setStoredMode(savedMode);
-    });
-    void SecureStore.getItemAsync(FONT_STORAGE_KEY).catch(() => null).then((savedFont) => {
-      const savedOption = FONT_OPTIONS.find(({ id }) => id === savedFont);
-      const preference = savedFont === 'system' ? savedFont : savedOption?.id ?? DEFAULT_FONT;
-      setStoredFont((current) => current ?? preference);
-    });
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        const [savedMode, savedFont] = await Promise.all([
+          SecureStore.getItemAsync(THEME_STORAGE_KEY).catch(() => null),
+          SecureStore.getItemAsync(FONT_STORAGE_KEY).catch(() => null),
+        ]);
+        if (!active) return;
+        if (isThemeMode(savedMode)) setStoredMode(savedMode);
+        const savedOption = FONT_OPTIONS.find(({ id }) => id === savedFont);
+        const preference: FontPreference = savedFont === 'system' ? 'system' : (savedOption?.id ?? DEFAULT_FONT);
+        setStoredFont((current) => current ?? preference);
+        if (preference !== 'system') {
+          await loadFontFamily(preference)
+            .then(() => {
+              if (active) setLoadedFont(preference);
+            })
+            .catch(() => undefined);
+        }
+      } finally {
+        if (active) setIsReady(true);
+      }
+    };
+    void bootstrap();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (!font || font === 'system') return;
+    if (!isReady || !font || font === 'system' || font === loadedFont) return;
     let active = true;
     void loadFontFamily(font).then(() => {
       if (active) setLoadedFont(font);
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [font]);
+  }, [font, isReady, loadedFont]);
 
   const setMode = useCallback((nextMode: ThemeMode) => {
     setStoredMode(nextMode);
@@ -78,6 +98,8 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
     }),
     [mode, resolvedMode, setMode, font, loadedFont, setFont],
   );
+
+  if (!isReady) return null;
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

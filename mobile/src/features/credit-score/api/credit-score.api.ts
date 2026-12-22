@@ -18,6 +18,18 @@ export type CreditScoreSummary = {
   bands: { minimumScore: number; maximumScore: number; rating: string; ratingLabel: string; maxLoanAmount: number }[];
 };
 
+export type CreditScoreHistoryItem = {
+  id: string;
+  loanId: string;
+  tierId: string;
+  reason: string;
+  previousScore: number;
+  delta: number;
+  requestedDelta: number;
+  newScore: number;
+  appliedAt: string;
+};
+
 export const creditScoreApi = {
   async getSummary(loanId?: string): Promise<CreditScoreSummary> {
     const endpoint = loanId
@@ -29,6 +41,15 @@ export const creditScoreApi = {
     }
     const data = await response.json();
     return (data.data ?? data) as CreditScoreSummary;
+  },
+  async getHistory(): Promise<CreditScoreHistoryItem[]> {
+    const response = await authenticatedRequest('/api/v1/borrower/credit-score/history');
+    if (!response.ok) {
+      throw new Error('Failed to fetch credit score history');
+    }
+    const data = await response.json();
+    const list = data.data ?? data;
+    return Array.isArray(list) ? (list as CreditScoreHistoryItem[]) : [];
   },
 };
 
@@ -55,4 +76,33 @@ export function useCreditScore(loanId?: string) {
   }, [fetchScore]));
 
   return { data, loading, error, refetch: fetchScore };
+}
+
+export function useCreditScoreHistory(enabled = true) {
+  const [data, setData] = useState<CreditScoreHistoryItem[]>([]);
+  const [loading, setLoading] = useState(enabled);
+  const [error, setError] = useState<Error | null>(null);
+
+  const fetchHistory = useCallback(async () => {
+    if (!enabled) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const items = await creditScoreApi.getHistory();
+      setData(items);
+    } catch (err: any) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [enabled]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!enabled) return;
+      void fetchHistory();
+    }, [enabled, fetchHistory]),
+  );
+
+  return { data, loading, error, refetch: fetchHistory };
 }

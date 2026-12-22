@@ -195,9 +195,9 @@ function createDevelopmentLoanProduct(
       value: 'Per Month',
     },
     amortizationType: {
-      id: 1,
-      code: 'amortizationType.equal.installments',
-      value: 'Equal installments',
+      id: 0,
+      code: 'amortizationType.equal.principal',
+      value: 'Equal principal',
     },
     interestType: {
       id: 0,
@@ -529,8 +529,9 @@ export class DevelopmentFineractClient implements FineractClientApi {
       Math.trunc(Number(input.repaymentEvery ?? 1)),
     );
     const monthlyRate = Number(input.interestRatePerPeriod ?? 0) / 100;
+    const equalPrincipal = Number(input.amortizationType ?? 0) === 0;
     const periodicPayment =
-      monthlyRate === 0
+      equalPrincipal || monthlyRate === 0
         ? principal / numberOfRepayments
         : (principal * monthlyRate * (1 + monthlyRate) ** numberOfRepayments) /
           ((1 + monthlyRate) ** numberOfRepayments - 1);
@@ -546,7 +547,14 @@ export class DevelopmentFineractClient implements FineractClientApi {
       const principalDue =
         index === numberOfRepayments - 1
           ? this.roundCurrency(outstanding)
-          : this.roundCurrency(periodicPayment - interestDue);
+          : Math.min(
+              outstanding,
+              this.roundCurrency(
+                equalPrincipal
+                  ? periodicPayment
+                  : periodicPayment - interestDue,
+              ),
+            );
       const totalDueForPeriod = this.roundCurrency(principalDue + interestDue);
       const closingPrincipal = this.roundCurrency(
         Math.max(0, outstanding - principalDue),

@@ -5,8 +5,9 @@ import type {
   FineractLoanProduct,
 } from '@integrations/integration.types';
 import { FineractService } from '@modules/fineract/fineract.service';
+import { OverduePolicyService } from '@modules/system-settings/overdue-policy.service';
 import { SystemSettingsService } from '@modules/system-settings/system-settings.service';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as crypto from 'crypto';
 import { Model } from 'mongoose';
@@ -19,6 +20,7 @@ import {
 import { LoanEligibilityService } from './loan-eligibility.service';
 import {
   isMonthlyRepaymentFrequency,
+  repaymentProduct,
   productChargesForSchedule,
   scheduleFeeAmount,
   scheduleTotalRepayment,
@@ -29,10 +31,13 @@ import {
   snapshotFromRecord,
   type PlatformFeeSnapshot,
 } from './platform-fee-policy';
+import { buildOverduePreview } from './overdue-preview';
 import { PlatformFeePolicyService } from './platform-fee-policy.service';
 import { Loan } from './schemas/loan.schema';
 @Injectable()
 export class LoanPreviewService {
+  private readonly logger = new Logger(LoanPreviewService.name);
+
   constructor(
     private readonly fineract: FineractService,
     private readonly loanEligibility: LoanEligibilityService,
@@ -43,6 +48,7 @@ export class LoanPreviewService {
     @Inject(PlatformFeePolicyService)
     @Optional()
     private readonly platformFeePolicy: PlatformFeePolicyService | undefined,
+    @Optional() private readonly overduePolicy?: OverduePolicyService,
   ) {}
 
   /**
@@ -162,12 +168,13 @@ export class LoanPreviewService {
     const client = await this.fineract.findClient(borrowerId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
 
-    return this.calculateRepaymentPreview(
+    const preview = await this.calculateRepaymentPreview(
       loanData as Loan,
       product,
       client,
       null,
     );
+    return this.withOverduePreview(preview);
   }
 
   async previewRepayment(
@@ -187,7 +194,9 @@ export class LoanPreviewService {
     const client = await this.fineract.findClient(borrowerId);
     if (!client) throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
 
-    const products = await this.fineract.listLoanProducts();
+    const products = (await this.fineract.listLoanProducts()).map((p) =>
+      repaymentProduct(p),
+    );
     const product = products.find(
       (p) => String(p.id) === String(loan.loanProductId),
     );
@@ -195,7 +204,24 @@ export class LoanPreviewService {
       throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, {
         message: 'Loan product not found in Fineract',
       });
-    return this.calculateRepaymentPreview(loan, product, client, draftId);
+    const preview = await this.calculateRepaymentPreview(
+      loan,
+      product,
+      client,
+      draftId,
+    );
+    return this.withOverduePreview(preview);
+  }
+
+  // Illustrations are not signed terms and must not change the preview fingerprint.
+  private async withOverduePreview(preview: RepaymentPreviewResponse) {
+    if (!this.overduePolicy || !preview.installments.length) return preview;
+    const config = await this.overduePolicy.getOverdueConfiguration().catch(() => {
+      this.logger.warn('Overdue estimates unavailable for repayment preview');
+      return null;
+    });
+    if (!config) return preview;
+    return { ...preview, overduePreview: buildOverduePreview(preview, config) };
   }
 
   async calculateRepaymentPreview(

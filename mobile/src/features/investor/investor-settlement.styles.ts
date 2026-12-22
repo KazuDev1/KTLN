@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -29,10 +29,10 @@ export const styles = StyleSheet.create({
   },
   detailSection: {
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   detailStatusRow: {
@@ -82,10 +82,10 @@ export const styles = StyleSheet.create({
   seamlessHero: {
     alignItems: 'center',
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   heroBigAmount: {
@@ -96,11 +96,11 @@ export const styles = StyleSheet.create({
   metricsStrip: {
     alignItems: 'center',
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   metricCol: {
@@ -123,10 +123,10 @@ export const styles = StyleSheet.create({
   },
   sectionBlock: {
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   sectionHeaderRow: {
@@ -137,7 +137,7 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15.5,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: -0.1,
   },
   sectionSubtitle: {
@@ -168,10 +168,10 @@ export const styles = StyleSheet.create({
 
   // Cards & Blocks
   card: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 12,
   },
   cardHeaderRow: {
@@ -195,7 +195,7 @@ export const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   cardSubtitle: {
@@ -394,7 +394,7 @@ export const styles = StyleSheet.create({
 
   // Fee Sub Card
   feeSubCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
     padding: 12,

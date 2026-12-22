@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Href, useRouter } from 'expo-router';
@@ -146,7 +146,7 @@ export function InvestmentOrdersScreen() {
       {/* Header chuẩn Main Tab */}
       <GradientHeader
         subtitle="Quản lý và theo dõi các lệnh đầu tư"
-        title={t('tabs.orders') || 'Khoản đầu tư'}
+        title={locale === 'en' ? 'Investments & Orders' : 'Khoản đầu tư & Lệnh đặt'}
       />
 
       {/* Dải bộ lọc trạng thái */}
@@ -419,8 +419,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: 0,
-    paddingBottom: 8,
-    paddingHorizontal: 12,
+    paddingBottom: 0,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
   },
 
@@ -432,7 +432,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   filterTabsBar: {
-    paddingVertical: 8,
+    paddingTop: 4,
+    paddingBottom: 8,
     borderBottomWidth: 1,
   },
   filterTabPill: {
@@ -461,9 +462,9 @@ const styles = StyleSheet.create({
   /* Dòng đơn hàng Edge-to-Edge */
   orderItem: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 12,
     width: '100%',
   },

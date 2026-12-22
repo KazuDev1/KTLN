@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -31,10 +31,10 @@ export const styles = StyleSheet.create({
   noticeText: { color: '#425066', flex: 1, fontSize: 13, lineHeight: 19 },
   card: {
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   cardHeader: {
@@ -43,7 +43,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  cardTitle: { color: '#172033', fontSize: 14, fontWeight: '700' },
+  cardTitle: { color: '#172033', fontSize: 15, fontWeight: '600' },
   summaryRow: {
     alignItems: 'flex-start',
     borderBottomColor: '#EEF1F5',
@@ -61,10 +61,10 @@ export const styles = StyleSheet.create({
   mandateCard: {
     backgroundColor: modernBankingColors.surfaceSecondary,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   mandateHeader: {

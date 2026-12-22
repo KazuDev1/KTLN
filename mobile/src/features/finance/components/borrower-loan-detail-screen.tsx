@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { loanCompletionLabel } from '../utils/loan-completion-display';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import { useCallback, useRef, useState } from 'react';
@@ -89,6 +89,7 @@ function formatInterestMethod(value?: string | null) {
 function formatRepaymentMethod(value?: string | null) {
   if (!value) return '—';
   const normalized = value.toLowerCase();
+  if (normalized.includes('principal')) return 'Trả gốc đều, lãi giảm dần';
   if (normalized.includes('equal') || normalized.includes('installment')) return 'Trả góp định kỳ';
   if (normalized.includes('bullet')) return 'Trả một lần khi đến hạn';
   return 'Trả góp định kỳ';
@@ -1512,7 +1513,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     paddingBottom: 20,
   },
@@ -1523,11 +1524,11 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     width: '100%',
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     paddingBottom: 11,
     marginBottom: 8,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
   },
   centerContainer: {
@@ -1691,8 +1692,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
   sectionSubtitle: {
     fontSize: 13,

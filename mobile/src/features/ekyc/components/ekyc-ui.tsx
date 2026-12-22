@@ -1,6 +1,6 @@
 import { trackTemporaryCapture } from '@/features/ekyc/utils/temporary-capture-files';
 import { secureTokenStorage } from '@/services/storage/secure-token-storage';
-import { maxFormWidth, modernBankingColors } from '@/theme/tokens';
+import { cardLayout, maxFormWidth, modernBankingColors } from '@/theme/tokens';
 import {
 ActivityIndicator,
 Animated,
@@ -1157,7 +1157,7 @@ export function EkycProfileSummary({ profile }: { profile: EkycProfile }) {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     paddingBottom: 16,
   },
@@ -1216,7 +1216,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   timelineCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 10,
     padding: 12,
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1, gap: 2 },
   captureWrap: { gap: 12 },
   uploadCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
     padding: 14,
@@ -1551,7 +1551,7 @@ const styles = StyleSheet.create({
     width: '40%',
   },
   dataCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
     padding: 12,

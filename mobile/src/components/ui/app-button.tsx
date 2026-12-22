@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleProp, StyleSheet, TextStyle, type PressableProp
 import { AppText } from '@/components/ui/app-text';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { useTheme } from '@/hooks/use-theme';
-import { radii, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 type AppButtonProps = {
   children: ReactNode;
@@ -59,7 +59,7 @@ export function AppButton({ children, variant = 'primary', onPress, disabled, lo
         styles.button,
         {
           backgroundColor,
-          borderColor: isDisabled ? theme.disabled : theme.border,
+          borderColor: isDisabled ? theme.disabled : theme.primary,
           borderWidth: variant === 'secondary' ? 1 : 0,
         },
         style,
@@ -75,11 +75,11 @@ export function AppButton({ children, variant = 'primary', onPress, disabled, lo
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
-    borderRadius: radii.md,
+    borderRadius: 10,
     flexDirection: 'row',
     gap: spacing.componentGap,
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: 48,
     paddingHorizontal: spacing.screenHorizontal,
     paddingVertical: 10,
   },

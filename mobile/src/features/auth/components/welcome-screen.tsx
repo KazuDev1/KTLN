@@ -1,33 +1,126 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Fingerprint, Phone, UserPlus } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ArrowLeft, Fingerprint, Smartphone, Sun, UserPlus } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  type LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
+import { AppLogo } from '@/components/common/app-logo';
 import { AppText } from '@/components/ui/app-text';
 import { AuthLegalModal, type AuthLegalTab } from '@/features/auth/components/auth-legal-modal';
 import { RegistrationRoleModal } from '@/features/auth/components/registration-role-modal';
 import { biometricAuth } from '@/features/auth/services/biometric-auth';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
-import { useI18n } from '@/i18n/i18n-provider';
 import { useResponsive } from '@/hooks/use-responsive';
+import { useI18n } from '@/i18n/i18n-provider';
+import type { Locale } from '@/i18n/types';
 import { useAppTheme } from '@/theme/theme-provider';
 import { modernBankingColors } from '@/theme/tokens';
+
+const OVERFLOW_TOLERANCE_PX = 2;
+const VI_STAR_PATH =
+  'M12 5.4L13.55 10.17H18.56L14.51 13.11L16.06 17.88L12 14.94L7.94 17.88L9.49 13.11L5.44 10.17H10.45L12 5.4Z';
+
+function LanguageFlagIcon({ locale, size = 18 }: { locale: Locale; size?: number }) {
+  if (locale === 'vi') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden>
+        <Circle cx={12} cy={12} r={12} fill="#DA251D" />
+        <Path d={VI_STAR_PATH} fill="#FFCD00" />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden>
+      <Defs>
+        <ClipPath id="us-flag-circle">
+          <Circle cx={12} cy={12} r={12} />
+        </ClipPath>
+      </Defs>
+      <G clipPath="url(#us-flag-circle)">
+        <Rect x={0} y={0} width={24} height={24} fill="#FFFFFF" />
+        <Rect x={0} y={0} width={24} height={2.4} fill="#B22234" />
+        <Rect x={0} y={4.8} width={24} height={2.4} fill="#B22234" />
+        <Rect x={0} y={9.6} width={24} height={2.4} fill="#B22234" />
+        <Rect x={0} y={14.4} width={24} height={2.4} fill="#B22234" />
+        <Rect x={0} y={19.2} width={24} height={2.4} fill="#B22234" />
+        <Rect x={0} y={0} width={11.5} height={12} fill="#3C3B6E" />
+        <Circle cx={2.4} cy={2.4} r={0.75} fill="#FFFFFF" />
+        <Circle cx={5.75} cy={2.4} r={0.75} fill="#FFFFFF" />
+        <Circle cx={9.1} cy={2.4} r={0.75} fill="#FFFFFF" />
+        <Circle cx={4.1} cy={4.6} r={0.75} fill="#FFFFFF" />
+        <Circle cx={7.4} cy={4.6} r={0.75} fill="#FFFFFF" />
+        <Circle cx={2.4} cy={6.8} r={0.75} fill="#FFFFFF" />
+        <Circle cx={5.75} cy={6.8} r={0.75} fill="#FFFFFF" />
+        <Circle cx={9.1} cy={6.8} r={0.75} fill="#FFFFFF" />
+        <Circle cx={4.1} cy={9.0} r={0.75} fill="#FFFFFF" />
+        <Circle cx={7.4} cy={9.0} r={0.75} fill="#FFFFFF" />
+      </G>
+      <Circle cx={12} cy={12} r={11.75} fill="none" stroke="rgba(15, 23, 42, 0.12)" strokeWidth={0.5} />
+    </Svg>
+  );
+}
+
+function CrescentMoonIcon({ color = '#3B82F6', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden>
+      <Path
+        d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z"
+        fill={color}
+      />
+      <Path
+        d="M17.5 3.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
 
 export function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { theme, isDark } = useAppTheme();
-  const { formMaxWidth, horizontalPadding, isShortHeight } = useResponsive();
-  const { t } = useI18n();
+  const { theme, isDark, setMode } = useAppTheme();
+  const { formMaxWidth, isShortHeight } = useResponsive();
+  const { locale, setLocale, t } = useI18n();
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
+  const isEn = locale === 'en';
+
+  const scrollRef = useRef<ScrollView | null>(null);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
 
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const [roleModalVisible, setRoleModalVisible] = useState(false);
   const [legalTab, setLegalTab] = useState<AuthLegalTab | null>(null);
+
+  const onViewportLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+    setViewportHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
+
+  const onContentLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+    setContentHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
+
+  const scrollEnabled = viewportHeight > 0 && contentHeight > viewportHeight + OVERFLOW_TOLERANCE_PX;
+
+  useEffect(() => {
+    if (!scrollEnabled) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [scrollEnabled]);
 
   useFocusEffect(
     useCallback(() => {
@@ -48,8 +141,8 @@ export function WelcomeScreen() {
   );
 
   const canGoBack = router.canGoBack();
-  const secondaryActionBg = isDark ? theme.input : '#F2F3F5';
-  const secondaryActionBorder = isDark ? theme.border : 'transparent';
+  const neutralButtonBg = isDark ? theme.surfaceSecondary : theme.border;
+  const dividerColor = isDark ? theme.divider : theme.border;
 
   async function handleBiometricLogin() {
     if (biometricLoading) return;
@@ -77,42 +170,105 @@ export function WelcomeScreen() {
       <View style={styles.topBar}>
         {canGoBack ? (
           <Pressable
-            accessibilityLabel="Quay lại"
+            accessibilityLabel={isEn ? 'Back' : 'Quay lại'}
             accessibilityRole="button"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={() => router.back()}
             style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.65 : 1 }]}
           >
-            <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
+            <ArrowLeft color={theme.foreground} size={22} strokeWidth={1.9} />
           </Pressable>
-        ) : null}
+        ) : (
+          <View style={styles.backButton} />
+        )}
+
+        <View style={styles.topBarActions}>
+          <Pressable
+            accessibilityLabel={isEn ? 'Toggle theme' : 'Chuyển giao diện sáng tối'}
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => setMode(isDark ? 'light' : 'dark')}
+            style={({ pressed }) => [
+              styles.themeButton,
+              {
+                backgroundColor: neutralButtonBg,
+                borderColor: theme.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
+          >
+            {isDark ? (
+              <Sun color="#FBBF24" size={18} strokeWidth={2} />
+            ) : (
+              <CrescentMoonIcon color="#3B82F6" size={18} />
+            )}
+          </Pressable>
+
+          <Pressable
+            accessibilityLabel={isEn ? 'Switch language' : 'Chuyển ngôn ngữ'}
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => setLocale(isEn ? 'vi' : 'en')}
+            style={({ pressed }) => [
+              styles.languageButton,
+              {
+                backgroundColor: neutralButtonBg,
+                borderColor: theme.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
+          >
+            <LanguageFlagIcon locale={locale} size={18} />
+            <AppText style={[styles.languageText, { color: theme.foreground }]}>
+              {isEn ? 'EN' : 'VI'}
+            </AppText>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
+        ref={scrollRef}
+        alwaysBounceVertical={false}
         bounces={false}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingBottom: isShortHeight ? 24 : 48,
-            paddingHorizontal: Math.max(horizontalPadding + 8, insets.left + 12, insets.right + 12),
+            paddingHorizontal: Math.max(20, insets.left + 12, insets.right + 12),
           },
         ]}
+        onLayout={onViewportLayout}
+        overScrollMode="never"
+        scrollEnabled={scrollEnabled}
         showsVerticalScrollIndicator={false}
         style={styles.scroll}
       >
-        <View style={[styles.centerWrap, { maxWidth: formMaxWidth }]}>
+        <View
+          onLayout={onContentLayout}
+          style={[
+            styles.centerWrap,
+            {
+              maxWidth: formMaxWidth,
+              paddingBottom: isShortHeight ? 28 : 64,
+            },
+          ]}
+        >
           <View style={styles.brandZone}>
-            <Image
-              accessibilityLabel="PERA P2P Lending"
-              resizeMode="contain"
-              source={require('../../../../assets/branding/pera-login-logo.png')}
-              style={[styles.logo, isShortHeight && { height: 54, maxWidth: 180 }]}
-            />
-            <AppText style={[styles.title, { color: theme.foreground }, isShortHeight && { marginTop: 10 }]}>
-              Chào mừng bạn đến với PERA
+            <AppLogo width={172} />
+            <AppText
+              adjustsFontSizeToFit
+              numberOfLines={1}
+              style={[styles.title, { color: theme.foreground }, isShortHeight && { marginTop: 12 }]}
+            >
+              {isEn ? 'Welcome to PERA' : 'Chào mừng bạn đến với PERA'}
             </AppText>
-            <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-              Đăng nhập với
+            <AppText
+              style={[
+                styles.subtitle,
+                { color: theme.mutedForeground },
+                isShortHeight && { marginTop: 12 },
+              ]}
+            >
+              {isEn ? 'Sign in with' : 'Đăng nhập với'}
             </AppText>
           </View>
 
@@ -123,27 +279,25 @@ export function WelcomeScreen() {
               style={({ pressed }) => [
                 styles.optionButton,
                 {
-                  backgroundColor: secondaryActionBg,
-                  borderColor: secondaryActionBorder,
-                  borderWidth: isDark ? 1 : 0,
-                  opacity: pressed ? 0.8 : 1,
+                  backgroundColor: neutralButtonBg,
+                  opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
               <View style={styles.buttonIconLeft}>
-                <Phone color={theme.foreground} size={19} strokeWidth={1.9} />
+                <Smartphone color={theme.foreground} size={19} strokeWidth={1.9} />
               </View>
               <AppText style={[styles.optionButtonText, { color: theme.foreground }]}>
-                Tiếp tục với Số điện thoại
+                {isEn ? 'Continue with Phone' : 'Tiếp tục với Số điện thoại'}
               </AppText>
             </Pressable>
 
             <View style={styles.dividerRow}>
-              <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
+              <View style={[styles.dividerLine, { backgroundColor: dividerColor }]} />
               <AppText style={[styles.dividerText, { color: theme.mutedForeground }]}>
-                hoặc
+                {isEn ? 'or' : 'hoặc'}
               </AppText>
-              <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
+              <View style={[styles.dividerLine, { backgroundColor: dividerColor }]} />
             </View>
 
             {biometricAvailable ? (
@@ -154,10 +308,8 @@ export function WelcomeScreen() {
                 style={({ pressed }) => [
                   styles.optionButton,
                   {
-                    backgroundColor: secondaryActionBg,
-                    borderColor: secondaryActionBorder,
-                    borderWidth: isDark ? 1 : 0,
-                    opacity: pressed || biometricLoading ? 0.8 : 1,
+                    backgroundColor: neutralButtonBg,
+                    opacity: pressed || biometricLoading ? 0.85 : 1,
                   },
                 ]}
               >
@@ -179,10 +331,8 @@ export function WelcomeScreen() {
                 style={({ pressed }) => [
                   styles.optionButton,
                   {
-                    backgroundColor: secondaryActionBg,
-                    borderColor: secondaryActionBorder,
-                    borderWidth: isDark ? 1 : 0,
-                    opacity: pressed ? 0.8 : 1,
+                    backgroundColor: neutralButtonBg,
+                    opacity: pressed ? 0.85 : 1,
                   },
                 ]}
               >
@@ -190,7 +340,7 @@ export function WelcomeScreen() {
                   <UserPlus color={theme.foreground} size={19} strokeWidth={1.9} />
                 </View>
                 <AppText style={[styles.optionButtonText, { color: theme.foreground }]}>
-                  Tạo tài khoản mới
+                  {isEn ? 'Create new account' : 'Tạo tài khoản mới'}
                 </AppText>
               </Pressable>
             )}
@@ -200,19 +350,20 @@ export function WelcomeScreen() {
             ) : null}
 
             <AppText style={[styles.legalText, { color: theme.mutedForeground }]}>
-              Bằng việc tiếp tục, bạn đồng ý với{'\n'}
+              {isEn ? 'By continuing, you agree to our' : 'Bằng việc tiếp tục, bạn đồng ý với'}
+              {'\n'}
               <AppText
                 onPress={() => setLegalTab('terms')}
                 style={[styles.legalLink, { color: theme.primary }]}
               >
-                Điều khoản sử dụng
+                {isEn ? 'Terms of Use' : 'Điều khoản sử dụng'}
               </AppText>
-              {' và '}
+              {isEn ? ' and ' : ' và '}
               <AppText
                 onPress={() => setLegalTab('privacy')}
                 style={[styles.legalLink, { color: theme.primary }]}
               >
-                Chính sách bảo mật
+                {isEn ? 'Privacy Policy' : 'Chính sách bảo mật'}
               </AppText>
             </AppText>
           </View>
@@ -223,21 +374,23 @@ export function WelcomeScreen() {
         style={[
           styles.footer,
           {
-            borderTopColor: theme.divider,
+            borderTopColor: dividerColor,
             paddingBottom: Math.max(insets.bottom, 16) + 4,
           },
         ]}
       >
         <AppText style={[styles.footerText, { color: theme.mutedForeground }]}>
-          Chưa có tài khoản?{' '}
+          {isEn ? "Don't have an account? " : 'Chưa có tài khoản? '}
         </AppText>
         <Pressable
           accessibilityRole="button"
           hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
           onPress={() => setRoleModalVisible(true)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          style={({ pressed }) => [styles.footerLinkButton, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <AppText style={[styles.footerLink, { color: theme.primary }]}>Đăng ký</AppText>
+          <AppText style={[styles.footerLink, { color: theme.primary }]}>
+            {isEn ? 'Sign up' : 'Đăng ký'}
+          </AppText>
         </Pressable>
       </View>
 
@@ -265,9 +418,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topBar: {
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    minHeight: 44,
+    alignItems: 'center',
+    flexDirection: 'row',
+    height: 44,
+    justifyContent: 'space-between',
     paddingHorizontal: 12,
   },
   backButton: {
@@ -277,42 +431,64 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 40,
   },
+  topBarActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 4,
+  },
+  themeButton: {
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  languageButton: {
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 4,
+    height: 36,
+    paddingHorizontal: 10,
+  },
+  languageText: {
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingBottom: 48,
     paddingHorizontal: 20,
-    paddingTop: 8,
   },
   centerWrap: {
     alignSelf: 'center',
     maxWidth: 440,
+    paddingBottom: 64,
+    paddingTop: 8,
     width: '100%',
   },
   brandZone: {
     alignItems: 'center',
   },
-  logo: {
-    height: 74,
-    maxWidth: 220,
-    width: '62%',
-  },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 19.5,
+    fontWeight: '600',
     letterSpacing: -0.3,
-    lineHeight: 28,
+    lineHeight: 26,
     marginTop: 18,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13.5,
     fontWeight: '400',
-    lineHeight: 20,
-    marginTop: 14,
+    lineHeight: 19,
+    marginTop: 18,
     textAlign: 'center',
   },
   actionsZone: {
@@ -324,8 +500,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     flexDirection: 'row',
     justifyContent: 'center',
-    minHeight: 50,
-    paddingHorizontal: 46,
+    minHeight: 48,
+    paddingHorizontal: 48,
     paddingVertical: 12,
     position: 'relative',
     width: '100%',
@@ -339,7 +515,7 @@ const styles = StyleSheet.create({
   optionButtonText: {
     flexShrink: 1,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
     letterSpacing: -0.1,
     lineHeight: 21,
     textAlign: 'center',
@@ -367,24 +543,22 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   legalText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '400',
-    lineHeight: 19,
-    marginTop: 22,
+    lineHeight: 18,
+    marginTop: 20,
     paddingHorizontal: 8,
     textAlign: 'center',
   },
   legalLink: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    lineHeight: 19,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 18,
   },
   footer: {
     alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 18,
@@ -392,11 +566,13 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 14,
     fontWeight: '400',
-    lineHeight: 20,
+  },
+  footerLinkButton: {
+    flexShrink: 0,
+    paddingHorizontal: 2,
   },
   footerLink: {
     fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 20,
+    fontWeight: '500',
   },
 });

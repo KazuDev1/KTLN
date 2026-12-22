@@ -82,6 +82,7 @@ type LoanTab = "overview" | "borrower" | "ai" | "schedule" | "activity";
 const enumTranslationKeys: Record<string, string> = {
   "periodFrequencyType.months": "values.monthly",
   "interestType.declining.balance": "values.decliningBalance",
+  "amortizationType.equal.principal": "values.equalPrincipal",
   "amortizationType.equal.installments": "values.equalInstallments",
   APPROVE: "values.approve",
   APPROVED: "values.approved",

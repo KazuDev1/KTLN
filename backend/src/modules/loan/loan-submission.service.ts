@@ -24,6 +24,7 @@ import { AI_LOAN_INTENTS } from './loan-risk-prediction.constants';
 import {
   isMonthlyInterestFrequency,
   isMonthlyRepaymentFrequency,
+  repaymentProduct,
 } from './loan-schedule-input';
 import { LoanScoringRecoveryService } from './loan-scoring-recovery.service';
 import { LoanWorkflowService } from './loan-workflow.service';
@@ -154,7 +155,9 @@ export class LoanSubmissionService {
     if (!client) {
       throw new AppException(ErrorCode.FINERACT_CLIENT_NOT_FOUND);
     }
-    const products = await this.fineract.listLoanProducts();
+    const products = (await this.fineract.listLoanProducts()).map((p) =>
+      repaymentProduct(p),
+    );
     const product = products.find(
       (p) => String(p.id) === String(loan.loanProductId),
     );

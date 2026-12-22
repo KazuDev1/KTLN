@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
 FlatList,
@@ -297,7 +297,7 @@ export function InvestmentMarketplaceScreen() {
         onRightPress={() => setSortModalVisible(true)}
         rightIcon={SlidersHorizontal}
         subtitle={t('ui.investor.marketplaceSubtitle')}
-        title={t('ui.investor.marketplaceTitle')}
+        title={locale === 'en' ? 'Investment Marketplace' : 'Cơ hội đầu tư & Thị trường'}
       />
 
 
@@ -481,9 +481,9 @@ const styles = StyleSheet.create({
   listContent: {
     alignSelf: 'center',
     maxWidth: 520,
-    paddingBottom: 16,
+    paddingBottom: 0,
     paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingTop: 4,
     width: '100%',
   },
   centerContainer: {
@@ -495,11 +495,11 @@ const styles = StyleSheet.create({
 
   /* Card chuẩn Chi tiết khoản vay */
   card: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
     paddingBottom: 11,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     width: '100%',
   },

@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -70,9 +70,9 @@ export const styles = StyleSheet.create({
   receiptCard: {
     backgroundColor: modernBankingColors.surfaceSecondary,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     marginTop: 20,
     padding: 16,

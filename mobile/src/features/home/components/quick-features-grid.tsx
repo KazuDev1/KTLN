@@ -98,11 +98,7 @@ export function QuickFeaturesGrid({
         onPress={item.onPress}
         style={[
           styles.featureCard,
-          {
-            backgroundColor: isDark ? theme.surface : modernBankingColors.surface,
-            borderColor: theme.border,
-            minHeight: isCompact ? 82 : 94,
-          },
+          { minHeight: isCompact ? 76 : 84 },
         ]}
       >
         <View style={[styles.iconBox, isCompact && { height: 40, width: 40 }]}>
@@ -150,26 +146,25 @@ export function QuickFeaturesGrid({
 
   return (
     <View style={[styles.container, { paddingHorizontal: horizontalPadding }]}>
-      {/* Header: Title on the left, "Xem tất cả >" on the right */}
-      <View style={styles.headerRow}>
-        <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
-          {title}
-        </AppText>
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={handleSeeAll}
-          style={styles.seeAllButton}
-        >
-          <AppText style={[styles.seeAllText, { color: theme.foreground }]}>
-            {seeAllLabel}
-          </AppText>
-        </TouchableOpacity>
-      </View>
-
       {/* 4x2 Grid of Feature Cards */}
-      <View style={styles.gridContainer}>
+      <View style={[styles.gridContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.headerRow}>
+          <AppText style={[styles.headerTitle, { color: theme.foreground }]}>
+            {title}
+          </AppText>
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={handleSeeAll}
+            style={styles.seeAllButton}
+          >
+            <AppText style={[styles.seeAllText, { color: theme.primary }]}>
+              {seeAllLabel}
+            </AppText>
+          </TouchableOpacity>
+        </View>
+
         {/* Row 1 */}
         <View style={styles.row}>
           {row1.map(renderCard)}
@@ -177,7 +172,7 @@ export function QuickFeaturesGrid({
 
         {/* Row 2 */}
         {row2.length > 0 && (
-          <View style={[styles.row, { marginTop: 8 }]}>
+          <View style={[styles.row, { marginTop: 2 }]}>
             {row2.map(renderCard)}
           </View>
         )}
@@ -342,18 +337,19 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 8,
     marginTop: 0,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
   headerRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginVertical: 4,
-    paddingHorizontal: 4,
+    marginBottom: 4,
+    paddingHorizontal: 6,
+    paddingTop: 2,
   },
   headerTitle: {
-    fontSize: 16.5,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   seeAllButton: {
@@ -366,6 +362,10 @@ const styles = StyleSheet.create({
   },
   gridContainer: {
     width: '100%',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
   },
   row: {
     flexDirection: 'row',
@@ -373,25 +373,22 @@ const styles = StyleSheet.create({
   },
   featureCard: {
     alignItems: 'center',
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     justifyContent: 'center',
-    minHeight: 94,
     paddingHorizontal: 4,
     paddingVertical: 6,
   },
   iconBox: {
     alignItems: 'center',
-    height: 48,
+    height: 42,
     justifyContent: 'center',
     marginBottom: 4,
     position: 'relative',
     width: 48,
   },
   featureImage: {
-    height: 46,
-    width: 46,
+    height: 40,
+    width: 40,
   },
   modalFeatureImage: {
     height: 34,
@@ -409,8 +406,8 @@ const styles = StyleSheet.create({
     width: 14,
   },
   featureLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
     lineHeight: 15,
     textAlign: 'center',
   },

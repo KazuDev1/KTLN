@@ -168,7 +168,7 @@ export function PasswordResetRequestScreen() {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useAppTheme();
   const { formMaxWidth } = useResponsive();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   const setResetVerification = usePasswordResetStore((state) => state.setResetVerification);
 
@@ -259,15 +259,16 @@ export function PasswordResetRequestScreen() {
       >
         <ScrollView
           bounces={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              {
-                paddingTop: Math.max(insets.top, 12) + 8,
-                paddingBottom: Math.max(insets.bottom, 16) + 16,
-              },
-            ]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top, 12) + 8,
+              paddingBottom: Math.max(insets.bottom, 16) + 16,
+            },
+          ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          overScrollMode="never"
           showsVerticalScrollIndicator={false}
         >
           <View style={[styles.formContainer, { maxWidth: formMaxWidth }]}>
@@ -284,7 +285,7 @@ export function PasswordResetRequestScreen() {
                   >
                     <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
                   </Pressable>
-                  <AppText style={[styles.title, { color: theme.foreground }]}>
+                  <AppText style={[styles.screenTitle, { color: theme.foreground }]}>
                     {t('ui.auth.passwordResetTitle')}
                   </AppText>
                   <AppText style={[styles.stepBadge, { color: theme.primary }]}>
@@ -293,8 +294,11 @@ export function PasswordResetRequestScreen() {
                 </View>
 
                 <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-                  {t('ui.auth.recoveryDescription')}
+                  {locale === 'en'
+                    ? 'Enter your registered phone number to receive an OTP code'
+                    : 'Nhập số điện thoại đã đăng ký để nhận mã xác thực OTP'}
                 </AppText>
+
 
                 <View style={[styles.progressBarBackground, { backgroundColor: theme.border }]}>
                   <View
@@ -613,6 +617,7 @@ export function PasswordResetConfirmScreen() {
           ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          overScrollMode="never"
           showsVerticalScrollIndicator={false}
         >
           {success ? (
@@ -651,7 +656,7 @@ export function PasswordResetConfirmScreen() {
                     >
                       <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
                     </Pressable>
-                    <AppText style={[styles.title, { color: theme.foreground }]}>
+                    <AppText style={[styles.screenTitle, { color: theme.foreground }]}>
                       {t('ui.auth.passwordResetTitle')}
                     </AppText>
                     <AppText style={[styles.stepBadge, { color: theme.primary }]}>
@@ -919,11 +924,16 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignItems: 'center',
-    borderRadius: 18,
-    height: 36,
+    borderRadius: 17,
+    height: 34,
     justifyContent: 'center',
-    marginLeft: -8,
-    width: 36,
+    marginLeft: -6,
+    width: 34,
+  },
+  screenTitle: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '700',
   },
   backIconButton: {
     alignItems: 'center',
@@ -1030,9 +1040,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   label: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '600',
-    lineHeight: 20,
+    lineHeight: 18,
   },
   linkButton: {
     justifyContent: 'center',
@@ -1164,8 +1174,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   subtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 19,
   },
   successContainer: {
     alignItems: 'center',
@@ -1202,14 +1213,6 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     minHeight: 46,
     padding: 0,
-  },
-  title: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 21,
-    fontWeight: '700',
-    lineHeight: 28,
-    minWidth: 0,
   },
   titleRow: {
     alignItems: 'center',

@@ -1,3 +1,4 @@
+import { BrandTitle } from '@/components/common/app-logo';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, ChevronRight, HandCoins, TrendingUp } from 'lucide-react-native';
@@ -25,7 +26,7 @@ export function RegistrationTypeScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.surface }]}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <ScrollView
@@ -34,7 +35,7 @@ export function RegistrationTypeScreen() {
           styles.scrollContent,
           {
             justifyContent: isTablet ? 'center' : 'flex-start',
-            paddingHorizontal: Math.max(horizontalPadding + 8, insets.left + 12, insets.right + 12),
+            paddingHorizontal: Math.max(horizontalPadding, insets.left + 12, insets.right + 12),
             paddingTop: Math.max(insets.top, 12) + 8,
             paddingBottom: Math.max(insets.bottom, 16) + 16,
           },
@@ -52,14 +53,9 @@ export function RegistrationTypeScreen() {
             >
               <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
             </Pressable>
-            <AppText style={[styles.title, { color: theme.foreground }]}>
-              Tạo tài khoản
-            </AppText>
+            <BrandTitle title="Tạo tài khoản" />
           </View>
 
-          <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-            Chọn vai trò tham gia phù hợp với nhu cầu của bạn
-          </AppText>
 
           <View style={styles.optionsList}>
             <AnimatedPressable
@@ -70,7 +66,7 @@ export function RegistrationTypeScreen() {
               <View
                 style={[
                   styles.roleCard,
-                  { backgroundColor: theme.input, borderColor: theme.border },
+                  { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
                 <View
@@ -115,7 +111,7 @@ export function RegistrationTypeScreen() {
               <View
                 style={[
                   styles.roleCard,
-                  { backgroundColor: theme.input, borderColor: theme.border },
+                  { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
                 <View
@@ -200,18 +196,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: -8,
     width: 36,
-  },
-  title: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 21,
-    fontWeight: '700',
-    lineHeight: 28,
-  },
-  subtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    marginBottom: 24,
   },
   optionsList: {
     gap: 12,

@@ -7,6 +7,7 @@ import { Loan } from '@modules/loan/schemas/loan.schema';
 import { verifiedDebtGroup } from '@modules/loan/loan-debt-group';
 import { SystemSetting } from '@modules/system-settings/schemas/system-setting.schema';
 import { CreditScoreSummaryDto } from './dto/credit-score-summary.dto';
+import { CreditScoreHistory } from './schemas/credit-score-history.schema';
 import {
   DEFAULT_P2P_CREDIT_SCORE,
   getCreditBand,
@@ -28,6 +29,9 @@ export class CreditScoreService {
     @InjectModel(SystemSetting.name)
     private readonly settings?: Model<SystemSetting>,
     @InjectModel(User.name) private readonly users?: Model<User>,
+    @Optional()
+    @InjectModel(CreditScoreHistory.name)
+    private readonly history?: Model<CreditScoreHistory>,
   ) {}
   getDefaultScore() {
     return DEFAULT_P2P_CREDIT_SCORE;
@@ -37,6 +41,30 @@ export class CreditScoreService {
   }
   getMaxLoanAmount(score: number | null | undefined) {
     return getMaxLoanAmountForCreditScore(score);
+  }
+  async getHistory(userId: string, limit = 20) {
+    if (!this.history) return [];
+    const safeLimit = Math.min(Math.max(Math.trunc(limit) || 20, 1), 50);
+    const records = await this.history
+      .find({ borrowerId: userId })
+      .sort({ appliedAt: -1, createdAt: -1 })
+      .limit(safeLimit)
+      .select(
+        'id loanId tierId reason previousScore delta requestedDelta newScore appliedAt',
+      )
+      .lean()
+      .exec();
+    return records.map((item) => ({
+      id: item.id,
+      loanId: item.loanId,
+      tierId: item.tierId,
+      reason: item.reason,
+      previousScore: item.previousScore,
+      delta: item.delta,
+      requestedDelta: item.requestedDelta,
+      newScore: item.newScore,
+      appliedAt: item.appliedAt,
+    }));
   }
   async getActiveBands() {
     const record = this.settings

@@ -300,9 +300,9 @@ async function smokeTestLoanSchedule(
       repaymentFrequencyType: 2, // MONTHS
       interestRatePerPeriod: 1.5,
       interestRateFrequencyType: 2, // PER MONTH
-      interestType: 0, // FLAT
+      interestType: 0, // DECLINING BALANCE
       interestCalculationPeriodType: 1,
-      amortizationType: 1, // EQUAL INSTALLMENTS
+      amortizationType: 0, // EQUAL PRINCIPAL
       transactionProcessingStrategyCode: 'mifos-standard-strategy',
       expectedDisbursementDate: formatFineractDate(
         new Date(Date.now() + 86400000),

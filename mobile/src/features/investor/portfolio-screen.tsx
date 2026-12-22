@@ -1,4 +1,5 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
+import { InvestmentAllocationChart } from './components/investment-allocation-chart';
 import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
 import { useState, useMemo, useCallback } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
@@ -207,7 +208,7 @@ export function PortfolioScreen() {
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         subtitle={t('ui.investor.portfolioSubtitle')}
-        title={t('ui.investor.portfolio')}
+        title={locale === 'en' ? 'Portfolio & Assets' : 'Danh mục & Tài sản đầu tư'}
       />
 
       <ScrollView
@@ -333,6 +334,8 @@ export function PortfolioScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        <InvestmentAllocationChart investments={rawInvestments} showBalance={showBalance} />
 
         <View style={styles.filterSection}>
           <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -818,19 +821,19 @@ const styles = StyleSheet.create({
   scrollContent: {
     alignSelf: 'center',
     maxWidth: 520,
-    paddingBottom: 36,
-    paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingBottom: 0,
+    paddingHorizontal: cardLayout.gutter,
+    paddingTop: 4,
     width: '100%',
   },
 
   overviewCard: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -958,16 +961,16 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   contractCard: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     gap: 10,
     width: '100%',

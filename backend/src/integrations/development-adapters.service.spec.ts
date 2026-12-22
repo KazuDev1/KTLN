@@ -170,6 +170,12 @@ describe('development integration adapters', () => {
       repaymentEvery: 1,
     });
     expect(schedule.periods).toHaveLength(12);
+    expect(schedule.periods[1].principalDue).toBe(
+      schedule.periods[0].principalDue,
+    );
+    expect(schedule.periods[1].totalDueForPeriod).toBeLessThan(
+      schedule.periods[0].totalDueForPeriod,
+    );
     expect(schedule.periods[0].interestDue).toBeGreaterThan(0);
     expect(schedule.periods[0].totalDueForPeriod).toBeGreaterThan(0);
     expect(schedule.totalInterestCharged).toBeGreaterThan(0);

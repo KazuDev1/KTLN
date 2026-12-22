@@ -1,27 +1,17 @@
 import React from 'react';
-import {
-LayoutChangeEvent,
-Pressable,
-StyleProp,
-StyleSheet,
-View,
-ViewStyle,
-} from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
+import { Platform, Pressable, StatusBar as RNStatusBar, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 
-import { AppText } from '@/components/ui/app-text';
+import { BrandTitle } from '@/components/common/app-logo';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
-import { useAppTheme } from '@/theme/theme-provider';
 
 export interface AppHeaderProps {
   /** Title or screen name */
-  title?: string;
-  /** Subtitle or secondary description */
+  title: string;
+  /** @deprecated Headers display only the screen title. Put contextual data in the screen body. */
   subtitle?: string;
-  showBrand?: boolean;
   /** Callback when back button is pressed. If undefined, no back button is rendered */
   onBack?: () => void;
   /** Optional icon component to display on the right */
@@ -44,8 +34,6 @@ export interface AppHeaderProps {
 
 export function AppHeader({
   title,
-  subtitle,
-  showBrand = true,
   onBack,
   rightIcon: RightIcon,
   rightIconColor,
@@ -57,99 +45,85 @@ export function AppHeader({
   style,
 }: AppHeaderProps) {
   const theme = useTheme();
-  const { mode } = useAppTheme();
-  const isDark = mode === 'dark';
   const insets = useSafeAreaInsets();
   const { contentMaxWidth, horizontalPadding } = useResponsive();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? ((RNStatusBar.currentHeight || 38) + 8) : 16,
+  );
 
   return (
-    <BlurView
-      blurMethod="none"
-      intensity={80}
+    <View
       onLayout={onLayout}
       style={[
-        styles.headerBlur,
+        styles.header,
         {
-          backgroundColor: theme.surface,
-          borderBottomColor: theme.border,
-          borderBottomWidth: StyleSheet.hairlineWidth,
+          backgroundColor: theme.background,
           paddingLeft: Math.max(horizontalPadding, insets.left),
           paddingRight: Math.max(horizontalPadding, insets.right),
-          paddingTop: Math.max(insets.top, 8) + 4,
+          paddingTop: topInset + 2,
         },
         isAbsolute && styles.headerAbsolute,
         style,
       ]}
-      tint={isDark ? 'dark' : 'light'}
     >
       <View style={[styles.headerRow, { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' }]}>
         <View style={styles.leftGroup}>
-          {onBack ? (
-            <Pressable
-              accessibilityLabel="Quay lại"
-              accessibilityRole="button"
-              onPress={onBack}
-              style={({ pressed }) => [
-                styles.iconBtn,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  borderWidth: 1,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <ArrowLeft color={theme.foreground} size={18} />
-            </Pressable>
-          ) : null}
-
-          <View style={styles.titleColumn}>
-            {showBrand ? (
-              <View style={styles.brandRow}>
-                <AppText style={{ color: theme.primary, fontSize: 18, fontWeight: '800', letterSpacing: 0.5, lineHeight: 24 }}>
-                  PERA
-                </AppText>
-              </View>
-            ) : null}
-
-            <AppText
-              numberOfLines={2}
-              style={[styles.subtitleText, { color: theme.foreground }, !showBrand && { fontWeight: '700' }]}
-            >
-              {subtitle || title || ''}
-            </AppText>
-          </View>
+          <BrandTitle title={title} />
         </View>
 
-        {rightAction ? (
-          rightAction
-        ) : RightIcon && onRightPress ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRightPress}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                borderWidth: 1,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} strokeWidth={1.5} />
-          </Pressable>
+        {rightAction || (RightIcon && onRightPress) || onBack ? (
+          <View style={styles.rightGroup}>
+            {rightAction ? (
+              rightAction
+            ) : RightIcon && onRightPress ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onRightPress}
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  {
+                    backgroundColor: theme.surfaceSecondary,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <RightIcon color={rightIconColor || theme.foreground} size={rightIconSize ?? 18} strokeWidth={1.8} />
+              </Pressable>
+            ) : null}
+
+            {onBack && RightIcon !== X ? (
+              <Pressable
+                accessibilityLabel="Quay lại"
+                accessibilityRole="button"
+                onPress={onBack}
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  {
+                    backgroundColor: theme.surfaceSecondary,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <X color={theme.foreground} size={19} strokeWidth={1.9} />
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
-    </BlurView>
+    </View>
   );
 }
 
 export const GradientHeader = AppHeader;
 
 const styles = StyleSheet.create({
-  headerBlur: {
-    paddingBottom: 10,
+  header: {
+    paddingBottom: 4,
     paddingHorizontal: 12,
     width: '100%',
   },
@@ -169,28 +143,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
-    gap: 8,
-  },
-  titleColumn: {
-    flex: 1,
     minWidth: 0,
+    paddingRight: 8,
   },
-  brandRow: {
+  rightGroup: {
     alignItems: 'center',
     flexDirection: 'row',
-  },
-  subtitleText: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '500',
-    lineHeight: 21,
-    marginTop: 2,
+    flexShrink: 0,
+    gap: 6,
   },
   iconBtn: {
     alignItems: 'center',
-    borderRadius: 10,
-    height: 40,
+    borderRadius: 17,
+    height: 34,
     justifyContent: 'center',
-    width: 40,
+    width: 34,
   },
 });

@@ -222,7 +222,7 @@ export class LoanAiContext {
     return age >= 18 && age <= 100 ? age : null;
   }
 
-  /** Same annuity estimate as the staff recommendation, not a servicing schedule. */
+  /** Estimate the first and highest installment for equal principal. */
   estimateMonthlyPaymentVnd(
     principal: number,
     annualRatePercent: number | null,
@@ -236,14 +236,7 @@ export class LoanAiContext {
       annualRatePercent >= 0
         ? annualRatePercent / 100 / 12
         : 0;
-    if (rate === 0) {
-      return Math.round(principal / termMonths);
-    }
-    const factor = (1 + rate) ** termMonths;
-    if (!Number.isFinite(factor) || factor <= 1) {
-      return Math.round(principal / termMonths);
-    }
-    return Math.round((principal * rate * factor) / (factor - 1));
+    return Math.round(principal / termMonths + principal * rate);
   }
 
   private summarizeSupportingDocsPiiFree(docs: unknown[]): string | null {

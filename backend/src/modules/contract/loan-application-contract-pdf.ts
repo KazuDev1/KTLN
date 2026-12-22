@@ -525,7 +525,10 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   );
   doc.subClause(
     '3.2',
-    `Phương thức tính lãi: ${interestMethodLabel(data.loan.interestCalculationMethod)}.`,
+    `Phương thức tính lãi: ${interestMethodLabel(data.loan.interestCalculationMethod)}.` +
+      (data.loan.amortizationType === 'amortizationType.equal.principal'
+        ? ' Tiền gốc được chia đều theo kỳ, phần chênh lệch do làm tròn được điều chỉnh vào kỳ cuối.'
+        : ''),
   );
   doc.subClause(
     '3.3',

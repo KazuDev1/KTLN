@@ -33,7 +33,7 @@ test('getViewportMetrics computes consistent device matrix properties', () => {
   assert.equal(se.isTablet, false);
   assert.equal(se.isShortHeight, true);
   assert.equal(se.listColumns, 1);
-  assert.equal(se.horizontalPadding, 10);
+  assert.equal(se.horizontalPadding, 8);
   assert.equal(se.modalMaxWidth, 300);
 
   const phone = getViewportMetrics({ width: 390, height: 844 });
@@ -75,8 +75,8 @@ test('carousel, grid, camera, gauge, signature, and pagination helpers adapt cle
   const tablet = getViewportMetrics({ width: 768, height: 1024 });
   const expanded = getViewportMetrics({ width: 1024, height: 768 });
 
-  assert.equal(getCarouselCardWidth(se), 300);
-  assert.equal(getCarouselCardWidth(tablet), 335);
+  assert.equal(getCarouselCardWidth(se), 304);
+  assert.equal(getCarouselCardWidth(tablet), 339);
   assert.equal(getCarouselCardWidth(expanded), 380);
 
   assert.equal(getGridItemWidth(680, 2, 12), 334);

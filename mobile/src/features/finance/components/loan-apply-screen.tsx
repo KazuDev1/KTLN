@@ -474,7 +474,6 @@ export function LoanApplyScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          showBrand={false}
           title={t('finance.loanApply.chooseProductHeader')}
         />
         <LoanApplySkeleton />
@@ -782,7 +781,6 @@ export function LoanApplyScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-          showBrand={false}
           title={t('finance.loanApply.chooseProductHeader')}
         />
         <ScrollView
@@ -958,7 +956,6 @@ export function LoanApplyScreen() {
           if (formStep === 2) setFormStep(1);
           else setSelectedProductId(undefined);
         }}
-        showBrand={false}
         title={`${t('finance.loanApply.headerTitle')} (${formStep}/2)`}
       />
 

@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { Redirect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CheckCircle2, Fingerprint, ShieldCheck } from 'lucide-react-native';
@@ -799,7 +799,7 @@ const styles = StyleSheet.create({
   },
   fields: { gap: 10 },
   infoCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
     padding: 12,
@@ -818,7 +818,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   livenessPhotoCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     overflow: 'hidden',
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
   },
   livenessResultCard: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 10,

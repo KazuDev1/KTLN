@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback } from 'react';
 import {
 Alert,
@@ -203,16 +203,16 @@ const styles = StyleSheet.create({
     gap: 8,
     maxWidth: 520,
     paddingBottom: 24,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
 
   paymentCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 16,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   timelineLine: {

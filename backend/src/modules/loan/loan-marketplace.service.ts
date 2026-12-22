@@ -28,7 +28,7 @@ export class LoanMarketplaceService {
     let loansQuery = this.loans
       .find(marketplaceFilter)
       .select(
-        'id borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType annualInterestRate -_id',
+        'id borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId termMonths purpose loanProductId status aiRiskScore aiRiskLevel aiRecommendation aiProbabilityOfDefault expectedDisbursementDate createdAt acceptedInterestRatePerPeriod productInterestRateFrequencyType productAmortizationType annualInterestRate -_id',
       )
       .sort({ [sortBy]: sortOrder, id: 1 });
     if (hasPagination) {

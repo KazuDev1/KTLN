@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n/i18n-provider';
 import { FONT_OPTIONS, fontForWeight, loadFontPreview, type FontId, type FontPreference } from '@/theme/fonts';
 import { useAppTheme } from '@/theme/theme-provider';
 
-export function FontPicker() {
+export function FontPicker({ showTitle = true }: { showTitle?: boolean } = {}) {
   const { font, setFont, theme } = useAppTheme();
   const { locale } = useI18n();
   const [previews, setPreviews] = useState<FontId[]>([]);
@@ -32,9 +32,9 @@ export function FontPicker() {
   ];
 
   return (
-    <View style={{ gap: 8, marginTop: 14, width: '100%' }}>
-      <AppText variant="bodyStrong">{locale === 'vi' ? 'Phông chữ' : 'Font'}</AppText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View style={{ gap: 8, marginTop: showTitle ? 14 : 0, width: '100%' }}>
+      {showTitle ? <AppText variant="bodyStrong">{locale === 'vi' ? 'Phông chữ' : 'Font'}</AppText> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {options.map(({ id, label }) => {
           const selected = id === font;
           const fontFamily = id !== 'system' && previews.includes(id) ? fontForWeight(id, '500') : undefined;
@@ -47,18 +47,21 @@ export function FontPicker() {
               onPress={() => setFont(id)}
               style={{
                 alignItems: 'center',
-                backgroundColor: selected ? theme.primaryLight : theme.input,
+                backgroundColor: selected ? theme.primaryLight : theme.surfaceSecondary,
                 borderColor: selected ? theme.primary : theme.border,
-                borderRadius: 10,
+                borderRadius: 9,
                 borderWidth: 1,
                 flexDirection: 'row',
-                gap: 5,
-                minHeight: 38,
+                gap: 4,
+                minHeight: 34,
                 paddingHorizontal: 10,
               }}
             >
-              {selected ? <Check color={theme.primary} size={14} /> : null}
-              <AppText color={selected ? 'primary' : 'foreground'} variant="label" style={fontFamily ? { fontFamily, fontWeight: 'normal' } : undefined}>
+              {selected ? <Check color={theme.primary} size={13} strokeWidth={2.5} /> : null}
+              <AppText
+                color={selected ? 'primary' : 'foreground'}
+                style={[{ fontSize: 13, lineHeight: 17 }, fontFamily ? { fontFamily, fontWeight: 'normal' } : { fontWeight: selected ? '600' : '500' }]}
+              >
                 {label}
               </AppText>
             </Pressable>

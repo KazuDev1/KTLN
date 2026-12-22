@@ -3,6 +3,37 @@ import type {
   FineractLoanSchedule,
 } from '@integrations/integration.types';
 
+// Override the product default per application, without changing existing loans.
+export function repaymentProduct(
+  product: FineractLoanProduct,
+  acceptedMethod?: string | null,
+): FineractLoanProduct {
+  if (product.interestType?.id !== 0 || product.amortizationType?.id == null) {
+    return product;
+  }
+  if (acceptedMethod === 'amortizationType.equal.installments') {
+    return {
+      ...product,
+      amortizationType: {
+        id: 1,
+        code: acceptedMethod,
+        value: 'Equal installments',
+      },
+    };
+  }
+  if (acceptedMethod && acceptedMethod !== 'amortizationType.equal.principal') {
+    return product;
+  }
+  return {
+    ...product,
+    amortizationType: {
+      id: 0,
+      code: 'amortizationType.equal.principal',
+      value: 'Equal principal',
+    },
+  };
+}
+
 export const MONTHLY_REPAYMENT_CODES = new Set([
   'repaymentfrequency.periodmonths',
   'repaymentfrequency.month',

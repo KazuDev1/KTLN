@@ -3,7 +3,7 @@ import { View, TextInput, StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { useTheme } from '@/hooks/use-theme';
-import { radii, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 export interface FormInputProps {
   label: string;
@@ -72,11 +72,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderRadius: radii.md,
-    minHeight: 50,
+    borderRadius: 10,
+    minHeight: 48,
     paddingHorizontal: spacing.screenHorizontal,
   },
-  input: { flex: 1, fontSize: 14, fontWeight: '400', minHeight: 48, paddingVertical: 0 },
+  input: { flex: 1, fontSize: 15, fontWeight: '400', minHeight: 46, paddingVertical: 0 },
   suffix: { fontSize: 14, fontWeight: '400', marginLeft: spacing.componentGap },
   helperText: { fontSize: 12, marginTop: 0 },
 });

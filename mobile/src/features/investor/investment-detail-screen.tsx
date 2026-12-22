@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useMemo, useState } from 'react';
 import {
 Modal,
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     gap: 0,
     maxWidth: 520,
     paddingBottom: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
@@ -643,18 +643,18 @@ const styles = StyleSheet.create({
   },
 
   mainCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
   card: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   cashflowRow: {
     flexDirection: 'row',

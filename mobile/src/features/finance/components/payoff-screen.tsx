@@ -1,5 +1,5 @@
 import { startForegroundPolling } from '@/services/foreground-polling';
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
 ActivityIndicator,
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     paddingBottom: 20,
   },
@@ -725,9 +725,9 @@ const styles = StyleSheet.create({
   sectionBlock: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     paddingBottom: 11,
     width: '100%',
@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   detailList: {

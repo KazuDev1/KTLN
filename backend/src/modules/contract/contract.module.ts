@@ -10,6 +10,7 @@ import {
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ContractStaffController } from './contract-staff.controller';
+import { BorrowerContractsController } from './borrower-contracts.controller';
 import { ContractController } from './contract.controller';
 import { CONTRACT_PROVIDERS } from './contract.providers';
 import { ContractService } from './contract.service';
@@ -42,6 +43,7 @@ import { SmartCaReconciliationWorkerService } from './smart-ca-reconciliation-wo
 
 @Module({
   controllers: [
+    BorrowerContractsController,
     ContractController,
     ContractStaffController,
     InvestorContractController,

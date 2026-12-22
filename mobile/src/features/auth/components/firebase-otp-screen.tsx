@@ -285,6 +285,7 @@ export function FirebaseOtpScreen() {
           ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          overScrollMode="never"
           showsVerticalScrollIndicator={false}
         >
           {success ? (
@@ -311,7 +312,7 @@ export function FirebaseOtpScreen() {
           ) : (
             /* Standard OTP Input Form - Matching Registration Screen */
             <View style={[styles.formContainer, { alignSelf: 'center', maxWidth: formMaxWidth, paddingHorizontal: horizontalPadding }]}>
-              <View style={[styles.formContent, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.formContent}>
                 {/* Header with Step 2/2 Badge and 100% Progress Bar */}
                 <View style={styles.header}>
                   <View style={styles.topMetaRow}>
@@ -327,7 +328,9 @@ export function FirebaseOtpScreen() {
                   </View>
 
                   <View style={styles.titleRow}>
-                    <AppText style={styles.title}>{t('ui.auth.otpTitle')}</AppText>
+                    <AppText style={[styles.screenTitle, { color: theme.foreground }]}>
+                      {t('ui.auth.otpTitle')}
+                    </AppText>
                   </View>
 
                   <View style={styles.progressBarBackground}>
@@ -524,9 +527,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   formContent: {
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
     width: '100%',
   },
   header: {
@@ -561,11 +561,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  title: {
-    color: modernBankingColors.textPrimary,
+  screenTitle: {
     fontSize: 20,
     fontWeight: '700',
-    lineHeight: 24,
   },
   progressBarBackground: {
     backgroundColor: modernBankingColors.surfaceSecondary,

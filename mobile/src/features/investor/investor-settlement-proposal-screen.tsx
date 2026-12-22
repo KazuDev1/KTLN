@@ -94,7 +94,6 @@ export function InvestorSettlementProposalScreen() {
       <GradientHeader
         onBack={() => router.back()}
         title="Đề nghị tất toán sớm"
-        subtitle={preview ? `Khoản vay ${formatShortLoanCode(preview.loanId)} · Nhà đầu tư đề xuất` : 'Khởi tạo đề xuất tất toán'}
       />
 
       {loading ? (
@@ -193,6 +192,7 @@ export function InvestorSettlementProposalScreen() {
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
+                      <AppText color="mutedForeground" style={{ fontSize: 13, marginBottom: 4 }}>Khoản vay {formatShortLoanCode(preview.loanId)}</AppText>
                       <View style={styles.badgePillRow}>
                         <View
                           style={[

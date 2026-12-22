@@ -465,7 +465,7 @@ export class ContractDocumentData {
             : decimalToSafeNumber(loan.acceptedInterestRatePerPeriod),
         annualInterestRate: terms.annualInterestRate,
         interestCalculationMethod:
-          loan.productAmortizationType ?? product?.amortizationType ?? null,
+          loan.productInterestType ?? product?.interestType ?? null,
         amortizationType:
           loan.productAmortizationType ?? product?.amortizationType ?? null,
         interestType: loan.productInterestType ?? product?.interestType ?? null,

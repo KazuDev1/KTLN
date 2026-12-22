@@ -1,6 +1,7 @@
+import { estimateBorrowerSchedule } from './investment-schedule';
 import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { startForegroundPolling } from '@/services/foreground-polling';
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
 ActivityIndicator,
@@ -114,36 +115,12 @@ export function InvestConfirmationScreen() {
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
 
   const totalExpectedIncome = useMemo(() => {
-    const n = termMonths;
-    const r = annualRate / 100 / 12;
-    const L = totalLoanPrincipal;
-
-    let pmt = 0;
-    if (r > 0) {
-      const compound = Math.pow(1 + r, n);
-      pmt = (L * r * compound) / (compound - 1);
-    } else {
-      pmt = L / n;
-    }
-
-    let remainingBalance = L;
-    let totalBorrowerInterest = 0;
-
-    for (let i = 1; i <= n; i++) {
-      const isLast = i === n;
-      const interest = remainingBalance * r;
-      totalBorrowerInterest += interest;
-
-      let principal = isLast ? remainingBalance : pmt - interest;
-      if (principal > remainingBalance) {
-        principal = remainingBalance;
-      }
-      remainingBalance = Math.max(0, remainingBalance - principal);
-    }
-
+    const { totalBorrowerInterest } = estimateBorrowerSchedule(
+      totalLoanPrincipal, annualRate, termMonths, currentLoan?.productAmortizationType,
+    );
     const totalInvestorProfit = Math.round(totalBorrowerInterest * shareRatio);
     return investmentAmount + totalInvestorProfit;
-  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio]);
+  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio, currentLoan?.productAmortizationType]);
 
   const [agreed, setAgreed] = useState<boolean>(true);
 
@@ -1209,15 +1186,15 @@ const styles = StyleSheet.create({
     gap: 8,
     maxWidth: 520,
     paddingBottom: 24,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
 
   summaryCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },

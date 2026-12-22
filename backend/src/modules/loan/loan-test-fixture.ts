@@ -1,4 +1,6 @@
 import { BlockchainService } from '@modules/blockchain/blockchain.service';
+import { OverduePolicyService } from '@modules/system-settings/overdue-policy.service';
+import { DEFAULT_OVERDUE_CONFIGURATION } from '@modules/system-settings/overdue-policy.types';
 import { LoanPreviewService } from './loan-preview.service';
 import { LoanEligibilityService } from './loan-eligibility.service';
 import { LoanScoringRecoveryService } from './loan-scoring-recovery.service';
@@ -245,6 +247,12 @@ export async function createLoanFixture(
         : []),
       LoanService,
       ...LOAN_PROVIDERS,
+      {
+        provide: OverduePolicyService,
+        useValue: {
+          getOverdueConfiguration: jest.fn().mockResolvedValue(DEFAULT_OVERDUE_CONFIGURATION),
+        },
+      },
       LoanDisbursementPolicyService,
       LoanWorkflowService,
       LoanDisbursementService,

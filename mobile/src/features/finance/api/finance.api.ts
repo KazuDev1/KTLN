@@ -55,6 +55,26 @@ export type ApiSupportedBank = {
   available: boolean;
 };
 
+export type ApiContractRecord = {
+  id: string;
+  referenceCode?: string | null;
+  userId: string;
+  loanId?: string | null;
+  investmentId?: string | null;
+  type: string;
+  scope?: 'APPLICATION' | 'FUNDED';
+  version: number;
+  termsSnapshot?: Record<string, unknown> | null;
+  status: string;
+  documentHash?: string;
+  signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+  signedAt?: string | null;
+  finalizedAt?: string | null;
+  blockchainTxId?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export type ApiContract = {
   id: string;
   contractNumber?: string;
@@ -510,6 +530,20 @@ export type ApiRepaymentPreviewInstallment = {
 };
 
 export type ApiRepaymentPreview = {
+  overduePreview?: {
+    penaltyEnabled: boolean;
+    gracePeriodDays: number;
+    penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+    installments: {
+      installmentNumber: number;
+      charges: {
+        daysLate: number;
+        overduePrincipalInterest: number;
+        lateInterestOnUnpaidInterest: number;
+        capped: boolean;
+      }[];
+    }[];
+  };
   draftId?: string | null;
   principal: number;
   totalPrincipal: number;
@@ -1231,6 +1265,7 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
+  borrowerContracts: () => request<ApiContractRecord[]>('/api/v1/borrower/contracts'),
   recoverLoanApplication: (previewFingerprint: string) => request<ApiLoanApplicationRecovery | null>(
     `/api/v1/borrower/loans/application/recover?previewFingerprint=${encodeURIComponent(previewFingerprint)}`,
   ),

@@ -21,7 +21,46 @@ export class RepaymentPreviewInstallmentDto {
   total!: number;
 }
 
+export class OverdueChargePreviewDto {
+  @ApiProperty()
+  daysLate!: number;
+
+  @ApiProperty()
+  overduePrincipalInterest!: number;
+
+  @ApiProperty()
+  lateInterestOnUnpaidInterest!: number;
+
+  @ApiProperty()
+  capped!: boolean;
+}
+
+export class OverdueInstallmentPreviewDto {
+  @ApiProperty()
+  installmentNumber!: number;
+
+  @ApiProperty({ type: [OverdueChargePreviewDto] })
+  charges!: OverdueChargePreviewDto[];
+}
+
+export class OverduePreviewDto {
+  @ApiProperty()
+  penaltyEnabled!: boolean;
+
+  @ApiProperty()
+  gracePeriodDays!: number;
+
+  @ApiProperty({ enum: ['INSTALLMENT_REMAINING', 'LOAN_PRINCIPAL_OUTSTANDING'] })
+  penaltyBase!: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+
+  @ApiProperty({ type: [OverdueInstallmentPreviewDto] })
+  installments!: OverdueInstallmentPreviewDto[];
+}
+
 export class RepaymentPreviewResponse {
+  @ApiProperty({ required: false, type: OverduePreviewDto })
+  overduePreview?: OverduePreviewDto;
+
   @ApiProperty()
   earlySettlementPolicy?: import('../early-settlement.policy').EarlySettlementPolicy;
   @ApiProperty({ required: false, nullable: true })

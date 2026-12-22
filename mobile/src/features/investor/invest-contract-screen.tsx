@@ -1,4 +1,5 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { estimateBorrowerSchedule } from './investment-schedule';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -65,28 +66,15 @@ export function InvestContractScreen() {
   const termMonths = currentLoan?.termMonths ?? 0;
   const shareRatio = totalLoanPrincipal > 0 ? amount / totalLoanPrincipal : 1;
   const { totalProfit, monthlyIncome } = useMemo(() => {
-    const monthlyRate = annualRate / 100 / 12;
-    let payment = termMonths > 0 ? totalLoanPrincipal / termMonths : 0;
-    if (monthlyRate > 0 && termMonths > 0) {
-      const compound = Math.pow(1 + monthlyRate, termMonths);
-      payment = (totalLoanPrincipal * monthlyRate * compound) / (compound - 1);
-    }
-    let remaining = totalLoanPrincipal;
-    let interest = 0;
-    for (let month = 1; month <= termMonths; month += 1) {
-      const monthInterest = remaining * monthlyRate;
-      interest += monthInterest;
-      const principal = month === termMonths
-        ? remaining
-        : Math.min(remaining, Math.max(0, payment - monthInterest));
-      remaining = Math.max(0, remaining - principal);
-    }
+    const { totalBorrowerInterest: interest } = estimateBorrowerSchedule(
+      totalLoanPrincipal, annualRate, termMonths, currentLoan?.productAmortizationType,
+    );
     const profit = Math.round(interest * shareRatio);
     return {
       totalProfit: profit,
       monthlyIncome: termMonths > 0 ? Math.round((amount + profit) / termMonths) : 0,
     };
-  }, [amount, annualRate, shareRatio, termMonths, totalLoanPrincipal]);
+  }, [amount, annualRate, shareRatio, termMonths, totalLoanPrincipal, currentLoan?.productAmortizationType]);
 
   const acceptedAt = persistedInvestment?.acceptedAt ?? persistedInvestment?.signedAt ?? null;
   const acceptanceId = persistedInvestment?.investorAcceptanceId ?? null;
@@ -113,7 +101,6 @@ export function InvestContractScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
-        showBrand={false}
         title={t('ui.investor.confirmationTitle')}
       />
 
@@ -253,16 +240,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: 8,
     maxWidth: 520,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
   section: {
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -280,7 +267,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
   rowsList: {

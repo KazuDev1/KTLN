@@ -1,35 +1,30 @@
 import { modernBankingColors } from '@/theme/tokens';
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-FlatList,
-Modal,
-Pressable,
-RefreshControl,
-ScrollView,
-StyleSheet,
-TouchableOpacity,
-View,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
-Activity,
-AlertCircle,
-Check,
-CheckCircle,
-Clock,
-Plus,
-ShieldCheck,
-SlidersHorizontal,
-TrendingUp,
-X,
+  AlertCircle,
+  CalendarDays,
+  Clock,
+  Hash,
+  Plus,
+  ReceiptText,
+  ShieldCheck,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { AppPagination } from '@/components/ui/app-pagination';
-import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useTheme } from '@/hooks/use-theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import { getGridItemWidth } from '@/theme/responsive';
@@ -38,21 +33,27 @@ import { useI18n } from '@/i18n';
 import { startForegroundPolling } from '@/services/foreground-polling';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
-ApiLoan,
-apiErrorMessage,
-financeApi,
+  ApiLoan,
+  apiErrorMessage,
+  financeApi,
 } from '@/features/finance/api/finance.api';
-import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
+import { AiRiskLevel, getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters';
-import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS, LOAN_STATUS_GROUPS } from '@/features/finance/utils/loan-status-group';
+import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS } from '@/features/finance/utils/loan-status-group';
 import type { Locale, TranslationKey } from '@/i18n/types';
+import {
+  FundingFilterKey,
+  LoanQuickFilterPanel,
+  LoanSortOption,
+  QuickFilterMenuKey,
+  QuickLoanStatusKey,
+} from './loan-quick-filter-panel';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 function formatFullAmount(amount: number, locale: Locale): string {
   return formatVnd(amount, locale);
 }
-
 
 export function getVietnameseStatus(status: string) {
   switch (status) {
@@ -118,57 +119,41 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
   }
 }
 
-function getStatusBadge(status: string) {
+function getStatusBadge(status: string, isDark: boolean) {
   switch (status) {
     case 'COMPLETED':
     case 'REPAID':
     case 'CLOSED':
     case 'SETTLED':
-      return {
-        bg: modernBankingColors.successBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.success,
-        icon: CheckCircle,
-      };
+      return isDark
+        ? { bg: 'rgba(74, 222, 128, 0.14)', border: 'rgba(74, 222, 128, 0.3)', color: '#4ADE80' }
+        : { bg: modernBankingColors.successBackground, border: '#BBF7D0', color: modernBankingColors.success };
     case 'ACTIVE':
     case 'RESCHEDULED':
-      return {
-        bg: modernBankingColors.primaryLight,
-        border: modernBankingColors.border,
-        color: modernBankingColors.primary,
-        icon: Activity,
-      };
+      return isDark
+        ? { bg: 'rgba(96, 165, 250, 0.14)', border: 'rgba(96, 165, 250, 0.3)', color: '#60A5FA' }
+        : { bg: modernBankingColors.primaryLight, border: '#BFDBFE', color: modernBankingColors.primary };
     case 'FUNDING':
-      return {
-        bg: '#F5F3FF',
-        border: '#DDD6FE',
-        color: '#6D28D9',
-        icon: TrendingUp,
-      };
+      return isDark
+        ? { bg: 'rgba(167, 139, 250, 0.16)', border: 'rgba(167, 139, 250, 0.32)', color: '#C4B5FD' }
+        : { bg: '#F5F3FF', border: '#DDD6FE', color: '#6D28D9' };
     case 'FUNDED':
     case 'APPROVED':
-      return {
-        bg: '#EEF2FF',
-        border: '#C7D2FE',
-        color: '#4338CA',
-        icon: CheckCircle,
-      };
+      return isDark
+        ? { bg: 'rgba(129, 140, 248, 0.16)', border: 'rgba(129, 140, 248, 0.32)', color: '#A5B4FC' }
+        : { bg: '#EEF2FF', border: '#C7D2FE', color: '#4338CA' };
     case 'FINALIZING_AGREEMENT':
     case 'DISBURSING':
-      return {
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.warning,
-        icon: Clock,
-      };
+    case 'APPLICATION':
+    case 'DRAFT':
+    case 'PENDING_SIGNATURE':
+    case 'SUBMITTED':
+    case 'CREDIT_ASSESSMENT':
+      return isDark
+        ? { bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.3)', color: '#FBBF24' }
+        : { bg: modernBankingColors.warningBackground, border: '#FDE68A', color: modernBankingColors.warning };
     case 'DISBURSEMENT_FAILED':
     case 'RECONCILIATION_REQUIRED':
-      return {
-        bg: modernBankingColors.errorBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.error,
-        icon: AlertCircle,
-      };
     case 'OVERDUE':
     case 'DELINQUENT':
     case 'SERIOUS_DELINQUENT':
@@ -177,42 +162,50 @@ function getStatusBadge(status: string) {
     case 'STOPPED':
     case 'REJECTED':
     case 'CANCELLED':
-      return {
-        bg: modernBankingColors.errorBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.error,
-        icon: AlertCircle,
-      };
-    case 'APPLICATION':
-    case 'DRAFT':
-    case 'PENDING_SIGNATURE':
-    case 'SUBMITTED':
-    case 'CREDIT_ASSESSMENT':
-      return {
-        bg: modernBankingColors.warningBackground,
-        border: modernBankingColors.border,
-        color: modernBankingColors.warning,
-        icon: Clock,
-      };
+      return isDark
+        ? { bg: 'rgba(248, 113, 113, 0.14)', border: 'rgba(248, 113, 113, 0.3)', color: '#F87171' }
+        : { bg: modernBankingColors.errorBackground, border: '#FECACA', color: modernBankingColors.error };
     default:
-      return {
-        bg: modernBankingColors.primaryLight,
-        border: modernBankingColors.border,
-        color: modernBankingColors.primary,
-        icon: Clock,
-      };
+      return isDark
+        ? { bg: 'rgba(96, 165, 250, 0.14)', border: 'rgba(96, 165, 250, 0.3)', color: '#60A5FA' }
+        : { bg: modernBankingColors.primaryLight, border: '#BFDBFE', color: modernBankingColors.primary };
   }
 }
 
-type SortOption = 'NEWEST' | 'AMOUNT_DESC' | 'AMOUNT_ASC' | 'RATE_DESC';
+function getRiskBadgeStyle(
+  riskLevel: AiRiskLevel | null,
+  isDark: boolean,
+  surfaceSecondary: string,
+  border: string,
+  mutedForeground: string,
+) {
+  switch (riskLevel) {
+    case 'LOW':
+      return isDark
+        ? { bg: 'rgba(74, 222, 128, 0.14)', border: 'rgba(74, 222, 128, 0.3)', text: '#4ADE80' }
+        : { bg: '#F0FDF4', border: '#BBF7D0', text: '#15803D' };
+    case 'MEDIUM':
+      return isDark
+        ? { bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.3)', text: '#FBBF24' }
+        : { bg: '#FFFBEB', border: '#FDE68A', text: '#B45309' };
+    case 'HIGH':
+      return isDark
+        ? { bg: 'rgba(248, 113, 113, 0.14)', border: 'rgba(248, 113, 113, 0.3)', text: '#F87171' }
+        : { bg: '#FEF2F2', border: '#FECACA', text: '#B91C1C' };
+    default:
+      return { bg: surfaceSecondary, border, text: mutedForeground };
+  }
+}
 
-
-// Đã được đầu tư: có fundedAmount > 0 hoặc trạng thái đã gọi vốn / đang trả nợ / tất toán
 function isLoanInvested(loan: ApiLoan): boolean {
   const funded = Number(loan.fundedAmount || 0);
   if (funded > 0) return true;
   if (['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status)) return true;
   return false;
+}
+
+function isLoanNotInvested(loan: ApiLoan): boolean {
+  return !isLoanInvested(loan);
 }
 
 function getDisplayLoanStatus(loan: ApiLoan): string {
@@ -256,9 +249,47 @@ function getDisplayLoanStatus(loan: ApiLoan): string {
   return loan.status;
 }
 
-// Chưa đầu tư: bao gồm đã duyệt nhưng fundedAmount = 0, hoặc chưa được duyệt (DRAFT, SUBMITTED, CREDIT_ASSESSMENT, REJECTED)
-function isLoanNotInvested(loan: ApiLoan): boolean {
-  return !isLoanInvested(loan);
+function mapGroupToQuickStatus(groupKey: string): QuickLoanStatusKey {
+  if (groupKey === 'COMPLETED') return 'COMPLETED';
+  if (groupKey === 'STOPPED') return 'STOPPED';
+  if (groupKey === 'ALL') return 'ALL';
+  return 'PROCESSING';
+}
+
+function LoanListSkeleton({ count = 5 }: { count?: number }) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.skeletonList}>
+      {Array.from({ length: count }).map((_, index) => (
+        <View
+          key={index}
+          style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.loanInfo}>
+              <Skeleton borderRadius={4} height={18} width="68%" />
+            </View>
+            <Skeleton borderRadius={12} height={24} width={76} />
+          </View>
+          <View style={[styles.detailsGrid, { marginTop: 8 }]}>
+            <View style={styles.detailRow}>
+              <Skeleton borderRadius={4} height={14} width="44%" />
+              <Skeleton borderRadius={4} height={14} width="44%" />
+            </View>
+            <View style={styles.detailRow}>
+              <Skeleton borderRadius={4} height={14} width="44%" />
+              <Skeleton borderRadius={4} height={14} width="44%" />
+            </View>
+            <View style={styles.detailRow}>
+              <Skeleton borderRadius={4} height={14} width="44%" />
+              <Skeleton borderRadius={4} height={14} width="44%" />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 interface MyLoansScreenProps {
@@ -268,39 +299,53 @@ interface MyLoansScreenProps {
 export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
   const router = useRouter();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { mode } = useAppTheme();
-  const { contentMaxWidth, horizontalPadding, listColumns, sheetMaxWidth, width: viewportWidth } = useResponsive();
+  const { contentMaxWidth, horizontalPadding, listColumns, width: viewportWidth } = useResponsive();
   const { locale, t } = useI18n();
   const isDark = mode === 'dark';
   const listWidth = Math.min(viewportWidth, contentMaxWidth) - (listColumns > 1 ? horizontalPadding * 2 : 0);
   const tabletCardWidth = listColumns > 1 ? getGridItemWidth(listWidth, listColumns, 10) : undefined;
+
   const [items, setItems] = useState<ApiLoan[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [sortOption, setSortOption] = useState<SortOption>('NEWEST');
-  const [sortModalVisible, setSortModalVisible] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<string>('ALL');
+
+  const [activeQuickStatus, setActiveQuickStatus] = useState<QuickLoanStatusKey>('ALL');
+  const [selectedStatusGroup, setSelectedStatusGroup] = useState<string>('ALL');
+  const [fundingFilter, setFundingFilter] = useState<FundingFilterKey>('ALL');
+  const [sortOption, setSortOption] = useState<LoanSortOption>('NEWEST');
+  const [quickFilterMenu, setQuickFilterMenu] = useState<QuickFilterMenuKey>(null);
   const [currentPage, setCurrentPage] = useState(1);
+
   const generationRef = useRef(0);
   const hasLoaded = useRef(false);
   const requestInFlight = useRef(false);
 
-  const counts = useMemo(() => {
-    let invested = 0;
-    let notInvested = 0;
+  const statusCounts = useMemo<Record<QuickLoanStatusKey, number>>(() => {
+    let processing = 0;
+    let completed = 0;
+    let stopped = 0;
+
     for (const loan of items) {
-      if (isLoanInvested(loan)) {
-        invested++;
+      if (loan.status === 'COMPLETED') {
+        completed++;
+      } else if (loan.status === 'STOPPED') {
+        stopped++;
       } else {
-        notInvested++;
+        processing++;
       }
     }
-    return { all: items.length, invested, notInvested };
+
+    return {
+      ALL: items.length,
+      PROCESSING: processing,
+      COMPLETED: completed,
+      STOPPED: stopped,
+    };
   }, [items]);
 
-  const statusTabs = useMemo(() => {
+  const statusGroupOptions = useMemo(() => {
     const countsMap: Record<string, number> = {};
     for (const loan of items) {
       const group = getLoanStatusGroup(loan.status);
@@ -308,20 +353,46 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     }
 
     return LOAN_STATUS_GROUP_OPTIONS.filter(
-      (group) => countsMap[group] || selectedFilter === `STATUS:${group}`,
-    ).map((group) => {
-      const badge = getStatusBadge(LOAN_STATUS_GROUPS[group][0]);
-      return {
-        key: `STATUS:${group}`,
-        label: t(`ui.loan.statusGroups.${group}`),
-        count: countsMap[group] || 0,
-        dotColor: badge.color,
-      };
-    });
-  }, [items, selectedFilter, t]);
+      (group) => countsMap[group] || selectedStatusGroup === group,
+    ).map((group) => ({
+      key: group,
+      label: t(`ui.loan.statusGroups.${group}`),
+      count: countsMap[group] || 0,
+    }));
+  }, [items, selectedStatusGroup, t]);
 
-  const handleFilterChange = (filter: string) => {
-    setSelectedFilter(filter);
+  const handleSelectQuickStatus = (status: QuickLoanStatusKey) => {
+    setActiveQuickStatus(status);
+    setSelectedStatusGroup('ALL');
+    setQuickFilterMenu(null);
+    setCurrentPage(1);
+  };
+
+  const handleSelectStatusGroup = (group: string) => {
+    setSelectedStatusGroup(group);
+    setActiveQuickStatus(mapGroupToQuickStatus(group));
+    setQuickFilterMenu(null);
+    setCurrentPage(1);
+  };
+
+  const handleSelectFundingFilter = (funding: FundingFilterKey) => {
+    setFundingFilter(funding);
+    setQuickFilterMenu(null);
+    setCurrentPage(1);
+  };
+
+  const handleSelectSortOption = (sort: LoanSortOption) => {
+    setSortOption(sort);
+    setQuickFilterMenu(null);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setActiveQuickStatus('ALL');
+    setSelectedStatusGroup('ALL');
+    setFundingFilter('ALL');
+    setSortOption('NEWEST');
+    setQuickFilterMenu(null);
     setCurrentPage(1);
   };
 
@@ -347,36 +418,55 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => {
-    const timer = setTimeout(() => {
-      void loadLoans(hasLoaded.current);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadLoans]));
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => {
+        void loadLoans(hasLoaded.current);
+      }, 0);
+      return () => clearTimeout(timer);
+    }, [loadLoans]),
+  );
 
   const hasPendingFunding = items.some((loan) => loan.status === 'FUNDING' || loan.status === 'FUNDED');
-  useFocusEffect(useCallback(() => {
-    if (!hasPendingFunding) return;
-    return startForegroundPolling(() => {
-      if (!requestInFlight.current) void loadLoans(true);
-    }, 10_000);
-  }, [hasPendingFunding, loadLoans]));
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasPendingFunding) return;
+      return startForegroundPolling(() => {
+        if (!requestInFlight.current) void loadLoans(true);
+      }, 10_000);
+    }, [hasPendingFunding, loadLoans]),
+  );
 
   const refresh = useCallback(() => {
     setRefreshing(true);
     void loadLoans(true);
   }, [loadLoans]);
 
+  const activeFilterCount =
+    (activeQuickStatus !== 'ALL' ? 1 : 0) +
+    (selectedStatusGroup !== 'ALL' ? 1 : 0) +
+    (fundingFilter !== 'ALL' ? 1 : 0) +
+    (sortOption !== 'NEWEST' ? 1 : 0);
+
   const displayLoans = useMemo(() => {
     let list = [...items];
 
-    if (selectedFilter === 'INVESTED') {
+    if (activeQuickStatus === 'PROCESSING') {
+      list = list.filter((loan) => ['APPLICATION', 'FUNDING', 'FUNDED', 'ACTIVE', 'OVERDUE'].includes(loan.status));
+    } else if (activeQuickStatus === 'COMPLETED') {
+      list = list.filter((loan) => loan.status === 'COMPLETED');
+    } else if (activeQuickStatus === 'STOPPED') {
+      list = list.filter((loan) => loan.status === 'STOPPED');
+    }
+
+    if (selectedStatusGroup !== 'ALL') {
+      list = list.filter((loan) => getLoanStatusGroup(loan.status) === selectedStatusGroup);
+    }
+
+    if (fundingFilter === 'INVESTED') {
       list = list.filter(isLoanInvested);
-    } else if (selectedFilter === 'NOT_INVESTED') {
+    } else if (fundingFilter === 'NOT_INVESTED') {
       list = list.filter(isLoanNotInvested);
-    } else if (selectedFilter.startsWith('STATUS:')) {
-      const targetGroup = selectedFilter.slice('STATUS:'.length);
-      list = list.filter((loan) => getLoanStatusGroup(loan.status) === targetGroup);
     }
 
     switch (sortOption) {
@@ -390,145 +480,181 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
       default:
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
-  }, [items, selectedFilter, sortOption]);
+  }, [items, activeQuickStatus, selectedStatusGroup, fundingFilter, sortOption]);
 
   const totalPages = Math.max(1, Math.ceil(displayLoans.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  if (currentPage > totalPages) {
-    setCurrentPage(totalPages);
-  }
 
   const paginatedLoans = useMemo(() => {
     const start = (safeCurrentPage - 1) * PAGE_SIZE;
     return displayLoans.slice(start, start + PAGE_SIZE);
   }, [displayLoans, safeCurrentPage]);
 
-  const getSortLabel = () => {
-    switch (sortOption) {
-      case 'AMOUNT_DESC':
-        return t('ui.loan.sortAmountDesc');
-      case 'AMOUNT_ASC':
-        return t('ui.loan.sortAmountAsc');
-      case 'RATE_DESC':
-        return t('ui.loan.sortRateDesc');
-      case 'NEWEST':
-      default:
-        return t('ui.loan.sortNewest');
-    }
-  };
-
   const renderLoanCard = ({ item: loan }: { item: ApiLoan }) => {
     const amount = Number(loan.amount) || 0;
     const funded = Number(loan.fundedAmount) || 0;
     const termMonths = loan.termMonths ?? 0;
     const annualRate = Number(loan.annualInterestRate);
-    const monthlyRate = (annualRate / 12).toFixed(2);
+    const monthlyRate = Number.isFinite(annualRate) ? (annualRate / 12).toFixed(2) : '0.00';
     const progressPercent = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
     const shortCode = `#${loan.id.slice(-4).toUpperCase()}`;
     const hasOutstanding = Boolean(loan.outstandingPrincipal && Number(loan.outstandingPrincipal) > 0);
     const outstandingAmount = Number(loan.outstandingPrincipal) || 0;
 
-    const { score, defaultProbability, label: riskLabel, tone } = getAiScoringDetails(loan);
+    const { score, riskLevel, label: riskLabel } = getAiScoringDetails(loan);
+    const riskBadgeStyle = getRiskBadgeStyle(
+      riskLevel,
+      isDark,
+      theme.surfaceSecondary,
+      theme.border,
+      theme.mutedForeground,
+    );
+
     const displayStatus = getDisplayLoanStatus(loan);
-    const group = getLoanStatusGroup(displayStatus);
     const detailLabel = getLocalizedLoanStatus(displayStatus, t);
-    const statusLabel = group ? t(`ui.loan.statusGroups.${group}`) : detailLabel;
-    const statusBadge = getStatusBadge(displayStatus);
-    const StatusIcon = statusBadge.icon;
+    const statusBadge = getStatusBadge(displayStatus, isDark);
 
     return (
       <TouchableOpacity
-        activeOpacity={0.88}
+        accessibilityRole="button"
+        activeOpacity={0.82}
         onPress={() => router.push(`/loans/${loan.id}`)}
         style={[
           styles.card,
-          { backgroundColor: theme.surface, borderBottomColor: theme.border },
-          tabletCardWidth ? { borderColor: theme.border, borderRadius: 10, borderWidth: 1, marginBottom: 10, width: tabletCardWidth } : null,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+          tabletCardWidth ? { width: tabletCardWidth } : null,
         ]}
       >
-        <View style={styles.heroTopRow}>
-          <View style={{ flex: 1, marginRight: 10 }}>
-            <AppText numberOfLines={2} style={[styles.heroTitle, { color: theme.foreground }]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.loanInfo}>
+            <AppText numberOfLines={1} style={[styles.loanPurpose, { color: theme.foreground }]}>
               {loan.purpose || loan.loanProductName || t('ui.loan.loanPurposeDefault')}
             </AppText>
-            <AppText numberOfLines={1} style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
-              {shortCode}{loan.createdAt ? ` · ${formatLocaleDate(loan.createdAt, locale)}` : ''}
-            </AppText>
           </View>
 
-          <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg, borderColor: statusBadge.border }]}>
-            <StatusIcon color={statusBadge.color} size={12} />
-            <AppText numberOfLines={1} style={[styles.statusText, { color: statusBadge.color }]}>
-              {statusLabel}
-            </AppText>
+          <View style={styles.headerActions}>
+            <View
+              style={[
+                styles.statusPill,
+                { backgroundColor: statusBadge.bg, borderColor: statusBadge.border },
+              ]}
+            >
+              <AppText numberOfLines={1} style={[styles.statusText, { color: statusBadge.color }]}>
+                {detailLabel}
+              </AppText>
+            </View>
           </View>
         </View>
-        {statusLabel !== detailLabel && (
-          <AppText style={[styles.heroSubTitle, { color: theme.mutedForeground }]}>
-            {detailLabel}
-          </AppText>
-        )}
 
-        {/* Bảng thông số khoản vay dạng bảng (2x2 Grid Table) */}
-        <View
-          style={[
-            styles.specTable,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
-            },
-          ]}
-        >
-          {/* Hàng 1 */}
-          <View style={styles.tableRow}>
-            <View style={[styles.tableCell, styles.cellBorderRight, { borderRightColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]}>
-              <AppText numberOfLines={1} style={[styles.tableLabel, { color: theme.mutedForeground }]}>
-                {hasOutstanding && displayStatus === 'ACTIVE' ? 'DƯ NỢ GỐC' : 'SỐ TIỀN VAY GỐC'}
-              </AppText>
-              <AppText numberOfLines={1} style={[styles.tableAmountValue, { color: theme.primary }]}>
-                {formatFullAmount(hasOutstanding && displayStatus === 'ACTIVE' ? outstandingAmount : amount, locale)}
-              </AppText>
+        <View style={styles.detailsGrid}>
+          <View style={styles.detailRow}>
+            <View style={[styles.detailCell, styles.detailCellSpacer]}>
+              <Hash color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  numberOfLines={1}
+                  style={[styles.detailLabel, { color: theme.foreground }]}
+                >
+                  {locale === 'en' ? 'Contract ID' : 'Mã hợp đồng'}
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.detailValueStrong, { color: theme.primary }]}>
+                  {shortCode}
+                </AppText>
+              </View>
             </View>
 
-            <View style={styles.tableCell}>
-              <AppText numberOfLines={1} style={[styles.tableLabel, { color: theme.mutedForeground }]}>
-                {t('ui.loan.interestRate')}
-              </AppText>
-              <AppText numberOfLines={1} style={[styles.tableValue, { color: modernBankingColors.success }]}>
-                {monthlyRate}%<AppText style={[styles.tableUnit, { color: theme.mutedForeground }]}>{t('ui.loan.perMonth')}</AppText>
-              </AppText>
+            <View style={styles.detailCell}>
+              <CalendarDays color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText numberOfLines={1} style={[styles.detailLabel, { color: theme.foreground }]}>
+                  {locale === 'en' ? 'Created' : 'Ngày tạo'}
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.detailValue, { color: theme.mutedForeground }]}>
+                  {loan.createdAt ? formatLocaleDate(loan.createdAt, locale) : '—'}
+                </AppText>
+              </View>
             </View>
           </View>
 
-          {/* Đường kẻ ngang chia hàng */}
-          <View style={[styles.tableRowDivider, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]} />
-
-          {/* Hàng 2 */}
-          <View style={styles.tableRow}>
-            <View style={[styles.tableCell, styles.cellBorderRight, { borderRightColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border }]}>
-              <AppText numberOfLines={1} style={[styles.tableLabel, { color: theme.mutedForeground }]}>
-                {t('ui.loan.term')}
-              </AppText>
-              <AppText numberOfLines={1} style={[styles.tableValue, { color: theme.foreground }]}>
-                {termMonths} {t('home.months')}
-              </AppText>
+          <View style={styles.detailRow}>
+            <View style={[styles.detailCell, styles.detailCellSpacer]}>
+              <Wallet color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText numberOfLines={1} style={[styles.detailLabel, { color: theme.foreground }]}>
+                  {hasOutstanding && displayStatus === 'ACTIVE'
+                    ? locale === 'en'
+                      ? 'Principal'
+                      : 'Dư nợ'
+                    : locale === 'en'
+                      ? 'Amount'
+                      : 'Số tiền'}
+                </AppText>
+                <AppText
+                  numberOfLines={1}
+                  style={[styles.detailValueStrong, { color: theme.primary }]}
+                >
+                  {formatFullAmount(
+                    hasOutstanding && displayStatus === 'ACTIVE' ? outstandingAmount : amount,
+                    locale,
+                  )}
+                </AppText>
+              </View>
             </View>
 
-            <View style={styles.tableCell}>
-              <AppText numberOfLines={1} style={[styles.tableLabel, { color: theme.mutedForeground }]}>
-                {t('ui.loan.aiScoreLabel')}
-              </AppText>
-              <AppText numberOfLines={1} style={[styles.tableValue, { color: tone }]}>
-                {score !== null
-                  ? defaultProbability !== null
-                    ? `${score} / ${(defaultProbability * 100).toFixed(1)}%`
-                    : `${score} điểm`
-                  : t('ui.loan.noAiData')}
-              </AppText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                <ShieldCheck color={tone} size={11.5} strokeWidth={2.2} />
-                <AppText numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '600', color: tone }}>
-                  {riskLabel}
+            <View style={styles.detailCell}>
+              <TrendingUp color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText numberOfLines={1} style={[styles.detailLabel, { color: theme.foreground }]}>
+                  {locale === 'en' ? 'Rate' : 'Lãi suất'}
+                </AppText>
+                <AppText
+                  numberOfLines={1}
+                  style={[
+                    styles.detailValue,
+                    { color: isDark ? '#4ADE80' : modernBankingColors.success, fontWeight: '600' },
+                  ]}
+                >
+                  {monthlyRate}%/{locale === 'en' ? 'mo' : 'th'}
+                </AppText>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.detailRow}>
+            <View style={[styles.detailCell, styles.detailCellSpacer]}>
+              <Clock color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText numberOfLines={1} style={[styles.detailLabel, { color: theme.foreground }]}>
+                  {locale === 'en' ? 'Term' : 'Kỳ hạn'}
+                </AppText>
+                <AppText numberOfLines={1} style={[styles.detailValue, { color: theme.mutedForeground }]}>
+                  {termMonths} {t('home.months')}
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.detailCell}>
+              <ShieldCheck color={theme.foreground} size={14} strokeWidth={1.85} />
+              <View style={styles.detailText}>
+                <AppText numberOfLines={1} style={[styles.detailLabel, { color: theme.foreground }]}>
+                  AI
+                </AppText>
+                <AppText
+                  numberOfLines={1}
+                  style={[
+                    styles.detailValue,
+                    { color: riskBadgeStyle.text, fontWeight: riskLevel ? '600' : '400' },
+                  ]}
+                >
+                  {score !== null
+                    ? `${riskLabel} · ${score}`
+                    : riskLevel
+                      ? riskLabel
+                      : locale === 'en'
+                        ? 'No data'
+                        : 'Chưa có dữ liệu'}
                 </AppText>
               </View>
             </View>
@@ -537,11 +663,11 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
         {hasOutstanding && displayStatus === 'ACTIVE' && outstandingAmount !== amount ? (
           <AppText style={[styles.originalAmountText, { color: theme.mutedForeground }]}>
-            Số tiền giải ngân ban đầu: {formatFullAmount(amount, locale)}
+            {locale === 'en' ? 'Disbursed amount: ' : 'Số tiền giải ngân ban đầu: '}
+            {formatFullAmount(amount, locale)}
           </AppText>
         ) : null}
 
-        {/* Tiến độ huy động vốn (nếu đang gọi vốn) */}
         {loan.status === 'FUNDING' ? (
           <View
             style={[
@@ -561,7 +687,12 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               </AppText>
             </View>
 
-            <View style={[styles.progressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border }]}>
+            <View
+              style={[
+                styles.progressBarTrack,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : theme.border },
+              ]}
+            >
               <View
                 style={[
                   styles.progressBarFill,
@@ -572,7 +703,10 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
             <View style={styles.fundingSubRow}>
               <AppText style={[styles.fundingSubText, { color: theme.mutedForeground }]}>
-                {t('ui.loan.fundedOf', { funded: formatVnd(funded, locale), amount: formatVnd(amount, locale) })}
+                {t('ui.loan.fundedOf', {
+                  funded: formatVnd(funded, locale),
+                  amount: formatVnd(amount, locale),
+                })}
               </AppText>
             </View>
           </View>
@@ -583,229 +717,117 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
         onBack={showBack ? () => router.push('/home') : undefined}
-        subtitle={t('ui.loan.myLoansSubtitle')}
-        title={t('ui.loan.myLoansTitle')}
+        title={locale === 'en' ? 'Loans & Repayments' : 'Khoản vay & Lịch trả nợ'}
       />
 
-      <View style={[styles.filterChipsRow, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <ScrollView
-          contentContainerStyle={styles.filterChipsContent}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-        >
-          {/* Chip Tất cả */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => handleFilterChange('ALL')}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: selectedFilter === 'ALL' ? theme.primary : theme.input,
-                borderColor: selectedFilter === 'ALL' ? theme.primary : theme.border,
-              },
-            ]}
-          >
-            <AppText
-              numberOfLines={1}
-              style={[
-                styles.filterChipText,
-                { color: selectedFilter === 'ALL' ? modernBankingColors.white : theme.foreground },
-                selectedFilter === 'ALL' && { fontWeight: '700' },
-              ]}
-            >
-              {t('common.all')}{' '}
-              <AppText
-                style={{
-                  color: selectedFilter === 'ALL' ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
-                  fontWeight: selectedFilter === 'ALL' ? '700' : '500',
-                  fontSize: 12.5,
-                }}
-              >
-                ({counts.all})
-              </AppText>
-            </AppText>
-          </TouchableOpacity>
-
-          {/* Các chip trạng thái thực tế có khoản vay */}
-          {statusTabs.map((tab) => {
-            const isSelected = selectedFilter === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                activeOpacity={0.7}
-                onPress={() => handleFilterChange(tab.key)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: isSelected ? theme.primary : theme.input,
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                {!isSelected && tab.dotColor ? (
-                  <View style={[styles.statusDot, { backgroundColor: tab.dotColor }]} />
-                ) : null}
-                <AppText
-                  numberOfLines={1}
-                  style={[
-                    styles.filterChipText,
-                    { color: isSelected ? modernBankingColors.white : theme.foreground },
-                    isSelected && { fontWeight: '700' },
-                  ]}
-                >
-                  {tab.label}{' '}
-                  <AppText
-                    style={{
-                      color: isSelected ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
-                      fontWeight: isSelected ? '700' : '500',
-                      fontSize: 12.5,
-                    }}
-                  >
-                    ({tab.count})
-                  </AppText>
-                </AppText>
-              </TouchableOpacity>
-            );
-          })}
-
-          {/* Các chip đầu tư */}
-          {[
-            { key: 'INVESTED', label: t('ui.loan.filterInvested'), count: counts.invested },
-            { key: 'NOT_INVESTED', label: t('ui.loan.filterNotInvested'), count: counts.notInvested },
-          ].map((tab) => {
-            const isSelected = selectedFilter === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                activeOpacity={0.7}
-                onPress={() => handleFilterChange(tab.key)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: isSelected ? theme.primary : theme.input,
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <AppText
-                  numberOfLines={1}
-                  style={[
-                    styles.filterChipText,
-                    { color: isSelected ? modernBankingColors.white : theme.foreground },
-                    isSelected && { fontWeight: '700' },
-                  ]}
-                >
-                  {tab.label}{' '}
-                  <AppText
-                    style={{
-                      color: isSelected ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
-                      fontWeight: isSelected ? '700' : '500',
-                      fontSize: 12.5,
-                    }}
-                  >
-                    ({tab.count})
-                  </AppText>
-                </AppText>
-              </TouchableOpacity>
-            );
-          })}
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setSortModalVisible(true)}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: theme.input,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <SlidersHorizontal color={theme.primary} size={13.5} />
-            <AppText style={[styles.filterChipText, { color: theme.foreground }]}>
-              {getSortLabel()}
-            </AppText>
-          </TouchableOpacity>
-        </ScrollView>
+      <View style={{ alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' }}>
+        <LoanQuickFilterPanel
+          activeQuickStatus={activeQuickStatus}
+          fundingFilter={fundingFilter}
+          horizontalPadding={horizontalPadding}
+          onSelectFundingFilter={handleSelectFundingFilter}
+          onSelectQuickStatus={handleSelectQuickStatus}
+          onSelectSortOption={handleSelectSortOption}
+          onSelectStatusGroup={handleSelectStatusGroup}
+          onToggleFilterMenu={(menu) =>
+            setQuickFilterMenu((current) => (current === menu ? null : menu))
+          }
+          quickFilterMenu={quickFilterMenu}
+          selectedStatusGroup={selectedStatusGroup}
+          sortOption={sortOption}
+          statusCounts={statusCounts}
+          statusGroupOptions={statusGroupOptions}
+        />
       </View>
 
       {loading && items.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <IosSpokesSpinner color={theme.primary} size={32} />
-          <AppText color="mutedForeground" style={{ marginTop: 8, fontSize: 13.5 }}>
-            Đang tải khoản vay...
-          </AppText>
-        </View>
+        <FlatList<ApiLoan>
+          ListHeaderComponent={<LoanListSkeleton count={5} />}
+          contentContainerStyle={[
+            styles.listContent,
+            { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
+            { paddingHorizontal: horizontalPadding, paddingTop: 8 },
+          ]}
+          data={[]}
+          renderItem={() => null}
+          showsVerticalScrollIndicator={false}
+        />
       ) : error && items.length === 0 ? (
         <View style={styles.centerContainer}>
           <AlertCircle color={theme.destructive} size={36} />
-          <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 10 }}>Không thể tải khoản vay</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 32, fontSize: 13 }}>
+          <AppText style={[styles.emptyTitle, { color: theme.foreground, marginTop: 10 }]}>
+            {locale === 'en' ? 'Unable to load loans' : 'Không thể tải khoản vay'}
+          </AppText>
+          <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
             {apiErrorMessage(error)}
           </AppText>
           <TouchableOpacity
+            activeOpacity={0.8}
             onPress={() => void loadLoans()}
-            style={[styles.actionButton, { backgroundColor: theme.primary, marginTop: 12, paddingHorizontal: 16, paddingVertical: 8 }]}
+            style={[styles.primaryActionButton, { backgroundColor: theme.primary }]}
           >
-            <AppText style={styles.actionButtonText}>Thử lại</AppText>
+            <AppText style={styles.primaryActionButtonText}>{t('ui.common.retry')}</AppText>
           </TouchableOpacity>
-        </View>
-      ) : displayLoans.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <TrendingUp color={theme.mutedForeground} size={36} />
-          <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 10 }}>Chưa có khoản vay nào</AppText>
-          <AppText color="mutedForeground" style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 32, fontSize: 13 }}>
-            {selectedFilter !== 'ALL'
-              ? 'Không tìm thấy khoản vay nào phù hợp với bộ lọc hiện tại.'
-              : 'Bạn chưa đăng ký khoản vay nào. Hãy tạo hồ sơ vay ngay để nhận nguồn vốn linh hoạt!'}
-          </AppText>
-          {selectedFilter !== 'ALL' ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => handleFilterChange('ALL')}
-              style={[styles.actionButton, { backgroundColor: theme.primary, marginTop: 14, paddingHorizontal: 16, paddingVertical: 8 }]}
-            >
-              <AppText style={styles.actionButtonText}>Xem tất cả khoản vay</AppText>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => router.push('/loans/apply')}
-              style={[styles.actionButton, { backgroundColor: theme.primary, marginTop: 14, paddingHorizontal: 16, paddingVertical: 8 }]}
-            >
-              <Plus color={modernBankingColors.white} size={13} />
-              <AppText style={styles.actionButtonText}>Đăng ký vay ngay</AppText>
-            </TouchableOpacity>
-          )}
         </View>
       ) : (
         <FlatList
           {...SMOOTH_SCROLL_PROPS}
-          columnWrapperStyle={listColumns > 1 ? { gap: 10 } : undefined}
-          contentContainerStyle={[
-            styles.listContent,
-            { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
-            listColumns > 1 ? { paddingHorizontal: horizontalPadding, paddingTop: 10 } : null,
-          ]}
-          data={paginatedLoans}
-          key={listColumns}
-          keyExtractor={(item) => item.id}
-          numColumns={listColumns}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: theme.surfaceSecondary }]}>
+                <ReceiptText color={theme.primary} size={30} strokeWidth={1.8} />
+              </View>
+              <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
+                {locale === 'en' ? 'No loans found' : 'Chưa có khoản vay nào'}
+              </AppText>
+              <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
+                {activeFilterCount > 0
+                  ? locale === 'en'
+                    ? 'No loans match the selected filters.'
+                    : 'Không tìm thấy khoản vay nào phù hợp với bộ lọc hiện tại.'
+                  : locale === 'en'
+                    ? 'You have not submitted a loan application yet. Apply now to access flexible capital.'
+                    : 'Bạn chưa đăng ký khoản vay nào. Hãy tạo hồ sơ vay ngay để nhận nguồn vốn linh hoạt!'}
+              </AppText>
+              {activeFilterCount > 0 ? (
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={handleResetFilters}
+                  style={[styles.emptyResetBtn, { borderColor: theme.primary }]}
+                >
+                  <AppText style={[styles.emptyResetBtnText, { color: theme.primary }]}>
+                    {locale === 'en' ? 'Reset filters' : 'Xóa bộ lọc'}
+                  </AppText>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => router.push('/loans/apply')}
+                  style={[styles.primaryActionButton, { backgroundColor: theme.primary }]}
+                >
+                  <Plus color="#FFFFFF" size={14} strokeWidth={2.4} />
+                  <AppText style={styles.primaryActionButtonText}>
+                    {locale === 'en' ? 'Apply for a loan' : 'Đăng ký vay ngay'}
+                  </AppText>
+                </TouchableOpacity>
+              )}
+            </View>
+          }
           ListFooterComponent={
             totalPages > 1 ? (
               <AppPagination
-                currentPage={currentPage}
+                currentPage={safeCurrentPage}
                 itemName={
-                  selectedFilter === 'INVESTED'
+                  fundingFilter === 'INVESTED'
                     ? 'khoản đã đầu tư'
-                    : selectedFilter === 'NOT_INVESTED'
+                    : fundingFilter === 'NOT_INVESTED'
                       ? 'khoản chưa đầu tư'
-                      : selectedFilter.startsWith('STATUS:')
-                        ? `khoản ${getLocalizedLoanStatus(selectedFilter.replace('STATUS:', ''), t).toLowerCase()}`
+                      : selectedStatusGroup !== 'ALL'
+                        ? `khoản ${(statusGroupOptions.find((opt) => opt.key === selectedStatusGroup)?.label ?? getLocalizedLoanStatus(selectedStatusGroup, t)).toLowerCase()}`
                         : 'khoản vay'
                 }
                 onPageChange={setCurrentPage}
@@ -815,6 +837,18 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
               />
             ) : null
           }
+          columnWrapperStyle={listColumns > 1 ? { gap: 10 } : undefined}
+          contentContainerStyle={[
+            styles.listContent,
+            displayLoans.length === 0 && styles.emptyContainer,
+            { alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' },
+            { paddingHorizontal: horizontalPadding, paddingTop: 8 },
+          ]}
+          data={paginatedLoans}
+          key={listColumns}
+          keyExtractor={(item) => item.id}
+          numColumns={listColumns}
+          onScrollBeginDrag={() => setQuickFilterMenu(null)}
           refreshControl={
             <RefreshControl
               colors={[theme.primary]}
@@ -825,134 +859,9 @@ export function MyLoansScreen({ showBack = false }: MyLoansScreenProps) {
             />
           }
           renderItem={renderLoanCard}
+          showsVerticalScrollIndicator={false}
         />
       )}
-
-      <Modal
-        animationType="fade"
-        navigationBarTranslucent
-        onRequestClose={() => setSortModalVisible(false)}
-        statusBarTranslucent
-        transparent
-        visible={sortModalVisible}
-      >
-        <View style={styles.modalOverlay}>
-          {/* Lớp nền đen mờ bao phủ toàn màn hình */}
-          <Pressable
-            accessibilityLabel="Đóng"
-            onPress={() => setSortModalVisible(false)}
-            style={StyleSheet.absoluteFill}
-          >
-            <BlurView
-              blurMethod="none"
-              intensity={35}
-              style={StyleSheet.absoluteFill}
-              tint="dark"
-            />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 0, 0, 0.6)' }]} />
-          </Pressable>
-
-          {/* Khung nội dung sắp xếp dạng sheet ở đáy màn hình với useSafeAreaInsets */}
-          <View
-            style={[
-              styles.modalSheet,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                maxWidth: sheetMaxWidth,
-                paddingBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            <View style={styles.sheetHandleWrap}>
-              <View style={[styles.sheetHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : modernBankingColors.disabled }]} />
-            </View>
-
-            <View style={styles.modalHeaderRow}>
-              <View style={{ flex: 1, marginRight: 12 }}>
-                <AppText style={[styles.modalTitle, { color: theme.foreground }]}>
-                  {t('ui.loan.sortLoans')}
-                </AppText>
-                <AppText style={[styles.modalSubtitle, { color: theme.mutedForeground }]}>
-                  {t('ui.loan.myLoansSubtitle')}
-                </AppText>
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setSortModalVisible(false)}
-                style={[
-                  styles.modalCloseBtn,
-                  { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.surfaceSecondary },
-                ]}
-              >
-                <X color={theme.foreground} size={18} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.optionsList}>
-              {[
-                { key: 'NEWEST' as SortOption, label: t('ui.loan.sortNewest'), desc: 'Hồ sơ vừa tạo gần đây nhất' },
-                { key: 'AMOUNT_DESC' as SortOption, label: t('ui.loan.sortAmountDesc'), desc: 'Số tiền vay từ cao đến thấp' },
-                { key: 'AMOUNT_ASC' as SortOption, label: t('ui.loan.sortAmountAsc'), desc: 'Số tiền vay từ thấp đến cao' },
-                { key: 'RATE_DESC' as SortOption, label: t('ui.loan.sortRateDesc'), desc: 'Lãi suất hàng tháng từ cao đến thấp' },
-              ].map((opt) => {
-                const isSelected = sortOption === opt.key;
-                return (
-                  <TouchableOpacity
-                    key={opt.key}
-                    activeOpacity={0.75}
-                    onPress={() => {
-                      setSortOption(opt.key);
-                      setSortModalVisible(false);
-                    }}
-                    style={[
-                      styles.sortOptionItem,
-                      {
-                        backgroundColor: isSelected
-                          ? (isDark ? 'rgba(245, 158, 11, 0.12)' : `${theme.primary}12`)
-                          : (isDark ? 'rgba(255,255,255,0.03)' : modernBankingColors.surfaceSecondary),
-                        borderColor: isSelected
-                          ? theme.primary
-                          : (isDark ? 'rgba(255,255,255,0.08)' : modernBankingColors.border),
-                      },
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <AppText
-                        style={[
-                          styles.sortOptionLabel,
-                          {
-                            color: isSelected ? theme.primary : theme.foreground,
-                            fontWeight: isSelected ? '700' : '600',
-                          },
-                        ]}
-                      >
-                        {opt.label}
-                      </AppText>
-                      <AppText style={[styles.sortOptionDesc, { color: theme.mutedForeground }]}>
-                        {opt.desc}
-                      </AppText>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.radioCircle,
-                        {
-                          borderColor: isSelected ? theme.primary : (isDark ? modernBankingColors.border : modernBankingColors.border),
-                          backgroundColor: isSelected ? theme.primary : 'transparent',
-                        },
-                      ]}
-                    >
-                      {isSelected ? <Check color={modernBankingColors.white} size={12} strokeWidth={3} /> : null}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -961,127 +870,113 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  filterChipsRow: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-  },
-  filterChipsContent: {
-    paddingHorizontal: 16,
-    gap: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  filterChipText: {
-    fontSize: 13.5,
-    fontWeight: '500',
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginRight: 6,
-  },
   listContent: {
     paddingTop: 0,
-    paddingHorizontal: 0,
     paddingBottom: 8,
-    gap: 0,
+    gap: 8,
+  },
+  skeletonList: {
+    gap: 8,
+  },
+  emptyContainer: {
+    flexGrow: 1,
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 24,
+    paddingHorizontal: 32,
   },
 
   card: {
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  heroTopRow: {
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 8,
   },
-  heroTitle: {
-    fontSize: 16,
+  loanInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  loanPurpose: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
-    letterSpacing: -0.2,
   },
-  heroSubTitle: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  headerActions: {
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
     flexShrink: 0,
-    gap: 4,
-    paddingHorizontal: 8.5,
-    paddingVertical: 3.5,
-    borderRadius: 10,
-    borderWidth: 1,
+    maxWidth: 160,
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   statusText: {
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 15,
+    fontWeight: '600',
   },
 
-  specTable: {
-    borderRadius: 8,
-    borderWidth: 1,
-    overflow: 'hidden',
-    marginTop: 8,
+  detailsGrid: {
+    marginTop: 6,
   },
-  tableRow: {
+  detailRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    minHeight: 28,
+    alignItems: 'center',
   },
-  tableCell: {
+  detailCell: {
     flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    justifyContent: 'center',
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 2,
   },
-  cellBorderRight: {
-    borderRightWidth: 1,
+  detailCellSpacer: {
+    marginRight: 4,
+    paddingRight: 2,
   },
-  tableRowDivider: {
-    height: 1,
-    width: '100%',
+  detailText: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
   },
-  tableLabel: {
-    fontSize: 11,
+  detailLabel: {
+    fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '600',
-    letterSpacing: 0.3,
-    marginBottom: 3,
-    textTransform: 'uppercase',
+    flexShrink: 0,
   },
-  tableAmountValue: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+  detailValue: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '400',
+    flexShrink: 1,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
-  tableValue: {
-    fontSize: 14.5,
+  detailValueStrong: {
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '700',
-  },
-  tableUnit: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    flexShrink: 1,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
   originalAmountText: {
     fontSize: 12,
@@ -1093,7 +988,7 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 6,
   },
   fundingHeaderRow: {
     flexDirection: 'row',
@@ -1106,7 +1001,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   fundingPercentText: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   progressBarTrack: {
@@ -1125,119 +1020,55 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  detailButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  detailButtonText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  actionButtonText: {
-    color: modernBankingColors.white,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-
-  modalOverlay: {
-    alignItems: 'center',
+  emptyState: {
     flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    paddingTop: 12,
-    paddingHorizontal: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 16,
-  },
-  sheetHandleWrap: {
+    minHeight: 260,
     alignItems: 'center',
-    paddingBottom: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 36,
   },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
   },
-  modalHeaderRow: {
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  emptyResetBtn: {
+    marginTop: 14,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  emptyResetBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  primaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
+    gap: 5,
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 9,
   },
-  modalTitle: {
-    fontSize: 17,
+  primaryActionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
     fontWeight: '700',
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionsList: {
-    gap: 8,
-  },
-  sortOptionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  sortOptionLabel: {
-    fontSize: 14.5,
-  },
-  sortOptionDesc: {
-    fontSize: 12.5,
-    marginTop: 2,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
   },
 });

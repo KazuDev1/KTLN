@@ -32,7 +32,7 @@ export const styles = StyleSheet.create({
   sectionTitle: {
     color: '#172033',
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   fieldBlock: {
     marginBottom: 15,

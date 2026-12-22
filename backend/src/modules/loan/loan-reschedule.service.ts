@@ -123,6 +123,7 @@ export function calculateRescheduledSchedule(input: {
   outstandingPrincipal: number;
   annualInterestRate: number;
   periodCount: number;
+  equalPrincipal?: boolean;
   firstDueDate: Date;
   firstInstallmentNumber: number;
 }): ProposedInstallment[] {
@@ -143,8 +144,9 @@ export function calculateRescheduledSchedule(input: {
     throw new AppException(ErrorCode.RESCHEDULE_PROPOSAL_INVALID);
   }
   const monthlyRate = annualInterestRate / 100 / 12;
+  const equalPrincipal = input.equalPrincipal ?? true;
   const payment =
-    monthlyRate === 0
+    equalPrincipal || monthlyRate === 0
       ? outstandingPrincipal / periodCount
       : (outstandingPrincipal * monthlyRate) /
         (1 - Math.pow(1 + monthlyRate, -periodCount));
@@ -154,7 +156,10 @@ export function calculateRescheduledSchedule(input: {
     const principal =
       index === periodCount - 1
         ? balance
-        : Math.min(balance, roundMoney(payment - interest));
+        : Math.min(
+            balance,
+            roundMoney(equalPrincipal ? payment : payment - interest),
+          );
     balance = roundMoney(balance - principal);
     return {
       installmentNumber: input.firstInstallmentNumber + index,
@@ -323,6 +328,9 @@ export class LoanRescheduleService {
         context.loan.annualInterestRate,
     );
     const proposedSchedule = calculateRescheduledSchedule({
+      equalPrincipal:
+        context.loan.productAmortizationType ===
+        'amortizationType.equal.principal',
       outstandingPrincipal,
       annualInterestRate,
       periodCount,

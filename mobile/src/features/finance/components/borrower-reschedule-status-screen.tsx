@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -88,9 +88,9 @@ export function BorrowerRescheduleStatusScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 }, flex: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 }, content: { gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 20 },
-  statusCard: { alignItems: 'flex-start', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 11, paddingHorizontal: 12, paddingVertical: 11 }, statusTitle: { fontSize: 16, fontWeight: '800' }, description: { fontSize: 13.5, lineHeight: 20, marginTop: 4 }, remaining: { fontSize: 14, fontWeight: '700', marginTop: 8 },
-  card: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, cardTitle: { fontSize: 15, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progress: { backgroundColor: modernBankingColors.errorBackground, borderRadius: 5, height: 9, overflow: 'hidden' }, approve: { backgroundColor: modernBankingColors.success, height: '100%' }, spread: { flexDirection: 'row', gap: 10, justifyContent: 'space-between' }, approveText: { color: modernBankingColors.success, fontSize: 12.5, fontWeight: '700' }, rejectText: { color: modernBankingColors.error, fontSize: 12.5, fontWeight: '700' }, privateNote: { fontSize: 12, lineHeight: 17 }, reason: { fontSize: 13.5, lineHeight: 20 },
+  container: { flex: 1 }, flex: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 }, content: { gap: 6, paddingHorizontal: cardLayout.gutter, paddingTop: 6, paddingBottom: 16 },
+  statusCard: { alignItems: 'flex-start', borderRadius: cardLayout.radius, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 11, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }, statusTitle: { fontSize: 16, fontWeight: '800' }, description: { fontSize: 13.5, lineHeight: 20, marginTop: 4 }, remaining: { fontSize: 14, fontWeight: '700', marginTop: 8 },
+  card: { borderRadius: cardLayout.radius, borderWidth: StyleSheet.hairlineWidth, gap: 10, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }, cardTitle: { fontSize: 15, fontWeight: '700' }, heading: { alignItems: 'center', flexDirection: 'row', gap: 7 }, progress: { backgroundColor: modernBankingColors.errorBackground, borderRadius: 5, height: 9, overflow: 'hidden' }, approve: { backgroundColor: modernBankingColors.success, height: '100%' }, spread: { flexDirection: 'row', gap: 10, justifyContent: 'space-between' }, approveText: { color: modernBankingColors.success, fontSize: 12.5, fontWeight: '700' }, rejectText: { color: modernBankingColors.error, fontSize: 12.5, fontWeight: '700' }, privateNote: { fontSize: 12, lineHeight: 17 }, reason: { fontSize: 13.5, lineHeight: 20 },
   scheduleRow: { borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, paddingVertical: 10 }, scheduleLeft: { flex: 0.8 }, scheduleRight: { alignItems: 'flex-end', flex: 1.4 }, installment: { fontSize: 13.5, fontWeight: '700' }, amount: { fontSize: 13, fontWeight: '700' }, small: { fontSize: 12, marginTop: 2 },
   error: { fontSize: 14, marginTop: 10, textAlign: 'center' }, retry: { alignItems: 'center', borderRadius: 9, flexDirection: 'row', gap: 6, marginTop: 14, paddingHorizontal: 16, paddingVertical: 11 }, white: { color: '#FFF', fontSize: 14, fontWeight: '700' },
 });
