@@ -122,7 +122,8 @@ export function InvestConfirmationScreen() {
     return investmentAmount + totalInvestorProfit;
   }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio, currentLoan?.productAmortizationType]);
 
-  const [agreed, setAgreed] = useState<boolean>(true);
+  const deferredSigning = currentLoan?.contractFlowVersion === 2;
+  const [agreed, setAgreed] = useState(false);
 
   const [pin, setPin] = useState<string>('');
   const [verifiedPin, setVerifiedPin] = useState<string | null>(null);
@@ -421,6 +422,10 @@ export function InvestConfirmationScreen() {
     setVerifiedPin(null);
     setOtpModalVisible(false);
     setErrorMessage(null);
+    if (deferredSigning) {
+      setPinModalVisible(true);
+      return;
+    }
     setSmartCaTransaction(undefined);
     setSignatureModalVisible(true);
     if (signatureMethod === 'HANDWRITTEN') {
@@ -470,7 +475,7 @@ export function InvestConfirmationScreen() {
 
   const handleVerifyPinForOtp = async (pinValue: string) => {
     if (submitting || pinVerifying) return;
-    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (!deferredSigning && signatureMethod === 'HANDWRITTEN' && !signatureData) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
@@ -527,8 +532,9 @@ export function InvestConfirmationScreen() {
 
   const handleExecuteInvestment = async (pinValue: string, smartOtpValue: string) => {
     if (submitting || pinVerifying) return;
-    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
-    if (signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
+    if (!agreed || !currentLoan) return;
+    if (!deferredSigning && signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (!deferredSigning && signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
@@ -541,18 +547,19 @@ export function InvestConfirmationScreen() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const smartCaTxId = signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
+      const smartCaTxId = !deferredSigning && signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
 
       const investment = await financeApi.createInvestment(
         loanId,
         investmentAmount,
         smartOtpValue,
         pinValue,
-        signatureMethod,
+        deferredSigning ? undefined : signatureMethod,
         sourceSavingsAccountId,
         idempotencyKey,
-        signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
+        !deferredSigning && signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
         smartCaTxId,
+        deferredSigning ? agreed : undefined,
       );
 
       setPin('');
@@ -660,6 +667,9 @@ export function InvestConfirmationScreen() {
           </View>
         </View>
 
+        {deferredSigning ? (
+          <AppText color="mutedForeground" style={{ marginTop: 16 }}>{t('signing.fundingNote')}</AppText>
+        ) : null}
         <TouchableOpacity
           accessibilityRole="checkbox"
           accessibilityState={{ checked: agreed }}
@@ -695,14 +705,14 @@ export function InvestConfirmationScreen() {
         <View style={{ marginTop: 12 }}>
           <TouchableOpacity
             activeOpacity={0.8}
-            disabled={!agreed}
+            disabled={!agreed || !currentLoan || submitting}
             onPress={handleConfirmPress}
             style={[
               styles.confirmButton,
               { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
             ]}
           >
-            <AppText style={styles.confirmButtonText}>{t('ui.investor.investmentSigningButton')}</AppText>
+            <AppText style={styles.confirmButtonText}>{deferredSigning ? t('signing.confirmFunding') : t('ui.investor.investmentSigningButton')}</AppText>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -835,7 +845,7 @@ export function InvestConfirmationScreen() {
         }
         submitButtonText={t('ui.common.confirm')}
         subtitle={purpose || t('ui.investor.confirmationTitle')}
-        title="Xác thực ký Smart OTP"
+        title={t('signing.otp')}
         userId={currentUserId}
         visible={otpModalVisible}
         working={submitting}

@@ -250,7 +250,9 @@ export async function createLoanFixture(
       {
         provide: OverduePolicyService,
         useValue: {
-          getOverdueConfiguration: jest.fn().mockResolvedValue(DEFAULT_OVERDUE_CONFIGURATION),
+          getOverdueConfiguration: jest
+            .fn()
+            .mockResolvedValue(DEFAULT_OVERDUE_CONFIGURATION),
         },
       },
       LoanDisbursementPolicyService,

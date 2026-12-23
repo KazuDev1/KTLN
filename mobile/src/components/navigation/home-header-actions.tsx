@@ -163,7 +163,7 @@ export function HomeHeaderActions({
         accessibilityLabel="Tài khoản"
         accessibilityRole="button"
         hitSlop={8}
-        onPress={() => router.push('/(app)/(tabs)/profile' as Href)}
+        onPress={() => router.push('/(app)/profile' as Href)}
         style={({ pressed }) => [
           styles.iconButton,
           { opacity: pressed ? 0.65 : 1 },

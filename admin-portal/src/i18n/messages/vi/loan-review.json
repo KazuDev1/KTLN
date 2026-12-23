@@ -49,7 +49,7 @@
   "statusGroup": {
     "APPLICATION": "Hồ sơ vay",
     "FUNDRAISING": "Gọi vốn",
-    "AWAITING_DISBURSEMENT": "Chờ giải ngân",
+    "AWAITING_DISBURSEMENT": "Đã đủ vốn",
     "REPAYING": "Đang trả nợ",
     "OVERDUE": "Quá hạn",
     "COMPLETED": "Đã hoàn tất",
@@ -332,7 +332,23 @@
       "EMPLOYEE": "Nhân viên"
     }
   },
+  "signing": {
+    "consent": "Xác nhận hồ sơ vay",
+    "pendingConsent": "Đang chờ người vay xác nhận hồ sơ trước khi thẩm định.",
+    "investors": "Đã đủ chữ ký nhà đầu tư",
+    "AWAITING_SIGNATURE": "Chờ ký hợp đồng",
+    "SIGNING_DECLINED": "Đã từ chối ký",
+    "SIGNING_EXPIRED": "Hết hạn ký",
+    "title": "Tiến độ ký hợp đồng",
+    "timeline": "Lịch sử khoản vay ({count})"
+  },
   "timeline": {
+    "SIGNING_STARTED": "Đã phát hành hợp đồng để ký",
+    "PARTY_SIGNED": "{name} đã ký hợp đồng",
+    "PARTY_DECLINED": "{name} đã từ chối ký hợp đồng",
+    "SIGNING_EXPIRED": "Hết hạn ký hợp đồng",
+    "AGREEMENT_CANCELLED": "Đã hủy hợp đồng",
+    "DISBURSED": "Đã giải ngân",
     "SUBMITTED": "Đã nộp hồ sơ",
     "AI_SCORING_COMPLETED": "Hoàn tất đánh giá AI",
     "BLOCKCHAIN_EVIDENCE_RECORDED": "Đã ghi bằng chứng blockchain",

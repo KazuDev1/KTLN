@@ -317,11 +317,21 @@ export class ContractDocumentData {
     };
   }
 
-  async loadApplicationContext(userId: string, loanId: string) {
+  async loadApplicationContext(
+    userId: string,
+    loanId: string,
+    signingFlow = false,
+  ) {
     const loan = await this.findOwnedLoan(userId, loanId);
     if (
-      loan.status !== 'APPLICATION' ||
-      !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')
+      signingFlow
+        ? loan.contractFlowVersion !== 2 ||
+          !['APPLICATION', 'FUNDED'].includes(loan.status)
+        : loan.contractFlowVersion === 2 ||
+          loan.status !== 'APPLICATION' ||
+          !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(
+            loan.applicationStep ?? '',
+          )
     )
       throw new AppException(ErrorCode.LOAN_CONTRACT_NOT_READY);
     const [user, ekyc, products, supportingDocuments] = await Promise.all([

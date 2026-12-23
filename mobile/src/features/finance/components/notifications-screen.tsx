@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { notificationSigningRoute } from '@/features/finance/utils/contract-signing';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -177,7 +178,7 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
       iconBg: modernBankingColors.warningBackground,
       iconColor: modernBankingColors.warning,
       tone: 'warning',
-      targetRoute: '/(app)/(tabs)/profile',
+      targetRoute: '/(app)/profile',
       targetLabel: t('notifications.securitySettings'),
     };
   }
@@ -313,6 +314,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
         console.warn('Notification read acknowledgement failed');
       }
     }
+    const agreement = notificationSigningRoute(notif);
+    if (agreement) return router.push(agreement);
     const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
     if (settlementRoute?.requestId) {
       router.push({

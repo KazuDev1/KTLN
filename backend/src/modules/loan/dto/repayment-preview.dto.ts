@@ -50,7 +50,9 @@ export class OverduePreviewDto {
   @ApiProperty()
   gracePeriodDays!: number;
 
-  @ApiProperty({ enum: ['INSTALLMENT_REMAINING', 'LOAN_PRINCIPAL_OUTSTANDING'] })
+  @ApiProperty({
+    enum: ['INSTALLMENT_REMAINING', 'LOAN_PRINCIPAL_OUTSTANDING'],
+  })
   penaltyBase!: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
 
   @ApiProperty({ type: [OverdueInstallmentPreviewDto] })

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { needsApplicationConfirmation } from '@/features/finance/utils/contract-signing';
 import {
   AlertCircle,
   CalendarDays,
@@ -59,6 +60,9 @@ export function getVietnameseStatus(status: string) {
   switch (status) {
     case 'DRAFT': return 'Bản nháp';
     case 'PENDING_SIGNATURE': return 'Chờ ký hồ sơ';
+    case 'CONFIRMATION': return 'Xác nhận hồ sơ vay';
+    case 'PENDING_AGREEMENT': return 'Chờ ký hợp đồng';
+    case 'AWAITING_PAYOUT': return 'Chờ giải ngân';
     case 'SUBMITTED': return 'Đã nộp hồ sơ';
     case 'CREDIT_ASSESSMENT': return 'Đang đánh giá';
     case 'APPROVED': return 'Đã phê duyệt';
@@ -91,6 +95,9 @@ export function getLocalizedLoanStatus(status: string, t: (key: TranslationKey) 
   switch (status) {
     case 'DRAFT': return t('ui.loan.statuses.DRAFT');
     case 'PENDING_SIGNATURE': return t('ui.loan.statuses.PENDING_SIGNATURE');
+    case 'CONFIRMATION': return t('signing.confirmApplication');
+    case 'PENDING_AGREEMENT': return t('signing.unsigned');
+    case 'AWAITING_PAYOUT': return t('signing.pendingPayout');
     case 'SUBMITTED': return t('ui.loan.statuses.SUBMITTED');
     case 'CREDIT_ASSESSMENT': return t('ui.loan.statuses.CREDIT_ASSESSMENT');
     case 'APPROVED': return t('ui.loan.statuses.APPROVED');
@@ -147,6 +154,9 @@ function getStatusBadge(status: string, isDark: boolean) {
     case 'APPLICATION':
     case 'DRAFT':
     case 'PENDING_SIGNATURE':
+    case 'CONFIRMATION':
+    case 'PENDING_AGREEMENT':
+    case 'AWAITING_PAYOUT':
     case 'SUBMITTED':
     case 'CREDIT_ASSESSMENT':
       return isDark
@@ -216,6 +226,10 @@ function getDisplayLoanStatus(loan: ApiLoan): string {
     return 'RESCHEDULED';
   }
   if (loan.status === 'APPLICATION') {
+    if (loan.contractFlowVersion === 2) {
+      if (needsApplicationConfirmation(loan)) return 'CONFIRMATION';
+      return loan.applicationStep === 'REVIEW' ? 'CREDIT_ASSESSMENT' : 'SUBMITTED';
+    }
     if (loan.applicationStep === 'DRAFT') return 'DRAFT';
     if (loan.applicationStep === 'SIGNATURE' || loan.applicationSignatureStatus !== 'SIGNED') {
       return 'PENDING_SIGNATURE';
@@ -230,6 +244,9 @@ function getDisplayLoanStatus(loan: ApiLoan): string {
     return loan.decisionOutcome === 'REJECTED' ? 'REJECTED' : 'CANCELLED';
   }
   if (loan.status === 'FUNDED') {
+    if (loan.contractFlowVersion === 2 && loan.signingStatus === 'PENDING') return 'PENDING_AGREEMENT';
+    if (loan.contractFlowVersion === 2 && loan.signingStatus === 'SIGNED' &&
+        (!loan.disbursementStatus || loan.disbursementStatus === 'PENDING')) return 'AWAITING_PAYOUT';
     if (loan.operationalStatus) return loan.operationalStatus;
     if (loan.disbursementStatus === 'FAILED') return 'DISBURSEMENT_FAILED';
     if (loan.disbursementStatus === 'RECONCILIATION_REQUIRED') {

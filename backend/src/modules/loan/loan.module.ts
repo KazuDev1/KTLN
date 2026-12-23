@@ -119,6 +119,7 @@ import { StaffLoanController } from './staff-loan.controller';
     InvestorRescheduleVoteController,
   ],
   exports: [
+    LoanWorkflowService,
     LoanService,
     ReducingBalanceService,
     BorrowingCapacityService,

@@ -29,6 +29,7 @@
     "creditScoreLimits": "Hạn mức tín dụng người vay",
     "platformFee": "Phí nền tảng",
     "funding": "Thời hạn gọi vốn",
+    "contractSigning": "Ký hợp đồng vay",
     "aiAssistant": "Cấu hình AI",
     "aiPrompt": "Prompt & Quy tắc AI",
     "aiUsage": "Thống kê & Nhật ký AI",
@@ -105,6 +106,22 @@
     "loadError": "Không tải được chính sách phí nền tảng.",
     "saved": "Đã lưu chính sách phí nền tảng.",
     "saveError": "Không lưu được chính sách phí nền tảng."
+  },
+  "contractSigning": {
+    "title": "Thời hạn ký hợp đồng vay",
+    "description": "Khi khoản vay đủ vốn, người vay và tất cả nhà đầu tư nhận được yêu cầu ký. Hệ thống chỉ giải ngân khi đủ chữ ký hợp lệ và các điều kiện khác.",
+    "duration": "Thời hạn kể từ khi phát hành",
+    "firstReminder": "Nhắc lần đầu trước hạn",
+    "lastReminder": "Nhắc lần cuối trước hạn",
+    "hours": "giờ",
+    "reminderHelp": "Nhập tối đa hai mốc nhắc cho người chưa ký. Để trống nếu không cần nhắc tự động.",
+    "invalidDuration": "Nhập số giờ nguyên từ 1 đến 8.760.",
+    "invalidReminder": "Các mốc nhắc phải là số giờ nguyên dương khác nhau và nhỏ hơn thời hạn ký.",
+    "snapshot": "Cài đặt chỉ áp dụng cho hợp đồng phát hành sau khi lưu. Nếu một bên từ chối hoặc hết hạn mà chưa đủ chữ ký, hệ thống hủy hợp đồng và khởi tạo hoàn tiền.",
+    "loadError": "Chưa tải được cấu hình ký hợp đồng.",
+    "retry": "Thử lại",
+    "saved": "Đã lưu cấu hình ký hợp đồng.",
+    "saveError": "Chưa lưu được cấu hình ký hợp đồng. Vui lòng thử lại."
   },
   "funding": {
     "title": "Chính sách thời hạn gọi vốn",

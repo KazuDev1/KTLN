@@ -157,10 +157,14 @@ export interface StaffLoanReviewListItem {
   repaymentType: 'BULLET' | 'INSTALLMENT';
   product: { id: number; name: string | null };
   status: string;
-  applicationStep?: 'DRAFT' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW' | null;
+  applicationStep?:
+    'DRAFT' | 'CONFIRMATION' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW' | null;
   rescheduleCount?: number;
   fundingStartedAt?: Date | null;
   cancellationReason: string | null;
+  contractFlowVersion?: number;
+  applicationConsentAt?: Date | null;
+  signingStatus?: string | null;
   applicationSignatureStatus: 'PENDING' | 'SIGNED';
   aiScoringStatus: string | null;
   aiRiskScore: number | null;

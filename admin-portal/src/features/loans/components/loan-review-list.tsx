@@ -76,6 +76,7 @@ import {
 } from "../services/loan-review-api";
 import type { LoanReviewItem, LoanReviewListResponse, LoanReviewSummary } from "../types";
 import { formatProbability, formatProductName } from "../loan-formatters";
+import { canRetryDisbursement, loanSigningState } from "../loan-signing";
 import { getLoanStatusGroup, LOAN_STATUS_GROUP_OPTIONS, LOAN_STATUS_GROUPS, type LoanStatusGroup } from "../loan-status-group";
 import { cn } from "@/lib/utils";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
@@ -105,9 +106,9 @@ function statusClass(status: string) {
     return "border-info/30 bg-info/10 text-info font-semibold";
   if (status === "FUNDED" || status === "ACTIVE" || status === "COMPLETED")
     return "border-success/30 bg-success/10 text-success font-semibold";
-  if (status === "FINALIZING_AGREEMENT" || status === "DISBURSING" || status === "APPLICATION")
+  if (status === "AWAITING_SIGNATURE" || status === "FINALIZING_AGREEMENT" || status === "DISBURSING" || status === "APPLICATION")
     return "border-warning/30 bg-warning/10 text-warning font-semibold";
-  if (status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "STOPPED")
+  if (status === "SIGNING_DECLINED" || status === "SIGNING_EXPIRED" || status === "DISBURSEMENT_FAILED" || status === "RECONCILIATION_REQUIRED" || status === "OVERDUE" || status === "STOPPED")
     return "border-destructive/30 bg-destructive/10 text-destructive font-semibold";
   return "border-border bg-muted text-muted-foreground font-semibold";
 }
@@ -210,7 +211,7 @@ function exportLoanReviewsToExcel(items: LoanReviewItem[], t: (key: string) => s
       item.aiRiskScore ?? "",
       item.borrower?.creditScore ?? "",
       item.borrower?.creditRating ?? "",
-      item.status ?? "",
+      loanSigningState(item) ? t(`signing.${loanSigningState(item)}`) : item.status ?? "",
       item.submittedAt ? formatDate(item.submittedAt) : "",
     ]),
   );
@@ -274,7 +275,7 @@ export function LoanReviewList() {
     item: LoanReviewItem,
     action: "retry",
   ) => {
-    if (!accessToken || disbursementActionId || !hasPermission("DISBURSEMENT_RETRY")) return;
+    if (!accessToken || disbursementActionId || !hasPermission("DISBURSEMENT_RETRY") || !canRetryDisbursement(item)) return;
     setDisbursementReason("");
     setDisbursementConfirmation({ item, action });
   };
@@ -282,6 +283,7 @@ export function LoanReviewList() {
   const runDisbursementAction = async () => {
     if (!accessToken || !disbursementConfirmation || mutationLock.current || disbursementActionId || !hasPermission("DISBURSEMENT_RETRY")) return;
     const { item } = disbursementConfirmation;
+    if (!canRetryDisbursement(item)) return;
     const reason = disbursementReason.trim();
     if (reason.length < 5) return;
     mutationLock.current = true;
@@ -370,33 +372,36 @@ export function LoanReviewList() {
             <Badge className="border-border bg-muted text-muted-foreground" variant="outline">{enumLabel(item.decisionMode, t)}</Badge>
           </TableCell>
         );
-      case "disbursement":
+      case "disbursement": {
+        const signing = loanSigningState(item);
         return (
           <TableCell className="min-w-[170px] whitespace-nowrap" key={column}>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge className={cn(statusClass(item.disbursement?.operationalStatus ?? ""), "text-xs")} variant="outline">
-                {enumLabel(item.disbursement?.operationalStatus ?? item.status, t)}
+              <Badge className={cn(statusClass(signing ?? item.disbursement?.operationalStatus ?? ""), "text-xs")} variant="outline">
+                {signing ? t(`signing.${signing}`) : enumLabel(item.disbursement?.operationalStatus ?? item.status, t)}
               </Badge>
             </div>
           </TableCell>
         );
+      }
       case "status": {
         const group = getLoanStatusGroup(item.status);
+        const signing = loanSigningState(item);
         const disbursement = item.disbursement;
         const operation = disbursement?.operationalStatus;
         const displayOperation = item.status === "FUNDED" && operation && operation !== "FUNDED" ? operation : null;
         const showFailure = displayOperation === "DISBURSEMENT_FAILED" || displayOperation === "RECONCILIATION_REQUIRED";
         const failureCode = disbursement?.failureCode ?? disbursement?.orchestrationFailureCode;
-        const detailLabel = displayOperation ? t("detail.fullyFunded") : loanStatusLabel(item.status, item.cancellationReason, {
+        const detailLabel = displayOperation || signing === "AWAITING_SIGNATURE" ? t("detail.fullyFunded") : loanStatusLabel(item.status, item.cancellationReason, {
           applicationStep: item.applicationStep,
           decisionOutcome: item.decisionOutcome,
           fundingStartedAt: item.fundingStartedAt,
           rescheduleCount: item.rescheduleCount,
         });
-        const label = displayOperation ? enumLabel(displayOperation, t) : group ? t(`statusGroup.${group}`) : detailLabel;
+        const label = signing ? t(`signing.${signing}`) : displayOperation ? enumLabel(displayOperation, t) : group ? t(`statusGroup.${group}`) : detailLabel;
         return (
           <TableCell className="whitespace-nowrap" key={column}>
-            <Badge className={cn(statusClass(displayOperation ?? item.status), "whitespace-nowrap")} variant="outline">{label}</Badge>
+            <Badge className={cn(statusClass(signing ?? displayOperation ?? item.status), "whitespace-nowrap")} variant="outline">{label}</Badge>
             {label !== detailLabel && <div className="mt-1 text-xs text-muted-foreground">{detailLabel}</div>}
             {showFailure && (
               <Popover>
@@ -837,7 +842,8 @@ export function LoanReviewList() {
             <div className="flex flex-col gap-3 p-3 md:hidden">
               {data.items.map((item) => {
                 const group = getLoanStatusGroup(item.status);
-                const statusText = group
+                const signing = loanSigningState(item);
+                const statusText = signing ? t(`signing.${signing}`) : group
                   ? t(`statusGroup.${group}`)
                   : loanStatusLabel(item.status, item.cancellationReason, {
                     applicationStep: item.applicationStep,
@@ -852,7 +858,7 @@ export function LoanReviewList() {
                         <div className="break-all font-mono text-xs text-muted-foreground">{item.referenceCode ?? item.id}</div>
                         <div className="break-words text-sm font-medium text-foreground">{item.borrower.fullName}</div>
                       </div>
-                      <Badge className={cn(statusClass(item.status), "whitespace-nowrap")} variant="outline">{statusText}</Badge>
+                      <Badge className={cn(statusClass(signing ?? item.status), "whitespace-nowrap")} variant="outline">{statusText}</Badge>
                     </div>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                       <dt className="text-muted-foreground">{t("columns.product")}</dt>
@@ -865,7 +871,7 @@ export function LoanReviewList() {
                       <dd>{dateValue(item.submittedAt)}</dd>
                     </dl>
                     <div className="flex flex-wrap items-center gap-2">
-                      {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
+                      {hasPermission("DISBURSEMENT_RETRY") && canRetryDisbursement(item) ? (
                         <Button
                           aria-label={t("actions.retryDisbursement")}
                           size="icon"
@@ -921,7 +927,7 @@ export function LoanReviewList() {
                         .map((column) => renderColumnCell(column, item))}
                       <TableCell className="whitespace-nowrap bg-card text-right group-hover:bg-muted/40 md:sticky md:right-0" onClick={(event) => event.stopPropagation()}>
                         <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                          {hasPermission("DISBURSEMENT_RETRY") && item.disbursement?.canRetry ? (
+                          {hasPermission("DISBURSEMENT_RETRY") && canRetryDisbursement(item) ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button

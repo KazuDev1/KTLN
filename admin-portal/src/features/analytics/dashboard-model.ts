@@ -55,6 +55,8 @@ export const lifecycleLabels: Record<string, string> = {
   DEFAULTED: "Nợ xấu",
   COMPLETED: "Đã tất toán",
   STOPPED: "Đã dừng",
+  RESCHEDULED: "Đang trả nợ",
+  CANCELLED: "Đã hủy",
   EXPIRED: "Hết hạn",
 };
 

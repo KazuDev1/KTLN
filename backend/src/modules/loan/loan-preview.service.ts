@@ -216,10 +216,12 @@ export class LoanPreviewService {
   // Illustrations are not signed terms and must not change the preview fingerprint.
   private async withOverduePreview(preview: RepaymentPreviewResponse) {
     if (!this.overduePolicy || !preview.installments.length) return preview;
-    const config = await this.overduePolicy.getOverdueConfiguration().catch(() => {
-      this.logger.warn('Overdue estimates unavailable for repayment preview');
-      return null;
-    });
+    const config = await this.overduePolicy
+      .getOverdueConfiguration()
+      .catch(() => {
+        this.logger.warn('Overdue estimates unavailable for repayment preview');
+        return null;
+      });
     if (!config) return preview;
     return { ...preview, overduePreview: buildOverduePreview(preview, config) };
   }

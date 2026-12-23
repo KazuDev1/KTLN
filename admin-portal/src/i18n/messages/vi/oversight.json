@@ -40,6 +40,40 @@
     }
   },
   "contracts": {
+    "signing": {
+      "title": "Tiến độ ký hợp đồng",
+      "subtitle": "Theo dõi từng bên tham gia và nhắc những người chưa ký hợp đồng.",
+      "all": "Tất cả tiến độ ký",
+      "progress": "Đã ký {signed}/{total}",
+      "detail": "Chi tiết ký",
+      "code": "Mã hợp đồng",
+      "issued": "Thời điểm phát hành",
+      "deadline": "Hạn ký",
+      "remaining": "Còn {hours} giờ {minutes} phút",
+      "pastDeadline": "Đã quá hạn ký",
+      "hash": "Mã băm tài liệu",
+      "role": {
+        "BORROWER": "Người vay",
+        "INVESTOR": "Nhà đầu tư"
+      },
+      "party": "Bên tham gia",
+      "amount": "Số tiền",
+      "recordedAt": "Thời điểm xác nhận",
+      "refresh": "Làm mới",
+      "remind": "Nhắc người chưa ký",
+      "sending": "Đang gửi…",
+      "sent": "Đã gửi lời nhắc đến {count} người.",
+      "noRecipients": "Không có lời nhắc mới cần gửi.",
+      "sendError": "Không gửi được lời nhắc. Vui lòng tải lại tiến độ ký.",
+      "refreshError": "Không tải được tiến độ của phiên bản hợp đồng này.",
+      "state": {
+        "PENDING": "Chờ ký",
+        "SIGNING": "Đang ký",
+        "SIGNED": "Đã ký",
+        "DECLINED": "Từ chối ký",
+        "EXPIRED": "Hết hạn ký"
+      }
+    },
     "viewPdf": "Xem PDF",
     "pdfLoading": "Đang mở PDF…",
     "pdfUnavailable": "Chưa có PDF",
@@ -53,7 +87,7 @@
     "empty": "Không có hợp đồng nào khớp bộ lọc.",
     "kpis": {
       "total": "Hợp đồng khớp bộ lọc",
-      "signed": "Đã ký (ACTIVE)",
+      "signed": "Đã ký",
       "pending": "Chờ ký"
     },
     "columns": {

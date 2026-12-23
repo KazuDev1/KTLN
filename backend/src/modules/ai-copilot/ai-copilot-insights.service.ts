@@ -1,3 +1,4 @@
+import { hasApplicationConsent } from '../loan/application-consent';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
@@ -69,6 +70,8 @@ export class CopilotInsightsService {
       aiScoringStatus?: string | null;
       aiProbabilityOfDefault?: number | null;
       applicationSignatureStatus?: string | null;
+      contractFlowVersion?: number;
+      applicationConsentAt?: Date | null;
     },
     borrower: {
       status?: string;
@@ -125,7 +128,7 @@ export class CopilotInsightsService {
     if (!borrower || borrower.enabled === false || borrower.status !== 'ACTIVE')
       blockers.push('BORROWER_NOT_ACTIVE');
     if (borrower?.ekycStatus !== 'APPROVED') blockers.push('EKYC_NOT_APPROVED');
-    if (loan.applicationSignatureStatus !== 'SIGNED')
+    if (!hasApplicationConsent(loan))
       blockers.push('APPLICATION_CONSENT_REQUIRED');
     if (!amount || amount < 0) blockers.push('INVALID_AMOUNT');
     const evaluation = evaluateLoanDecision(

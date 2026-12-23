@@ -1,8 +1,29 @@
+import { signingView, type SigningSource } from './signing-view';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage } from 'mongoose';
 import type { ContractStaffQueryDto } from './dto/contract-staff-query.dto';
 import { Contract } from './schemas/contract.schema';
+
+type StaffContractRow = SigningSource &
+  Pick<
+    Contract,
+    | 'userId'
+    | 'type'
+    | 'scope'
+    | 'signatureMethod'
+    | 'smartCaTransactionId'
+    | 'smartCaProviderTransactionId'
+    | 'smartCaCertificateStatus'
+    | 'documentSizeBytes'
+  > & {
+    borrowerName?: string;
+    borrowerEmail?: string;
+    loanStatus?: string;
+    canViewSignedPdf: boolean;
+    createdAt: Date;
+  };
+
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 @Injectable()
@@ -15,6 +36,7 @@ export class ContractQueriesService {
     const page = Math.max(1, Number(query.page ?? 1));
     const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
     const match: Record<string, unknown> = {};
+    if (query.signingStatus) match.signingStatus = query.signingStatus;
     if (query.status) match.status = query.status;
     if (query.type) match.type = query.type;
     if (query.scope) match.scope = query.scope;
@@ -86,6 +108,7 @@ export class ContractQueriesService {
           smartCaProviderTransactionId: 1,
           smartCaCertificateStatus: 1,
           documentHash: 1,
+          receiptHash: 1,
           documentSizeBytes: 1,
           canViewSignedPdf: {
             $and: [
@@ -142,6 +165,13 @@ export class ContractQueriesService {
             ],
           },
           generatedAt: 1,
+          flowVersion: 1,
+          referenceCode: 1,
+          signers: 1,
+          signingStatus: 1,
+          deadlineAt: 1,
+          cancelledAt: 1,
+          termsSnapshot: 1,
           createdAt: 1,
         },
       },
@@ -152,7 +182,7 @@ export class ContractQueriesService {
 
     const [items, totalDocuments, statusBreakdown, signedCount] =
       await Promise.all([
-        this.contracts.aggregate(pipeline).exec(),
+        this.contracts.aggregate<StaffContractRow>(pipeline).exec(),
         this.contracts.countDocuments(match).exec(),
         this.contracts
           .aggregate<{ _id: string; count: number }>([
@@ -178,7 +208,14 @@ export class ContractQueriesService {
 
     const total = totalDocuments ?? 0;
     return {
-      items,
+      items: items.map(({ signers, termsSnapshot, ...rest }) => {
+        const signing = signingView({ ...rest, signers, termsSnapshot });
+        return {
+          ...rest,
+          signing,
+          canViewSignedPdf: !!signing || rest.canViewSignedPdf,
+        };
+      }),
       total,
       page,
       limit,

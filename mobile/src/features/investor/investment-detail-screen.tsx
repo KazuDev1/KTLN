@@ -8,7 +8,8 @@ StyleSheet,
 TouchableOpacity,
 View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { hasSigningAgreement, signingRoute } from '@/features/finance/utils/contract-signing';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, ChevronRight, Clock, FileText, RefreshCw, ShieldCheck, TrendingUp, UserRound, Wallet, X } from 'lucide-react-native';
@@ -36,7 +37,8 @@ export function InvestmentDetailScreen() {
   const [contractModalVisible, setContractModalVisible] = useState(false);
   const [settlementOptionsVisible, setSettlementOptionsVisible] = useState(false);
 
-  const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
+  const resource = useFinanceResource(financeApi.investments, { autoLoad: false });
+  useFocusEffect(resource.reload);
   const investment = useMemo(() => {
     return resource.data?.find((item) => item.id === id) ?? null;
   }, [resource.data, id]);
@@ -81,8 +83,11 @@ export function InvestmentDetailScreen() {
     ? formatLocaleDate(investment.acceptedAt || investment.signedAt || investment.createdAt, locale)
     : t('ui.investor.newlyCreated');
 
+  const deferredSigning = investment?.loan?.contractFlowVersion === 2;
+  const signingPending = deferredSigning && investment?.loan?.signingStatus === 'PENDING';
   const viewFinalAgreement = () => {
     if (!investment?.loanId) return;
+    if (deferredSigning) return router.push(signingRoute(investment.loanId));
     const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(
       investment.loan?.status ?? '',
     );
@@ -173,7 +178,7 @@ export function InvestmentDetailScreen() {
               <View style={styles.activeStatusTag}>
                 <CheckCircle2 color={modernBankingColors.success} size={11} />
                 <AppText style={styles.activeStatusText}>
-                  {isRefunded ? 'Đã hoàn tiền' : isRefundReconciliation ? 'Đang xử lý đối soát' : isRefundPending ? 'Đang hoàn tiền' : investment.status}
+                  {isRefunded ? 'Đã hoàn tiền' : isRefundReconciliation ? 'Đang xử lý đối soát' : isRefundPending ? 'Đang hoàn tiền' : signingPending ? t('signing.unsigned') : investment.status}
                 </AppText>
               </View>
             </View>
@@ -387,6 +392,14 @@ export function InvestmentDetailScreen() {
 
             <View style={[styles.divider, { backgroundColor: `${theme.border}70` }]} />
 
+            {deferredSigning ? (
+              <AppText color="mutedForeground">
+                {investment.loan?.status === 'STOPPED' ? t('signing.loanCancelled')
+                  : signingPending ? t('signing.readyToSign')
+                  : investment.loan?.signingStatus === 'SIGNED' ? t('signing.allSigned')
+                  : t('signing.waitForFunding')}
+              </AppText>
+            ) : <>
             <View style={styles.cashflowRow}>
             <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.acceptanceMethod')}</AppText>
               <AppText style={[styles.cashflowVal, { color: theme.foreground }]}>
@@ -410,17 +423,18 @@ export function InvestmentDetailScreen() {
             <AppText color="mutedForeground" style={styles.cashflowLabel}>{t('ui.investor.legalValidity')}</AppText>
             <AppText style={[styles.cashflowVal, { color: modernBankingColors.success, fontWeight: '700' }]}>{t('ui.investor.contractActive')}</AppText>
             </View>
+            </>}
 
-            <TouchableOpacity
+            {!deferredSigning || hasSigningAgreement(investment.loan) ? <TouchableOpacity
               activeOpacity={0.8}
               onPress={viewFinalAgreement}
               style={[styles.viewContractBtn, { backgroundColor: `${theme.primary}12`, borderColor: `${theme.primary}35` }]}
             >
               <FileText color={theme.primary} size={14} />
               <AppText style={[styles.viewContractBtnText, { color: theme.primary }]}>
-                {t('ui.investor.viewElectronicContract')}
+                {signingPending ? t('signing.sign') : t('ui.investor.viewElectronicContract')}
               </AppText>
-            </TouchableOpacity>
+            </TouchableOpacity> : null}
           </View>
         </ScrollView>
       )}

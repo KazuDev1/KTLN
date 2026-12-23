@@ -74,33 +74,24 @@ test('native supporting document uploads send file bytes with the original name 
     constructor(uri) { this.uri = uri; }
     get name() { return 'cached.pdf'; }
     get type() { return 'application/octet-stream'; }
-    async bytes() { return fileBytes; }
+    async base64() { return Buffer.from(fileBytes).toString("base64"); }
   }
-  class NativeFormData {
-    parts = [];
-    append(name, file) { this.parts.push([name, file]); }
-    *entries() { yield* this.parts; }
-  }
-  const { convertFormDataAsync } = loadModule('../node_modules/expo/src/winter/fetch/convertFormData.ts', {
-    '../../utils/blobUtils': {},
-  }, { Blob, TextEncoder });
   const { financeApi } = loadModule('../src/features/finance/api/finance.api.ts', {
     'expo-file-system': { File: PickedFile },
     react: {},
     'react-native': { Platform: { OS: 'android' } },
     '@/services/api/authenticated-request': {
       async authenticatedRequest(path, init) {
-        assert.equal(path, '/api/v1/borrower/loans/loan-test/supporting-documents');
+        assert.equal(path, '/api/v1/borrower/loans/loan-test/supporting-documents/base64');
         assert.equal(init.method, 'POST');
-        const { body } = await convertFormDataAsync(init.body, 'test-boundary');
-        const multipart = new TextDecoder().decode(body);
-        assert.match(multipart, /name="file"; filename="Ch%E1%BB%A9ng%20t%E1%BB%AB\.pdf"/);
-        assert.match(multipart, /content-type: application\/pdf/i);
-        assert.match(multipart, /%PDF-1\.4/);
+        const payload = JSON.parse(init.body);
+        assert.equal(payload.fileName, 'Chứng từ.pdf');
+        assert.equal(payload.mimeType, 'application/pdf');
+        assert.deepEqual(new Uint8Array(Buffer.from(payload.contentBase64, 'base64')), fileBytes);
         return new Response(JSON.stringify({ data: { id: 'document-test' } }));
       },
     },
-  }, { FormData: NativeFormData });
+  }, { FormData });
   const result = await financeApi.uploadSupportingDocument('loan-test', {
     uri: 'file:///cache/cached.pdf',
     name: 'Chứng từ.pdf',
@@ -290,6 +281,7 @@ test('a late token refresh cannot update or retry against a replacement session'
   const requests = [];
   const { authenticatedRequest } = loadModule('../src/services/api/authenticated-request.ts', {
     '@/features/auth/stores/auth.store': { useAuthStore: { getState: () => ({ clearSession: () => { cleared = true; } }) } },
+    '@/services/api/no-replay': loadModule('../src/services/api/no-replay.ts', {}),
     '@/services/api/api-base-url': { getApiBaseUrl: () => 'https://api.example.test' },
     '@/services/storage/secure-token-storage': { secureTokenStorage: {
       getSessionRevision: () => revision,

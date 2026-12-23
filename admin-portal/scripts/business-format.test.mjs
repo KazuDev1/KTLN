@@ -16,6 +16,9 @@ test('date-only obligations retain their day and timestamps use Vietnam time', (
 });
 test('expired funding is cancellation metadata, not an invented status', () => {
   assert.equal(loanStatusLabel('CANCELLED', 'FUNDING_EXPIRED'), 'Hết hạn gọi vốn');
-  assert.equal(loanStatusLabel('ACTIVE'), 'Đang vay');
+  assert.equal(loanStatusLabel('ACTIVE'), 'Đang trả nợ');
+  assert.equal(loanStatusLabel('STOPPED', 'FUNDING_EXPIRED'), 'Hết hạn gọi vốn');
+  assert.equal(loanStatusLabel('STOPPED', 'SIGNING_EXPIRED'), 'Hết hạn ký hợp đồng');
+  assert.equal(loanStatusLabel('STOPPED', 'SIGNING_DECLINED'), 'Từ chối ký hợp đồng');
   assert.equal(loanStatusLabel('FUNDED'), 'Đã đủ vốn / Chờ giải ngân');
 });

@@ -1,3 +1,7 @@
+import {
+  applicationConsentFilter,
+  hasApplicationConsent,
+} from './application-consent';
 import { CreditScoreService } from '@modules/credit-score/credit-score.service';
 import type { P2pCreditBand } from '@modules/credit-score/policies/credit-score.policy';
 import { FineractService } from '@modules/fineract/fineract.service';
@@ -49,7 +53,7 @@ export class LoanReviewQueriesService {
   private needsHumanReviewConditions(): QueryFilter<Loan>[] {
     return [
       SUBMITTED_APPLICATION_FILTER,
-      { applicationSignatureStatus: 'SIGNED' },
+      applicationConsentFilter,
       {
         $or: [
           { requiresHumanDecision: true },
@@ -138,6 +142,9 @@ export class LoanReviewQueriesService {
         applicationStep: loan.applicationStep ?? null,
         fundingStartedAt: loan.fundingStartedAt ?? null,
         rescheduleCount: loan.rescheduleCount ?? 0,
+        contractFlowVersion: loan.contractFlowVersion ?? 1,
+        applicationConsentAt: loan.applicationConsentAt,
+        signingStatus: loan.signingStatus,
         applicationSignatureStatus:
           loan.applicationSignatureStatus ?? 'PENDING',
         aiScoringStatus: loan.aiScoringStatus ?? null,
@@ -150,7 +157,7 @@ export class LoanReviewQueriesService {
         createdAt: loan.createdAt ?? null,
         submittedAt: loan.submittedAt ?? loan.createdAt ?? null,
         reviewReady:
-          loan.applicationSignatureStatus === 'SIGNED' &&
+          hasApplicationConsent(loan) &&
           isLoanReviewReady(loan) &&
           loan.requiresHumanDecision !== false,
         reviewedAt: loan.approvedAt ?? loan.rejectedAt ?? null,
@@ -183,7 +190,7 @@ export class LoanReviewQueriesService {
           ],
         })
         .select(
-          'borrowerId amount termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
+          'contractFlowVersion signingStatus applicationConsentAt applicationSignatureStatus borrowerId amount termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation createdAt disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
         )
         .lean()
         .exec();
@@ -235,7 +242,7 @@ export class LoanReviewQueriesService {
     if (query.reviewReadyOnly === 'true')
       analyticsConditions.push({
         ...SUBMITTED_APPLICATION_FILTER,
-        applicationSignatureStatus: 'SIGNED',
+        $and: [applicationConsentFilter],
       });
     if (query.overdueOnly === 'true')
       analyticsConditions.push({
@@ -328,7 +335,7 @@ export class LoanReviewQueriesService {
     const reviewQuery = this.loans
       .find(filter)
       .select(
-        'id referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
+        'id contractFlowVersion signingStatus applicationConsentAt referenceCode cancellationReason borrowerId amount currency fundedAmount receivingAccountId applicationSignatureStatus signedApplicationContractHash termMonths purpose loanProductId status applicationStep fundingStartedAt rescheduleCount aiScoringStatus aiScoringFailureCode aiScoringFailureCategory aiRiskScore aiProbabilityOfDefault aiRiskLevel aiRecommendation submittedAt createdAt approvedAt rejectedAt decisionMode decisionOutcome decisionSource decisionReasons decisionPolicyVersion decisionPolicySnapshot decisionEvaluatedAt decisionDecidedAt requiresHumanDecision disbursementDecisionMode disbursementApprovalStatus disbursementStatus disbursementThresholdSnapshot disbursementPolicyVersion disbursementApprovedBy disbursementApprovedAt disbursementAutoApprovedAt disbursementDecisionEvaluatedAt disbursementStartedAt disbursedAt disbursementFailureCode disbursementLastAttemptAt fineractLoanId fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus fundedOrchestrationFailureCode',
       );
     if (typeof reviewQuery.sort === 'function')
       reviewQuery.sort({ [sortField]: sortDirection, _id: -1 });

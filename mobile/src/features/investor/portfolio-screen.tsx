@@ -4,7 +4,8 @@ import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor
 import { useState, useMemo, useCallback } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Href, useRouter } from 'expo-router';
+import { Href, useFocusEffect, useRouter } from 'expo-router';
+import { hasSigningAgreement, signingRoute } from '@/features/finance/utils/contract-signing';
 import {
 ArrowUpRight,
 BriefcaseBusiness,
@@ -109,8 +110,13 @@ export function PortfolioScreen() {
   const [showBalance, setShowBalance] = useState(true);
   const [selectedContract, setSelectedContract] = useState<ApiInvestment | null>(null);
 
-  const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  const summaryResource = useFinanceResource(useCallback(() => financeApi.investmentSummary(), []));
+  const resource = useFinanceResource(financeApi.investments, { autoLoad: false });
+  const summaryResource = useFinanceResource(financeApi.investmentSummary, { autoLoad: false });
+  useFocusEffect(useCallback(() => {
+    const cancelInvestments = resource.reload();
+    const cancelSummary = summaryResource.reload();
+    return () => { cancelInvestments(); cancelSummary(); };
+  }, [resource.reload, summaryResource.reload]));
   const rawInvestments = resource.data ?? [];
 
   const reloadPortfolio = useCallback(async () => {
@@ -134,7 +140,8 @@ export function PortfolioScreen() {
       }
       totalInterestEarned += Number(item.interestReceived) || 0;
 
-      if (normStatus === 'ACTIVE' || normStatus === 'CONFIRMED') {
+      if (normStatus === 'ACTIVE' || (normStatus === 'CONFIRMED' &&
+          (item.loan?.contractFlowVersion !== 2 || item.loan.signingStatus === 'SIGNED'))) {
         activeContracts++;
       }
     }
@@ -476,6 +483,9 @@ export function PortfolioScreen() {
             <View style={listColumns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : undefined}>
             {filteredInvestments.map((item) => {
               const statusCfg = getStatusDisplay(item.status, t);
+              const deferredSigning = item.loan?.contractFlowVersion === 2;
+              const signingPending = deferredSigning && item.loan?.signingStatus === 'PENDING';
+              const showAgreement = !deferredSigning || hasSigningAgreement(item.loan);
               const StatusIcon = statusCfg.icon;
 
               const contractNo = (item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`).replace(/^#/, '');
@@ -525,7 +535,7 @@ export function PortfolioScreen() {
                     >
                       <StatusIcon color={statusCfg.color} size={11} />
                       <AppText style={[styles.statusText, { color: statusCfg.color }]}>
-                        {statusCfg.label}
+                        {signingPending ? t('signing.unsigned') : statusCfg.label}
                       </AppText>
                     </View>
                   </View>
@@ -590,9 +600,9 @@ export function PortfolioScreen() {
 
                   {/* Hàng 2 nút 50/50 không cụt chữ */}
                   <View style={styles.contractActionsRow}>
-                    <TouchableOpacity
+                    {showAgreement ? <TouchableOpacity
                       activeOpacity={0.75}
-                      onPress={() => setSelectedContract(item)}
+                      onPress={() => deferredSigning ? router.push(signingRoute(item.loanId)) : setSelectedContract(item)}
                       style={[
                         styles.contractBtnSecondary,
                         {
@@ -603,9 +613,9 @@ export function PortfolioScreen() {
                     >
                       <FileText color={theme.primary} size={14} />
                       <AppText numberOfLines={1} style={[styles.contractBtnSecText, { color: theme.primary }]}>
-                        Hợp đồng
+                        {signingPending ? t('signing.sign') : t('signing.title')}
                       </AppText>
-                    </TouchableOpacity>
+                    </TouchableOpacity> : null}
 
                     <TouchableOpacity
                       activeOpacity={0.75}

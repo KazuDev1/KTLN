@@ -21,6 +21,7 @@ CheckCircle2,
 ChevronDown,
 ChevronRight,
 ChevronUp,
+Clock3,
 CreditCard,
 FileCheck,
 FileText,
@@ -45,9 +46,11 @@ import { formatLocaleDate as formatDate, formatVnd } from '@/features/finance/ut
 import { getAiScoringDetails } from '@/features/finance/utils/ai-scoring';
 import { getOverdueTypeLabel, getRepaymentStatusLabel } from '@/features/finance/utils/overdue';
 import { FinancialExplanationSheet, type FinancialExplanationLine } from '@/features/finance/components/financial-explanation-sheet';
+import { LoanSchedulePreviewModal, type SchedulePreviewTab } from '@/features/finance/components/loan-schedule-preview-modal';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
+import { hasSigningAgreement, needsApplicationConfirmation, signingRoute } from '@/features/finance/utils/contract-signing';
 
 function fundingTimeRemaining(value: string | null | undefined) {
   if (!value) return null;
@@ -124,6 +127,7 @@ export function BorrowerLoanDetailScreen() {
   const [rescheduleEligibility, setRescheduleEligibility] = useState<ApiRescheduleEligibility | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const [showLoanTerms, setShowLoanTerms] = useState(false);
+  const [previewModalTab, setPreviewModalTab] = useState<SchedulePreviewTab | null>(null);
   const generationRef = useRef(0);
 
   const handleBack = useCallback(() => {
@@ -278,13 +282,19 @@ export function BorrowerLoanDetailScreen() {
   const outstandingAmount = actualOutstandingPrincipal ?? 0;
   const fundingProgress = amount > 0 ? Math.min(100, Math.round((funded / amount) * 100)) : 0;
   const isApplicationSigned = loan.applicationSignatureStatus === 'SIGNED';
+  const deferredSigning = loan.contractFlowVersion === 2;
+  const needsConfirmation = needsApplicationConfirmation(loan);
+  const awaitingSignatures = deferredSigning && loan.status === 'FUNDED' && loan.signingStatus === 'PENDING';
   const isPendingSignature =
+    !deferredSigning &&
     loan.status === 'APPLICATION' &&
     (loan.applicationStep === 'DRAFT' ||
       loan.applicationStep === 'SIGNATURE' ||
       !isApplicationSigned);
   const isActiveRepaymentStatus = ['ACTIVE', 'OVERDUE'].includes(loan.status);
   const hasBottomActions =
+    needsConfirmation ||
+    awaitingSignatures ||
     isPendingSignature ||
     isActiveRepaymentStatus ||
     loan.status === 'COMPLETED';
@@ -421,7 +431,7 @@ export function BorrowerLoanDetailScreen() {
   const completed = loan.status === 'COMPLETED';
   const stopped = loan.status === 'STOPPED';
   const stageByStatus: Partial<Record<ApiLoanDetail['status'], number>> = {
-    APPLICATION: loan.applicationStep === 'DRAFT' || loan.applicationStep === 'SIGNATURE' ? 0 : 1,
+    APPLICATION: needsConfirmation || loan.applicationStep === 'DRAFT' || loan.applicationStep === 'SIGNATURE' ? 0 : 1,
     FUNDING: 2,
     FUNDED: 3,
     ACTIVE: 4,
@@ -434,13 +444,17 @@ export function BorrowerLoanDetailScreen() {
           : stageByStatus[loan.status];
   const vi = locale === 'vi';
   const stages = [
-    { title: vi ? 'Ký và nộp hồ sơ' : 'Sign and submit', date: journey?.submittedAt || loan.submittedAt },
+    { title: deferredSigning ? t('finance.loanApplicationReview.submit') : vi ? 'Ký và nộp hồ sơ' : 'Sign and submit', date: journey?.submittedAt || loan.submittedAt },
     { title: vi ? 'Thẩm định hồ sơ' : 'Application review', date: aiInfo.assessedAt || journey?.assessedAt },
     { title: vi ? 'Gọi vốn' : 'Funding', date: journey?.fundingStartedAt || loan.fundingStartedAt },
-    { title: vi ? 'Giải ngân' : 'Disbursement', date: journey ? journey.disbursedAt : loan.actualDisbursementDate },
+    { title: awaitingSignatures ? t('signing.sign') : vi ? 'Giải ngân' : 'Disbursement', date: journey ? journey.disbursedAt : loan.actualDisbursementDate },
     { title: vi ? 'Trả nợ và tất toán' : 'Repayment and settlement', date: repaymentJourneyDate },
   ];
   const stageHint = isRejected ? (vi ? 'Hồ sơ bị từ chối' : 'Application rejected')
+    : needsConfirmation ? t('signing.confirmApplication')
+    : awaitingSignatures ? t('signing.unsigned')
+    : loan.signingStatus === 'DECLINED' ? t('signing.declined')
+    : loan.signingStatus === 'EXPIRED' ? t('signing.expired')
     : isFundingExpired ? (vi ? 'Hết hạn gọi vốn' : 'Funding expired')
       : isCancelled ? (vi ? 'Khoản vay đã hủy' : 'Loan cancelled')
         : isPendingSignature ? (vi ? 'Chờ ký hồ sơ' : 'Awaiting signature')
@@ -513,15 +527,23 @@ export function BorrowerLoanDetailScreen() {
     loan.fundedContractStatus === 'ACTIVE' ||
     loan.fundedContractStatus === 'COMPLETED' ||
     ['ACTIVE', 'OVERDUE', 'COMPLETED'].includes(loan.status);
-  const canViewSignedContract =
+  const canViewSignedContract = deferredSigning ? hasSigningAgreement(loan) :
     !isPendingSignature &&
     !(loan.status === 'APPLICATION' && loan.applicationStep === 'DRAFT') &&
     (isApplicationSigned ||
       hasFinalContract ||
       hasDisbursed ||
       ['FUNDING', 'FUNDED'].includes(loan.status));
+  const canViewOfficialSchedule = hasDisbursed;
+  const hasSchedulePreview = Boolean(
+    preview && Array.isArray(preview.installments) && preview.installments.length > 0,
+  );
+  const hasOverduePreview = Boolean(hasSchedulePreview && preview?.overduePreview);
 
+  const primaryIconBg = isDark ? 'rgba(59, 130, 246, 0.16)' : modernBankingColors.primaryLight;
+  const primaryIconColor = isDark ? theme.primary : modernBankingColors.primary;
   const handleViewContract = () => {
+    if (deferredSigning) return router.push(signingRoute(loan.id));
     router.push({
       pathname: '/(app)/loans/contract-viewer',
       params: {
@@ -530,6 +552,80 @@ export function BorrowerLoanDetailScreen() {
       },
     });
   };
+  const utilityRows = [
+    ...(canViewSignedContract
+      ? [{
+          key: 'contract',
+          label: awaitingSignatures ? t('signing.viewProgress') : t('finance.loanApplicationReview.viewContract'),
+          icon: FileText,
+          iconBg: primaryIconBg,
+          iconColor: primaryIconColor,
+          onPress: handleViewContract,
+        }]
+      : []),
+    ...(canViewOfficialSchedule
+      ? [{
+          key: 'official-schedule',
+          label: 'Lịch trả nợ chính thức',
+          icon: Calendar,
+          iconBg: primaryIconBg,
+          iconColor: primaryIconColor,
+          onPress: () => router.push(`/loans/repayment-schedule?loanId=${loan.id}`),
+        }]
+      : []),
+    ...(hasSchedulePreview
+      ? [{
+          key: 'preview-schedule',
+          label: 'Lịch trả nợ dự kiến',
+          icon: Calendar,
+          iconBg: primaryIconBg,
+          iconColor: primaryIconColor,
+          onPress: () => setPreviewModalTab('schedule'),
+        }]
+      : []),
+    ...(hasOverduePreview
+      ? [{
+          key: 'overdue-preview',
+          label: 'Mô phỏng quá hạn',
+          icon: Clock3,
+          iconBg: isDark ? 'rgba(245, 158, 11, 0.16)' : modernBankingColors.warningBackground,
+          iconColor: isDark ? '#FBBF24' : modernBankingColors.warning,
+          onPress: () => setPreviewModalTab('overdue'),
+        }]
+      : []),
+    ...(hasDisbursed
+      ? [{
+          key: 'payment-history',
+          label: 'Lịch sử thanh toán',
+          icon: History,
+          iconBg: primaryIconBg,
+          iconColor: primaryIconColor,
+          onPress: () => router.push(`/loans/payment-history?loanId=${loan.id}`),
+        }]
+      : []),
+    ...(isActiveRepaymentStatus
+      ? [
+          {
+            key: 'payoff',
+            label: 'Tất toán khoản vay',
+            icon: CheckCircle2,
+            iconBg: isDark ? 'rgba(16, 185, 129, 0.14)' : modernBankingColors.successBackground,
+            iconColor: modernBankingColors.success,
+            onPress: () => router.push(`/loans/payoff?loanId=${loan.id}`),
+          },
+          {
+            key: 'reschedule',
+            label: rescheduleEligibility?.activeRequest
+              ? 'Xem yêu cầu cơ cấu'
+              : 'Xin cơ cấu thời hạn trả nợ',
+            icon: Repeat2,
+            iconBg: primaryIconBg,
+            iconColor: primaryIconColor,
+            onPress: handleOpenReschedule,
+          },
+        ]
+      : []),
+  ];
 
   const isErrorHighlight =
     stopped ||
@@ -1328,93 +1424,39 @@ export function BorrowerLoanDetailScreen() {
             </View>
           ) : null}
 
-          {/* Block 3: Tiện ích khoản vay (Xem hợp đồng, Lịch sử thanh toán, Tất toán, Cơ cấu thời hạn) */}
-          {canViewSignedContract || hasDisbursed || isActiveRepaymentStatus ? (
+          {/* Block 3: Tiện ích khoản vay (Hợp đồng, Lịch trả nợ, Quá hạn, Thanh toán, Tất toán, Cơ cấu) */}
+          {utilityRows.length > 0 ? (
             <View style={[styles.sectionBlock, { backgroundColor: theme.surface, borderColor: theme.border, borderBottomColor: theme.border }]}>
               <AppText style={[styles.sectionTitle, { color: theme.foreground, marginBottom: 6 }]}>
                 Thao tác khác
               </AppText>
 
-              {canViewSignedContract ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  activeOpacity={0.75}
-                  onPress={handleViewContract}
-                  style={styles.utilityRow}
-                >
-                  <View style={styles.utilityRowLeft}>
-                    <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : modernBankingColors.primaryLight }]}>
-                      <FileText color={modernBankingColors.primary} size={15} />
-                    </View>
-                    <AppText style={[styles.utilityRowText, { color: theme.foreground }]}>
-                      Xem hợp đồng đã ký
-                    </AppText>
+              {utilityRows.map((row, index) => {
+                const RowIcon = row.icon;
+                return (
+                  <View key={row.key}>
+                    {index > 0 ? (
+                      <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
+                    ) : null}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      activeOpacity={0.75}
+                      onPress={row.onPress}
+                      style={styles.utilityRow}
+                    >
+                      <View style={styles.utilityRowLeft}>
+                        <View style={[styles.iconSquare, { backgroundColor: row.iconBg }]}>
+                          <RowIcon color={row.iconColor} size={15} />
+                        </View>
+                        <AppText style={[styles.utilityRowText, { color: theme.foreground }]}>
+                          {row.label}
+                        </AppText>
+                      </View>
+                      <ChevronRight color={theme.mutedForeground} size={16} />
+                    </TouchableOpacity>
                   </View>
-                  <ChevronRight color={theme.mutedForeground} size={16} />
-                </TouchableOpacity>
-              ) : null}
-
-              {hasDisbursed ? (
-                <>
-                  {canViewSignedContract ? <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} /> : null}
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    activeOpacity={0.75}
-                    onPress={() => router.push(`/loans/payment-history?loanId=${loan.id}`)}
-                    style={styles.utilityRow}
-                  >
-                    <View style={styles.utilityRowLeft}>
-                      <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : modernBankingColors.primaryLight }]}>
-                        <History color={modernBankingColors.primary} size={15} />
-                      </View>
-                      <AppText style={[styles.utilityRowText, { color: theme.foreground }]}>
-                        Lịch sử thanh toán
-                      </AppText>
-                    </View>
-                    <ChevronRight color={theme.mutedForeground} size={16} />
-                  </TouchableOpacity>
-                </>
-              ) : null}
-
-              {isActiveRepaymentStatus ? (
-                <>
-                  {canViewSignedContract || hasDisbursed ? <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} /> : null}
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    activeOpacity={0.75}
-                    onPress={() => router.push(`/loans/payoff?loanId=${loan.id}`)}
-                    style={styles.utilityRow}
-                  >
-                    <View style={styles.utilityRowLeft}>
-                      <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : modernBankingColors.successBackground }]}>
-                        <CheckCircle2 color={modernBankingColors.success} size={15} />
-                      </View>
-                      <AppText style={[styles.utilityRowText, { color: theme.foreground }]}>
-                        Tất toán khoản vay
-                      </AppText>
-                    </View>
-                    <ChevronRight color={theme.mutedForeground} size={16} />
-                  </TouchableOpacity>
-
-                  <View style={[styles.dashedDivider, { borderBottomColor: dashedBorderColor }]} />
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    activeOpacity={0.75}
-                    onPress={handleOpenReschedule}
-                    style={styles.utilityRow}
-                  >
-                    <View style={styles.utilityRowLeft}>
-                      <View style={[styles.iconSquare, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : modernBankingColors.primaryLight }]}>
-                        <Repeat2 color={modernBankingColors.primary} size={15} />
-                      </View>
-                      <AppText style={[styles.utilityRowText, { color: theme.foreground }]}>
-                        {rescheduleEligibility?.activeRequest ? 'Xem yêu cầu cơ cấu' : 'Xin cơ cấu thời hạn trả nợ'}
-                      </AppText>
-                    </View>
-                    <ChevronRight color={theme.mutedForeground} size={16} />
-                  </TouchableOpacity>
-                </>
-              ) : null}
+                );
+              })}
             </View>
           ) : null}
 
@@ -1441,10 +1483,10 @@ export function BorrowerLoanDetailScreen() {
           ]}
         >
           <View style={{ alignSelf: 'center', maxWidth: contentMaxWidth, width: '100%' }}>
-          {isPendingSignature ? (
+          {isPendingSignature || needsConfirmation || awaitingSignatures ? (
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => router.push(`/loans/review?loanId=${loan.id}`)}
+              onPress={awaitingSignatures ? handleViewContract : () => router.push(`/loans/review?loanId=${loan.id}`)}
               style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
             >
               <FileCheck color={modernBankingColors.white} size={15} />
@@ -1454,7 +1496,7 @@ export function BorrowerLoanDetailScreen() {
                 numberOfLines={1}
                 style={styles.primaryActionBtnText}
               >
-                Kiểm tra & ký hồ sơ
+                {awaitingSignatures ? t('signing.sign') : needsConfirmation ? t('signing.confirmApplication') : t('finance.loanApplicationReview.signApplication')}
               </AppText>
             </TouchableOpacity>
           ) : isActiveRepaymentStatus ? (
@@ -1502,6 +1544,16 @@ export function BorrowerLoanDetailScreen() {
           </View>
 
         </View>
+      ) : null}
+
+      {preview ? (
+        <LoanSchedulePreviewModal
+          activeTab={previewModalTab ?? 'schedule'}
+          onClose={() => setPreviewModalTab(null)}
+          onTabChange={setPreviewModalTab}
+          preview={preview}
+          visible={previewModalTab !== null}
+        />
       ) : null}
 
     </View>

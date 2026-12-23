@@ -202,7 +202,6 @@ export function LoanPreviewScreen() {
   };
 
   const finalizePreparedLoan = async (loanId: string) => {
-    await financeApi.ensureLoanApplicationContract(loanId);
     router.replace({
       pathname: '/(app)/loans/review',
       params: { loanId },
@@ -287,19 +286,20 @@ export function LoanPreviewScreen() {
         const recoveredLoan = await financeApi.recoverLoanApplication(
           resource.data.previewFingerprint,
         );
-        loanId = recoveredLoan?.id ?? null;
+        loanId = recoveredLoan?.applicationStep === 'DRAFT' ? null : recoveredLoan?.id ?? null;
 
         if (!loanId) {
           const preparedLoan = await financeApi.submitLoanApplication({
             ...activePreviewInput,
             previewFingerprint: resource.data.previewFingerprint,
           });
-          const isPendingSignature =
+          const canReview =
             preparedLoan.status === 'APPLICATION' &&
-            (preparedLoan.applicationStep === 'DRAFT' ||
+            (preparedLoan.applicationStep === 'CONFIRMATION' ||
+              preparedLoan.applicationStep === 'DRAFT' ||
               preparedLoan.applicationStep === 'SIGNATURE' ||
-              preparedLoan.applicationSignatureStatus !== 'SIGNED');
-          if (!isPendingSignature) {
+              (preparedLoan.contractFlowVersion !== 2 && preparedLoan.applicationSignatureStatus !== 'SIGNED'));
+          if (!canReview) {
             setSubmitError(t('finance.loanPreview.notSubmitted'));
             return;
           }

@@ -5,6 +5,7 @@ import type {
   AutoInvestExecutionQuery,
   AutoInvestQuery,
   ContractListResponse,
+  ContractSigning,
   InvestmentListResponse,
   InvestorSettlementDetail,
   InvestorSettlementRequestItem,
@@ -67,6 +68,20 @@ export function getStaffContracts(token: string, query: OversightQuery = {}) {
   return apiRequest<ContractListResponse>(
     `/api/v1/staff/contracts${buildSuffix({ ...query })}`,
     { accessToken: token },
+  );
+}
+
+export function getStaffSigning(token: string, loanId: string) {
+  return apiRequest<ContractSigning | null>(
+    `/api/v1/staff/contracts/signing/${encodeURIComponent(loanId)}`,
+    { accessToken: token, cache: "no-store" },
+  );
+}
+
+export function remindStaffSigning(token: string, loanId: string) {
+  return apiRequest<{ sent: number }>(
+    `/api/v1/staff/contracts/signing/${encodeURIComponent(loanId)}/remind`,
+    { accessToken: token, method: "POST" },
   );
 }
 

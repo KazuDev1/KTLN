@@ -493,7 +493,7 @@ describe('LoanService draft', () => {
       expect(result.applicationStep).toBe('DRAFT');
     });
 
-    it('prepares a pending-signature application without submission side effects', async () => {
+    it('prepares a pending-confirmation application without submission side effects', async () => {
       prepareConfirmedPreview();
       const prepared = {
         _id: 'storage-prepared',
@@ -502,7 +502,8 @@ describe('LoanService draft', () => {
         currency: 'VND',
         loanProductId: 99,
         status: 'APPLICATION',
-        applicationStep: 'SIGNATURE',
+        applicationStep: 'CONFIRMATION',
+        contractFlowVersion: 2,
         termMonths: 12,
       };
       mockLoanModel.create.mockResolvedValue(prepared);
@@ -517,14 +518,15 @@ describe('LoanService draft', () => {
         expect.objectContaining({
           applicationSignatureStatus: 'PENDING',
           status: 'APPLICATION',
-          applicationStep: 'SIGNATURE',
+          applicationStep: 'CONFIRMATION',
+          contractFlowVersion: 2,
           submittedAt: null,
           termsSnapshottedAt: null,
         }),
       );
       expect(auditLogsModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
+          action: 'LOAN_APPLICATION_PREPARED_FOR_CONFIRMATION',
         }),
       );
     });

@@ -49,7 +49,7 @@
   "statusGroup": {
     "APPLICATION": "Loan application",
     "FUNDRAISING": "Fundraising",
-    "AWAITING_DISBURSEMENT": "Awaiting disbursement",
+    "AWAITING_DISBURSEMENT": "Fully funded",
     "REPAYING": "In repayment",
     "OVERDUE": "Overdue",
     "COMPLETED": "Completed",
@@ -332,7 +332,23 @@
       "EMPLOYEE": "Staff"
     }
   },
+  "signing": {
+    "consent": "Application confirmed",
+    "pendingConsent": "Waiting for the borrower to confirm their application before review.",
+    "investors": "All investors have signed",
+    "AWAITING_SIGNATURE": "Awaiting signatures",
+    "SIGNING_DECLINED": "Signing declined",
+    "SIGNING_EXPIRED": "Signing expired",
+    "title": "Agreement signing progress",
+    "timeline": "Loan history ({count})"
+  },
   "timeline": {
+    "SIGNING_STARTED": "Agreement issued for signing",
+    "PARTY_SIGNED": "{name} signed the agreement",
+    "PARTY_DECLINED": "{name} declined to sign",
+    "SIGNING_EXPIRED": "Signing deadline expired",
+    "AGREEMENT_CANCELLED": "Agreement cancelled",
+    "DISBURSED": "Disbursement completed",
     "SUBMITTED": "Application submitted",
     "AI_SCORING_COMPLETED": "AI assessment completed",
     "BLOCKCHAIN_EVIDENCE_RECORDED": "Blockchain evidence recorded",

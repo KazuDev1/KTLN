@@ -56,6 +56,7 @@ import {
   requestLoanRiskAssessment,
 } from "@/features/loans/services/loan-review-api";
 import type { LoanReviewItem } from "@/features/loans/types";
+import { hasApplicationConsent } from "../loan-signing";
 import { formatDate, formatMoney } from "@/lib/business-format";
 import { displayError } from "@/lib/display-error";
 import { financialActionErrorMessage } from "@/lib/financial-action-error";
@@ -422,7 +423,7 @@ export function AiLoanAssessmentsPage() {
           <div className="flex flex-col gap-3 p-3 md:hidden">
             {items.map((item) => {
               const rowBusy = busyLoanId === item.id;
-              const canDecide = !busyLoanId && item.reviewReady && item.applicationSignatureStatus === "SIGNED";
+              const canDecide = !busyLoanId && item.reviewReady && hasApplicationConsent(item);
               return (
                 <div key={item.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
@@ -501,7 +502,7 @@ export function AiLoanAssessmentsPage() {
                 {items.map((item, index) => {
                   const rowBusy = busyLoanId === item.id;
                   const canDecide =
-                    !busyLoanId && item.reviewReady && item.applicationSignatureStatus === "SIGNED";
+                    !busyLoanId && item.reviewReady && hasApplicationConsent(item);
                   const ratingLabel = item.borrower.creditRating
                     ? (RATING_LABELS[item.borrower.creditRating] ??
                       item.borrower.creditRating)

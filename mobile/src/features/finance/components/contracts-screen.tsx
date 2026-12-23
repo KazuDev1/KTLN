@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
+import { signingProgress, signingRoute } from '@/features/finance/utils/contract-signing';
 import { StatusBar } from 'expo-status-bar';
 import {
   AlertCircle,
@@ -28,6 +29,7 @@ import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
 import {
   type ApiContractRecord,
+  type Signing,
   type ApiInvestment,
   type ApiLoan,
   apiErrorMessage,
@@ -44,6 +46,7 @@ type StatusFilter = 'ALL' | ContractStatusKey;
 type ScopeFilter = 'ALL' | ContractScope;
 
 interface ContractListItem {
+  signing?: Signing;
   id: string;
   loanId: string;
   investmentId?: string;
@@ -121,7 +124,7 @@ function mapBorrowerContracts(
 
 function mapInvestorContracts(investments: ApiInvestment[]): ContractListItem[] {
   return investments
-    .filter((inv) => Boolean(inv.loanId))
+    .filter((inv) => Boolean(inv.loanId) && inv.loan?.contractFlowVersion !== 2)
     .map((inv) => {
       const loan = inv.loan;
       const loanStatus = loan?.status ?? '';
@@ -206,11 +209,12 @@ export function ContractsScreen() {
   const router = useRouter();
   const { theme, isDark } = useAppTheme();
   const { contentMaxWidth, horizontalPadding } = useResponsive();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const isEn = locale === 'en';
   const role = useAuthStore((state) => state.currentUser?.role);
   const isInvestor = role === 'investor';
 
+  const [now, setNow] = useState(() => Date.now());
   const [contracts, setContracts] = useState<ContractListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -231,19 +235,38 @@ export function ContractsScreen() {
       setErrorMessage(null);
 
       try {
-        let mapped: ContractListItem[];
-        if (isInvestor) {
-          const investments = await financeApi.investments();
-          mapped = mapInvestorContracts(investments);
-        } else {
-          const [records, loansResponse] = await Promise.all([
-            financeApi.borrowerContracts(),
-            financeApi.borrowerLoans({ page: 1, limit: 50 }).catch(() => ({ items: [] as ApiLoan[] })),
-          ]);
-          mapped = mapBorrowerContracts(
-            Array.isArray(records) ? records : [],
-            loansResponse.items ?? [],
-          );
+        const [agreements, existing] = await Promise.all([
+          financeApi.mySignings(),
+          isInvestor
+            ? financeApi.investments().then(mapInvestorContracts)
+            : Promise.all([
+                financeApi.borrowerContracts(),
+                financeApi.borrowerLoans({ page: 1, limit: 50 }).catch(() => ({ items: [] as ApiLoan[] })),
+              ]).then(([records, loans]) => mapBorrowerContracts(records, loans.items ?? [])),
+        ]);
+        // /mine already groups all contributions from one user into one signature.
+        const signingLoans = new Set(agreements.map((agreement) => agreement.loanId));
+        const mapped = existing.filter((entry) => !signingLoans.has(entry.loanId));
+        for (const agreement of agreements) {
+          const { me } = signingProgress(agreement, Date.now());
+          if (!me || me.role !== (isInvestor ? 'INVESTOR' : 'BORROWER')) continue;
+          mapped.push({
+            signing: agreement,
+            id: agreement.contractId,
+            loanId: agreement.loanId,
+            role: isInvestor ? 'investor' : 'borrower',
+            contractNumber: agreement.referenceCode,
+            purpose: agreement.signers.find((p) => p.role === 'BORROWER')?.displayName ?? agreement.referenceCode,
+            scope: 'FUNDED',
+            version: agreement.version,
+            status: agreement.status,
+            amount: isInvestor ? me.amount : agreement.amount,
+            termMonths: agreement.termMonths,
+            annualInterestRate: agreement.annualInterestRate,
+            signatureMethod: me.signatureMethod ?? null,
+            signedAt: me.signedAt ?? null,
+            createdAt: agreement.generatedAt,
+          });
         }
 
         if (seq !== requestSeqRef.current) return;
@@ -271,6 +294,28 @@ export function ContractsScreen() {
     useCallback(() => {
       void loadContracts(hasLoadedRef.current ? 'silent' : 'initial');
     }, [loadContracts]),
+  );
+
+  // Refresh the signing action when a pending agreement reaches its deadline.
+  useFocusEffect(
+    useCallback(() => {
+      let timer: ReturnType<typeof setTimeout>;
+      const updateDeadline = () => {
+        const current = Date.now();
+        setNow(current);
+        let next = Infinity;
+        for (const { signing } of contracts) {
+          if (signing?.signingStatus !== 'PENDING' || signing.status !== 'PENDING') continue;
+          const deadline = Date.parse(signing.deadlineAt);
+          if (deadline > current) next = Math.min(next, deadline);
+        }
+        if (Number.isFinite(next)) {
+          timer = setTimeout(updateDeadline, Math.min(next - current, 2_147_483_647));
+        }
+      };
+      updateDeadline();
+      return () => clearTimeout(timer);
+    }, [contracts]),
   );
 
   const filteredContracts = useMemo(() => {
@@ -359,6 +404,7 @@ export function ContractsScreen() {
   ];
 
   const handleOpenContract = (item: ContractListItem) => {
+    if (item.signing) return router.push(signingRoute(item.loanId));
     router.push({
       pathname: '/(app)/loans/contract-viewer',
       params: {
@@ -377,6 +423,7 @@ export function ContractsScreen() {
   };
 
   const renderContractCard = ({ item }: { item: ContractListItem }) => {
+    const progress = item.signing ? signingProgress(item.signing, now) : null;
     const statusStyle = getStatusBadgeTheme(item.status, isDark);
     const monthlyRate = item.annualInterestRate > 0 ? (item.annualInterestRate / 12).toFixed(2) : null;
     const termRateText =
@@ -439,7 +486,7 @@ export function ContractsScreen() {
         </View>
 
         <AppText numberOfLines={1} style={[styles.purposeText, { color: theme.mutedForeground }]}>
-          {item.purpose}
+          {item.purpose}{item.signing ? ` · ${t('signing.signingProgress')} ${item.signing.signedCount}/${item.signing.totalCount}` : ''}
         </AppText>
 
         <View style={styles.cardMetricsRow}>
@@ -482,7 +529,7 @@ export function ContractsScreen() {
           </AppText>
           <View style={styles.viewDetailWrap}>
             <AppText style={[styles.viewDetailText, { color: theme.primary }]}>
-              {isEn ? 'View PDF' : 'Xem hợp đồng'}
+              {progress?.canSign ? t('signing.sign') : progress?.pending ? t('signing.viewProgress') : t('finance.loanApplicationReview.viewContract')}
             </AppText>
             <ChevronRight color={theme.primary} size={15} strokeWidth={2.2} />
           </View>

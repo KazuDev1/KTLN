@@ -99,7 +99,7 @@ export function EkycIntroductionScreen() {
             if (router.canGoBack()) {
               router.back();
             } else {
-              router.replace('/(app)/(tabs)/profile');
+              router.replace('/profile');
             }
           }}
           scrollable
@@ -685,7 +685,7 @@ export function EkycRejectedScreen() {
         if (router.canGoBack()) {
           router.back();
         } else {
-          router.replace('/(app)/(tabs)/profile');
+          router.replace('/profile');
         }
       }}
       step="consent"
@@ -716,7 +716,7 @@ export function EkycExpiredScreen() {
         if (router.canGoBack()) {
           router.back();
         } else {
-          router.replace('/(app)/(tabs)/profile');
+          router.replace('/profile');
         }
       }}
       step="introduction"

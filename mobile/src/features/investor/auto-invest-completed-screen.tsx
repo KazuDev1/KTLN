@@ -194,8 +194,8 @@ export function AutoInvestCompletedScreen() {
                 Tóm tắt nội dung thỏa thuận ủy quyền:
               </AppText>
               <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
-                1. Bên A (Bên cho vay) ủy quyền kỹ thuật cho Hệ thống PERA tự động khớp lệnh và xác nhận tham gia hợp
-                đồng vay trực tiếp với Bên vay khi khoản vay đáp ứng 100% tiêu chí đã cài đặt.
+                1. Bên A cho phép PERA tự động khớp lệnh và góp vốn theo tiêu chí đã cài đặt.
+                Với khoản vay áp dụng quy trình ký sau khi đủ vốn, Bên A phải trực tiếp ký hợp đồng vay trước khi giải ngân.
               </AppText>
               <AppText style={{ fontSize: 13, color: modernBankingColors.textSecondary, lineHeight: 19, marginBottom: 8 }}>
                 2. Tiền được trích từ số dư khả dụng trong ví liên kết tại thời điểm khớp lệnh, không phong tỏa trước;

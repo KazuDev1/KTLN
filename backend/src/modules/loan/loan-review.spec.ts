@@ -1,3 +1,4 @@
+import { applicationConsentFilter } from './application-consent';
 import { P2P_CREDIT_BANDS } from '@modules/credit-score/policies/credit-score.policy';
 import { toDecimal128 } from '@common/utils/decimal.util';
 
@@ -100,7 +101,7 @@ describe('LoanService review', () => {
           id: 'loan-1',
           status: 'APPLICATION',
           applicationStep: 'REVIEW',
-          applicationSignatureStatus: 'SIGNED',
+          $and: [applicationConsentFilter],
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },
@@ -189,7 +190,7 @@ describe('LoanService review', () => {
           id: 'loan-high',
           status: 'APPLICATION',
           applicationStep: 'REVIEW',
-          applicationSignatureStatus: 'SIGNED',
+          $and: [applicationConsentFilter],
           $or: [
             { decisionOutcome: 'PENDING' },
             { decisionOutcome: null },

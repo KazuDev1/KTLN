@@ -13,7 +13,6 @@ import {
 apiErrorMessage,
 financeApi,
 FinanceApiError,
-type ApiLoanApplicationReview,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -145,7 +144,7 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
 type ViewerResource = {
   pdfBytes: Uint8Array;
   pdfDataUrl: string;
-  review: ApiLoanApplicationReview;
+  version: number;
   viewerScript: string;
   workerScript: string;
 };
@@ -156,7 +155,8 @@ export function LoanContractViewerScreen() {
   const { isDark } = useAppTheme();
   const { locale, t } = useI18n();
   const isEn = locale === 'en';
-  const { loanId, role, final } = useLocalSearchParams<{ loanId?: string; role?: string; final?: string }>();
+  const { loanId, role, final, revision } =
+    useLocalSearchParams<{ loanId?: string; role?: string; final?: string; revision?: string }>();
   const isInvestor = role === 'investor';
   const isFinal = final === 'true';
   const [viewerError, setViewerError] = useState(false);
@@ -164,16 +164,11 @@ export function LoanContractViewerScreen() {
   const resource = useFinanceResource<ViewerResource>(
     useCallback(async () => {
       if (!loanId) return Promise.reject(new Error('Missing loan ID'));
-      const review = isFinal
-        ? ({
-            contract: isInvestor
-              ? await financeApi.investorFinalContract(loanId)
-              : await financeApi.finalContract(loanId),
-          } as unknown as ApiLoanApplicationReview)
-        : isInvestor
-          ? await financeApi.investorLoanApplicationReview(loanId)
-          : await financeApi.loanApplicationReview(loanId);
-      const response = isFinal
+      const contract = revision ? await financeApi.signing(loanId)
+        : isFinal ? await (isInvestor ? financeApi.investorFinalContract(loanId) : financeApi.finalContract(loanId))
+        : (await (isInvestor ? financeApi.investorLoanApplicationReview(loanId) : financeApi.loanApplicationReview(loanId))).contract;
+      if (!contract || (revision && revision !== contract.documentHash)) throw new FinanceApiError(409, 'LOAN_CONTRACT_VERSION_MISMATCH');
+      const response = revision ? await financeApi.signingContent(loanId) : isFinal
         ? isInvestor
           ? await financeApi.investorFinalContractContent(loanId)
           : await financeApi.finalContractContent(loanId)
@@ -195,11 +190,11 @@ export function LoanContractViewerScreen() {
       return {
         pdfBytes,
         pdfDataUrl: bytesToDataUrl(pdfBytes, 'application/pdf'),
-        review,
+        version: contract.version ?? 1,
         viewerScript,
         workerScript,
       };
-    }, [loanId, isInvestor, isFinal]),
+    }, [loanId, isInvestor, isFinal, revision]),
   );
 
   const retry = () => {
@@ -209,7 +204,7 @@ export function LoanContractViewerScreen() {
 
   const handleDownloadContract = useCallback(async () => {
     const pdfBytes = resource.data?.pdfBytes;
-    const activeContract = resource.data?.review?.contract;
+    const activeContract = resource.data;
     if (!pdfBytes || !activeContract || !loanId || downloading) return;
 
     const fileName = buildContractFileName(loanId, activeContract.version || 1, isFinal);
@@ -278,9 +273,8 @@ export function LoanContractViewerScreen() {
     );
   }
 
-  const review = resource.data?.review;
-  const contract = review?.contract;
-  if (resource.error || !review || !contract || !resource.data?.pdfDataUrl || viewerError) {
+  const contract = resource.data;
+  if (resource.error || !contract || !resource.data?.pdfDataUrl || viewerError) {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
         <StatusBar style={isDark ? 'light' : 'dark'} />

@@ -40,6 +40,40 @@
     }
   },
   "contracts": {
+    "signing": {
+      "title": "Signing progress",
+      "subtitle": "Review each participant and remind anyone who has yet to sign.",
+      "all": "All signing stages",
+      "progress": "{signed}/{total} signed",
+      "detail": "Signing details",
+      "code": "Agreement ID",
+      "issued": "Issued at",
+      "deadline": "Signing deadline",
+      "remaining": "{hours} h {minutes} min left",
+      "pastDeadline": "Signing deadline passed",
+      "hash": "Document hash",
+      "role": {
+        "BORROWER": "Borrower",
+        "INVESTOR": "Investor"
+      },
+      "party": "Participant",
+      "amount": "Amount",
+      "recordedAt": "Recorded at",
+      "refresh": "Refresh",
+      "remind": "Remind pending signers",
+      "sending": "Sending…",
+      "sent": "Sent reminders to {count} participants.",
+      "noRecipients": "No new reminders were needed.",
+      "sendError": "Could not send reminders. Refresh signing progress and try again.",
+      "refreshError": "Could not load signing progress for this agreement version.",
+      "state": {
+        "PENDING": "Awaiting signatures",
+        "SIGNING": "Signing",
+        "SIGNED": "Signed",
+        "DECLINED": "Declined",
+        "EXPIRED": "Expired"
+      }
+    },
     "viewPdf": "View PDF",
     "pdfLoading": "Opening PDF…",
     "pdfUnavailable": "No PDF available",
@@ -53,7 +87,7 @@
     "empty": "No contracts match the current filters.",
     "kpis": {
       "total": "Matching contracts",
-      "signed": "Signed (ACTIVE)",
+      "signed": "Signed",
       "pending": "Awaiting signature"
     },
     "columns": {

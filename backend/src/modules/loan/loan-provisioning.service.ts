@@ -75,10 +75,25 @@ export class LoanProvisioningService {
       .findOne({
         loanId: String(loan.id),
         type: 'LOAN',
-        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+        ...(loan.contractFlowVersion === 2
+          ? {
+              scope: 'FUNDED',
+              flowVersion: 2,
+              signingStatus: 'SIGNED',
+              status: 'ACTIVE',
+              finalizedAt: { $ne: null },
+            }
+          : { $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }] }),
       })
       .exec();
-    if (!contract || contract.status !== 'ACTIVE') {
+    if (
+      !contract ||
+      contract.status !== 'ACTIVE' ||
+      (loan.contractFlowVersion === 2 &&
+        (loan.signingStatus !== 'SIGNED' ||
+          loan.refundStartedAt ||
+          loan.refundBatchId))
+    ) {
       throw new AppException(ErrorCode.CONTRACT_STATE_INVALID, {
         message: 'An ACTIVE contract is required before provisioning',
       });
@@ -97,6 +112,12 @@ export class LoanProvisioningService {
       .findOneAndUpdate(
         {
           id: loan.id,
+          ...(loan.contractFlowVersion === 2 && {
+            status: 'FUNDED',
+            signingStatus: 'SIGNED',
+            refundBatchId: null,
+            refundStartedAt: null,
+          }),
           $or: [
             { fineractProvisioningStatus: null },
             { fineractProvisioningStatus: 'FAILED' },

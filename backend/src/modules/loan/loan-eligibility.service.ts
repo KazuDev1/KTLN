@@ -231,6 +231,7 @@ export class LoanEligibilityService {
         purpose: input.purpose?.trim() || '',
         status: 'APPLICATION',
         applicationStep: 'DRAFT',
+        contractFlowVersion: 2,
         termMonths: input.termMonths,
         loanProductId: input.loanProductId,
         expectedDisbursementDate,

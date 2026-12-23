@@ -104,7 +104,7 @@ export function ProfileScreen() {
         onContentSizeChange={(_, height) => setContent(height)}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          alignItems: 'center', paddingTop: topInset + 2, paddingHorizontal: horizontalPadding, paddingBottom: 8,
+          alignItems: 'center', paddingTop: topInset + 2, paddingHorizontal: horizontalPadding, paddingBottom: Math.max(insets.bottom, 16) + 8,
         }}>
         <View style={{ width: '100%', maxWidth: contentMaxWidth, gap: 8 }}>
           <View style={s.headerRow}>

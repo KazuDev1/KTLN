@@ -42,7 +42,7 @@ const WORKFLOW_EVENT_FIELDS = {
   LOAN_STATUS_CHANGED: ['fromStatus', 'toStatus'],
   LOAN_DISBURSED: ['amount', 'currency', 'disbursementHash'],
   LOAN_REPAYMENT_RECORDED: ['repaymentId', 'amount', 'currency', 'repaymentMode', 'paymentHash'],
-  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps', 'contractHash', 'acceptanceHash', 'signatureHash', 'signatureMethod'],
+  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps', 'contractHash', 'acceptanceHash', 'signatureHash', 'signatureMethod', 'authorizationMethod'],
   INVESTOR_REPAYMENT_ALLOCATED: ['investmentId', 'repaymentId', 'principalAmount', 'interestAmount', 'compensationAmount', 'currency'],
   CONTRACT_SIGNED: ['contractHash', 'signatureHash', 'signatureMethod', 'version'],
 };
@@ -54,7 +54,7 @@ const REQUIRED_WORKFLOW_EVENT_FIELDS = {
   LOAN_STATUS_CHANGED: ['toStatus'],
   LOAN_DISBURSED: ['amount', 'currency', 'disbursementHash'],
   LOAN_REPAYMENT_RECORDED: ['repaymentId', 'amount', 'currency', 'repaymentMode', 'paymentHash'],
-  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps', 'signatureMethod'],
+  INVESTMENT_COMMITTED: ['investmentId', 'loanId', 'amount', 'currency', 'ownershipBps'],
   INVESTOR_REPAYMENT_ALLOCATED: ['investmentId', 'repaymentId', 'principalAmount', 'interestAmount', 'compensationAmount', 'currency'],
   CONTRACT_SIGNED: ['contractHash', 'signatureMethod', 'version'],
 };
@@ -237,6 +237,10 @@ class LoanContract extends Contract {
     const keys = Object.keys(details).sort();
     const allowed = WORKFLOW_EVENT_FIELDS[eventType].slice().sort();
     if (keys.some((key) => !allowed.includes(key))) throw new Error('details contains an unsupported field');
+    if (eventType === 'INVESTMENT_COMMITTED' &&
+        (Object.hasOwn(details, 'signatureMethod') === Object.hasOwn(details, 'authorizationMethod'))) {
+      throw new Error('An investment requires either a signature or funding authorization');
+    }
     if (REQUIRED_WORKFLOW_EVENT_FIELDS[eventType].some((key) => !Object.hasOwn(details, key))) {
       throw new Error('details is missing a required field');
     }
@@ -263,6 +267,8 @@ class LoanContract extends Contract {
       } else if (key === 'currency') {
         details[key] = requireValue(key, value).toUpperCase();
         if (!CURRENCIES.has(details[key])) throw new Error('currency is not allowed');
+      } else if (key === 'authorizationMethod') {
+        if (!['SMART_OTP','AUTO_INVEST_MANDATE'].includes(details[key])) throw new Error('authorizationMethod is not allowed');
       } else if (key === 'signatureMethod') {
         details[key] = requireValue(key, value).toUpperCase();
         if (!['HANDWRITTEN', 'SMART_CA'].includes(details[key])) throw new Error('signatureMethod is not allowed');

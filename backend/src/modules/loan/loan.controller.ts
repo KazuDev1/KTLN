@@ -122,6 +122,20 @@ export class LoanController {
     return this.service.previewRepaymentFromInput(user.id, input);
   }
 
+  @Post(':id/confirm-application')
+  @RequireApprovedEkyc()
+  @UseGuards(ApprovedEkycGuard)
+  @Roles(P2pRole.BORROWER)
+  confirmApplication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body('consentAccepted') consent: unknown,
+  ) {
+    if (consent !== true)
+      throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
+    return this.service.confirmApplication(user.id, id);
+  }
+
   @Post('draft')
   @RequireApprovedEkyc()
   @UseGuards(ApprovedEkycGuard)

@@ -73,8 +73,8 @@ export function AutoInvestMandateModal({
 
             <AppText style={styles.docSectionTitle}>Điều 2. Phạm vi ủy quyền công nghệ khớp lệnh</AppText>
             <AppText style={styles.docParagraph}>
-              Bên A ủy quyền cho hệ thống thuật toán của Bên B thay mặt Bên A tự động tìm kiếm, khớp lệnh và xác nhận
-              tham gia Hợp đồng vay trực tiếp với Bên vay theo Bộ luật Dân sự khi khoản vay đáp ứng 100% các tiêu chí:
+              Bên A ủy quyền cho Bên B tự động tìm kiếm, khớp lệnh và góp vốn theo các tiêu chí dưới đây.
+              Với khoản vay áp dụng quy trình ký sau khi đủ vốn, Bên A phải trực tiếp ký hợp đồng vay trước khi giải ngân.
             </AppText>
             <AppText style={styles.docBulletItem}>
               • Trần tổng dư nợ ủy quyền: {summary?.totalBudget ? `${summary.totalBudget} VND` : 'Theo hạn mức đã thiết lập'} (không phong tỏa số dư ví; vốn thu hồi tiếp tục quay vòng trong trần này).

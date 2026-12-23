@@ -1,3 +1,4 @@
+import { applicationConsentFilter } from '../loan/application-consent';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -44,7 +45,7 @@ export class StaffDashboardService {
       this.loanModel.countDocuments({
         status: 'APPLICATION',
         applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
-        applicationSignatureStatus: 'SIGNED',
+        $and: [applicationConsentFilter],
         requiresHumanDecision: { $ne: false },
       }),
       this.loanModel.countDocuments({

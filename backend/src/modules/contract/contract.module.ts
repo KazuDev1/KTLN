@@ -1,3 +1,13 @@
+import { AuthModule } from '@modules/auth/auth.module';
+import { SystemSettingsModule } from '@modules/system-settings/system-settings.module';
+import { NotificationModule } from '@modules/notification/notification.module';
+import { AgreementSigningService } from './agreement-signing.service';
+import { AgreementEvidenceService } from './agreement-evidence.service';
+import { AgreementSigningController } from './agreement-signing.controller';
+import {
+  ContractSignature,
+  ContractSignatureSchema,
+} from './schemas/contract-signature.schema';
 import { DatabaseModule } from '@infra/database/database.module';
 import {
   Investment,
@@ -43,6 +53,7 @@ import { SmartCaReconciliationWorkerService } from './smart-ca-reconciliation-wo
 
 @Module({
   controllers: [
+    AgreementSigningController,
     BorrowerContractsController,
     ContractController,
     ContractStaffController,
@@ -50,12 +61,16 @@ import { SmartCaReconciliationWorkerService } from './smart-ca-reconciliation-wo
   ],
   exports: [ContractService],
   imports: [
+    AuthModule,
+    SystemSettingsModule,
+    NotificationModule,
     DatabaseModule,
     LoanModule,
     EkycModule,
     IntegrationsModule.register(),
     SmartCaModule,
     MongooseModule.forFeature([
+      { name: ContractSignature.name, schema: ContractSignatureSchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Investment.name, schema: InvestmentSchema },
       { name: InvestorAcceptance.name, schema: InvestorAcceptanceSchema },
@@ -74,6 +89,8 @@ import { SmartCaReconciliationWorkerService } from './smart-ca-reconciliation-wo
     ]),
   ],
   providers: [
+    AgreementSigningService,
+    AgreementEvidenceService,
     ContractService,
     ...CONTRACT_PROVIDERS,
     SmartCaReconciliationWorkerService,

@@ -51,6 +51,7 @@ export class SmartCaReconciliationWorkerService
       const candidates = await this.transactions
         .find({
           provider: 'VNPT_SMART_CA',
+          action: { $ne: 'LOAN_FUNDED_SIGN' },
           $and: [
             {
               $or: [

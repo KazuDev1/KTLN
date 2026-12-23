@@ -14,6 +14,7 @@ import { CreditScoreLimitsSection } from "../sections/credit-score-limits-sectio
 import { PlatformFeeSection } from "../sections/platform-fee-section";
 import { EarlySettlementSection } from "../sections/early-settlement-section";
 import { FundingSection } from "../sections/funding-section";
+import { ContractSigningSection } from "../sections/contract-signing-section";
 import { AiAssistantSection } from "../sections/ai-assistant-section";
 import { AiPromptSection } from "../sections/ai-prompt-section";
 import { AiUsageSection } from "../sections/ai-usage-section";
@@ -54,6 +55,7 @@ export function SettingsLayout() {
         "earlySettlement",
         "platformFee",
         "funding",
+        "contractSigning",
         "aiAssistant",
         "aiPrompt",
         "aiUsage",
@@ -126,6 +128,10 @@ export function SettingsLayout() {
     (isDirty: boolean) => handleDirtyChange("funding", isDirty),
     [handleDirtyChange],
   );
+  const handleContractSigningDirtyChange = useCallback(
+    (isDirty: boolean) => handleDirtyChange("contractSigning", isDirty),
+    [handleDirtyChange],
+  );
   const handleAiAssistantDirtyChange = useCallback(
     (isDirty: boolean) => handleDirtyChange("aiAssistant", isDirty),
     [handleDirtyChange],
@@ -182,6 +188,10 @@ export function SettingsLayout() {
         );
       case "funding":
         return <FundingSection onDirtyChange={handleFundingDirtyChange} />;
+      case "contractSigning":
+        return (
+          <ContractSigningSection onDirtyChange={handleContractSigningDirtyChange} />
+        );
       case "aiAssistant":
         return (
           <AiAssistantSection

@@ -396,7 +396,7 @@ export class InvestmentQueriesService {
     const loans = await this.loans
       .find({ id: { $in: investments.map((item) => item.loanId) } })
       .select(
-        'id referenceCode borrowerId amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
+        'id referenceCode borrowerId contractFlowVersion signingStatus amount fundedAmount fundingStartedAt fundingExpiresAt fundingDurationDays cancellationReason refundBatchId outstandingPrincipal termMonths loanProductId annualInterestRate currency purpose status createdAt updatedAt acceptedInterestRatePerPeriod acceptedPlatformFee productInterestRateFrequencyType productAmortizationType productInterestType productRepaymentEvery productRepaymentFrequencyType expectedNumberOfRepayments actualDisbursementDate aiRiskScore aiRiskLevel aiProbabilityOfDefault aiRecommendation acceptedRepaymentPreview -_id',
       )
       .exec();
     const borrowerIds = [...new Set(loans.map((loan) => loan.borrowerId))];
@@ -531,7 +531,12 @@ export class InvestmentQueriesService {
         createdAt: investment.createdAt,
         disbursementDate,
         expectedInterest,
-        fundingDate: investment.acceptedAt ?? investment.createdAt,
+        fundingAuthorizedAt: investment.fundingAuthorizedAt ?? null,
+        fundingDate:
+          investment.fundingAuthorizedAt ??
+          investment.acceptedAt ??
+          investment.createdAt,
+        authorizationMethod: investment.authorizationMethod,
         interestReceived,
         investedPrincipal,
         id: investment.id,

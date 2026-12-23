@@ -1,7 +1,7 @@
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const NO_REPLAY_SEGMENT_PATTERN =
-  /(^|\/)(invest|repay|payoff|withdraw|deposit|disburse|settlement|smart-ca|sign|transfer|exit)($|\/)/i;
+  /(^|\/)(invest|investments|repay|payoff|withdraw|deposit|disburse|settlement|smart-ca|sign|signing|confirm-application|transfer|exit)($|\/)/i;
 
 export function isMutatingMethod(method?: string): boolean {
   if (!method) return false;

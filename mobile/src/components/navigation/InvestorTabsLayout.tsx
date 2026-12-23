@@ -51,7 +51,6 @@ export function InvestorTabsLayout() {
       />
 
       <Tabs.Screen name="transactions" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="credit-score" options={{ href: null }} />
       <Tabs.Screen name="loans" options={{ href: null }} />
       <Tabs.Screen name="portfolio" options={{ href: null }} />

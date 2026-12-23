@@ -8,7 +8,11 @@ import { formatLocaleDate, formatVnd } from '@/features/finance/utils/formatters
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 
-export function LoanOverduePreview({ preview }: { preview: ApiRepaymentPreview }) {
+export function LoanOverduePreview({
+  preview,
+}: {
+  preview: Pick<ApiRepaymentPreview, 'overduePreview' | 'installments'>;
+}) {
   const theme = useTheme();
   const { locale, t } = useI18n();
   const [index, setIndex] = useState(0);

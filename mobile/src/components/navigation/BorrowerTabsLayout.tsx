@@ -51,7 +51,6 @@ export function BorrowerTabsLayout() {
       />
 
       <Tabs.Screen name="transactions" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="orders" options={{ href: null }} />
       <Tabs.Screen name="marketplace" options={{ href: null }} />
       <Tabs.Screen name="portfolio" options={{ href: null }} />

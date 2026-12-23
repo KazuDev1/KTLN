@@ -431,10 +431,9 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     lineGap: 16,
   });
 
+  const isAgreement = Boolean(data.finalAgreement || data.parties);
   doc.centerText(
-    data.finalAgreement
-      ? 'HỢP ĐỒNG KHOẢN VAY'
-      : 'ĐỀ NGHỊ VAY & CAM KẾT ĐIỀU KHOẢN',
+    isAgreement ? 'HỢP ĐỒNG KHOẢN VAY' : 'ĐỀ NGHỊ VAY & CAM KẾT ĐIỀU KHOẢN',
     15.5,
     { style: 'bold', lineGap: 8 },
   );
@@ -455,7 +454,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   // Parties Information
   doc.sectionHeading('BÊN CHO VAY (BÊN A)', 'I');
   doc.paragraph(
-    data.finalAgreement
+    isAgreement
       ? 'Bên A gồm các nhà đầu tư được ghi nhận tại mục Các bên cho vay xác nhận tham gia cho vay dưới đây.'
       : 'Thông tin Bên cho vay được xác định sau khi khoản vay hoàn tất gọi vốn và được ghi nhận chính thức trong Hợp đồng khoản vay.',
     { size: 10.3, afterGap: 10 },
@@ -483,7 +482,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   doc.keyValueRows(borrowerRows);
 
   doc.paragraph(
-    data.finalAgreement
+    isAgreement
       ? 'Các bên cùng thống nhất xác nhận các điều khoản của Hợp đồng khoản vay dưới đây:'
       : 'Bên B đề nghị vay vốn và xác nhận đã đọc, hiểu rõ toàn bộ các điều khoản áp dụng nếu khoản vay được xác lập:',
     { size: 10.3, style: 'bold', afterGap: 8 },
@@ -493,7 +492,7 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
   doc.clauseHeading(1, 'ĐỐI TƯỢNG CỦA HỢP ĐỒNG');
   doc.subClause(
     '1.1',
-    `${data.finalAgreement ? 'Số tiền vay' : 'Số tiền đề nghị vay'}: ${formatCurrency(data.loan.amount, currency)} (bằng chữ: ${formatAmountInWords(data.loan.amount)} đồng chẵn).`,
+    `${isAgreement ? 'Số tiền vay' : 'Số tiền đề nghị vay'}: ${formatCurrency(data.loan.amount, currency)} (bằng chữ: ${formatAmountInWords(data.loan.amount)} đồng chẵn).`,
   );
   doc.subClause(
     '1.2',
@@ -620,8 +619,53 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     '(1) Hình thức vay hoặc trả lãi có thể bằng tiền mặt hoặc chuyển khoản. Nếu bằng chuyển khoản thì nêu rõ số tài khoản, ngân hàng và tên chủ tài khoản.',
   );
 
-  renderSignatureColumns(doc, data);
-  renderFinalAcceptanceSection(doc, data);
+  if (data.parties) {
+    doc.newPage();
+    doc.sectionHeading('CÁC BÊN CHO VAY — XÁC NHẬN THAM GIA');
+    for (const party of data.parties) {
+      doc.ensure(party.image ? 235 : 160);
+      if (party.role === 'BORROWER') doc.sectionHeading('BÊN VAY');
+      const rows: [string, string, string, string][] = [
+        [
+          'Họ tên',
+          party.displayName,
+          party.role === 'BORROWER' ? 'Số tiền vay' : 'Số tiền góp vốn',
+          formatCurrency(party.amount, currency),
+        ],
+        [
+          party.role === 'BORROWER' ? 'Vai trò' : 'Tỷ lệ góp vốn',
+          party.role === 'BORROWER'
+            ? 'Người vay'
+            : formatPercentage((100 * party.amount) / data.loan.amount),
+          'Mã bên tham gia',
+          party.id,
+        ],
+      ];
+      if (party.signedAt)
+        rows.push([
+          'Thời điểm ký',
+          formatDateTime(party.signedAt),
+          'Phương thức ký',
+          party.method === 'SMART_CA' ? 'SmartCA' : 'Chữ ký tay điện tử',
+        ]);
+      doc.twoColumnGrid(rows);
+      if (party.image)
+        doc.signatureImage(
+          party.image,
+          doc.leftX + doc.contentWidth / 2,
+          160,
+          48,
+        );
+      doc.gap(12);
+    }
+    if (data.integrity.documentHash)
+      doc.keyValueRows([
+        { label: 'SHA-256 của bản gốc', value: data.integrity.documentHash },
+      ]);
+  } else {
+    renderSignatureColumns(doc, data);
+    renderFinalAcceptanceSection(doc, data);
+  }
 
   // Phụ lục A always starts on a fresh page so tables remain clean & cohesive.
   doc.newPage();
@@ -722,57 +766,58 @@ function renderDocument(data: LoanApplicationDocumentData): Buffer {
     });
   }
 
-  doc.sectionHeading('PHỤ LỤC B: TÀI LIỆU CHỨNG MINH MỤC ĐÍCH VAY');
-  if (data.supportingDocuments.length === 0) {
-    doc.paragraph('Người vay không cung cấp tài liệu bổ sung.', {
-      size: 9.8,
-      style: 'italic',
-      color: doc.palette.muted,
-      afterGap: 10,
-    });
-  } else {
-    doc.table({
-      headers: ['STT', 'Tên tài liệu', 'Định dạng', 'Ngày tải lên'],
-      rows: data.supportingDocuments.map((document, index) => [
-        String(index + 1),
-        document.originalFileName,
-        document.mimeType,
-        formatDate(document.uploadedAt),
-      ]),
-      widths: [34, 215, 130, 90],
-      alignments: ['center', 'left', 'left', 'center'],
-      fontSize: 8.6,
-    });
-  }
+  if (!data.parties) {
+    doc.sectionHeading('PHỤ LỤC B: TÀI LIỆU CHỨNG MINH MỤC ĐÍCH VAY');
+    if (data.supportingDocuments.length === 0) {
+      doc.paragraph('Người vay không cung cấp tài liệu bổ sung.', {
+        size: 9.8,
+        style: 'italic',
+        color: doc.palette.muted,
+        afterGap: 10,
+      });
+    } else {
+      doc.table({
+        headers: ['STT', 'Tên tài liệu', 'Định dạng', 'Ngày tải lên'],
+        rows: data.supportingDocuments.map((document, index) => [
+          String(index + 1),
+          document.originalFileName,
+          document.mimeType,
+          formatDate(document.uploadedAt),
+        ]),
+        widths: [34, 215, 130, 90],
+        alignments: ['center', 'left', 'left', 'center'],
+        fontSize: 8.6,
+      });
+    }
 
-  if (!data.finalAgreement) {
-    doc.ensure(95);
-    doc.sectionHeading('THÔNG TIN XÁC THỰC TÀI LIỆU');
-    const hashDisplay = data.integrity.documentHash
-      ? `${data.integrity.documentHash.slice(0, 16)}...${data.integrity.documentHash.slice(-16)}`
-      : 'Được tính và lưu trong bản ghi hợp đồng';
-    doc.twoColumnGrid([
-      [
-        'Phiên bản hợp đồng',
-        `Phiên bản ${data.version}`,
-        'Thuật toán băm',
-        data.integrity.hashAlgorithm,
-      ],
-      [
-        'Mã băm tài liệu (SHA-256)',
-        hashDisplay,
-        'Thời điểm tạo',
-        formatDateTime(data.generatedAt),
-      ],
-      [
-        'Mã giao dịch chữ ký',
-        data.signature.transactionReference ?? 'Chưa phát sinh',
-        'Môi trường ký',
-        data.signature.environment ?? 'Chưa phát sinh',
-      ],
-    ]);
+    if (!data.finalAgreement) {
+      doc.ensure(95);
+      doc.sectionHeading('THÔNG TIN XÁC THỰC TÀI LIỆU');
+      const hashDisplay = data.integrity.documentHash
+        ? `${data.integrity.documentHash.slice(0, 16)}...${data.integrity.documentHash.slice(-16)}`
+        : 'Được tính và lưu trong bản ghi hợp đồng';
+      doc.twoColumnGrid([
+        [
+          'Phiên bản hợp đồng',
+          `Phiên bản ${data.version}`,
+          'Thuật toán băm',
+          data.integrity.hashAlgorithm,
+        ],
+        [
+          'Mã băm tài liệu (SHA-256)',
+          hashDisplay,
+          'Thời điểm tạo',
+          formatDateTime(data.generatedAt),
+        ],
+        [
+          'Mã giao dịch chữ ký',
+          data.signature.transactionReference ?? 'Chưa phát sinh',
+          'Môi trường ký',
+          data.signature.environment ?? 'Chưa phát sinh',
+        ],
+      ]);
+    }
   }
-
   doc.addFooter(
     `PERA P2P Lending · HĐ: ${data.contractId} · Phiên bản ${data.version}`,
   );

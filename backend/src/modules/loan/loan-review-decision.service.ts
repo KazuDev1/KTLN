@@ -1,3 +1,7 @@
+import {
+  applicationConsentFilter,
+  hasApplicationConsent,
+} from './application-consent';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
@@ -41,7 +45,7 @@ export class LoanReviewDecisionService {
     if (!current) {
       return this.throwReviewDecisionError(loanId);
     }
-    if (current.applicationSignatureStatus !== 'SIGNED') {
+    if (!hasApplicationConsent(current)) {
       throw new AppException(ErrorCode.LOAN_SIGNATURE_REQUIRED);
     }
     const decidedAt = new Date();
@@ -51,7 +55,7 @@ export class LoanReviewDecisionService {
       {
         id: loanId,
         ...LOAN_REVIEW_FILTER,
-        applicationSignatureStatus: 'SIGNED',
+        $and: [applicationConsentFilter],
         $or: [
           { decisionOutcome: 'PENDING' },
           { decisionOutcome: null },

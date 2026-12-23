@@ -269,6 +269,7 @@ export function LoginForm() {
     }
   }
 
+  const handleLogin = () => form.handleSubmit(submit)();
   const isSubmitting = form.formState.isSubmitting || login.isPending;
   const remainingLockoutSeconds = getRemainingLockoutSeconds(lockout, now);
   const isLockedOut = remainingLockoutSeconds > 0;
@@ -417,7 +418,7 @@ export function LoginForm() {
                     }}
                     onChangeText={field.onChange}
                     onFocus={() => setFocusedField('password')}
-                    onSubmitEditing={form.handleSubmit(submit)}
+                    onSubmitEditing={handleLogin}
                     placeholder={t('ui.auth.passwordPlaceholder')}
                     placeholderTextColor={theme.placeholder}
                     returnKeyType="done"
@@ -486,7 +487,7 @@ export function LoginForm() {
         <AnimatedPressable
           accessibilityRole="button"
           disabled={!canSubmit}
-          onPress={form.handleSubmit(submit)}
+          onPress={handleLogin}
           onPressIn={() => setLoginPressed(true)}
           onPressOut={() => setLoginPressed(false)}
           scaleTo={0.98}

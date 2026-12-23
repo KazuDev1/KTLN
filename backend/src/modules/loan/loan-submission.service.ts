@@ -1,8 +1,12 @@
+import { hasApplicationConsent } from './application-consent';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import { toDecimal128 } from '@common/utils/decimal.util';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
-import type { TransactionClient } from '@infra/database/transaction/transaction-manager.service';
+import {
+  TransactionManagerService,
+  type TransactionClient,
+} from '@infra/database/transaction/transaction-manager.service';
 import {
   BlockchainService,
   buildLoanApplicationEvidenceInput,
@@ -48,7 +52,81 @@ export class LoanSubmissionService {
     @Optional()
     private readonly blockchain: BlockchainService | undefined,
     private readonly workflow: LoanWorkflowService,
+    @Optional() private readonly transactions?: TransactionManagerService,
   ) {}
+
+  async confirmApplication(borrowerId: string, loanId: string) {
+    if (!this.transactions || !this.borrowingCapacity)
+      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+    let transitioned = false;
+    await this.transactions.runInTransaction(async (session) => {
+      transitioned = false;
+      const loan = await this.loans
+        .findOne({ id: loanId, borrowerId, contractFlowVersion: 2 })
+        .session(session)
+        .exec();
+      if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+      if (loan.applicationConsentAt) return;
+      if (
+        loan.status !== 'APPLICATION' ||
+        loan.applicationStep !== 'CONFIRMATION' ||
+        !loan.acceptedRepaymentPreview
+      )
+        throw new AppException(ErrorCode.LOAN_NOT_DRAFT);
+      await this.borrowingCapacity?.reserveApplication(
+        borrowerId,
+        loanId,
+        Number(loan.amount.toString()),
+        { session },
+      );
+      const now = new Date();
+      const update = await this.loans.updateOne(
+        {
+          id: loanId,
+          borrowerId,
+          applicationStep: 'CONFIRMATION',
+          applicationConsentAt: null,
+        },
+        {
+          $set: {
+            applicationConsentAt: now,
+            submittedAt: now,
+            termsSnapshottedAt: now,
+            applicationStep: 'RECEIVED',
+          },
+        },
+        { session },
+      );
+      if (update.modifiedCount !== 1)
+        throw new AppException(ErrorCode.LOAN_STATE_INVALID);
+      await this.auditLogs.create(
+        [
+          {
+            action: 'LOAN_APPLICATION_CONSENT_CONFIRMED',
+            actorUserId: borrowerId,
+            result: 'SUCCESS',
+            targetId: loanId,
+            targetType: 'LOAN',
+            metadata: { previewFingerprint: loan.draftCreationFingerprint },
+          },
+        ],
+        { session },
+      );
+      transitioned = true;
+    });
+    const submitted = await this.finalizeApplicationSubmissionAfterSignature(
+      loanId,
+      borrowerId,
+      transitioned,
+    );
+    return {
+      id: submitted.id,
+      status: submitted.status,
+      applicationStep: submitted.applicationStep,
+      contractFlowVersion: 2,
+      applicationConsentAt: submitted.applicationConsentAt,
+    };
+  }
 
   async submitLoan(borrowerId: string, draftId: string, input: SubmitLoanDto) {
     const eligibility = await this.loanEligibility.checkEligibility(borrowerId);
@@ -588,7 +666,10 @@ export class LoanSubmissionService {
           termMonths: loan.termMonths,
           loanProductId: loan.loanProductId,
           submittedAt: loan.submittedAt,
-          source: 'APPLICATION_CONTRACT_SIGNED',
+          source:
+            loan.contractFlowVersion === 2
+              ? 'APPLICATION_CONFIRMED'
+              : 'APPLICATION_CONTRACT_SIGNED',
         },
       });
       await this.recordLoanApplicationEvidence(loan);
@@ -597,7 +678,7 @@ export class LoanSubmissionService {
     if (
       loan.status === 'APPLICATION' &&
       loan.applicationStep === 'RECEIVED' &&
-      loan.applicationSignatureStatus === 'SIGNED' &&
+      hasApplicationConsent(loan) &&
       loan.aiScoringStatus !== 'RUNNING' &&
       loan.aiScoringStatus !== 'COMPLETED'
     ) {

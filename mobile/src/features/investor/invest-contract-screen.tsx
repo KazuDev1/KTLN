@@ -8,6 +8,7 @@ import { CircleCheck, Landmark, LockKeyhole, ShieldCheck } from 'lucide-react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
+import { hasSigningAgreement, signingRoute } from '@/features/finance/utils/contract-signing';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
@@ -76,9 +77,10 @@ export function InvestContractScreen() {
     };
   }, [amount, annualRate, shareRatio, termMonths, totalLoanPrincipal, currentLoan?.productAmortizationType]);
 
-  const acceptedAt = persistedInvestment?.acceptedAt ?? persistedInvestment?.signedAt ?? null;
-  const acceptanceId = persistedInvestment?.investorAcceptanceId ?? null;
-  const accepted = Boolean(acceptedAt && acceptanceId);
+  const deferredSigning = currentLoan?.contractFlowVersion === 2;
+  const acceptedAt = deferredSigning ? persistedInvestment?.fundingAuthorizedAt : persistedInvestment?.acceptedAt ?? persistedInvestment?.signedAt;
+  const acceptanceId = deferredSigning ? persistedInvestment?.referenceCode : persistedInvestment?.investorAcceptanceId;
+  const accepted = deferredSigning ? persistedInvestment?.fundingState === 'CONFIRMED' : Boolean(acceptedAt && acceptanceId);
   const resourceError = investmentsResource.error || marketplaceResource.error;
   const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(
     currentLoan?.status ?? '',
@@ -86,6 +88,7 @@ export function InvestContractScreen() {
 
   const viewFinalAgreement = () => {
     if (!resolvedLoanId) return;
+    if (deferredSigning) return router.push(signingRoute(resolvedLoanId));
     router.push({
       pathname: '/(app)/loans/contract-viewer',
       params: {
@@ -123,7 +126,8 @@ export function InvestContractScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                {accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
+                {deferredSigning ? (accepted ? t('signing.funded') : t('signing.pendingFunding'))
+                  : accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
               </AppText>
             </View>
           </View>
@@ -134,7 +138,7 @@ export function InvestContractScreen() {
               <Landmark color={theme.primary} size={16} />
             </View>
             <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-              {t('ui.investor.contractInfo')}
+              {deferredSigning ? t('ui.investor.confirmationInfo') : t('ui.investor.contractInfo')}
             </AppText>
           </View>
 
@@ -174,9 +178,10 @@ export function InvestContractScreen() {
             <ShieldCheck color={theme.primary} size={16} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText style={[styles.evidenceTitle, { color: theme.foreground }]}>
-                {t('ui.investor.acceptanceEvidence')}
+                {deferredSigning ? (hasSigningAgreement(currentLoan) ? t('signing.readyToSign') : t('signing.waitForFunding'))
+                  : t('ui.investor.acceptanceEvidence')}
               </AppText>
-              {!accepted ? (
+              {!deferredSigning && !accepted ? (
                 <AppText color="mutedForeground" style={styles.evidenceText}>
                   {t('ui.investor.acceptanceRule')}
                 </AppText>
@@ -187,7 +192,7 @@ export function InvestContractScreen() {
           <View style={styles.rowsList}>
             {acceptedAt ? (
               <View style={styles.row}>
-                <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.acceptanceTime')}</AppText>
+                <AppText color="mutedForeground" style={styles.rowLabel}>{deferredSigning ? t('signing.fundedAt') : t('ui.investor.acceptanceTime')}</AppText>
                 <AppText style={[styles.rowVal, { color: theme.foreground }]}>{formatLocaleDateTime(acceptedAt, locale)}</AppText>
               </View>
             ) : null}
@@ -210,15 +215,15 @@ export function InvestContractScreen() {
         </View>
 
           <View style={styles.buttonsCol}>
-            <AppButton
+            {currentLoan && (!deferredSigning || hasSigningAgreement(currentLoan)) ? <AppButton
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={viewFinalAgreement}
               style={{ ...styles.secondaryButton, borderColor: theme.primary, height: 50, minHeight: 50, borderRadius: 12 }}
               textStyle={{ color: theme.primary, fontSize: 14, fontWeight: '700' }}
             >
-              {t('ui.investor.finalContract')}
-            </AppButton>
-            {accepted ? (
+              {deferredSigning ? t('signing.viewProgress') : t('ui.investor.finalContract')}
+            </AppButton> : null}
+            {accepted || deferredSigning ? (
               <AppButton
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 onPress={() => router.replace('/portfolio')}

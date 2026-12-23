@@ -1,3 +1,4 @@
+import { hasApplicationConsent } from '../loan/application-consent';
 import { requireReviewer } from '@common/security/review-permissions';
 import { EkycProfile } from '@modules/ekyc/schemas/ekyc-profile.schema';
 import { LOAN_REVIEW_FILTER } from '@modules/loan/loan-review.policy';
@@ -278,7 +279,7 @@ export class CopilotProposalsService {
     const loan = await this.loans
       .findOne({ $or: [{ id: resolved }, { referenceCode: resolved }] })
       .select(
-        'id referenceCode borrowerId amount termMonths status applicationStep applicationSignatureStatus decisionOutcome aiProbabilityOfDefault aiRiskLevel aiScoringStatus',
+        'id referenceCode borrowerId amount termMonths status applicationStep contractFlowVersion applicationConsentAt applicationSignatureStatus decisionOutcome aiProbabilityOfDefault aiRiskLevel aiScoringStatus',
       )
       .lean()
       .exec();
@@ -299,7 +300,7 @@ export class CopilotProposalsService {
         message: `Khoản vay ${loan.referenceCode || loan.id} không còn ở bước chờ phê duyệt REVIEW.`,
       };
     }
-    if (action === 'APPROVE' && loan.applicationSignatureStatus !== 'SIGNED') {
+    if (action === 'APPROVE' && !hasApplicationConsent(loan)) {
       return {
         prepared: false,
         message: `Khoản vay ${loan.referenceCode || loan.id} chưa được người vay ký đơn vay điện tử (SIGNED).`,
