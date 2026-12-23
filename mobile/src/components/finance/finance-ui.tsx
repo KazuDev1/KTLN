@@ -1,13 +1,14 @@
 import { Href, useRouter } from 'expo-router';
 import { ArrowLeft, ChevronRight, CircleAlert, LucideIcon, RefreshCw } from 'lucide-react-native';
-import { ReactNode, useEffect, useMemo } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { ScreenContainer } from '@/components/layouts/screen-container';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { AppButton } from '@/components/ui/app-button';
+import { BrandTitle } from '@/components/common/app-logo';
 import { AppText } from '@/components/ui/app-text';
-import { IosSpokesSpinner } from '@/components/ui/smooth-refresh-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useTheme } from '@/hooks/use-theme';
 import { radii, spacing } from '@/theme/tokens';
@@ -22,7 +23,7 @@ function toneColor(tone: Tone, theme: ReturnType<typeof useTheme>) {
   return theme.primary;
 }
 
-export function AppScreen({ children, title, subtitle, backHref, right }: { children: ReactNode; title?: string; subtitle?: string; backHref?: Href; right?: ReactNode }) {
+export function AppScreen({ children, title, backHref, right }: { children: ReactNode; title?: string; subtitle?: string; backHref?: Href; right?: ReactNode }) {
   const router = useRouter();
   const theme = useTheme();
   const { contentMaxWidth } = useResponsive();
@@ -43,10 +44,7 @@ export function AppScreen({ children, title, subtitle, backHref, right }: { chil
                     <ArrowLeft color={theme.foreground} size={19} />
                   </Pressable>
                 ) : null}
-                <View style={styles.headerCopy}>
-                  <AppText variant="title">{title}</AppText>
-                  {subtitle ? <AppText color="mutedForeground" variant="caption">{subtitle}</AppText> : null}
-                </View>
+                <BrandTitle title={title} />
               </View>
               {right}
             </View>
@@ -75,7 +73,7 @@ export function InfoCard({ children, style }: { children: ReactNode; style?: Vie
 export function StatusBadge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
   const theme = useTheme();
   const color = toneColor(tone, theme);
-  return <View style={[styles.badge, { backgroundColor: theme.input, borderColor: color }]}><AppText style={{ color }} variant="caption">{label}</AppText></View>;
+  return <View style={[styles.badge, { backgroundColor: tone === 'neutral' ? theme.surfaceSecondary : theme.surface, borderColor: color }]}><AppText style={{ color }} variant="caption">{label}</AppText></View>;
 }
 
 export function ProgressBar({ value, color }: { value: number; color?: string }) {
@@ -119,9 +117,14 @@ export function EmptyState({ title, message, actionLabel, onAction }: { title: s
   );
 }
 
-export function LoadingState({ label = 'Đang tải dữ liệu...' }: { label?: string }) {
-  const theme = useTheme();
-  return <InfoCard style={styles.empty}><IosSpokesSpinner color={theme.primary} size={32} /><AppText color="mutedForeground" variant="body">{label}</AppText></InfoCard>;
+export function LoadingState({ label, count = 3 }: { label?: string; count?: number }) {
+  return (
+    <View accessibilityLabel={label ?? 'Đang tải dữ liệu'} accessibilityRole="progressbar" style={styles.skeletonStack}>
+      {Array.from({ length: count }, (_, index) => (
+        <SkeletonCard key={`skeleton-card-${index}`} />
+      ))}
+    </View>
+  );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -130,35 +133,18 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 export function SkeletonCard() {
-  const theme = useTheme();
-  const pulseAnim = useMemo(() => new Animated.Value(0.35), []);
-
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          duration: 750,
-          easing: Easing.inOut(Easing.ease),
-          toValue: 0.85,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          duration: 750,
-          easing: Easing.inOut(Easing.ease),
-          toValue: 0.35,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [pulseAnim]);
-
   return (
     <InfoCard>
-      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '48%' }]} />
-      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '76%' }]} />
-      <Animated.View style={[styles.skeletonLine, { backgroundColor: theme.input, opacity: pulseAnim, width: '64%' }]} />
+      <View style={styles.skeletonHeaderRow}>
+        <Skeleton borderRadius={6} height={15} width="46%" />
+        <Skeleton borderRadius={8} height={22} width={76} />
+      </View>
+      <Skeleton borderRadius={6} height={14} width="82%" />
+      <Skeleton borderRadius={6} height={14} width="64%" />
+      <View style={styles.skeletonMetricRow}>
+        <Skeleton borderRadius={6} height={12} width="32%" />
+        <Skeleton borderRadius={6} height={12} width="26%" />
+      </View>
     </InfoCard>
   );
 }
@@ -169,15 +155,17 @@ export function RiskNotice() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1 }, content: { alignSelf: 'center', gap: spacing.componentGap, maxWidth: 760, paddingBottom: spacing.xxxl, paddingTop: spacing.screenHorizontal, width: '100%' },
-  header: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, justifyContent: 'space-between', minHeight: 48 }, headerLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.componentGap }, headerCopy: { flex: 1, gap: 2 }, back: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
+  scroll: { flexGrow: 1 }, content: { alignSelf: 'center', gap: 8, maxWidth: 760, paddingBottom: 8, paddingTop: 4, width: '100%' },
+  header: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, justifyContent: 'space-between', minHeight: 48 }, headerLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.componentGap }, back: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', marginTop: spacing.sectionGap },
-  sectionTitle: { flex: 1, minWidth: 0 },
+  sectionTitle: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 22 },
   sectionAction: { flexShrink: 0 },
-  card: { borderRadius: radii.md, borderWidth: 1, gap: spacing.componentGap, padding: spacing.cardPadding }, badge: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs },
-  progressTrack: { borderRadius: 99, height: 8, overflow: 'hidden', width: '100%' }, progressFill: { borderRadius: 99, height: '100%' },
+  card: { borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, gap: spacing.componentGap, padding: spacing.cardPadding }, badge: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs },
+  progressTrack: { borderRadius: 99, height: 6, overflow: 'hidden', width: '100%' }, progressFill: { borderRadius: 99, height: '100%' },
   statCard: { flex: 1, minWidth: 145 }, statTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, iconWrap: { alignItems: 'center', borderRadius: radii.sm, height: 34, justifyContent: 'center', width: 34 },
-  listRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, minHeight: 48 }, rowIcon: { alignItems: 'center', borderRadius: radii.sm, height: 36, justifyContent: 'center', width: 36 }, rowCopy: { flex: 1, gap: 2 },
+  listRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.componentGap, minHeight: 50 }, rowIcon: { alignItems: 'center', borderRadius: radii.sm, height: 36, justifyContent: 'center', width: 36 }, rowCopy: { flex: 1, gap: 2 },
   empty: { alignItems: 'center', gap: spacing.componentGap, padding: spacing.cardPadding }, center: { textAlign: 'center' }, risk: { alignItems: 'flex-start', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', gap: spacing.componentGap, padding: spacing.cardPadding }, riskText: { flex: 1 },
-  skeletonLine: { borderRadius: 6, height: 14 },
+  skeletonStack: { gap: 8, width: '100%' },
+  skeletonHeaderRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  skeletonMetricRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xxs },
 });

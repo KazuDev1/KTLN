@@ -76,6 +76,17 @@ export class ContractSmartCaInvestorService {
       throw new AppException(ErrorCode.LOAN_CONTRACT_VERSION_MISMATCH);
     }
 
+    return this.startPdfSigning(investorId, loan, contract, credentialId);
+  }
+
+  async startPdfSigning(
+    investorId: string,
+    loan: { id: string },
+    contract: Contract,
+    credentialId?: string,
+  ) {
+    const action =
+      contract.flowVersion === 2 ? 'LOAN_FUNDED_SIGN' : 'INVESTMENT_SIGN';
     const usedTransactions = this.investorAcceptances
       ? await this.investorAcceptances
           .find({
@@ -158,7 +169,7 @@ export class ContractSmartCaInvestorService {
     let reservation: SmartCaSigningTransaction;
     try {
       reservation = await this.smartCaTransactions.create({
-        action: 'INVESTMENT_SIGN',
+        action,
         borrowerId: investorId,
         certificateEnvironment: this.smartCaProvider.environment,
         contractHash: contract.documentHash,
@@ -201,14 +212,14 @@ export class ContractSmartCaInvestorService {
     let providerResult;
     try {
       providerResult = await this.smartCaProvider.createSigningTransaction({
-        action: 'INVESTMENT_SIGN',
+        action,
         accessToken,
         borrowerId: investorId,
         contractHash: contract.documentHash,
         contractId: contract.id,
         contractVersion: contract.version,
         credentialId: reservation.credentialId ?? undefined,
-        description: `Ký hợp đồng đầu tư khoản vay ${loan.id}`,
+        description: `Ký hợp đồng khoản vay ${loan.id}`,
         documents: [
           {
             dataBase64: pdf.toString('base64'),

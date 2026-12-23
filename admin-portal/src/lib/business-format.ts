@@ -42,6 +42,7 @@ export function loanStatusLabel(
 ) {
  if (status === 'APPLICATION') {
   if (options?.applicationStep === 'DRAFT') return 'Bản nháp';
+  if (options?.applicationStep === 'CONFIRMATION') return 'Chờ xác nhận hồ sơ';
   if (options?.applicationStep === 'SIGNATURE') return 'Chờ người vay ký';
   if (options?.applicationStep === 'RECEIVED') return 'Đã nộp';
   if (options?.applicationStep === 'REVIEW') return 'Đang thẩm định';
@@ -52,7 +53,9 @@ export function loanStatusLabel(
  if (status === 'ACTIVE' && (options?.rescheduleCount ?? 0) > 0) {
   return 'Đang trả nợ (đã cơ cấu)';
  }
- if (status === 'STOPPED') {
+ if (status === 'STOPPED' || status === 'CANCELLED') {
+  if (reason === 'SIGNING_DECLINED') return 'Từ chối ký hợp đồng';
+  if (reason === 'SIGNING_EXPIRED') return 'Hết hạn ký hợp đồng';
   if (reason === 'FUNDING_EXPIRED') return 'Hết hạn gọi vốn';
   if (options?.decisionOutcome === 'REJECTED') return 'Bị từ chối';
   return 'Đã hủy';

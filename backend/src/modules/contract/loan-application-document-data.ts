@@ -71,6 +71,15 @@ export type LoanApplicationDocumentData = {
     environment: string | null;
     certificateStatus: string | null;
   };
+  parties?: Array<{
+    displayName: string;
+    amount: number;
+    role: 'BORROWER' | 'INVESTOR';
+    signedAt?: string;
+    method?: string;
+    image?: Buffer;
+    id: string;
+  }>;
   /** Present only on the immutable post-funding agreement snapshot. */
   finalAgreement?: {
     finalizedAt: string;

@@ -42,6 +42,7 @@ export function decodeSignaturePng(
   if (
     !width ||
     !height ||
+    width * height > 4_000_000 ||
     bitDepth !== 8 ||
     !idat.length ||
     ![2, 6].includes(colorType)
@@ -52,9 +53,11 @@ export function decodeSignaturePng(
   try {
     const bytesPerPixel = colorType === 6 ? 4 : 3;
     const rowBytes = width * bytesPerPixel;
-    const decoded = inflateSync(Buffer.concat(idat));
     const expected = height * (rowBytes + 1);
-    if (decoded.length < expected) return null;
+    const decoded = inflateSync(Buffer.concat(idat), {
+      maxOutputLength: expected,
+    });
+    if (decoded.length !== expected) return null;
     const rows = Buffer.alloc(height * rowBytes);
     let sourceOffset = 0;
     for (let row = 0; row < height; row += 1) {

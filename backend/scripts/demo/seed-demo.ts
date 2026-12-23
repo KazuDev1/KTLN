@@ -36,6 +36,7 @@ import { DEFAULT_OVERDUE_CONFIGURATION } from '../../src/modules/system-settings
 import { OverduePolicyService } from '../../src/modules/system-settings/overdue-policy.service';
 import { SystemSettingsService } from '../../src/modules/system-settings/system-settings.service';
 import { DEFAULT_PLATFORM_FEE_POLICY } from '../../src/modules/loan/platform-fee-policy';
+import { repaymentProduct } from '../../src/modules/loan/loan-schedule-input';
 import { toDecimal128 } from '../../src/common/utils/decimal.util';
 import { encodeCrockfordBase32, isEntityIdentifier } from '../../src/common/utils/id-generator';
 
@@ -867,7 +868,7 @@ async function makeLoanDocument(ctx: Context, input: { caseKey: DemoCase; borrow
       submittedAt: input.journey.submittedAt, termsSnapshottedAt: offerAt, applicationSignatureStatus: 'SIGNED', signedApplicationContractHash: null, applicationContractSignedAt: offerAt,
       approvedAt: input.journey.approvedAt, approvedBy: 'DEMO-SEED', decisionMode: 'AUTO', decisionOutcome: 'APPROVED', decisionSource: 'SYSTEM_POLICY', decisionReasons: ['DEMO_SEED'], decisionPolicyVersion: 'demo-seed', decisionEvaluatedAt: input.journey.assessedAt, decisionDecidedAt: input.journey.approvedAt, requiresHumanDecision: false,
       acceptedInterestRatePerPeriod: decimal(PRODUCT_RATE), acceptedPlatformFee: decimal(input.platformFee.platformFee), platformFeePolicyVersion: input.platformFee.policyVersion, platformFeeTierId: input.platformFee.tierId, platformFeePercentage: decimal(input.platformFee.percentageRate, 8), platformFeeFixedAmount: decimal(input.platformFee.fixedAmount), platformFeeMin: input.platformFee.minFee == null ? null : decimal(input.platformFee.minFee), platformFeeMax: input.platformFee.maxFee == null ? null : decimal(input.platformFee.maxFee), grossPrincipal: decimal(input.amount), netDisbursementAmount: decimal(input.amount - input.platformFee.platformFee),
-      productInterestRateFrequencyType: input.core?.interestRateFrequencyType?.code ?? 'interestRateFrequency.periodFrequencyType.months', productAmortizationType: 'amortizationType.equal.installments', productInterestType: 'interestType.declining.balance', productRepaymentEvery: Number(input.core?.repaymentEvery ?? 1), productRepaymentFrequencyType: input.core?.repaymentFrequencyType?.code ?? 'repaymentFrequency.periodFrequencyType.months', expectedNumberOfRepayments: Number(input.preview?.numberOfRepayments ?? PRODUCT_REPAYMENTS), currency: CURRENCY,
+      productInterestRateFrequencyType: input.core?.interestRateFrequencyType?.code ?? 'interestRateFrequency.periodFrequencyType.months', productAmortizationType: input.core?.amortizationType?.code ?? 'amortizationType.equal.principal', productInterestType: 'interestType.declining.balance', productRepaymentEvery: Number(input.core?.repaymentEvery ?? 1), productRepaymentFrequencyType: input.core?.repaymentFrequencyType?.code ?? 'repaymentFrequency.periodFrequencyType.months', expectedNumberOfRepayments: Number(input.preview?.numberOfRepayments ?? PRODUCT_REPAYMENTS), currency: CURRENCY,
       aiRiskScore: 0.05, aiProbabilityOfDefault: 0.05, aiRiskLevel: 'LOW', aiRecommendation: 'APPROVE', aiModelVersion: 'demo-seed', aiScoredAt: input.journey.assessedAt, aiScoringStatus: 'COMPLETED',
       acceptedRepaymentPreview: input.preview, fineractLoanId: input.core ? String(input.core.id) : null, fineractLoanAccountNo: input.core?.accountNo ?? null, fineractProvisioningStatus: input.core ? 'PROVISIONED' : null, fineractProvisionedAt: input.core ? input.disbursementDate : null,
       fineractDisbursementStatus: input.core ? 'DISBURSED' : null, fineractPayoutStatus: input.core && input.status !== 'FUNDING' ? 'COMPLETED' : null, disbursementDecisionMode: input.core ? 'AUTO' : null, disbursementApprovalStatus: input.core ? 'AUTO_APPROVED' : null, disbursementStatus: input.core && input.status !== 'FUNDING' ? 'COMPLETED' : null, disbursementApprovedBy: input.core ? 'DEMO-SEED' : null, disbursementApprovedAt: input.core ? input.journey.approvedAt : null, disbursedAt: actual,
@@ -1376,8 +1377,9 @@ export async function seedDemo(): Promise<void> {
       throw new Error('Baseline balances are not restored after demo cleanup');
     }
     const products = await ctx.fineract.listLoanProducts();
-    const product = products.find((candidate) => Number(candidate.id) === PRODUCT_ID && candidate.currency?.code === CURRENCY);
-    if (!product) throw new Error(`Active VND Fineract loan product ${PRODUCT_ID} is unavailable`);
+    const rawProduct = products.find((candidate) => Number(candidate.id) === PRODUCT_ID && candidate.currency?.code === CURRENCY);
+    if (!rawProduct) throw new Error(`Active VND Fineract loan product ${PRODUCT_ID} is unavailable`);
+    const product = repaymentProduct(rawProduct);
     const borrowerClient = await ctx.fineract.findClient(baseline.borrower.id);
     if (!borrowerClient) throw new Error('Borrower Fineract client is unavailable');
     const demoClient = await ctx.fineract.ensureDemoClient({

@@ -204,6 +204,22 @@ export class ContractApplicationService {
 
   async getLoanApplicationReview(userId: string, loanId: string) {
     const loan = await this.documentData.findOwnedLoan(userId, loanId);
+    if (loan.contractFlowVersion === 2) {
+      const { identity, terms } =
+        await this.documentData.loadApplicationContext(userId, loanId, true);
+      return {
+        borrower: identity,
+        contract: null,
+        loan: {
+          ...terms,
+          id: loan.id,
+          status: loan.status,
+          contractFlowVersion: 2,
+          applicationStep: loan.applicationStep,
+          applicationConsentAt: loan.applicationConsentAt,
+        },
+      };
+    }
     let currentContract = await this.contracts
       .findOne({
         id: loan.currentApplicationContractId,

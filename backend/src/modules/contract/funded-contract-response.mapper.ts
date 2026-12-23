@@ -41,6 +41,7 @@ export function toFundedContractResponse(contract: Contract) {
       ? contract.userId
       : (contract.signedByUserId ?? contract.userId ?? null),
     documentHash: contract.documentHash,
+    ...(contract.flowVersion === 2 && { receiptHash: contract.receiptHash }),
     finalizedAt: contract.finalizedAt ?? null,
     borrowerAcceptance: publicBorrowerAcceptance,
     investorAcceptances: publicInvestorAcceptances,

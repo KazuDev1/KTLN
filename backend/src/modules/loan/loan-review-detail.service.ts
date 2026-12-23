@@ -1,3 +1,5 @@
+import { Contract } from '../contract/schemas/contract.schema';
+import { signingView } from '../contract/signing-view';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
@@ -56,6 +58,9 @@ export class LoanReviewDetailService {
     @Inject(OverdueServicingService)
     @Optional()
     private readonly overdueServicing: OverdueServicingService | undefined,
+    @Optional()
+    @InjectModel(Contract.name)
+    private agreements?: Model<Contract>,
   ) {}
 
   async getLoanReviewDetail(
@@ -288,6 +293,15 @@ export class LoanReviewDetailService {
     };
     return {
       ...item,
+      ...(loan.contractFlowVersion === 2 && this.agreements
+        ? {
+            signing: await this.agreements
+              .findOne({ loanId, flowVersion: 2 })
+              .sort({ version: -1 })
+              .exec()
+              .then((c) => (c ? signingView(c) : null)),
+          }
+        : {}),
       disbursement,
       repaymentSummary,
       acceptedTerms: {

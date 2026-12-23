@@ -1,5 +1,5 @@
-import { memo, ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextProps } from 'react-native';
+import { createContext, memo, ReactNode, useContext } from 'react';
+import { Platform, StyleSheet, Text, TextProps, type TextStyle } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -8,17 +8,22 @@ import { useAppTheme } from '@/theme/theme-provider';
 
 type AppTextVariant = 'display' | 'title' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'link';
 
+const InheritedWeight = createContext<TextStyle['fontWeight'] | undefined>(undefined);
+
 type AppTextProps = TextProps & {
   children: ReactNode;
   variant?: AppTextVariant;
   color?: ThemeColor;
 };
 
-export const AppText = memo(function AppText({ children, variant = 'body', color = 'foreground', style, textBreakStrategy, maxFontSizeMultiplier, ...props }: AppTextProps) {
+export const AppText = memo(function AppText({ children, variant, color = 'foreground', style, textBreakStrategy, maxFontSizeMultiplier, ...props }: AppTextProps) {
   const theme = useTheme();
   const { activeFont } = useAppTheme();
+  const inheritedWeight = useContext(InheritedWeight);
   const override = StyleSheet.flatten(style);
-  const baseStyle = styles[variant];
+  const resolvedVariant = variant ?? 'body';
+  const baseStyle = styles[resolvedVariant];
+  const resolvedWeight = override?.fontWeight ?? (variant !== undefined ? baseStyle.fontWeight : (inheritedWeight ?? baseStyle.fontWeight));
   const resolvedFontSize = override?.fontSize ?? baseStyle.fontSize;
   const minSafeLineHeight = typeof resolvedFontSize === 'number' ? Math.ceil(resolvedFontSize * 1.35) : undefined;
   const needsLineHeightFix =
@@ -30,20 +35,22 @@ export const AppText = memo(function AppText({ children, variant = 'body', color
     minSafeLineHeight > (baseStyle.lineHeight ?? 0);
   const lineHeightGuard = needsLineHeightFix ? { lineHeight: minSafeLineHeight } : undefined;
   const font = activeFont && !override?.fontFamily
-    ? { fontFamily: fontForWeight(activeFont, override?.fontWeight ?? baseStyle.fontWeight), fontWeight: 'normal' as const }
-    : undefined;
-
-  const defaultMaxFontMultiplier = variant === 'caption' ? 1.15 : 1.25;
+    ? { fontFamily: fontForWeight(activeFont, resolvedWeight), fontWeight: 'normal' as const }
+    : Platform.OS === 'android' && !override?.fontFamily && resolvedWeight === '500'
+      ? { fontFamily: 'sans-serif-medium', fontWeight: 'normal' as const }
+      : undefined;
 
   return (
-    <Text
-      maxFontSizeMultiplier={maxFontSizeMultiplier ?? defaultMaxFontMultiplier}
-      style={[{ color: theme[color] }, !font ? styles.base : undefined, baseStyle, style, lineHeightGuard, font]}
-      textBreakStrategy={textBreakStrategy ?? (Platform.OS === 'android' ? 'simple' : undefined)}
-      {...props}
-    >
-      {children}
-    </Text>
+    <InheritedWeight.Provider value={resolvedWeight}>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[{ color: theme[color] }, !font ? styles.base : undefined, baseStyle, style, lineHeightGuard, font]}
+        textBreakStrategy={textBreakStrategy}
+        {...props}
+      >
+        {children}
+      </Text>
+    </InheritedWeight.Provider>
   );
 });
 
@@ -52,29 +59,29 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
   },
   display: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 30,
+    lineHeight: 38,
     fontWeight: '700',
     letterSpacing: 0,
   },
   title: {
-    fontSize: 22,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 27,
     fontWeight: '600',
   },
   body: {
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 21,
     fontWeight: '400',
   },
   bodyStrong: {
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 21,
     fontWeight: '600',
   },
   caption: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
   },
   label: {

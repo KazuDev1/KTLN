@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import React,{ useCallback, useMemo, useState } from 'react';
 import {
 RefreshControl,
@@ -349,7 +349,6 @@ export function PaymentHistoryScreen() {
       {/* Header chính */}
       <GradientHeader
         onBack={handleBack}
-        subtitle={loanCode}
         title="Lịch sử thanh toán"
       />
 
@@ -379,6 +378,7 @@ export function PaymentHistoryScreen() {
                 <AppText style={[styles.summaryTitle, { color: theme.foreground }]}>
                   Tiến độ ({paidInstallments}/{totalInstallments} kỳ)
                 </AppText>
+                <AppText color="mutedForeground" style={{ fontSize: 13 }}>Khoản vay {loanCode}</AppText>
                 {isSettledLoan ? (
                   <AppText style={[styles.completionNote, { color: modernBankingColors.success }]}>
                     {completionText}
@@ -599,7 +599,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
   },
   contentWrap: {
     width: '100%',
@@ -629,9 +629,9 @@ const styles = StyleSheet.create({
 
   /* Top Summary Card */
   topSummaryCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     paddingBottom: 11,
     marginBottom: 8,
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
   /* Money Stats Row */
   moneyStatsRow: {
     flexDirection: 'row',
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 9,
   },
@@ -715,7 +715,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 28,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
@@ -724,9 +724,9 @@ const styles = StyleSheet.create({
   },
 
   installmentCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     paddingBottom: 11,
   },

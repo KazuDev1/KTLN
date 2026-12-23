@@ -1,9 +1,11 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
+import { InvestmentAllocationChart } from './components/investment-allocation-chart';
 import { isHistoricalInvestment, TRANSFERRED_INVESTMENT_LABEL } from './investor-exit-actions';
 import { useState, useMemo, useCallback } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Href, useRouter } from 'expo-router';
+import { Href, useFocusEffect, useRouter } from 'expo-router';
+import { hasSigningAgreement, signingRoute } from '@/features/finance/utils/contract-signing';
 import {
 ArrowUpRight,
 BriefcaseBusiness,
@@ -108,8 +110,13 @@ export function PortfolioScreen() {
   const [showBalance, setShowBalance] = useState(true);
   const [selectedContract, setSelectedContract] = useState<ApiInvestment | null>(null);
 
-  const resource = useFinanceResource(useCallback(() => financeApi.investments(), []));
-  const summaryResource = useFinanceResource(useCallback(() => financeApi.investmentSummary(), []));
+  const resource = useFinanceResource(financeApi.investments, { autoLoad: false });
+  const summaryResource = useFinanceResource(financeApi.investmentSummary, { autoLoad: false });
+  useFocusEffect(useCallback(() => {
+    const cancelInvestments = resource.reload();
+    const cancelSummary = summaryResource.reload();
+    return () => { cancelInvestments(); cancelSummary(); };
+  }, [resource.reload, summaryResource.reload]));
   const rawInvestments = resource.data ?? [];
 
   const reloadPortfolio = useCallback(async () => {
@@ -133,7 +140,8 @@ export function PortfolioScreen() {
       }
       totalInterestEarned += Number(item.interestReceived) || 0;
 
-      if (normStatus === 'ACTIVE' || normStatus === 'CONFIRMED') {
+      if (normStatus === 'ACTIVE' || (normStatus === 'CONFIRMED' &&
+          (item.loan?.contractFlowVersion !== 2 || item.loan.signingStatus === 'SIGNED'))) {
         activeContracts++;
       }
     }
@@ -207,7 +215,7 @@ export function PortfolioScreen() {
       <GradientHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         subtitle={t('ui.investor.portfolioSubtitle')}
-        title={t('ui.investor.portfolio')}
+        title={locale === 'en' ? 'Portfolio & Assets' : 'Danh mục & Tài sản đầu tư'}
       />
 
       <ScrollView
@@ -333,6 +341,8 @@ export function PortfolioScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        <InvestmentAllocationChart investments={rawInvestments} showBalance={showBalance} />
 
         <View style={styles.filterSection}>
           <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -473,6 +483,9 @@ export function PortfolioScreen() {
             <View style={listColumns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : undefined}>
             {filteredInvestments.map((item) => {
               const statusCfg = getStatusDisplay(item.status, t);
+              const deferredSigning = item.loan?.contractFlowVersion === 2;
+              const signingPending = deferredSigning && item.loan?.signingStatus === 'PENDING';
+              const showAgreement = !deferredSigning || hasSigningAgreement(item.loan);
               const StatusIcon = statusCfg.icon;
 
               const contractNo = (item.referenceCode || `IV-${item.id.slice(-6).toUpperCase()}`).replace(/^#/, '');
@@ -522,7 +535,7 @@ export function PortfolioScreen() {
                     >
                       <StatusIcon color={statusCfg.color} size={11} />
                       <AppText style={[styles.statusText, { color: statusCfg.color }]}>
-                        {statusCfg.label}
+                        {signingPending ? t('signing.unsigned') : statusCfg.label}
                       </AppText>
                     </View>
                   </View>
@@ -587,9 +600,9 @@ export function PortfolioScreen() {
 
                   {/* Hàng 2 nút 50/50 không cụt chữ */}
                   <View style={styles.contractActionsRow}>
-                    <TouchableOpacity
+                    {showAgreement ? <TouchableOpacity
                       activeOpacity={0.75}
-                      onPress={() => setSelectedContract(item)}
+                      onPress={() => deferredSigning ? router.push(signingRoute(item.loanId)) : setSelectedContract(item)}
                       style={[
                         styles.contractBtnSecondary,
                         {
@@ -600,9 +613,9 @@ export function PortfolioScreen() {
                     >
                       <FileText color={theme.primary} size={14} />
                       <AppText numberOfLines={1} style={[styles.contractBtnSecText, { color: theme.primary }]}>
-                        Hợp đồng
+                        {signingPending ? t('signing.sign') : t('signing.title')}
                       </AppText>
-                    </TouchableOpacity>
+                    </TouchableOpacity> : null}
 
                     <TouchableOpacity
                       activeOpacity={0.75}
@@ -818,19 +831,19 @@ const styles = StyleSheet.create({
   scrollContent: {
     alignSelf: 'center',
     maxWidth: 520,
-    paddingBottom: 36,
-    paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingBottom: 0,
+    paddingHorizontal: cardLayout.gutter,
+    paddingTop: 4,
     width: '100%',
   },
 
   overviewCard: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -958,16 +971,16 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   contractCard: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     gap: 10,
     width: '100%',

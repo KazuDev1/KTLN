@@ -1,161 +1,125 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+
 import { AppText } from '@/components/ui/app-text';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
 
-export function RegularTabButton({
-  isFocused,
-  onPress,
-  onLongPress,
-  label,
-  icon,
-}: {
+type Props = {
   isFocused: boolean;
   onPress: () => void;
-  onLongPress?: () => void;
+  onLongPress: () => void;
   label: string;
-  icon: (props: { color: string; focused: boolean; size: number }) => React.ReactNode;
-}) {
-  const { isDark, theme } = useAppTheme();
-  const { isCompact, isShortHeight } = useResponsive();
-  const [pressAnim] = useState(() => new Animated.Value(0));
-  const [activeAnim] = useState(() => new Animated.Value(isFocused ? 1 : 0));
-  const [bounceAnim] = useState(() => new Animated.Value(1));
-  const prevFocusedRef = useRef(isFocused);
+  icon: (props: { color: string; focused: boolean; size: number }) => ReactNode;
+};
+
+export function RegularTabButton({ isFocused, onPress, onLongPress, label, icon }: Props) {
+  const { theme } = useAppTheme();
+  const { isCompact } = useResponsive();
+  const reducedMotion = useReducedMotion();
+  const color = isFocused ? theme.primary : theme.mutedForeground;
+
+  const [anims] = useState(() => {
+    const pressScale = new Animated.Value(1);
+    const activeAnim = new Animated.Value(isFocused ? 1 : 0);
+    return {
+      pressScale,
+      activeAnim,
+      pillScaleX: activeAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.7, 1],
+      }),
+      iconScale: activeAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 1.08],
+      }),
+    };
+  });
 
   useEffect(() => {
-    Animated.timing(activeAnim, {
-      toValue: isFocused ? 1 : 0,
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-
-    if (!prevFocusedRef.current && isFocused) {
-      bounceAnim.setValue(0);
-      Animated.timing(bounceAnim, {
-        toValue: 1,
-        duration: 360,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
+    const target = isFocused ? 1 : 0;
+    if (reducedMotion) {
+      anims.activeAnim.setValue(target);
+      return;
     }
-
-    prevFocusedRef.current = isFocused;
-  }, [activeAnim, bounceAnim, isFocused]);
+    const anim = Animated.spring(anims.activeAnim, {
+      toValue: target,
+      damping: 16,
+      stiffness: 220,
+      mass: 0.7,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [anims.activeAnim, isFocused, reducedMotion]);
 
   const handlePressIn = () => {
-    Animated.timing(pressAnim, { toValue: 1, duration: 100, useNativeDriver: true }).start();
-  };
-  const handlePressOut = () => {
-    Animated.timing(pressAnim, { toValue: 0, duration: 140, useNativeDriver: true }).start();
+    if (reducedMotion) return;
+    Animated.timing(anims.pressScale, {
+      toValue: 0.88,
+      duration: 90,
+      useNativeDriver: true,
+    }).start();
   };
 
-  const pressScale = pressAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 0.94] });
-  const bounceScale = bounceAnim.interpolate({
-    inputRange: [0, 0.45, 0.78, 1],
-    outputRange: [0.92, 1.13, 0.98, 1],
-  });
-  const bounceTranslateY = bounceAnim.interpolate({
-    inputRange: [0, 0.45, 0.78, 1],
-    outputRange: [0, -2.5, 0.5, 0],
-  });
-  const iconColor = isFocused ? theme.primary : theme.mutedForeground;
+  const handlePressOut = () => {
+    if (reducedMotion) {
+      anims.pressScale.setValue(1);
+      return;
+    }
+    Animated.spring(anims.pressScale, {
+      toValue: 1,
+      damping: 14,
+      stiffness: 260,
+      useNativeDriver: true,
+    }).start();
+  };
 
   return (
     <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isFocused }}
+      accessibilityLabel={label}
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={styles.tabPressable}
-      android_ripple={null}
+      style={({ pressed }) => [styles.tab, pressed && { opacity: 0.8 }]}
     >
-      <View style={styles.tabInner}>
-        <Animated.View
-          style={[
-            styles.childrenWrap,
-            { transform: [{ scale: pressScale }] },
-          ]}
-        >
-          <View style={[styles.iconWrap, isShortHeight && { height: 26 }]}>
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.activeCircle,
-                {
-                  backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.primaryLight,
-                  opacity: activeAnim,
-                },
-              ]}
-            />
-            <Animated.View
-              style={{
-                transform: [{ scale: bounceScale }, { translateY: bounceTranslateY }],
-              }}
-            >
-              {icon({ color: iconColor, focused: isFocused, size: isCompact || isShortHeight ? 20 : 22 })}
-            </Animated.View>
-          </View>
-          <AppText
-            adjustsFontSizeToFit
-            ellipsizeMode="tail"
-            minimumFontScale={0.85}
-            numberOfLines={1}
+      <Animated.View style={[styles.inner, { transform: [{ scale: anims.pressScale }] }]}>
+        <View style={styles.icon}>
+          <Animated.View
             style={[
-              styles.tabLabel,
-              isCompact && { fontSize: 10, lineHeight: 14, paddingHorizontal: 1 },
-              { color: isFocused ? theme.primary : theme.mutedForeground },
-              isFocused && { fontWeight: '700' },
+              styles.activePill,
+              {
+                backgroundColor: `${theme.primary}18`,
+                opacity: anims.activeAnim,
+                transform: [{ scaleX: anims.pillScaleX }],
+              },
             ]}
-          >
-            {label}
-          </AppText>
-        </Animated.View>
-      </View>
+          />
+          <Animated.View style={{ transform: [{ scale: anims.iconScale }] }}>
+            {icon({ color, focused: isFocused, size: isCompact ? 22 : 24 })}
+          </Animated.View>
+        </View>
+        <AppText
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          numberOfLines={1}
+          style={[styles.label, { color, fontSize: isCompact ? 11.5 : 12.5, fontWeight: isFocused ? '700' : '500' }]}
+        >
+          {label}
+        </AppText>
+      </Animated.View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  tabPressable: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-  },
-  tabInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    width: '100%',
-    flex: 1,
-  },
-  childrenWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 0,
-    width: '100%',
-  },
-  iconWrap: {
-    width: 34,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeCircle: {
-    position: 'absolute',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-  },
-  tabLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    lineHeight: 16,
-    paddingHorizontal: 2,
-    textAlign: 'center',
-    width: '100%',
-  },
+  tab: { flex: 1, height: '100%' },
+  inner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%' },
+  icon: { height: 30, alignItems: 'center', justifyContent: 'center', position: 'relative', width: '100%' },
+  activePill: { borderRadius: 15, height: 30, position: 'absolute', width: 48 },
+  label: { lineHeight: 17, paddingHorizontal: 2, textAlign: 'center', width: '100%' },
 });

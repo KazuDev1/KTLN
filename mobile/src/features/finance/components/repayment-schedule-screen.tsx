@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -550,7 +550,7 @@ export function RepaymentScheduleScreen() {
                     {[
                       (next.overdueDays ?? 0) > 0 ? `Quá hạn ${next.overdueDays} ngày` : null,
                       (next.penaltyRemaining ?? next.penaltyDue) > 0
-                        ? `Phí phạt +${formatVnd(next.penaltyRemaining ?? next.penaltyDue, locale)}`
+                        ? `Phát sinh quá hạn +${formatVnd(next.penaltyRemaining ?? next.penaltyDue, locale)}`
                         : null,
                       (next.unpostedOverdueCharges ?? 0) > 0
                         ? `Chờ ghi nhận ${formatVnd(next.unpostedOverdueCharges ?? 0, locale)}`
@@ -909,7 +909,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     paddingBottom: 20,
   },
@@ -922,9 +922,9 @@ const styles = StyleSheet.create({
   sectionBlock: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 10,
     paddingBottom: 10,
     width: '100%',
@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   sectionTypeText: {
     fontSize: 12.5,
@@ -1122,8 +1122,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 20,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: cardLayout.inset,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
   },
   emptyCardText: {

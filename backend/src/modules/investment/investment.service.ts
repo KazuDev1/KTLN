@@ -49,7 +49,7 @@ function directPayoutMovementKey(loanId: string): string {
 
 export type InvestmentFundingInput = Pick<
   CreateInvestmentDto,
-  'amount' | 'sourceSavingsAccountId' | 'idempotencyKey'
+  'amount' | 'sourceSavingsAccountId' | 'idempotencyKey' | 'acceptTerms'
 > &
   Partial<
     Pick<
@@ -207,12 +207,34 @@ export class InvestmentService {
       });
     }
 
-    // Bind the payment attempt to the exact borrower offer before any money
-    // movement. The controller has already verified Smart OTP; this lookup
-    // makes the resulting acceptance evidence refer to the offer actually
-    // shown to the investor.
+    // V2 funds custody only. The agreement does not exist at this point.
+    // Refuse the legacy SmartCA path (which skips PIN/OTP in the controller)
+    // and never trust a client-supplied authentication reference.
+    const signAfterFunding = initialLoan.contractFlowVersion === 2;
+    if (signAfterFunding) {
+      const mandate = input.authorizationMethod === 'AUTO_INVEST_MANDATE';
+      if (
+        input.signatureMethod != null ||
+        input.signatureData != null ||
+        input.smartCaTransactionId != null ||
+        (mandate
+          ? input.origin !== 'AUTO_INVEST' ||
+            !input.autoInvestConfigId ||
+            !input.autoInvestExecutionId ||
+            !input.mandateId
+          : input.acceptTerms !== true ||
+            !smartOtpVerificationReference ||
+            input.origin === 'AUTO_INVEST')
+      ) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, {
+          message: 'Funding authorization is required before contributing',
+        });
+      }
+    }
+
+    // Legacy loans continue to bind each investment to a signed application.
     let signedOffer: Contract | null = null;
-    if (this.contracts && this.investorAcceptances) {
+    if (!signAfterFunding && this.contracts && this.investorAcceptances) {
       const offer = await this.contracts
         .findOne({
           id: initialLoan.currentApplicationContractId,
@@ -269,7 +291,9 @@ export class InvestmentService {
         message: 'Investor savings account is not owned by investor',
       });
     }
-    const borrowerAccountId = await this.borrowerSavingsAccountId(initialLoan);
+    const borrowerAccountId = signAfterFunding
+      ? null
+      : await this.borrowerSavingsAccountId(initialLoan);
     // An omitted key is a new investment intent. Reusing a deterministic
     // investor/loan/amount key would incorrectly merge two intentional
     // participations by the same investor; clients that retry must send the
@@ -277,7 +301,7 @@ export class InvestmentService {
     let idempotencyKey =
       input.idempotencyKey?.trim() || `investment-funding:${randomUUID()}`;
     let existing = await this.findByFundingIdempotencyKey(idempotencyKey);
-    if (!existing && input.idempotencyKey?.trim()) {
+    if (!signAfterFunding && !existing && input.idempotencyKey?.trim()) {
       existing = await this.findRecoverableFunding(
         investorId,
         initialLoan.id,
@@ -298,6 +322,11 @@ export class InvestmentService {
         existing.investorId !== investorId ||
         existing.loanId !== initialLoan.id ||
         Number(existing.amount.toString()) !== input.amount ||
+        (signAfterFunding &&
+          (existing.fundingPath !== 'CUSTODY' ||
+            existing.authorizationMethod !==
+              (input.authorizationMethod ?? 'SMART_OTP') ||
+            sourceChanged)) ||
         (sourceChanged && !isRecoverable)
       ) {
         throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID, {
@@ -436,7 +465,10 @@ export class InvestmentService {
         if (!loan) {
           throw new AppException(ErrorCode.LOAN_NOT_FOUND);
         }
-        if (!['FUNDING'].includes(loan.status)) {
+        if (
+          loan.status !== 'FUNDING' ||
+          (loan.contractFlowVersion === 2) !== signAfterFunding
+        ) {
           throw new AppException(ErrorCode.INVESTMENT_NOT_OPEN, {
             message: 'Loan is not open for funding (must be FUNDING)',
           });
@@ -457,10 +489,9 @@ export class InvestmentService {
         );
         const amountMinor = decimalToScaledInteger(amount);
         const principalMinor = decimalToScaledInteger(loan.amount);
-        const previousCommittedCount = await this.committedInvestmentCount(
-          loan.id,
-          session,
-        );
+        const previousCommittedCount = signAfterFunding
+          ? null
+          : await this.committedInvestmentCount(loan.id, session);
 
         if (fundedMinor + reservedMinor + amountMinor > principalMinor) {
           throw new AppException(ErrorCode.INVESTMENT_LIMIT_EXCEEDED, {
@@ -503,9 +534,17 @@ export class InvestmentService {
           autoInvestConfigId: input.autoInvestConfigId ?? null,
           autoInvestExecutionId: input.autoInvestExecutionId ?? null,
           borrowerId: loan.borrowerId,
-          contractStatus: 'ACTIVE',
+          contractStatus: signAfterFunding ? 'PENDING' : 'ACTIVE',
+          ...(signAfterFunding && {
+            fundingAuthorizedAt: reserveAt,
+            fundingVerificationReference:
+              input.authorizationMethod === 'AUTO_INVEST_MANDATE'
+                ? input.mandateId
+                : smartOtpVerificationReference,
+          }),
           fundingIdempotencyKey: idempotencyKey,
           fundingPath:
+            !signAfterFunding &&
             loan.platformFeePolicyVersion == null &&
             fundedMinor === 0n &&
             previousCommittedCount === 0 &&
@@ -519,7 +558,7 @@ export class InvestmentService {
           mandateId: input.mandateId ?? null,
           origin: input.origin ?? 'MANUAL',
           sourceSavingsAccountId,
-          signatureMethod: resolvedSignatureMethod,
+          signatureMethod: signAfterFunding ? null : resolvedSignatureMethod,
           signedAt: null,
           status: 'CONFIRMED',
           fundingState: 'PENDING',
@@ -599,6 +638,11 @@ export class InvestmentService {
                 loanId: loan.id,
                 amount: input.amount,
                 idempotencyKey,
+                ...(signAfterFunding && {
+                  authorizationMethod: investment.authorizationMethod,
+                  fundingAuthorizedAt: reserveAt,
+                  termsAccepted: input.acceptTerms === true,
+                }),
               },
             },
           ],
@@ -786,6 +830,14 @@ export class InvestmentService {
     if (!['FUNDING', 'FUNDED'].includes(loan.status)) {
       throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
     }
+    if (
+      loan.contractFlowVersion === 2 &&
+      (loan.status !== 'FUNDING' ||
+        !investment.fundingAuthorizedAt ||
+        investment.fundingPath !== 'CUSTODY')
+    ) {
+      throw new AppException(ErrorCode.INVESTMENT_STATE_INVALID);
+    }
     if (isFundingFailed) {
       await this.requeueFailedFunding(
         investment,
@@ -926,7 +978,7 @@ export class InvestmentService {
     try {
       const loan = await this.loans
         .findOne({ id: investment.loanId })
-        .select('id amount currency')
+        .select('id amount currency borrowerId contractFlowVersion')
         .lean()
         .exec();
       if (!loan) return;
@@ -959,18 +1011,26 @@ export class InvestmentService {
         amount: String(amount),
         currency: String(loan.currency ?? 'VND'),
         ownershipBps: String(ownershipBps),
-        signatureMethod:
-          investment.signatureMethod === 'SMART_CA'
-            ? 'SMART_CA'
-            : investment.authorizationMethod === 'AUTO_INVEST_MANDATE' ||
-                investment.signatureMethod === 'AUTO_INVEST_MANDATE'
-              ? 'AUTO_INVEST_MANDATE'
-              : 'HANDWRITTEN',
       };
-      if (investment.mandateId) details.mandateId = investment.mandateId;
-      if (investment.loanOfferHash)
-        details.contractHash = investment.loanOfferHash;
-      if (signatureHash) details.signatureHash = signatureHash;
+      if (loan.contractFlowVersion === 2) {
+        details.authorizationMethod = investment.authorizationMethod;
+      } else {
+        // Legacy auto-invest records may store the mandate as a signature method.
+        if (
+          investment.authorizationMethod === 'AUTO_INVEST_MANDATE' ||
+          investment.signatureMethod === 'AUTO_INVEST_MANDATE'
+        ) {
+          details.authorizationMethod = 'AUTO_INVEST_MANDATE';
+        } else {
+          details.signatureMethod =
+            investment.signatureMethod === 'SMART_CA'
+              ? 'SMART_CA'
+              : 'HANDWRITTEN';
+        }
+        if (investment.loanOfferHash)
+          details.contractHash = investment.loanOfferHash;
+        if (signatureHash) details.signatureHash = signatureHash;
+      }
       const event = await this.blockchain.recordWorkflowEvent({
         aggregateType: 'LOAN',
         aggregateId: loan.id,
@@ -979,7 +1039,10 @@ export class InvestmentService {
         actorId: investorId,
         subjectId: loan.borrowerId,
         idempotencyKey: `investment-committed:${investment.id}`,
-        occurredAt: investment.acceptedAt ?? investment.createdAt,
+        occurredAt:
+          investment.fundingAuthorizedAt ??
+          investment.acceptedAt ??
+          investment.createdAt,
         details,
       });
       if (event.transactionId) {
@@ -1003,6 +1066,12 @@ export class InvestmentService {
       .findOne({ id: loanId, status: 'FUNDED' })
       .exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
+    if (loan.contractFlowVersion === 2 && loan.signingStatus) {
+      if (loan.signingStatus === 'SIGNED' && this.loanService) {
+        return this.loanService.orchestrateFundedLoan(loanId, actorUserId);
+      }
+      return loan;
+    }
     const investment = await this.investments
       .findOne({
         loanId,
@@ -1063,7 +1132,7 @@ export class InvestmentService {
       try {
         const loan = await this.loans
           .findOne({ id: finalized.loanId })
-          .select('borrowerId')
+          .select('borrowerId contractFlowVersion')
           .lean()
           .exec();
         if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
@@ -1074,6 +1143,25 @@ export class InvestmentService {
           loan.borrowerId,
           finalized.loanId,
         );
+        if (loan.contractFlowVersion === 2) {
+          // Only completion of the signing round may start disbursement.
+          await this.loans
+            .updateOne(
+              {
+                id: finalized.loanId,
+                status: 'FUNDED',
+                signingStatus: 'PENDING',
+              },
+              {
+                $set: {
+                  fundedOrchestrationStatus: 'PENDING',
+                  fundedOrchestrationStep: 'WAITING_FOR_SIGNATURES',
+                },
+              },
+            )
+            .exec();
+          return;
+        }
         await this.loans
           .updateOne(
             { id: finalized.loanId, status: 'FUNDED' },
@@ -1208,12 +1296,18 @@ export class InvestmentService {
         .session(session)
         .exec();
       if (!investment) throw new AppException(ErrorCode.INVESTMENT_NOT_FOUND);
+      const loan = await this.loans
+        .findOne({ id: investment.loanId })
+        .session(session)
+        .exec();
+      if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+      const signAfterFunding = loan.contractFlowVersion === 2;
       if (
         investment.status === 'CONFIRMED' &&
         investment.fundingState !== 'PENDING' &&
         investment.fundingState !== 'FAILED'
       ) {
-        if (this.investorAcceptances) {
+        if (!signAfterFunding && this.investorAcceptances) {
           const acceptance = await this.investorAcceptances
             .findOne({ investmentId: investment.id })
             .session(session)
@@ -1224,20 +1318,23 @@ export class InvestmentService {
             );
           }
         }
-        const loan = await this.loans.findOne({ id: investment.loanId }).exec();
         return {
           investment,
           loanId: investment.loanId,
           loanStatus: loan?.status,
         };
       }
-      const loan = await this.loans
-        .findOne({ id: investment.loanId })
-        .session(session)
-        .exec();
-      if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+      if (
+        signAfterFunding &&
+        (investment.fundingPath !== 'CUSTODY' ||
+          !investment.fundingAuthorizedAt ||
+          investment.fundingState !== 'PENDING' ||
+          investment.status !== 'CONFIRMED')
+      ) {
+        throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+      }
       let acceptance: InvestorAcceptance | null = null;
-      if (this.contracts && this.investorAcceptances) {
+      if (!signAfterFunding && this.contracts && this.investorAcceptances) {
         const offer = await this.contracts
           .findOne({
             id: loan.currentApplicationContractId,
@@ -1285,6 +1382,7 @@ export class InvestmentService {
               reservedMinor - amountMinor,
             ),
             status: fullyFunded ? 'FUNDED' : 'FUNDING',
+            ...(fullyFunded && signAfterFunding && { fundedAt: new Date() }),
           },
         },
         { returnDocument: 'after', session },

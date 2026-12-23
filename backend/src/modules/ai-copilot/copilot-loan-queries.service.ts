@@ -1,3 +1,4 @@
+import { hasApplicationConsent } from '../loan/application-consent';
 import { Contract } from '@modules/contract/schemas/contract.schema';
 import { LOAN_REVIEW_FILTER } from '@modules/loan/loan-review.policy';
 import { LoanService } from '@modules/loan/loan.service';
@@ -116,7 +117,7 @@ export class CopilotLoanQueriesService {
       .sort({ aiProbabilityOfDefault: -1, submittedAt: -1, createdAt: -1 })
       .limit(limit)
       .select(
-        'id referenceCode borrowerId amount termMonths annualInterestRate status applicationStep aiScoringStatus aiProbabilityOfDefault aiRiskLevel applicationSignatureStatus decisionOutcome overdueDays submittedAt disbursementStatus fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus',
+        'id referenceCode borrowerId amount termMonths annualInterestRate status applicationStep aiScoringStatus aiProbabilityOfDefault aiRiskLevel contractFlowVersion applicationConsentAt applicationSignatureStatus decisionOutcome overdueDays submittedAt disbursementStatus fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus',
       )
       .lean()
       .exec();
@@ -187,6 +188,8 @@ export class CopilotLoanQueriesService {
         termMonths: loan.termMonths,
         pdPercent,
         riskLevel,
+        contractFlowVersion: loan.contractFlowVersion,
+        applicationConsentAt: loan.applicationConsentAt,
         applicationSignatureStatus:
           loan.applicationSignatureStatus ?? 'PENDING',
         decisionOutcome: loan.decisionOutcome ?? 'PENDING',
@@ -223,7 +226,7 @@ export class CopilotLoanQueriesService {
     const loan = await this.loans
       .findOne({ $or: [{ id: resolved }, { referenceCode: resolved }] })
       .select(
-        'id referenceCode borrowerId amount termMonths annualInterestRate status applicationStep aiScoringStatus aiProbabilityOfDefault aiRiskLevel applicationSignatureStatus decisionOutcome overdueDays submittedAt disbursementStatus fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus',
+        'id referenceCode borrowerId amount termMonths annualInterestRate status applicationStep aiScoringStatus aiProbabilityOfDefault aiRiskLevel contractFlowVersion applicationConsentAt applicationSignatureStatus decisionOutcome overdueDays submittedAt disbursementStatus fineractProvisioningStatus fineractDisbursementStatus fineractPayoutStatus',
       )
       .lean()
       .exec();
@@ -279,11 +282,11 @@ export class CopilotLoanQueriesService {
             ]
           : []),
         {
-          label: `Đơn vay: ${loan.applicationSignatureStatus ?? 'PENDING'}`,
-          tone:
-            loan.applicationSignatureStatus === 'SIGNED'
-              ? 'success'
-              : 'warning',
+          label:
+            loan.contractFlowVersion === 2 && loan.applicationConsentAt
+              ? 'Đã xác nhận hồ sơ'
+              : `Đơn vay: ${loan.applicationSignatureStatus ?? 'PENDING'}`,
+          tone: hasApplicationConsent(loan) ? 'success' : 'warning',
         },
       ],
     });
@@ -307,6 +310,8 @@ export class CopilotLoanQueriesService {
         annualInterestRatePercent: annualRate,
         pdPercent,
         riskLevel,
+        contractFlowVersion: loan.contractFlowVersion,
+        applicationConsentAt: loan.applicationConsentAt,
         applicationSignatureStatus:
           loan.applicationSignatureStatus ?? 'PENDING',
         decisionOutcome: loan.decisionOutcome ?? 'PENDING',

@@ -486,7 +486,6 @@ export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 
 
       <GradientHeader
         onBack={() => router.back()}
-        subtitle={`Cập nhật lần cuối: ${lastUpdated}`}
         title={title}
       />
 
@@ -511,6 +510,7 @@ export function LegalScreen({ title, kind }: { title: string; kind: 'privacy' | 
           <AppText color="primary" style={{ fontSize: typography.fontSize.sm }} variant="bodyStrong">
             Vui lòng đọc kỹ các điều khoản dưới đây trước khi sử dụng dịch vụ của chúng tôi.
           </AppText>
+          <AppText color="mutedForeground" style={{ fontSize: 12, marginTop: spacing.xs }}>Cập nhật lần cuối: {lastUpdated}</AppText>
         </View>
 
         <View style={{ gap: spacing.xl }}>

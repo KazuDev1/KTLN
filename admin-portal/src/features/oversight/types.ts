@@ -119,7 +119,38 @@ export interface InvestorSettlementDetail extends InvestorSettlementRequestItem 
   } | null;
 }
 
+export type SigningStatus = "PENDING" | "SIGNED" | "DECLINED" | "EXPIRED";
+
+export interface ContractSigning {
+  contractId: string;
+  loanId: string;
+  referenceCode: string;
+  version: number;
+  documentHash: string;
+  status: "PENDING" | "ACTIVE" | "CANCELLED" | "COMPLETED";
+  signingStatus: SigningStatus;
+  amount: number;
+  termMonths: number;
+  annualInterestRate: number;
+  generatedAt: string;
+  deadlineAt: string;
+  cancelledAt?: string | null;
+  signedCount: number;
+  totalCount: number;
+  signers: {
+    id: string;
+    displayName: string;
+    role: "BORROWER" | "INVESTOR";
+    amount: number;
+    status: SigningStatus | "SIGNING";
+    signatureMethod?: "HANDWRITTEN" | "SMART_CA" | null;
+    signedAt?: string | null;
+    declinedAt?: string | null;
+  }[];
+}
+
 export interface ContractItem {
+  signing?: ContractSigning | null;
   canViewSignedPdf?: boolean;
   id: string;
   referenceCode?: string | null;
@@ -231,6 +262,7 @@ export interface RoleCatalogResponse {
 }
 
 export interface OversightQuery {
+  signingStatus?: SigningStatus;
   page?: number;
   limit?: number;
   status?: string;

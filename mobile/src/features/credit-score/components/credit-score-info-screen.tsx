@@ -2,8 +2,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { BarChart2, CheckCircle2, Info, ShieldCheck } from 'lucide-react-native';
 import { AppText } from '@/components/ui/app-text';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useAppTheme } from '@/theme/theme-provider';
-import { modernBankingColors, radii } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useI18n } from '@/i18n';
 import { useCreditScore } from '../api/credit-score.api';
 import { GradientHeader } from '@/components/navigation/app-header';
@@ -11,16 +13,16 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatVnd } from '@/features/finance/utils/formatters';
 
 export function CreditScoreInfoScreen() {
-  const { theme, mode } = useAppTheme();
-  const isDark = mode === 'dark';
+  const { theme, isDark } = useAppTheme();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const { locale, t } = useI18n();
   const { loanId } = useLocalSearchParams<{ loanId?: string }>();
-  const { data } = useCreditScore(loanId);
+  const { data, loading } = useCreditScore(loanId);
   const router = useRouter();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
         subtitle="Chi tiết xếp hạng & cách đánh giá"
@@ -29,9 +31,18 @@ export function CreditScoreInfoScreen() {
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.container}>
+        <View
+          style={[
+            styles.container,
+            {
+              maxWidth: contentMaxWidth,
+              paddingHorizontal: horizontalPadding,
+            },
+          ]}
+        >
           {/* Card 1: Bảng thang điểm & Xếp loại */}
           <View
             style={[
@@ -68,98 +79,106 @@ export function CreditScoreInfoScreen() {
             <View style={[styles.cardDivider, { backgroundColor: theme.border }]} />
 
             <View style={{ gap: 8 }}>
-              {data?.bands.map((band) => {
-                const isCurrentBand = band.rating === data.rating;
-                return (
-                  <View
-                    key={band.rating}
-                    style={[
-                      styles.bandRow,
-                      {
-                        backgroundColor: isCurrentBand
-                          ? isDark
-                            ? 'rgba(59, 130, 246, 0.12)'
-                            : `${theme.primary}12`
-                          : isDark
-                            ? 'rgba(255, 255, 255, 0.02)'
-                            : modernBankingColors.surfaceSecondary,
-                        borderColor: isCurrentBand
-                          ? isDark
-                            ? 'rgba(96, 165, 250, 0.35)'
-                            : `${theme.primary}35`
-                          : 'transparent',
-                        borderWidth: isCurrentBand ? 1 : 0,
-                      },
-                    ]}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                      {isCurrentBand ? (
-                        <CheckCircle2 color={theme.primary} size={15} />
-                      ) : (
-                        <View
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: 3,
-                            backgroundColor: theme.mutedForeground,
-                            marginLeft: 4,
-                            marginRight: 4,
-                          }}
-                        />
-                      )}
-                      <View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <AppText
+              {loading || !data ? (
+                <>
+                  <Skeleton borderRadius={10} height={54} width="100%" />
+                  <Skeleton borderRadius={10} height={54} width="100%" />
+                  <Skeleton borderRadius={10} height={54} width="100%" />
+                </>
+              ) : (
+                data.bands.map((band) => {
+                  const isCurrentBand = band.rating === data.rating;
+                  return (
+                    <View
+                      key={band.rating}
+                      style={[
+                        styles.bandRow,
+                        {
+                          backgroundColor: isCurrentBand
+                            ? isDark
+                              ? 'rgba(59, 130, 246, 0.12)'
+                              : `${theme.primary}12`
+                            : isDark
+                              ? 'rgba(255, 255, 255, 0.02)'
+                              : modernBankingColors.surfaceSecondary,
+                          borderColor: isCurrentBand
+                            ? isDark
+                              ? 'rgba(96, 165, 250, 0.35)'
+                              : `${theme.primary}35`
+                            : 'transparent',
+                          borderWidth: isCurrentBand ? 1 : 0,
+                        },
+                      ]}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                        {isCurrentBand ? (
+                          <CheckCircle2 color={theme.primary} size={15} />
+                        ) : (
+                          <View
                             style={{
-                              color: isCurrentBand ? theme.primary : theme.foreground,
-                              fontWeight: isCurrentBand ? '700' : '600',
-                              fontSize: 13,
+                              width: 6,
+                              height: 6,
+                              borderRadius: 3,
+                              backgroundColor: theme.mutedForeground,
+                              marginLeft: 4,
+                              marginRight: 4,
                             }}
-                          >
-                            {band.ratingLabel}
-                          </AppText>
-                          {isCurrentBand ? (
-                            <View
+                          />
+                        )}
+                        <View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <AppText
                               style={{
-                                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : modernBankingColors.primaryLight,
-                                borderRadius: 6,
-                                paddingHorizontal: 5,
-                                paddingVertical: 1.5,
+                                color: isCurrentBand ? theme.primary : theme.foreground,
+                                fontWeight: isCurrentBand ? '700' : '600',
+                                fontSize: 13,
                               }}
                             >
-                              <AppText style={{ color: theme.primary, fontSize: 10, fontWeight: '700' }}>
-                                Hiện tại
-                              </AppText>
-                            </View>
-                          ) : null}
+                              {band.ratingLabel}
+                            </AppText>
+                            {isCurrentBand ? (
+                              <View
+                                style={{
+                                  backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : modernBankingColors.primaryLight,
+                                  borderRadius: 6,
+                                  paddingHorizontal: 5,
+                                  paddingVertical: 1.5,
+                                }}
+                              >
+                                <AppText style={{ color: theme.primary, fontSize: 10, fontWeight: '700' }}>
+                                  Hiện tại
+                                </AppText>
+                              </View>
+                            ) : null}
+                          </View>
+                          <AppText
+                            color={isCurrentBand ? 'primary' : 'mutedForeground'}
+                            style={{ fontSize: 11.5, marginTop: 1, fontWeight: isCurrentBand ? '600' : '400' }}
+                          >
+                            {band.minimumScore} – {band.maximumScore} điểm
+                          </AppText>
                         </View>
+                      </View>
+
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
+                          Hạn mức vay tối đa
+                        </AppText>
                         <AppText
-                          color={isCurrentBand ? 'primary' : 'mutedForeground'}
-                          style={{ fontSize: 11.5, marginTop: 1, fontWeight: isCurrentBand ? '600' : '400' }}
+                          style={{
+                            color: isCurrentBand ? theme.primary : theme.foreground,
+                            fontSize: 13,
+                            fontWeight: '700',
+                            marginTop: 1,
+                          }}
                         >
-                          {band.minimumScore} – {band.maximumScore} điểm
+                          {band.maxLoanAmount != null ? formatVnd(band.maxLoanAmount, locale) : '—'}
                         </AppText>
                       </View>
                     </View>
-
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <AppText color="mutedForeground" style={{ fontSize: 10.5 }} variant="caption">
-                        Hạn mức vay tối đa
-                      </AppText>
-                      <AppText
-                        style={{
-                          color: isCurrentBand ? theme.primary : theme.foreground,
-                          fontSize: 13,
-                          fontWeight: '700',
-                          marginTop: 1,
-                        }}
-                      >
-                        {band.maxLoanAmount != null ? formatVnd(band.maxLoanAmount, locale) : '—'}
-                      </AppText>
-                    </View>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </View>
           </View>
 
@@ -242,21 +261,15 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   container: {
-    paddingHorizontal: 12,
+    alignSelf: 'center',
     gap: 8,
     width: '100%',
   },
   card: {
-    borderRadius: radii.md,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
+    borderRadius: cardLayout.radius,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: cardLayout.inset,
+    paddingVertical: 12,
   },
   cardHeader: {
     alignItems: 'center',

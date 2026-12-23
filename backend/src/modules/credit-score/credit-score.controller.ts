@@ -14,4 +14,8 @@ export class CreditScoreController {
   @Get('credit-score') getCreditScore(@CurrentUser() user: AuthenticatedUser) {
     return this.service.getCreditSummary(user.id, { checkSetup: true });
   }
+  @Get('credit-score/history')
+  getCreditScoreHistory(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.getHistory(user.id);
+  }
 }

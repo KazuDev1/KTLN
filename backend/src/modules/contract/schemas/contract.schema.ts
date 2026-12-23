@@ -16,6 +16,19 @@ import {
   generateReferenceCode,
 } from '@common/utils/id-generator';
 
+export type SigningParty = {
+  id: string;
+  userId: string;
+  displayName: string;
+  role: 'INVESTOR' | 'BORROWER';
+  amount: number;
+  investmentIds: string[];
+  status: 'PENDING' | 'SIGNED' | 'SIGNING' | 'DECLINED' | 'EXPIRED';
+  proof?: import('./contract-signature.schema').ContractSignature;
+  signedAt?: Date;
+  declinedAt?: Date;
+  signatureMethod?: 'SMART_CA' | 'HANDWRITTEN';
+};
 @Schema({ collection: 'contracts', timestamps: true })
 export class Contract extends PublicDocument {
   @Prop({
@@ -165,6 +178,20 @@ export class Contract extends PublicDocument {
 
   @Prop({ default: null, type: Date })
   finalizedAt!: Date | null;
+  @Prop({ type: Number, default: 1 }) flowVersion!: number;
+  @Prop({ type: String, default: null }) signingStatus!:
+    'PENDING' | 'SIGNED' | 'DECLINED' | 'EXPIRED' | null;
+  @Prop({ type: Date }) deadlineAt!: Date;
+  @Prop({ type: Date }) cancelledAt?: Date;
+  @Prop({ type: [Number] }) reminderHours!: number[];
+  @Prop({ type: [Object], default: undefined }) signers!: SigningParty[];
+  @Prop({ type: Object })
+  signingDocument?: import('../loan-application-document-data').LoanApplicationDocumentData;
+  @Prop({ type: String }) receiptObjectKey?: string;
+  @Prop({ type: String }) receiptHash?: string;
+  @Prop({ type: Date }) notifiedAt?: Date;
+  @Prop({ type: Date }) settlingAt?: Date;
+  @Prop({ type: Date }) settledAt?: Date;
 }
 export const ContractSchema = configureSchema(
   SchemaFactory.createForClass(Contract),
@@ -182,3 +209,6 @@ ContractSchema.index(
   },
 );
 ContractSchema.index({ loanId: 1, scope: 1, version: -1 });
+
+ContractSchema.index({ flowVersion: 1, signingStatus: 1, deadlineAt: 1 });
+ContractSchema.index({ 'signers.userId': 1, generatedAt: -1 });

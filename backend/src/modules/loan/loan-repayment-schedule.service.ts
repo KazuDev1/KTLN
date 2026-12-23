@@ -95,6 +95,7 @@ export class LoanRepaymentScheduleService {
       decimalToSafeNumber(loan.annualInterestRate),
       loan.termMonths,
       loan.approvedAt ?? loan.createdAt,
+      loan.productAmortizationType === 'amortizationType.equal.principal',
     );
   }
 }

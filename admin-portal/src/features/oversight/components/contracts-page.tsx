@@ -13,6 +13,7 @@ import { SummaryCard } from "@/components/cards/summary-card";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -44,9 +45,10 @@ import { exportToExcel } from "@/lib/export-excel";
 import { PaginationPageButtons } from "@/components/ui/pagination-page-buttons";
 import { createLatestRequest } from "@/lib/latest-request";
 import { cn } from "@/lib/utils";
-import { getStaffContractPdf, getStaffContracts } from "../services/oversight-api";
+import { getStaffContractPdf, getStaffContracts, getStaffSigning } from "../services/oversight-api";
 import { appToast } from "@/lib/toast";
-import type { ContractListResponse } from "../types";
+import type { ContractListResponse, ContractSigning, SigningStatus } from "../types";
+import { ContractSigningPanel } from "./contract-signing-panel";
 import { UserIdentifier, LoanIdentifier, TransactionIdentifier } from "@/components/ui/business-id";
 
 const PAGE_SIZE = 20;
@@ -61,6 +63,10 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
   const { accessToken } = useAuth();
   const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState("");
+  const [signingStatus, setSigningStatus] = useState<SigningStatus | "">("");
+  const [signing, setSigning] = useState<ContractSigning | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const signingRequests = useRef(createLatestRequest());
   const [scope, setScope] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ContractListResponse | null>(null);
@@ -68,7 +74,7 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
   const [error, setError] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
   const requests = useRef(createLatestRequest());
-  useEffect(() => registerChatFilters("/contracts", { scope, status }), [scope, status]);
+  useEffect(() => registerChatFilters("/contracts", { scope, status, signingStatus }), [scope, status, signingStatus]);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -81,6 +87,7 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
         limit: PAGE_SIZE,
         search: search || undefined,
         status: status || undefined,
+        signingStatus: signingStatus || undefined,
         scope: scope || undefined,
         loanId,
       });
@@ -90,7 +97,28 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [accessToken, loanId, page, search, status, scope, t]);
+  }, [accessToken, loanId, page, search, status, scope, signingStatus, t]);
+
+  async function refreshSigning(item: ContractSigning) {
+    if (!accessToken) return;
+    const current = signingRequests.current.begin(item.contractId);
+    setRefreshing(true);
+    try {
+      const latest = await getStaffSigning(accessToken, item.loanId);
+      if (!current()) return;
+      if (!latest || latest.contractId !== item.contractId || latest.version !== item.version) {
+        setSigning(null);
+        appToast.error({ title: t("signing.refreshError") });
+        await load();
+        return;
+      }
+      setSigning(latest);
+    } catch {
+      if (current()) appToast.error({ title: t("signing.refreshError") });
+    } finally {
+      if (current()) setRefreshing(false);
+    }
+  }
 
   async function openPdf(id: string) {
     if (!accessToken || openingId) return;
@@ -152,7 +180,9 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
         t(`scope.${item.scope}`),
         `v${item.version}`,
         item.status,
-        item.signatureMethod ?? "",
+        item.signing
+          ? t("signing.progress", { signed: item.signing.signedCount, total: item.signing.totalCount })
+          : item.signatureMethod ?? "",
       ]),
     );
   };
@@ -264,6 +294,25 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
             </SelectContent>
           </Select>
         </div>
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[160px]">
+          <Select
+            value={signingStatus || "__all__"}
+            onValueChange={(value) => {
+              setSigningStatus(value === "__all__" ? "" : value as SigningStatus);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label={t("signing.title")} className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{t("signing.all")}</SelectItem>
+              {["PENDING", "SIGNED", "EXPIRED", "DECLINED"].map((value) => (
+                <SelectItem key={value} value={value}>{t(`signing.state.${value}`)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <RefreshToolbarButton loading={loading} onClick={() => void load()} />
         <ExportExcelButton disabled={loading || !data?.items.length} onClick={handleExport} />
         <ImportExcelButton
@@ -331,12 +380,34 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
                         </Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs">
-                        {item.signatureMethod ? t(`signature.${item.signatureMethod}`) : "—"}
+                        {item.signing ? (
+                          <div className="space-y-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-auto p-0 text-xs text-primary hover:underline"
+                              aria-label={`${t("signing.detail")} · ${item.signing.referenceCode || item.id}`}
+                              onClick={() => {
+                                if (!item.signing) return;
+                                setSigning(item.signing);
+                                void refreshSigning(item.signing);
+                              }}
+                            >
+                              <FileSignature className="size-3.5" />
+                              {t("signing.progress", { signed: item.signing.signedCount, total: item.signing.totalCount })}
+                            </Button>
+                            {item.signing.signingStatus === "PENDING" ? (
+                              <div className="text-muted-foreground">{t("signing.deadline")} · {formatDate(item.signing.deadlineAt)}</div>
+                            ) : item.signing.signingStatus !== "SIGNED" ? (
+                              <div className="text-destructive">{t(`signing.state.${item.signing.signingStatus}`)}</div>
+                            ) : null}
+                          </div>
+                        ) : item.signatureMethod ? t(`signature.${item.signatureMethod}`) : "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <TransactionIdentifier
                           hash={item.smartCaTransactionId}
-                          label="mã giao dịch SmartCA"
+                          label={t("columns.smartCa")}
                           prefixLength={8}
                           suffixLength={5}
                         />
@@ -389,6 +460,27 @@ export function ContractsPage({ loanId, initialSearch = "" }: { loanId?: string;
           </Card>
         )}
       </div>
+      <Dialog open={Boolean(signing)} onOpenChange={(open) => {
+        if (open) return;
+        signingRequests.current.invalidate();
+        setSigning(null);
+        setRefreshing(false);
+        void load();
+      }}>
+        {signing && (
+          <DialogContent className="max-w-4xl space-y-5">
+            <DialogHeader>
+              <DialogTitle>{t("signing.title")}</DialogTitle>
+              <DialogDescription>{t("signing.subtitle")}</DialogDescription>
+            </DialogHeader>
+            <ContractSigningPanel
+              signing={signing}
+              refresh={() => refreshSigning(signing)}
+              refreshing={refreshing}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
     </PageContainer>
   );
 }

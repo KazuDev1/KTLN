@@ -533,8 +533,7 @@ export function AutoInvestConfirmationScreen() {
           </View>
 
           <AppText style={styles.mandateDescription}>
-            Bằng việc xác nhận thỏa thuận này, bạn ủy quyền cho hệ thống PERA tự động tìm kiếm, khớp lệnh và xác
-            nhận hợp đồng vay trực tiếp với Bên vay khi thỏa mãn 100% tiêu chí đã cài đặt.
+            {t('signing.autoInvest')}
           </AppText>
 
           <TouchableOpacity

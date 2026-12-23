@@ -29,6 +29,7 @@
     "creditScoreLimits": "Borrower credit limits",
     "platformFee": "Platform fees",
     "funding": "Funding deadline",
+    "contractSigning": "Loan agreement signing",
     "aiAssistant": "AI Configuration Center",
     "aiPrompt": "AI Prompt & Rules",
     "aiUsage": "AI Usage & Logs",
@@ -105,6 +106,22 @@
     "loadError": "Could not load the platform fee policy.",
     "saved": "Platform fee policy saved.",
     "saveError": "Could not save the platform fee policy."
+  },
+  "contractSigning": {
+    "title": "Loan agreement signing deadline",
+    "description": "When funding is complete, the borrower and all investors receive a signing request. Disbursement requires all valid signatures and all other checks to pass.",
+    "duration": "Time allowed after issue",
+    "firstReminder": "First reminder before deadline",
+    "lastReminder": "Last reminder before deadline",
+    "hours": "hours",
+    "reminderHelp": "Set up to two reminders for people who have yet to sign. Leave both fields blank to disable automatic reminders.",
+    "invalidDuration": "Enter a whole number of hours from 1 to 8,760.",
+    "invalidReminder": "Use distinct positive whole hours below the signing duration.",
+    "snapshot": "Only agreements issued after saving use this policy. If someone declines or the deadline passes without all signatures, the system cancels the agreement and starts refunds.",
+    "loadError": "Could not load signing settings.",
+    "retry": "Retry",
+    "saved": "Signing settings saved.",
+    "saveError": "Could not save signing settings. Please retry."
   },
   "funding": {
     "title": "Funding deadline policy",

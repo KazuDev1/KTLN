@@ -10,6 +10,8 @@ export const REFUND_REASONS = [
   'FUNDING_EXPIRED',
   'ADMIN_CANCELLED',
   'SYSTEM_CANCELLED',
+  'SIGNING_DECLINED',
+  'SIGNING_EXPIRED',
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 export const REFUND_BATCH_STATUSES = [

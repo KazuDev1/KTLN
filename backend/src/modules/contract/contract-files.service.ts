@@ -62,6 +62,23 @@ export class ContractFilesService {
       })
       .exec();
     if (!investment) throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
+    if (!investment.investorAcceptanceId) {
+      const shared = await this.contracts
+        .findOne({
+          flowVersion: 2,
+          loanId,
+          status: { $in: ['ACTIVE', 'COMPLETED'] },
+          signers: {
+            $elemMatch: {
+              userId: investorId,
+              status: 'SIGNED',
+              investmentIds: investment.id,
+            },
+          },
+        })
+        .exec();
+      if (shared) return toFundedContractResponse(shared);
+    }
     if (!investment.investorAcceptanceId || !this.investorAcceptances) {
       throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
     }
@@ -122,6 +139,8 @@ export class ContractFilesService {
   async readSignedContractForStaff(id: string) {
     const contract = await this.contracts.findOne({ id }).exec();
     if (!contract) throw new AppException(ErrorCode.CONTRACT_NOT_FOUND);
+    if (contract.flowVersion === 2)
+      return (await this.streamFinalContract(contract)).body;
     if (contract.status !== 'ACTIVE') {
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
@@ -184,8 +203,15 @@ export class ContractFilesService {
       throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
     }
     const stored = await this.storage.readLoanContractObject(
-      contract.documentObjectKey,
+      contract.receiptObjectKey ?? contract.documentObjectKey,
     );
+    if (
+      contract.flowVersion === 2 &&
+      sha256ContractPdf(Buffer.from(stored.body)) !==
+        (contract.receiptHash ?? contract.documentHash)
+    ) {
+      throw new AppException(ErrorCode.LOAN_DOCUMENT_UNAVAILABLE);
+    }
     return {
       body: stored.body,
       contentType: 'application/pdf',

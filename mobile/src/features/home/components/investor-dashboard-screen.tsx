@@ -15,8 +15,6 @@ BarChart3,
 Bell,
 CalendarDays,
 CircleDollarSign,
-Eye,
-EyeOff,
 FilePlus,
 FolderKanban,
 LockKeyhole,
@@ -29,12 +27,17 @@ import { AppText } from '@/components/ui/app-text';
 import { AppHeader } from '@/components/navigation/app-header';
 import { HomeHeaderActions } from '@/components/navigation/home-header-actions';
 import {
+HomeAssetHeroCard,
+HomeAssetHeroMetric,
+formatGreetingName,
+} from '@/features/home/components/home-asset-hero-card';
+import {
 QuickFeaturesCategory,
 QuickFeaturesGrid,
 QuickFeatureItem,
 } from '@/features/home/components/quick-features-grid';
-import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
 import {
 ApiLoan,
 financeApi,
@@ -65,9 +68,10 @@ export function InvestorDashboardScreen() {
   const responsive = useResponsive();
   const { contentMaxWidth, horizontalPadding, isCompact } = responsive;
   const cardWidth = getCarouselCardWidth(responsive, { gap: spacing.cardGap, maxCardWidth: 380 });
-  const currentUser = useAuthStore((state) => state.currentUser);
 
   const [showBalance, setShowBalance] = useState(true);
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const displayName = formatGreetingName(currentUser?.fullName);
 
   // Fetch dữ liệu tài chính từ API
   const bankAccountsResource = useFinanceResource(
@@ -84,6 +88,7 @@ export function InvestorDashboardScreen() {
     useCallback(() => financeApi.notifications(), []),
   );
   const reloadBankAccounts = bankAccountsResource.reload;
+  const reloadNotifications = notificationsResource.reload;
 
   // Tab screens remain mounted while navigating. Reload the linked Fineract
   // savings account whenever this screen becomes active so the displayed
@@ -91,7 +96,8 @@ export function InvestorDashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       reloadBankAccounts();
-    }, [reloadBankAccounts]),
+      reloadNotifications();
+    }, [reloadBankAccounts, reloadNotifications]),
   );
 
   const isRefreshing =
@@ -103,7 +109,8 @@ export function InvestorDashboardScreen() {
     bankAccountsResource.reload();
     summaryResource.reload();
     marketplaceResource.reload();
-  }, [bankAccountsResource, summaryResource, marketplaceResource]);
+    notificationsResource.reload();
+  }, [bankAccountsResource, summaryResource, marketplaceResource, notificationsResource]);
 
   // Số dư khả dụng
   const walletBalance = useMemo(() => {
@@ -121,6 +128,29 @@ export function InvestorDashboardScreen() {
   const totalInterestEarned = useMemo(() => {
     return summaryResource.data?.interestEarned ?? 0;
   }, [summaryResource.data]);
+
+  const investorHeroMetrics = useMemo<HomeAssetHeroMetric[]>(() => [
+    {
+      key: 'interest',
+      label: locale === 'vi' ? 'Lãi đã nhận' : 'Interest earned',
+      value: formatVnd(totalInterestEarned, locale),
+    },
+    {
+      key: 'activePrincipal',
+      label: locale === 'vi' ? 'Đang đầu tư' : 'Invested',
+      value: formatVnd(summaryResource.data?.activePrincipal ?? 0, locale),
+    },
+    {
+      key: 'activeCount',
+      label: locale === 'vi' ? 'Khoản đầu tư' : 'Active loans',
+      value: `${summaryResource.data?.activeInvestments ?? 0}`,
+    },
+  ], [
+    locale,
+    summaryResource.data?.activeInvestments,
+    summaryResource.data?.activePrincipal,
+    totalInterestEarned,
+  ]);
 
   // Cơ hội đầu tư nổi bật
   const highlightLoans: HighlightLoanItem[] = useMemo(() => {
@@ -405,13 +435,8 @@ export function InvestorDashboardScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* 1. Chuẩn AppHeader với PERA và lời chào */}
       <AppHeader
-        subtitle={
-          currentUser?.fullName
-            ? `Xin chào, ${currentUser.fullName}`
-            : 'Xin chào, Nhà Đầu tư A'
-        }
+        title={locale === 'en' ? 'Home & Overview' : 'Trang chủ & Tổng quan'}
         rightAction={(
           <HomeHeaderActions
             hasUnreadNotifications={
@@ -439,38 +464,28 @@ export function InvestorDashboardScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={[styles.heroCardShadow, { marginHorizontal: horizontalPadding }]}>
-          <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
-            <AppText style={[styles.heroCardTitle, { color: theme.foreground }]}>Số dư khả dụng</AppText>
-
-            <View style={styles.balanceRow}>
-              <AppText
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                numberOfLines={1}
-                style={[styles.balanceAmount, { color: theme.foreground }, isCompact && { fontSize: 23 }]}
-              >
-                {showBalance ? formatVnd(walletBalance, locale) : '•••••••• VNĐ'}
-              </AppText>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                onPress={() => setShowBalance(!showBalance)}
-                style={styles.eyeButton}
-              >
-                {showBalance ? (
-                  <Eye color={theme.primary} size={24} strokeWidth={2.2} />
-                ) : (
-                  <EyeOff color={theme.primary} size={24} strokeWidth={2.2} />
-                )}
-              </TouchableOpacity>
-            </View>
-
-            <AppText style={[styles.interestNote, { color: theme.mutedForeground }]}>
-              Tổng tiền lãi đã nhận: {showBalance ? formatVnd(totalInterestEarned, locale) : '•••••••• VNĐ'}
-            </AppText>
-          </View>
-        </View>
+        <HomeAssetHeroCard
+          actionLabel={locale === 'vi' ? 'Danh mục' : 'Portfolio'}
+          formattedTotalValue={formatVnd(walletBalance, locale)}
+          greeting={
+            displayName
+              ? locale === 'vi'
+                ? `Xin chào, ${displayName}`
+                : `Hello, ${displayName}`
+              : locale === 'vi'
+                ? 'Xin chào!'
+                : 'Hello!'
+          }
+          hideBalance={!showBalance}
+          holderName={displayName || undefined}
+          horizontalMargin={horizontalPadding}
+          isCompact={isCompact}
+          metrics={investorHeroMetrics}
+          onActionPress={() => router.push('/(app)/(tabs)/portfolio' as Href)}
+          onToggleHideBalance={() => setShowBalance((visible) => !visible)}
+          roleBadge={locale === 'vi' ? 'NHÀ ĐẦU TƯ' : 'INVESTOR'}
+          totalValueLabel={locale === 'vi' ? 'Số dư khả dụng' : 'Available balance'}
+        />
 
         {/* 3. Section: Tính năng thường dùng (Dạng Card 4x2) */}
         <QuickFeaturesGrid
@@ -480,21 +495,6 @@ export function InvestorDashboardScreen() {
 
         {/* 4. Section: Cơ hội đầu tư nổi bật (Không bọc khung card ngoài, scroll tràn viền) */}
         <View style={styles.sectionWrap}>
-          <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalPadding }]}>
-            <AppText style={[styles.sectionHeading, { color: theme.foreground }]}>
-              Cơ hội đầu tư nổi bật
-            </AppText>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => router.push('/(app)/(tabs)/marketplace' as Href)}
-              style={styles.seeAllButton}
-            >
-              <AppText style={[styles.seeAllText, { color: theme.primary }]}>
-                Xem tất cả
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
           {highlightLoans.length > 0 ? (
             <ScrollView
               contentContainerStyle={[styles.horizontalScrollList, { paddingHorizontal: horizontalPadding }]}
@@ -509,7 +509,7 @@ export function InvestorDashboardScreen() {
                   style={[
                     styles.opportunityCard,
                     {
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : modernBankingColors.surface,
+                      backgroundColor: theme.surface,
                       borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.border,
                       width: cardWidth,
                     },
@@ -537,7 +537,7 @@ export function InvestorDashboardScreen() {
                     style={[
                       styles.statsBox,
                       {
-                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : modernBankingColors.surfaceSecondary,
+                        backgroundColor: theme.surfaceSecondary,
                         borderColor: isDark ? 'rgba(255, 255, 255, 0.06)' : modernBankingColors.border,
                       },
                     ]}

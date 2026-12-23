@@ -34,9 +34,18 @@ export class LoanDisbursementPolicyService {
     );
     const guards = await this.guards.disbursementGuards(loan, agreement);
     if (!guards.ready) return loan;
-    // A failed/reconcilable attempt is retryable by the automatic recovery
-    // pass. Only an in-flight attempt must be left alone to avoid concurrent
-    // provisioning/disbursement against the core banking system.
+    // Resume an interrupted automatic approval. Failed and reconcilable
+    // payouts still require the explicit retry flow and all its guards.
+    if (
+      loan.contractFlowVersion === 2 &&
+      loan.disbursementApprovalStatus === 'AUTO_APPROVED' &&
+      (loan.disbursementStatus === 'PENDING' ||
+        (loan.disbursementStatus === 'PROCESSING' &&
+          loan.disbursementLastAttemptAt &&
+          loan.disbursementLastAttemptAt.getTime() < Date.now() - 60000))
+    ) {
+      return this.execution.executeDisbursement(loanId, actorUserId);
+    }
     if (loan.disbursementStatus === 'PROCESSING') {
       return loan;
     }
@@ -46,6 +55,11 @@ export class LoanDisbursementPolicyService {
         {
           id: loan.id,
           status: 'FUNDED',
+          ...(loan.contractFlowVersion === 2 && {
+            signingStatus: 'SIGNED',
+            refundBatchId: null,
+            refundStartedAt: null,
+          }),
           $or: [
             { disbursementDecisionMode: null },
             { disbursementDecisionMode: { $exists: false } },
@@ -62,6 +76,10 @@ export class LoanDisbursementPolicyService {
             disbursementDecisionMode: 'AUTO',
             disbursementApprovalStatus: 'AUTO_APPROVED',
             disbursementStatus: 'PENDING',
+            ...(loan.contractFlowVersion === 2 && {
+              fundedOrchestrationStatus: 'PROCESSING',
+              fundedOrchestrationStep: 'DISBURSING',
+            }),
             disbursementThresholdSnapshot: null,
             disbursementPolicyVersion: AUTOMATIC_DISBURSEMENT_POLICY_VERSION,
             disbursementDecisionEvaluatedAt: now,
@@ -151,9 +169,8 @@ export class LoanDisbursementPolicyService {
       await loan.save();
     }
 
-    // Final funding is the only business trigger. Once the agreement and
-    // guards are ready, the orchestration starts automatically for every
-    // amount; staff commands are limited to technical retry/reconciliation.
+    // The last signature triggers V2 orchestration. Legacy loans continue
+    // to start automatically when the funding target is reached.
     return this.evaluateDisbursementPolicy(String(loan.id), actorUserId);
   }
 

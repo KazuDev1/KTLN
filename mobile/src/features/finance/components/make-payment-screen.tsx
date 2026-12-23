@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { overdueObligationDisplayRows } from '../utils/overdue-obligation-display';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 20,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
   },
   contentWrap: {
@@ -1006,16 +1006,16 @@ const styles = StyleSheet.create({
   sectionBlock: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     paddingBottom: 11,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingTop: 11,
     width: '100%',
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   sectionSubtitle: {
     fontSize: 13,

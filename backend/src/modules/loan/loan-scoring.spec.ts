@@ -1,3 +1,4 @@
+import { applicationConsentFilter } from './application-consent';
 import { createLoanFixture, loanReviewer } from './loan-test-fixture';
 type Fixture = Awaited<ReturnType<typeof createLoanFixture>>;
 describe('LoanService scoring', () => {
@@ -453,7 +454,7 @@ describe('LoanService scoring', () => {
         expect(pipeline[0].$match).toEqual({
           status: 'APPLICATION',
           applicationStep: { $in: ['RECEIVED', 'REVIEW'] },
-          applicationSignatureStatus: 'SIGNED',
+          $and: [applicationConsentFilter],
           aiScoringStatus: 'COMPLETED',
           aiProbabilityOfDefault: { $gte: 0, $lt: 0.25 },
           decisionOutcome: { $in: ['PENDING', null] },

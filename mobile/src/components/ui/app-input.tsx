@@ -6,7 +6,7 @@ import { ErrorMessage } from '@/components/ui/error-message';
 import { useTheme } from '@/hooks/use-theme';
 import { fontForWeight } from '@/theme/fonts';
 import { useAppTheme } from '@/theme/theme-provider';
-import { radii, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 export type AppInputProps = TextInputProps & {
   label: string;
@@ -65,18 +65,18 @@ const styles = StyleSheet.create({
   },
   inputShell: {
     alignItems: 'center',
-    borderRadius: radii.md,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     gap: spacing.componentGap,
-    minHeight: 50,
+    minHeight: 48,
     paddingHorizontal: spacing.screenHorizontal,
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '400',
-    minHeight: 48,
+    minHeight: 46,
     paddingVertical: 0,
   },
 });

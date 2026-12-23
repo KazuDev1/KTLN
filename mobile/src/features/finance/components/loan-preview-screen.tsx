@@ -1,6 +1,7 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import {
 Calendar,
+Clock3,
 Banknote,
 TrendingUp,
 Percent,
@@ -37,7 +38,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
+import { LoanOverduePreview } from './loan-overdue-preview';
+
 export function LoanPreviewScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const theme = useTheme();
   const { mode } = useAppTheme();
@@ -123,7 +127,7 @@ export function LoanPreviewScreen() {
   }, [serializedSupportingDocuments]);
 
   const isDetailsScreen = step === '2' || Boolean(serializedPreview);
-  const [activeTab, setActiveTab] = useState<'overview' | 'schedule'>(isDetailsScreen ? 'schedule' : 'overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'schedule' | 'overdue'>(isDetailsScreen ? 'schedule' : 'overview');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [supportingDocuments, setSupportingDocuments] = useState<LocalLoanSupportingDocument[]>(initialSupportingDocuments);
@@ -198,7 +202,6 @@ export function LoanPreviewScreen() {
   };
 
   const finalizePreparedLoan = async (loanId: string) => {
-    await financeApi.ensureLoanApplicationContract(loanId);
     router.replace({
       pathname: '/(app)/loans/review',
       params: { loanId },
@@ -283,19 +286,20 @@ export function LoanPreviewScreen() {
         const recoveredLoan = await financeApi.recoverLoanApplication(
           resource.data.previewFingerprint,
         );
-        loanId = recoveredLoan?.id ?? null;
+        loanId = recoveredLoan?.applicationStep === 'DRAFT' ? null : recoveredLoan?.id ?? null;
 
         if (!loanId) {
           const preparedLoan = await financeApi.submitLoanApplication({
             ...activePreviewInput,
             previewFingerprint: resource.data.previewFingerprint,
           });
-          const isPendingSignature =
+          const canReview =
             preparedLoan.status === 'APPLICATION' &&
-            (preparedLoan.applicationStep === 'DRAFT' ||
+            (preparedLoan.applicationStep === 'CONFIRMATION' ||
+              preparedLoan.applicationStep === 'DRAFT' ||
               preparedLoan.applicationStep === 'SIGNATURE' ||
-              preparedLoan.applicationSignatureStatus !== 'SIGNED');
-          if (!isPendingSignature) {
+              (preparedLoan.contractFlowVersion !== 2 && preparedLoan.applicationSignatureStatus !== 'SIGNED'));
+          if (!canReview) {
             setSubmitError(t('finance.loanPreview.notSubmitted'));
             return;
           }
@@ -327,7 +331,6 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <LoadingState />
@@ -341,7 +344,6 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <ErrorState message={apiErrorMessage(resource.error)} onRetry={resource.reload} />
@@ -355,7 +357,6 @@ export function LoanPreviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanPreview.title')}
         />
         <EmptyState message="Không thể tải dự toán." title="Lỗi" />
@@ -390,78 +391,56 @@ export function LoanPreviewScreen() {
       {/* Header */}
       <GradientHeader
         onBack={() => router.back()}
-        showBrand={false}
         title={t('finance.loanPreview.title')}
       />
 
       {/* Segmented Tab Switcher (Flat) */}
       <View style={[styles.tabBarContainer, { borderBottomColor: solidDividerColor }]}>
         <View style={[styles.tabBarShell, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : modernBankingColors.surfaceSecondary }]}>
-          <Pressable
-            onPress={() => setActiveTab('overview')}
-            style={[
-              styles.tabItem,
-              activeTab === 'overview' && [
-                styles.tabItemActive,
-                {
-                  backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
-                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.border,
-                },
-              ],
-            ]}
-          >
-            <FileText
-              color={activeTab === 'overview' ? theme.primary : theme.mutedForeground}
-              size={15}
-            />
-            <AppText
-              numberOfLines={1}
-              style={[
-                styles.tabText,
-                {
-                  color: activeTab === 'overview' ? theme.foreground : theme.mutedForeground,
-                  fontWeight: activeTab === 'overview' ? '700' : '600',
-                },
-              ]}
-            >
-              Tổng quan dự toán
-            </AppText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('schedule')}
-            style={[
-              styles.tabItem,
-              activeTab === 'schedule' && [
-                styles.tabItemActive,
-                {
-                  backgroundColor: isDark ? '#1E293B' : modernBankingColors.surface,
-                  borderColor: isDark ? 'rgba(255,255,255,0.12)' : modernBankingColors.border,
-                },
-              ],
-            ]}
-          >
-            <Calendar
-              color={activeTab === 'schedule' ? theme.primary : theme.mutedForeground}
-              size={15}
-            />
-            <AppText
-              numberOfLines={1}
-              style={[
-                styles.tabText,
-                {
-                  color: activeTab === 'schedule' ? theme.foreground : theme.mutedForeground,
-                  fontWeight: activeTab === 'schedule' ? '700' : '600',
-                },
-              ]}
-            >
-              Lịch trả nợ ({preview.numberOfRepayments} kỳ)
-            </AppText>
-          </Pressable>
+          {([
+            ['overview', FileText, t('finance.loanPreview.late.overview')],
+            ['schedule', Calendar, t('finance.loanPreview.late.schedule')],
+            ['overdue', Clock3, t('finance.loanPreview.late.tab')],
+          ] as const).map(([tab, Icon, label]) => {
+            const selected = activeTab === tab;
+            return (
+              <Pressable
+                key={tab}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                onPress={() => {
+                  setActiveTab(tab);
+                  scrollRef.current?.scrollTo({ y: 0, animated: false });
+                }}
+                style={[
+                  styles.tabItem,
+                  selected && styles.tabItemActive,
+                  selected && {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Icon color={selected ? theme.primary : theme.mutedForeground} size={16} />
+                <AppText
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.tabText, {
+                    color: selected ? theme.foreground : theme.mutedForeground,
+                    fontWeight: selected ? '700' : '600',
+                  }]}
+                >
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: Math.max(insets.bottom, 16) + 24 },
@@ -470,7 +449,9 @@ export function LoanPreviewScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* ================= TAB 1: TỔNG QUAN DỰ TOÁN ================= */}
-        {activeTab === 'overview' ? (
+        {activeTab === 'overdue' ? (
+          <LoanOverduePreview preview={preview} />
+        ) : activeTab === 'overview' ? (
           <View style={styles.tabContentBlock}>
             {/* Hero KPI Summary Banner (Flat) */}
             <View
@@ -493,14 +474,11 @@ export function LoanPreviewScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <AppText style={styles.heroLabel} variant="caption">
-                    SỐ TIỀN TRẢ MỖI KỲ (ƯỚC TÍNH)
+                    SỐ TIỀN TRẢ KỲ ĐẦU (ƯỚC TÍNH)
                   </AppText>
                   <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 4 }}>
                     <AppText style={[styles.heroAmount, { color: theme.primary }]} variant="title">
                       ~{formatVnd(firstInstallmentTotal, locale)}
-                    </AppText>
-                    <AppText style={{ color: theme.primary, fontSize: 13, fontWeight: '600' }}>
-                      / {periodUnit}
                     </AppText>
                   </View>
                 </View>
@@ -1064,7 +1042,7 @@ export function LoanPreviewScreen() {
                   <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
                     {supportingDocuments.some((document) => document.status === 'FAILED')
                       ? t('finance.loanPreview.supportingDocumentsRetry')
-                      : 'Xác nhận dự toán & Xem hồ sơ vay'}
+                      : t('finance.loanPreview.late.confirm')}
                   </AppText>
                 </>
               )}
@@ -1095,12 +1073,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
     flex: 1,
-    flexDirection: 'row',
-    gap: 7,
+    gap: 3,
     justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    minHeight: 48,
+    paddingHorizontal: 2,
+    paddingVertical: 6,
   },
   tabItemActive: {
     shadowColor: '#000',
@@ -1110,7 +1087,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   tabText: {
-    fontSize: 14,
+    fontSize: 13,
   },
 
   // Main scroll content
@@ -1162,7 +1139,7 @@ const styles = StyleSheet.create({
 
   // Section Blocks
   sectionBlock: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     gap: 0,

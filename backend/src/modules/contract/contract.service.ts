@@ -31,7 +31,13 @@ export class ContractService {
   ) {}
 
   listForUser(userId: string) {
-    return this.contracts.find({ userId }).sort({ createdAt: -1 }).exec();
+    return this.contracts
+      .find({ userId })
+      .select(
+        '-signingDocument -signers -receiptObjectKey -signatureObjectKey -documentObjectKey -borrowerAcceptance.signatureObjectKey -investorAcceptancesSnapshot.signatureObjectKey',
+      )
+      .sort({ createdAt: -1 })
+      .exec();
   }
 
   /** Staff oversight list of every contract dossier with signing status. */

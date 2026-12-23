@@ -28,6 +28,45 @@ import {
   type SettingsSection,
 } from './schemas/system-setting.schema';
 
+type ContractSigningPolicy = {
+  signingDurationHours: number;
+  signingReminderHours: number[];
+};
+
+function normalizeContractSigningPolicy(
+  value: Record<string, unknown>,
+): ContractSigningPolicy {
+  const { signingDurationHours: duration, signingReminderHours: reminders } =
+    value;
+  if (
+    typeof duration !== 'number' ||
+    !Number.isInteger(duration) ||
+    duration < 1 ||
+    duration > 365 * 24
+  ) {
+    throw new AppException(ErrorCode.VALIDATION_ERROR, {
+      message: 'signingDurationHours must be an integer from 1 to 8760',
+    });
+  }
+  if (
+    !Array.isArray(reminders) ||
+    reminders.length > 2 ||
+    new Set(reminders).size !== reminders.length ||
+    reminders.some(
+      (hour) => !Number.isInteger(hour) || hour < 1 || hour >= duration,
+    )
+  ) {
+    throw new AppException(ErrorCode.VALIDATION_ERROR, {
+      message:
+        'Specify up to two distinct whole hours before the signing deadline',
+    });
+  }
+  return {
+    signingDurationHours: duration,
+    signingReminderHours: [...reminders].sort((a, b) => b - a),
+  };
+}
+
 @Injectable()
 export class SystemSettingsService {
   constructor(
@@ -219,6 +258,19 @@ export class SystemSettingsService {
   async getSection(section: string) {
     const normalized = this.assertSection(section);
     const record = await this.settings.findOne({ section: normalized }).exec();
+    if (normalized === 'contract-signing') {
+      return {
+        section: normalized,
+        value: normalizeContractSigningPolicy(
+          record?.value ?? {
+            signingDurationHours: 48,
+            signingReminderHours: [24, 6],
+          },
+        ),
+        updatedAt: record?.updatedAt ?? null,
+        updatedBy: record?.updatedBy ?? null,
+      };
+    }
     if (normalized === 'funding') {
       const duration = this.parseThreshold(record?.value?.fundingDurationDays);
       return {
@@ -356,7 +408,9 @@ export class SystemSettingsService {
                   )
                 : normalized === 'funding'
                   ? this.normalizeFundingValue(value)
-                  : value;
+                  : normalized === 'contract-signing'
+                    ? normalizeContractSigningPolicy(value)
+                    : value;
     const record = await this.settings
       .findOneAndUpdate(
         { section: normalized },
@@ -380,6 +434,11 @@ export class SystemSettingsService {
       updatedAt: record.updatedAt,
       updatedBy: record.updatedBy,
     };
+  }
+
+  async getContractSigningPolicy(): Promise<ContractSigningPolicy> {
+    const section = await this.getSection('contract-signing');
+    return section.value as ContractSigningPolicy;
   }
 
   async getFundingPolicy() {

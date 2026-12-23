@@ -14,6 +14,7 @@ import { borrowerLoanQuery } from '@modules/loan/borrower-loan.repository';
 import { LoanService } from '@modules/loan/loan.service';
 import { Loan } from '@modules/loan/schemas/loan.schema';
 import { User } from '@modules/users/schemas/user.schema';
+import { AgreementSigningService } from './agreement-signing.service';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, randomUUID } from 'crypto';
@@ -49,12 +50,12 @@ export class ContractAgreementService {
     private readonly contractSignature: ContractSignatureService,
     private readonly contractSmartCaEvidence: ContractSmartCaEvidenceService,
     private readonly loanService: LoanService,
+    @Optional() private readonly signing?: AgreementSigningService,
   ) {}
 
   /**
-   * Explicitly finalizes the funded agreement. The borrower has already
-   * signed the application offer; this command never creates a second
-   * borrower-signature requirement.
+   * New loans open a shared signing round. Legacy loans finalize using
+   * the existing application signature and investment acceptances.
    */
   async createForLoan(userId: string, loanId: string) {
     const requested = await this.loans.findOne({ id: loanId }).exec();
@@ -62,6 +63,8 @@ export class ContractAgreementService {
     if (requested.borrowerId !== userId) {
       throw new AppException(ErrorCode.AUTHORIZATION_FORBIDDEN);
     }
+    if (requested.contractFlowVersion === 2)
+      return this.signing!.publish(requested);
     if (requested.status !== 'FUNDED') {
       throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
     }
@@ -352,6 +355,8 @@ export class ContractAgreementService {
     }
     const loan = await borrowerLoanQuery(this.loans, loanId, userId).exec();
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
+    if (loan.contractFlowVersion === 2)
+      throw new AppException(ErrorCode.CONTRACT_NOT_SIGNABLE);
     const contract = await this.contracts
       .findOne({
         userId,

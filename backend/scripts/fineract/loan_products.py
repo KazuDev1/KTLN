@@ -34,7 +34,7 @@ LOAN_PRODUCTS = [
         "interestType": 0, # FLAT / DECLINING BALANCE (Declining Balance = 0, Flat = 1. Wait, Fineract uses 0 = Declining Balance, 1 = Flat. Let's use 0 as per user: Declining Balance)
         "interestCalculationPeriodType": 1, # SAME AS REPAYMENT PERIOD
         
-        "amortizationType": 1, # EQUAL INSTALLMENTS
+        "amortizationType": 0, # EQUAL PRINCIPAL
         "transactionProcessingStrategyCode": "mifos-standard-strategy",
         "multiDisburseLoan": False,
         "isInterestRecalculationEnabled": False,
@@ -74,7 +74,7 @@ LOAN_PRODUCTS = [
         "interestType": 0,
         "interestCalculationPeriodType": 1,
         
-        "amortizationType": 1,
+        "amortizationType": 0,
         "transactionProcessingStrategyCode": "mifos-standard-strategy",
         "multiDisburseLoan": False,
         "isInterestRecalculationEnabled": False,
@@ -111,7 +111,7 @@ LOAN_PRODUCTS = [
         "interestType": 0,
         "interestCalculationPeriodType": 1,
         
-        "amortizationType": 1,
+        "amortizationType": 0,
         "transactionProcessingStrategyCode": "mifos-standard-strategy",
         "multiDisburseLoan": False,
         "isInterestRecalculationEnabled": False,
@@ -148,7 +148,7 @@ LOAN_PRODUCTS = [
         "interestType": 0,
         "interestCalculationPeriodType": 1,
         
-        "amortizationType": 1,
+        "amortizationType": 0,
         "transactionProcessingStrategyCode": "mifos-standard-strategy",
         "multiDisburseLoan": False,
         "isInterestRecalculationEnabled": False,
@@ -185,7 +185,7 @@ LOAN_PRODUCTS = [
         "interestType": 0,
         "interestCalculationPeriodType": 1,
         
-        "amortizationType": 1,
+        "amortizationType": 0,
         "transactionProcessingStrategyCode": "mifos-standard-strategy",
         "multiDisburseLoan": False,
         "isInterestRecalculationEnabled": False,

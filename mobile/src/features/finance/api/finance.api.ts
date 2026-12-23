@@ -55,6 +55,26 @@ export type ApiSupportedBank = {
   available: boolean;
 };
 
+export type ApiContractRecord = {
+  id: string;
+  referenceCode?: string | null;
+  userId: string;
+  loanId?: string | null;
+  investmentId?: string | null;
+  type: string;
+  scope?: 'APPLICATION' | 'FUNDED';
+  version: number;
+  termsSnapshot?: Record<string, unknown> | null;
+  status: string;
+  documentHash?: string;
+  signatureMethod?: 'HANDWRITTEN' | 'SMART_CA' | null;
+  signedAt?: string | null;
+  finalizedAt?: string | null;
+  blockchainTxId?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export type ApiContract = {
   id: string;
   contractNumber?: string;
@@ -116,6 +136,47 @@ export type ApiLoanApplicationContract = {
 
 export type LoanApplicationSignatureMethod = 'HANDWRITTEN' | 'SMART_CA';
 
+export type SigningParty = {
+  id: string;
+  displayName: string;
+  role: 'BORROWER' | 'INVESTOR';
+  amount: number;
+  status: 'PENDING' | 'SIGNING' | 'SIGNED' | 'DECLINED' | 'EXPIRED';
+  signatureMethod?: string | null;
+  signedAt?: string | null;
+};
+
+export type Signing = {
+  contractId: string;
+  loanId: string;
+  referenceCode: string;
+  version: number;
+  documentHash: string;
+  status: 'PENDING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  signingStatus: 'PENDING' | 'SIGNED' | 'DECLINED' | 'EXPIRED';
+  amount: number;
+  termMonths: number;
+  annualInterestRate: number;
+  generatedAt: string;
+  deadlineAt: string;
+  signedCount: number;
+  totalCount: number;
+  mySignerId: string | null;
+  signers: SigningParty[];
+};
+
+export type SigningEvidence =
+  | { signatureMethod: 'HANDWRITTEN'; signatureData: string; transactionPin: string; smartOtp: string }
+  | { signatureMethod: 'SMART_CA'; transactionId: string };
+
+function signingPath(loanId: string) {
+  return `/api/v1/contracts/signing/${encodeURIComponent(loanId)}`;
+}
+
+function signingRevision({ contractId, version, documentHash }: Signing) {
+  return { contractId, version, documentHash };
+}
+
 export type ApiLoanStatus =
   | 'APPLICATION'
   | 'FUNDING'
@@ -125,7 +186,7 @@ export type ApiLoanStatus =
   | 'COMPLETED'
   | 'STOPPED';
 
-export type ApiLoanApplicationStep = 'DRAFT' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW';
+export type ApiLoanApplicationStep = 'DRAFT' | 'CONFIRMATION' | 'SIGNATURE' | 'RECEIVED' | 'REVIEW';
 
 export type ApiRepaymentStatus =
   | 'CURRENT'
@@ -150,6 +211,7 @@ export type ApiLoanOperationalStatus =
   | 'ACTIVE';
 
 export type ApiLoanApplicationRecovery = {
+  applicationStep?: ApiLoan['applicationStep'];
   id: string;
   status: ApiLoanStatus;
   applicationSignatureStatus?: 'PENDING' | 'SIGNED';
@@ -191,8 +253,11 @@ export type ApiLoanApplicationReview = {
     citizenIdMasked?: string;
     phoneNumber?: string;
   };
-  contract: ApiLoanApplicationContract;
+  contract: ApiLoanApplicationContract | null;
   loan: {
+    contractFlowVersion?: number;
+    applicationStep?: ApiLoanApplicationStep | null;
+    applicationConsentAt?: string | null;
     id: string;
     amount: number;
     annualInterestRate: number;
@@ -510,6 +575,20 @@ export type ApiRepaymentPreviewInstallment = {
 };
 
 export type ApiRepaymentPreview = {
+  overduePreview?: {
+    penaltyEnabled: boolean;
+    gracePeriodDays: number;
+    penaltyBase: 'INSTALLMENT_REMAINING' | 'LOAN_PRINCIPAL_OUTSTANDING';
+    installments: {
+      installmentNumber: number;
+      charges: {
+        daysLate: number;
+        overduePrincipalInterest: number;
+        lateInterestOnUnpaidInterest: number;
+        capped: boolean;
+      }[];
+    }[];
+  };
   draftId?: string | null;
   principal: number;
   totalPrincipal: number;
@@ -580,6 +659,9 @@ export type ScheduleSummary = Pick<ApiOfficialRepaymentSchedule, 'numberOfRepaym
 };
 
 export type ApiLoan = {
+  contractFlowVersion?: number;
+  applicationConsentAt?: string | null;
+  signingStatus?: Signing['signingStatus'] | null;
   servicingSummary?: ScheduleSummary | null;
   servicingScheduleSyncedAt?: string | null;
   servicingScheduleAvailable?: boolean;
@@ -711,6 +793,7 @@ export type ApiLoan = {
     totalCost?: number;
     totalRepayment?: number;
     installments?: ApiRepaymentPreviewInstallment[];
+    overduePreview?: ApiRepaymentPreview['overduePreview'];
   } | null;
 };
 
@@ -747,6 +830,7 @@ export type ApiPaginatedLoans = {
 };
 
 export type ApiInvestment = {
+  fundingAuthorizedAt?: string | null;
   amount: string;
   id: string;
   loan: ApiLoan | null;
@@ -1231,6 +1315,35 @@ export const financeApi = {
     return request<ApiPaginatedLoans>(`/api/v1/borrower/loans${query ? `?${query}` : ''}`);
   },
   borrowerLoanDetail: (loanId: string) => request<ApiLoanDetail>(`/api/v1/borrower/loans/${loanId}`),
+  borrowerContracts: () => request<ApiContractRecord[]>('/api/v1/borrower/contracts'),
+  confirmLoanApplication: (loanId: string) =>
+    request<Pick<ApiLoan, 'id' | 'status' | 'applicationStep' | 'contractFlowVersion'>>(
+      `/api/v1/borrower/loans/${encodeURIComponent(loanId)}/confirm-application`,
+      { method: 'POST', body: JSON.stringify({ consentAccepted: true }) },
+    ),
+  mySignings: () => request<Signing[]>('/api/v1/contracts/signing/mine'),
+  signing: (loanId: string) => request<Signing | null>(signingPath(loanId)).then((data) => data?.contractId ? data : null),
+  signingContent: (loanId: string) => authenticatedRequest(`${signingPath(loanId)}/content`, { method: 'GET' }),
+  signAgreement: (agreement: Signing, evidence: SigningEvidence) =>
+    request<Signing>(`${signingPath(agreement.loanId)}/sign`, {
+      method: 'POST',
+      body: JSON.stringify({ ...signingRevision(agreement), consentAccepted: true, ...evidence }),
+    }),
+  declineAgreement: (agreement: Signing) => request<Signing>(`${signingPath(agreement.loanId)}/decline`, {
+    method: 'POST', body: JSON.stringify(signingRevision(agreement)),
+  }),
+  startAgreementSmartCa: ({ loanId, contractId }: Signing, credentialId?: string) =>
+    request<ApiSmartCaSigningTransaction>(`${signingPath(loanId)}/smart-ca/transactions`, {
+      method: 'POST', body: JSON.stringify({ contractId, credentialId }),
+    }).then(normalizeSmartCaTransaction),
+  currentAgreementSmartCa: (loanId: string) =>
+    request<ApiSmartCaSigningTransaction | null>(`${signingPath(loanId)}/smart-ca/current-transaction`)
+      .then(normalizeOptionalSmartCaTransaction),
+  agreementSmartCa: (loanId: string, transactionId: string, confirmMock = false) =>
+    request<ApiSmartCaSigningTransaction>(
+      `${signingPath(loanId)}/smart-ca/transactions/${encodeURIComponent(transactionId)}${confirmMock ? '/confirm' : ''}`,
+      { method: confirmMock ? 'POST' : 'GET' },
+    ).then(normalizeSmartCaTransaction),
   recoverLoanApplication: (previewFingerprint: string) => request<ApiLoanApplicationRecovery | null>(
     `/api/v1/borrower/loans/application/recover?previewFingerprint=${encodeURIComponent(previewFingerprint)}`,
   ),
@@ -1244,6 +1357,7 @@ export const financeApi = {
     idempotencyKey?: string,
     signatureData?: string,
     smartCaTransactionId?: string,
+    acceptTerms?: boolean,
   ) => request<ApiInvestment>(`/api/v1/investor/loans/${loanId}/investments`, {
     body: JSON.stringify({
       amount,
@@ -1252,6 +1366,7 @@ export const financeApi = {
       signatureMethod,
       signatureData,
       smartCaTransactionId,
+      acceptTerms,
       smartOtp,
       transactionPin,
       sourceSavingsAccountId,

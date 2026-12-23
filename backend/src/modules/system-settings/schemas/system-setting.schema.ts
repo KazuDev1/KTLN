@@ -23,6 +23,7 @@ export const SETTINGS_SECTIONS = [
   'platform-fee-policy',
   'early-settlement-policy',
   'funding',
+  'contract-signing',
   'ai-assistant',
   'turnstile',
 ] as const;

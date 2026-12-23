@@ -1,4 +1,4 @@
-import { modernBankingColors, typography } from '@/theme/tokens';
+import { cardLayout, modernBankingColors, typography } from '@/theme/tokens';
 import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {
 Animated,
@@ -440,11 +440,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     alignItems: 'center',
     paddingBottom: 32,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
   },
   contentColumn: { width: '100%', maxWidth: 520 },
-  sectionCard: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 11 },
+  sectionCard: { borderRadius: cardLayout.radius, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: cardLayout.inset, paddingVertical: 11 },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',

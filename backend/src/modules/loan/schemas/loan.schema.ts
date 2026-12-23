@@ -297,6 +297,19 @@ export class Loan extends PublicDocument {
   @Prop({ default: null, type: String })
   currentApplicationContractId!: string | null;
 
+  @Prop({ type: Number, enum: [1, 2], default: 1 })
+  contractFlowVersion!: number;
+
+  @Prop({ type: Date, default: null })
+  applicationConsentAt!: Date | null;
+
+  @Prop({
+    type: String,
+    default: null,
+    enum: ['PENDING', 'SIGNED', 'EXPIRED', 'DECLINED'],
+  })
+  signingStatus!: 'PENDING' | 'SIGNED' | 'EXPIRED' | 'DECLINED' | null;
+
   @Prop({ default: null, type: Number })
   currentApplicationContractVersion!: number | null;
 
@@ -328,11 +341,22 @@ export class Loan extends PublicDocument {
 
   @Prop({
     default: null,
-    enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'],
+    enum: [
+      'FUNDING_EXPIRED',
+      'ADMIN_CANCELLED',
+      'SYSTEM_CANCELLED',
+      'SIGNING_EXPIRED',
+      'SIGNING_DECLINED',
+    ],
     type: String,
   })
   cancellationReason!:
-    'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+    | 'FUNDING_EXPIRED'
+    | 'ADMIN_CANCELLED'
+    | 'SYSTEM_CANCELLED'
+    | 'SIGNING_EXPIRED'
+    | 'SIGNING_DECLINED'
+    | null;
 
   @Prop({ default: null, type: Date })
   cancelledAt!: Date | null;

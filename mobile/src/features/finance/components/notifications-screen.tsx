@@ -1,20 +1,31 @@
 import { modernBankingColors } from '@/theme/tokens';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-FlatList,
-RefreshControl,
-ScrollView,
-StyleSheet,
-TouchableOpacity,
-View,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { notificationSigningRoute } from '@/features/finance/utils/contract-signing';
 import { StatusBar } from 'expo-status-bar';
-import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCheck, Gauge, HandCoins, ReceiptText, ShieldCheck } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Bell,
+  BellOff,
+  CheckCheck,
+  Gauge,
+  HandCoins,
+  ReceiptText,
+  ShieldCheck,
+  X,
+} from 'lucide-react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { IosSpokesSpinner, SMOOTH_SCROLL_PROPS } from '@/components/ui/smooth-refresh-header';
-import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n/i18n-provider';
 import type { Locale, TranslationKey } from '@/i18n/types';
 import { financeApi, ApiNotification, apiErrorMessage } from '@/features/finance/api/finance.api';
@@ -22,6 +33,13 @@ import { GradientHeader } from '@/components/navigation/app-header';
 import { formatLocaleDate } from '@/features/finance/utils/formatters';
 import { settlementNotificationRoute } from '@/features/investor/investor-settlement-actions';
 import { useAuthStore } from '@/features/auth/stores/auth.store';
+import { useResponsive } from '@/hooks/use-responsive';
+import { useAppTheme } from '@/theme/theme-provider';
+import {
+  NotificationIllustration,
+  getNotificationBadgeColor,
+  getNotificationIllustrationKind,
+} from './notification-illustration';
 
 type CategoryFilter = 'all' | 'unread' | 'loan' | 'transaction' | 'system';
 export type NotificationCategory = 'loan' | 'transaction' | 'security' | 'credit' | 'alert' | 'system';
@@ -160,7 +178,7 @@ export function getNotificationMeta(notif: ApiNotification, theme: any, t: Trans
       iconBg: modernBankingColors.warningBackground,
       iconColor: modernBankingColors.warning,
       tone: 'warning',
-      targetRoute: '/(app)/(tabs)/profile',
+      targetRoute: '/(app)/profile',
       targetLabel: t('notifications.securitySettings'),
     };
   }
@@ -232,10 +250,16 @@ function formatNotificationTitle(title?: string): string {
   return trimmed;
 }
 
+function NotificationItemSeparator() {
+  return <View style={styles.itemSeparator} />;
+}
+
 export function NotificationsScreen({ showBack = true }: { showBack?: boolean } = {}) {
-  const theme = useTheme();
+  const { theme, isDark } = useAppTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { locale, t } = useI18n();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
   const currentRole = useAuthStore((state) => state.currentUser?.role);
 
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
@@ -243,29 +267,37 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('all');
+  const hasLoadedRef = useRef(false);
 
-  const fetchNotifications = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+  const fetchNotifications = useCallback(
+    async (fetchMode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+      if (fetchMode === 'refresh') setRefreshing(true);
+      else if (fetchMode === 'initial') setLoading(true);
+      setError(null);
 
-    try {
-      const data = await financeApi.notifications();
-      setNotifications(data || []);
-    } catch (err) {
-      setError(apiErrorMessage(err));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+      try {
+        const data = await financeApi.notifications();
+        setNotifications(data || []);
+        hasLoadedRef.current = true;
+      } catch (err) {
+        if (fetchMode !== 'silent' || !hasLoadedRef.current) {
+          setError(apiErrorMessage(err));
+        }
+      } finally {
+        if (fetchMode !== 'silent') {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [],
+  );
 
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      void fetchNotifications();
-    }, 0);
-    return () => clearTimeout(timeout);
-  }, [fetchNotifications]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchNotifications(hasLoadedRef.current ? 'silent' : 'initial');
+    }, [fetchNotifications]),
+  );
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.readAt).length;
@@ -279,20 +311,21 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       try {
         await financeApi.markNotificationRead(notif.id);
       } catch {
-        console.warn("Notification read acknowledgement failed");
+        console.warn('Notification read acknowledgement failed');
       }
     }
+    const agreement = notificationSigningRoute(notif);
+    if (agreement) return router.push(agreement);
     const settlementRoute = settlementNotificationRoute(notif.type, notif.data, currentRole);
-    if (settlementRoute) {
-      if (settlementRoute.requestId) {
-        router.push({
-          pathname: settlementRoute.kind === 'borrower'
-            ? '/(app)/investor-settlements/borrower/[id]' as any
-            : '/(app)/investor-settlements/requests/[id]' as any,
-          params: { id: settlementRoute.requestId },
-        });
-        return;
-      }
+    if (settlementRoute?.requestId) {
+      router.push({
+        pathname:
+          settlementRoute.kind === 'borrower'
+            ? ('/(app)/investor-settlements/borrower/[id]' as any)
+            : ('/(app)/investor-settlements/requests/[id]' as any),
+        params: { id: settlementRoute.requestId },
+      });
+      return;
     }
     router.push({
       pathname: '/(app)/notifications/[id]',
@@ -311,7 +344,7 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     try {
       await financeApi.markAllNotificationsRead();
     } catch {
-      console.warn("Notification read acknowledgement failed");
+      console.warn('Notification read acknowledgement failed');
     }
   };
 
@@ -321,12 +354,8 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
       if (activeFilter === 'unread') return !notif.readAt;
 
       const category = classifyNotificationCategory(notif);
-      if (activeFilter === 'loan') {
-        return category === 'loan';
-      }
-      if (activeFilter === 'transaction') {
-        return category === 'transaction';
-      }
+      if (activeFilter === 'loan') return category === 'loan';
+      if (activeFilter === 'transaction') return category === 'transaction';
       if (activeFilter === 'system') {
         return category === 'security' || category === 'credit' || category === 'alert' || category === 'system';
       }
@@ -334,132 +363,160 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
     });
   }, [notifications, activeFilter]);
 
-  const categoryCounts = useMemo(() => {
-    let loan = 0;
-    let transaction = 0;
-    let system = 0;
-    for (const notif of notifications) {
-      const category = classifyNotificationCategory(notif);
-      if (category === 'loan') {
-        loan++;
-      } else if (category === 'transaction') {
-        transaction++;
-      } else {
-        system++;
-      }
-    }
-    return { loan, transaction, system };
-  }, [notifications]);
-
-  const filters: { key: CategoryFilter; label: string; count: number }[] = [
-    { key: 'all', label: t('notifications.filterAll'), count: notifications.length },
-    { key: 'unread', label: t('notifications.filterUnread'), count: unreadCount },
-    { key: 'loan', label: t('notifications.filterLoan'), count: categoryCounts.loan },
-    { key: 'transaction', label: t('notifications.filterTransaction'), count: categoryCounts.transaction },
-    { key: 'system', label: t('notifications.filterSystem'), count: categoryCounts.system },
+  const filters: { key: CategoryFilter; label: string }[] = [
+    { key: 'all', label: t('notifications.filterAll') },
+    {
+      key: 'unread',
+      label: unreadCount > 0 ? `${t('notifications.filterUnread')} (${unreadCount})` : t('notifications.filterUnread'),
+    },
+    { key: 'loan', label: t('notifications.filterLoan') },
+    { key: 'transaction', label: t('notifications.filterTransaction') },
+    { key: 'system', label: t('notifications.filterSystem') },
   ];
 
-  const renderItem = ({ item, index }: { item: ApiNotification; index: number }) => {
+  const renderItem = ({ item }: { item: ApiNotification }) => {
     const meta = getNotificationMeta(item, theme, t);
-    const IconComponent = meta.icon;
+    const badgeBg = getNotificationBadgeColor(meta.category, meta.tone, isDark);
+    const illustrationKind = getNotificationIllustrationKind(meta.category, meta.tone);
     const isUnread = !item.readAt;
-    const isLast = index === filteredNotifications.length - 1;
+    const hasActionRequired = Boolean(
+      settlementNotificationRoute(item.type, item.data, currentRole)?.requestId,
+    );
 
     return (
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={() => handlePressNotification(item)}
         style={[
-          styles.rowItem,
-          { backgroundColor: isUnread ? `${theme.primary}06` : theme.surface },
+          styles.notificationItem,
+          {
+            backgroundColor: isUnread
+              ? isDark
+                ? 'rgba(59, 130, 246, 0.12)'
+                : '#EFF6FF'
+              : theme.surface,
+            borderColor: isUnread
+              ? isDark
+                ? 'rgba(96, 165, 250, 0.35)'
+                : '#BFDBFE'
+              : theme.border,
+          },
         ]}
       >
-        {isUnread && (
-          <View style={[styles.unreadStripe, { backgroundColor: theme.primary }]} />
-        )}
-
-        <View style={[styles.itemIconWrap, { backgroundColor: meta.iconBg }]}>
-          <IconComponent color={meta.iconColor} size={19} strokeWidth={2.2} />
+        <View style={[styles.iconContainer, { backgroundColor: badgeBg }]}>
+          <NotificationIllustration badgeMarkColor={badgeBg} kind={illustrationKind} />
         </View>
 
-        <View style={[styles.itemRight, !isLast && { borderBottomWidth: 1, borderBottomColor: theme.border }]}>
-          <View style={styles.itemContent}>
-            <View style={styles.itemTopRow}>
-              <View style={styles.titleRow}>
-                <AppText
-                  numberOfLines={1}
-                  style={[
-                    styles.itemTitle,
-                    { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
-                  ]}
-                >
-                  {formatNotificationTitle(item.title)}
-                </AppText>
-                {isUnread && (
-                  <View
-                    style={[
-                      styles.unreadDot,
-                      { backgroundColor: theme.primary, marginLeft: 6, flexShrink: 0 },
-                    ]}
-                  />
-                )}
-              </View>
-
-              <AppText style={[styles.itemTime, { color: theme.mutedForeground, flexShrink: 0 }]}>
-                {formatRelativeTime(item.createdAt, locale, t)}
-              </AppText>
-            </View>
-
+        <View style={styles.contentContainer}>
+          <View style={styles.itemHeader}>
             <AppText
-              numberOfLines={2}
-              style={[styles.itemBody, { color: theme.mutedForeground }]}
+              numberOfLines={1}
+              style={[
+                styles.itemTitle,
+                { color: theme.foreground, fontWeight: isUnread ? '700' : '600' },
+              ]}
             >
-              {item.body}
+              {formatNotificationTitle(item.title)}
+            </AppText>
+            <AppText style={[styles.itemTime, { color: theme.mutedForeground }]}>
+              {formatRelativeTime(item.createdAt, locale, t)}
             </AppText>
           </View>
+
+          <AppText numberOfLines={2} style={[styles.itemMessage, { color: theme.mutedForeground }]}>
+            {item.body}
+          </AppText>
+
+          {hasActionRequired ? (
+            <View
+              style={[
+                styles.actionBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                  borderColor: isDark ? 'rgba(239, 68, 68, 0.28)' : '#FECACA',
+                },
+              ]}
+            >
+              <AppText style={[styles.actionBadgeText, { color: isDark ? '#F87171' : '#DC2626' }]}>
+                {locale === 'vi' ? 'Cần xử lý' : 'Action required'}
+              </AppText>
+            </View>
+          ) : null}
         </View>
+
+        {isUnread ? <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} /> : null}
       </TouchableOpacity>
     );
   };
 
   return (
     <View style={[styles.screenContainer, { backgroundColor: theme.background }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <GradientHeader
-        onBack={showBack ? () => router.back() : undefined}
-        onRightPress={unreadCount > 0 ? handleMarkAllAsRead : undefined}
-        rightIcon={unreadCount > 0 ? CheckCheck : undefined}
-        subtitle={
-          unreadCount > 0
-            ? t('notifications.unreadSubtitle', { count: unreadCount })
-            : t('notifications.emptySubtitle')
+        rightAction={
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              accessibilityLabel={
+                locale === 'en' ? 'Mark all as read' : 'Đánh dấu tất cả đã đọc'
+              }
+              accessibilityRole="button"
+              activeOpacity={0.75}
+              disabled={unreadCount === 0}
+              onPress={() => void handleMarkAllAsRead()}
+              style={[
+                styles.headerActionBtn,
+                {
+                  backgroundColor: theme.surfaceSecondary,
+                  borderColor: theme.border,
+                  opacity: unreadCount === 0 ? 0.45 : 1,
+                },
+              ]}
+            >
+              <CheckCheck color={theme.foreground} size={18} strokeWidth={1.8} />
+            </TouchableOpacity>
+
+            {showBack ? (
+              <TouchableOpacity
+                accessibilityLabel={locale === 'en' ? 'Close' : 'Đóng'}
+                accessibilityRole="button"
+                activeOpacity={0.75}
+                onPress={() => router.back()}
+                style={[
+                  styles.headerActionBtn,
+                  {
+                    backgroundColor: theme.surfaceSecondary,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <X color={theme.foreground} size={19} strokeWidth={1.9} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
         }
-        title={t('notifications.title')}
+        title={locale === 'en' ? 'Notifications & Updates' : 'Thông báo & Cập nhật'}
       />
 
-      <View
-        style={[
-          styles.filterBarWrap,
-          { backgroundColor: theme.surface, borderBottomColor: theme.border },
-        ]}
-      >
-        <ScrollView
-          contentContainerStyle={styles.filterScrollContent}
+      <View style={[styles.tabsContainer, { backgroundColor: theme.background }]}>
+        <FlatList
+          contentContainerStyle={[
+            styles.tabsContent,
+            { paddingHorizontal: horizontalPadding },
+          ]}
+          data={filters}
           horizontal
-          showsHorizontalScrollIndicator={false}
-        >
-          {filters.map((filter) => {
-            const isActive = activeFilter === filter.key;
+          keyExtractor={(item) => item.key}
+          renderItem={({ item }) => {
+            const isActive = activeFilter === item.key;
             return (
               <TouchableOpacity
                 activeOpacity={0.7}
-                key={filter.key}
-                onPress={() => setActiveFilter(filter.key)}
+                onPress={() => setActiveFilter(item.key)}
                 style={[
-                  styles.filterPill,
+                  styles.tab,
                   {
-                    backgroundColor: isActive ? theme.primary : theme.input,
+                    backgroundColor: isActive ? theme.primary : theme.surface,
                     borderColor: isActive ? theme.primary : theme.border,
                   },
                 ]}
@@ -467,87 +524,84 @@ export function NotificationsScreen({ showBack = true }: { showBack?: boolean } 
                 <AppText
                   numberOfLines={1}
                   style={[
-                    styles.filterPillText,
-                    { color: isActive ? modernBankingColors.white : theme.foreground },
-                    isActive && { fontWeight: '700' },
+                    styles.tabLabel,
+                    { color: isActive ? '#FFFFFF' : theme.mutedForeground },
+                    isActive && styles.activeTabLabel,
                   ]}
                 >
-                  {filter.label}{' '}
-                  <AppText
-                    style={{
-                      color: isActive ? 'rgba(255,255,255,0.9)' : theme.mutedForeground,
-                      fontWeight: isActive ? '700' : '500',
-                      fontSize: 12.5,
-                    }}
-                  >
-                    ({filter.count})
-                  </AppText>
+                  {item.label}
                 </AppText>
               </TouchableOpacity>
             );
-          })}
-        </ScrollView>
+          }}
+          showsHorizontalScrollIndicator={false}
+        />
       </View>
 
-      {loading && !refreshing ? (
-        <View style={styles.centerBox}>
-          <IosSpokesSpinner color={theme.primary} size={36} />
-          <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
-            {t('notifications.loading')}
-          </AppText>
-        </View>
-      ) : error ? (
-        <View style={styles.centerBox}>
-          <AlertCircle color={modernBankingColors.error} size={48} />
-          <AppText style={[styles.errorTitle, { color: theme.foreground }]}>
-            {t('notifications.loadError')}
-          </AppText>
-          <AppText style={[styles.errorSubtitle, { color: theme.mutedForeground }]}>
-            {error}
-          </AppText>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => fetchNotifications(true)}
-            style={[styles.retryButton, { backgroundColor: theme.primary }]}
-          >
-            <AppText style={styles.retryButtonText}>{t('ui.common.retry')}</AppText>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <FlatList
-          {...SMOOTH_SCROLL_PROPS}
-          scrollEnabled={filteredNotifications.length > 0}
-          contentContainerStyle={[
-            styles.listContainer,
-            filteredNotifications.length === 0 && { flex: 1 },
-          ]}
-          data={filteredNotifications}
-          keyExtractor={(item) => item.id.toString()}
-          refreshControl={
-            <RefreshControl
-              colors={[theme.primary]}
-              onRefresh={() => fetchNotifications(true)}
-              progressBackgroundColor={theme.surface}
-              refreshing={refreshing}
-              tintColor={theme.primary}
-            />
-          }
-          renderItem={renderItem}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: `${theme.primary}12` }]}>
-                <BellOff color={theme.primary} size={40} strokeWidth={1.8} />
-              </View>
-              <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
-                {t('notifications.emptyTitle')}
-              </AppText>
-              <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
-                {t('notifications.emptyMessage')}
+      <View style={[styles.mainContainer, { paddingHorizontal: horizontalPadding }]}>
+        <View style={[styles.compactContent, { maxWidth: contentMaxWidth }]}>
+          {loading && !refreshing ? (
+            <View style={styles.centerBox}>
+              <IosSpokesSpinner color={theme.primary} size={36} />
+              <AppText style={[styles.loadingText, { color: theme.mutedForeground }]}>
+                {t('notifications.loading')}
               </AppText>
             </View>
-          }
-        />
-      )}
+          ) : error ? (
+            <View style={styles.centerBox}>
+              <AlertCircle color={isDark ? '#F87171' : modernBankingColors.error} size={44} />
+              <AppText style={[styles.errorTitle, { color: theme.foreground }]}>
+                {t('notifications.loadError')}
+              </AppText>
+              <AppText style={[styles.errorSubtitle, { color: theme.mutedForeground }]}>
+                {error}
+              </AppText>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => void fetchNotifications('refresh')}
+                style={[styles.retryButton, { backgroundColor: theme.primary }]}
+              >
+                <AppText style={styles.retryButtonText}>{t('ui.common.retry')}</AppText>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <FlatList
+              {...SMOOTH_SCROLL_PROPS}
+              ItemSeparatorComponent={NotificationItemSeparator}
+              ListEmptyComponent={
+                <View style={styles.emptyBox}>
+                  <BellOff color={theme.mutedForeground} size={44} strokeWidth={1.6} />
+                  <AppText style={[styles.emptyTitle, { color: theme.foreground }]}>
+                    {t('notifications.emptyTitle')}
+                  </AppText>
+                  <AppText style={[styles.emptySubtitle, { color: theme.mutedForeground }]}>
+                    {t('notifications.emptyMessage')}
+                  </AppText>
+                </View>
+              }
+              contentContainerStyle={[
+                styles.listContent,
+                { paddingBottom: showBack ? Math.max(insets.bottom + 8, 12) : 8 },
+                filteredNotifications.length === 0 && styles.emptyListContent,
+              ]}
+              data={filteredNotifications}
+              keyExtractor={(item) => item.id.toString()}
+              refreshControl={
+                <RefreshControl
+                  colors={[theme.primary]}
+                  onRefresh={() => void fetchNotifications('refresh')}
+                  progressBackgroundColor={theme.surface}
+                  refreshing={refreshing}
+                  tintColor={theme.primary}
+                />
+              }
+              renderItem={renderItem}
+              scrollEnabled={filteredNotifications.length > 0}
+              showsVerticalScrollIndicator={false}
+            />
+          )}
+        </View>
+      </View>
     </View>
   );
 }
@@ -556,105 +610,117 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
   },
-
-  filterBarWrap: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  filterScrollContent: {
-    paddingHorizontal: 12,
-    gap: 8,
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
-  filterPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+  headerActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
-    flexShrink: 0,
-  },
-  filterPillText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-
-  listContainer: {
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  rowItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 0,
-    minHeight: 72,
-  },
-  unreadStripe: {
-    width: 3.5,
-    alignSelf: 'stretch',
-  },
-  itemIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 14,
-    marginRight: 12,
+  },
+  tabsContainer: {
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  tabsContent: {
+    gap: 6,
+  },
+  tab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tabLabel: {
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  activeTabLabel: {
+    fontWeight: '700',
+  },
+  mainContainer: {
+    flex: 1,
+    paddingTop: 0,
+  },
+  compactContent: {
+    flex: 1,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  listContent: {
+    paddingBottom: 8,
+  },
+  emptyListContent: {
+    flexGrow: 1,
+  },
+  notificationItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  itemSeparator: {
+    height: 8,
+  },
+  iconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+    marginTop: 2,
     flexShrink: 0,
   },
-  itemRight: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: 14,
-    paddingVertical: 12,
-  },
-  itemContent: {
+  contentContainer: {
     flex: 1,
   },
-  itemTopRow: {
+  itemHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 3.5,
-  },
-  titleRow: {
-    flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 8,
+    marginBottom: 4,
   },
-  typeBadge: {
+  itemTitle: {
+    flex: 1,
+    fontSize: 13.5,
+    marginRight: 6,
+  },
+  itemTime: {
+    fontSize: 11,
+    flexShrink: 0,
+  },
+  itemMessage: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  actionBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 1,
   },
-  typeBadgeText: {
+  actionBadgeText: {
     fontSize: 11,
     fontWeight: '700',
   },
   unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginLeft: 8,
+    marginTop: 6,
+    flexShrink: 0,
   },
-  itemTime: {
-    fontSize: 12,
-    fontWeight: '400',
-  },
-  itemTitle: {
-    flexShrink: 1,
-    fontSize: 14.5,
-    lineHeight: 20,
-  },
-  itemBody: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-
   centerBox: {
     flex: 1,
     alignItems: 'center',
@@ -662,19 +728,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 13.5,
     marginTop: 10,
   },
   errorTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     marginTop: 12,
+    textAlign: 'center',
   },
   errorSubtitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     textAlign: 'center',
     marginTop: 4,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   retryButton: {
     marginTop: 14,
@@ -683,34 +750,27 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   retryButtonText: {
-    color: modernBankingColors.white,
-    fontSize: 14,
+    color: '#FFFFFF',
+    fontSize: 13.5,
     fontWeight: '700',
   },
-
   emptyBox: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 72,
     paddingHorizontal: 30,
   },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    marginTop: 12,
+    fontSize: 15,
+    fontWeight: '600',
     textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 13.5,
-    textAlign: 'center',
     marginTop: 4,
-    lineHeight: 19,
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });

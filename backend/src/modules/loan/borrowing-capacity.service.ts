@@ -15,6 +15,7 @@ const RESERVED_APPLICATION_STEPS = ['RECEIVED', 'REVIEW'] as const;
 const KEEP_RESERVATION_STEPS = [
   'DRAFT',
   'SIGNATURE',
+  'CONFIRMATION',
   'RECEIVED',
   'REVIEW',
 ] as const;

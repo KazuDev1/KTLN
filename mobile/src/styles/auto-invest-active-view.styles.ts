@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -14,10 +14,10 @@ export const styles = StyleSheet.create({
   budgetCard: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   budgetHeader: {
@@ -128,7 +128,7 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     color: modernBankingColors.textPrimary,
     flex: 1,
   },
@@ -143,8 +143,8 @@ export const styles = StyleSheet.create({
   },
   settingsCard: {
     backgroundColor: modernBankingColors.surface,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: cardLayout.radius,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 6,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: modernBankingColors.border,

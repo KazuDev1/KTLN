@@ -1,3 +1,7 @@
+import {
+  applicationConsentFilter,
+  hasApplicationConsent,
+} from './application-consent';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import type { AuthenticatedUser } from '@common/interfaces/authenticated-user.interface';
@@ -150,8 +154,8 @@ export class LoanScoringRecoveryService {
     };
     const filter: Record<string, unknown> = {
       ...SUBMITTED_APPLICATION_FILTER,
-      applicationSignatureStatus: 'SIGNED',
       $and: [
+        applicationConsentFilter,
         { $or: [retryable, staleProcessing] },
         scoreMissing,
         decisionPending,
@@ -201,7 +205,7 @@ export class LoanScoringRecoveryService {
     const staffUserId = actor.id;
     const existing = await this.loans.findOne({ id: loanPublicId }).exec();
     if (!existing) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
-    if (existing.applicationSignatureStatus !== 'SIGNED') {
+    if (!hasApplicationConsent(existing)) {
       throw new AppException(ErrorCode.LOAN_NOT_REVIEWABLE);
     }
 
@@ -315,11 +319,12 @@ export class LoanScoringRecoveryService {
     const filter: Record<string, unknown> = {
       _id: loanStorageId,
       ...SUBMITTED_APPLICATION_FILTER,
-      applicationSignatureStatus: 'SIGNED',
+      $and: [applicationConsentFilter],
       ...aiScoringStatus,
     };
     if (!options.ignoreBackoff) {
       filter.$and = [
+        applicationConsentFilter,
         {
           $or: [
             { aiScoringNextRetryAt: null },
@@ -346,13 +351,13 @@ export class LoanScoringRecoveryService {
       {
         _id: loanStorageId,
         ...SUBMITTED_APPLICATION_FILTER,
-        applicationSignatureStatus: 'SIGNED',
         $or: [
           { aiScoringStatus: { $nin: ['COMPLETED'] } },
           { aiScoringStatus: null },
           { aiScoringStatus: { $exists: false } },
         ],
         $and: [
+          applicationConsentFilter,
           {
             $or: [{ aiRiskScore: null }, { aiRiskScore: { $exists: false } }],
           },

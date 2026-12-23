@@ -282,6 +282,94 @@ function createHarness(inputInvestments: any[] = []) {
 }
 
 describe('FundingLifecycleService', () => {
+  describe('cancelled signing rounds', () => {
+    function cancelledRound(signingStatus: 'EXPIRED' | 'DECLINED') {
+      const harness = createHarness([
+        { investorId: 'same-lender', amount: 60_000_000 },
+        { investorId: 'same-lender', amount: 40_000_000 },
+      ]);
+      Object.assign(harness.loan, {
+        contractFlowVersion: 2,
+        fundedAmount: harness.loan.amount,
+        status: 'FUNDED',
+        signingStatus,
+      });
+      for (const item of harness.investmentDocs) {
+        Object.assign(item, {
+          fundingPath: 'CUSTODY',
+          fundingState: 'CONFIRMED',
+        });
+      }
+      harness.service.contracts = {
+        findOne: jest.fn(() => query({ status: 'CANCELLED', signingStatus })),
+      };
+      return harness;
+    }
+
+    it.each(['EXPIRED', 'DECLINED'] as const)(
+      'returns each position once on %s',
+      async (status) => {
+        const harness = cancelledRound(status);
+        const reason = 'SIGNING_' + status;
+        const first = await harness.service.cancelUnsignedAgreement(
+          'loan-1',
+          reason,
+        );
+        const second = await harness.service.cancelUnsignedAgreement(
+          'loan-1',
+          reason,
+        );
+        expect(second.id).toBe(first.id);
+        expect(harness.loan).toMatchObject({
+          status: 'STOPPED',
+          cancellationReason: reason,
+        });
+        expect(harness.capacity.releaseApplication).toHaveBeenCalledTimes(1);
+        expect(harness.movements.execute).toHaveBeenCalledTimes(2);
+        expect(harness.itemDocs).toHaveLength(2);
+        expect(harness.investmentDocs).toEqual([
+          expect.objectContaining({
+            contractStatus: 'CANCELLED',
+            refundState: 'REFUNDED',
+          }),
+          expect.objectContaining({
+            contractStatus: 'CANCELLED',
+            refundState: 'REFUNDED',
+          }),
+        ]);
+        expect(Number(first.refundedAmount.toString())).toBe(100_000_000);
+        expect(Number(harness.loan.fundedAmount.toString())).toBe(0);
+      },
+    );
+
+    it.each([
+      { signingStatus: 'SIGNED' },
+      { signingStatus: 'PENDING' },
+      { disbursementStatus: 'PROCESSING' },
+      { fineractPayoutStatus: 'COMPLETED' },
+      { contractFlowVersion: 1 },
+    ])('rejects a refund conflicting with %j', async (state) => {
+      const harness = cancelledRound('DECLINED');
+      Object.assign(harness.loan, state);
+      await expect(
+        harness.service.cancelUnsignedAgreement('loan-1', 'SIGNING_DECLINED'),
+      ).rejects.toThrow();
+      expect(harness.movements.execute).not.toHaveBeenCalled();
+      expect(harness.loan.status).toBe('FUNDED');
+    });
+
+    it('requires the latest agreement to have the same persisted cancellation', async () => {
+      const harness = cancelledRound('EXPIRED');
+      harness.service.contracts.findOne.mockReturnValue(
+        query({ status: 'ACTIVE', signingStatus: 'SIGNED' }),
+      );
+      await expect(
+        harness.service.cancelUnsignedAgreement('loan-1', 'SIGNING_EXPIRED'),
+      ).rejects.toThrow();
+      expect(harness.batchModel).not.toHaveBeenCalled();
+    });
+  });
+
   it('atomically cancels a partial loan at its snapshotted deadline and creates one completed empty batch', async () => {
     const harness = createHarness();
     harness.loanModel.find.mockReturnValueOnce(query([{ id: 'loan-1' }]));

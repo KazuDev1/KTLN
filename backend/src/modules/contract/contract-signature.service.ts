@@ -43,6 +43,7 @@ export class ContractSignatureService {
     }
     const loan = await this.documentData.findOwnedLoan(userId, loanId);
     if (
+      loan.contractFlowVersion === 2 ||
       loan.status !== 'APPLICATION' ||
       !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')
     )

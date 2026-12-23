@@ -126,13 +126,28 @@ describe('LoanService funding', () => {
         .fn()
         .mockResolvedValue({ id: '42', externalId: 'user-1' });
       fineractService.listLoanProducts.mockResolvedValue([
-        { ...sampleFineractProduct },
+        {
+          ...sampleFineractProduct,
+          interestType: {
+            id: 0,
+            code: 'interestType.declining.balance',
+            value: 'Declining Balance',
+          },
+        },
       ]);
       fineractService.calculateLoanSchedule.mockResolvedValue({
         totalPrincipalExpected: 10_000_000,
         totalInterestCharged: 1_000_000,
         totalRepaymentExpected: 11_000_000,
-        periods: [],
+        periods: [
+          {
+            period: 1,
+            dueDate: [2027, 1, 20],
+            principalDue: 800_000,
+            interestDue: 150_000,
+            totalDueForPeriod: 950_000,
+          },
+        ],
       });
 
       const preview = await service.previewRepaymentFromInput('user-1', {
@@ -144,10 +159,18 @@ describe('LoanService funding', () => {
       });
 
       expect(preview.draftId).toBeNull();
+      expect(preview.overduePreview?.installments[0].charges[0]).toMatchObject({
+        daysLate: 1,
+        overduePrincipalInterest: 591,
+        lateInterestOnUnpaidInterest: 41,
+      });
+      expect(preview.installments[0].total).toBe(950_000);
       expect(fineractService.calculateLoanSchedule).toHaveBeenCalledWith(
         expect.objectContaining({
           clientId: 42,
           productId: 99,
+          amortizationType: 0,
+          interestType: 0,
           principal: 10_000_000,
         }),
       );

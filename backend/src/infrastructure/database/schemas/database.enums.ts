@@ -59,6 +59,7 @@ export type LoanStatus = (typeof LOAN_STATUSES)[number];
 export const LOAN_APPLICATION_STEPS = [
   'DRAFT',
   'SIGNATURE',
+  'CONFIRMATION',
   'RECEIVED',
   'REVIEW',
 ] as const;

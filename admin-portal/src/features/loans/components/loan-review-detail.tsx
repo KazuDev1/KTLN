@@ -61,6 +61,8 @@ import { displayError } from "@/lib/display-error";
 import { startBoundedPoll } from "@/lib/bounded-poll";
 import { BorrowingCapacityCard } from "@/components/cards/borrowing-capacity-card";
 import { LoanOperationsCard } from "./loan-operations-card";
+import { ContractSigningPanel } from "@/features/oversight/components/contract-signing-panel";
+import { canRetryDisbursement, hasApplicationConsent, loanSigningState, loanTimeline } from "../loan-signing";
 import {
   approveLoanReview,
   getLoanReviewDetail,
@@ -82,6 +84,7 @@ type LoanTab = "overview" | "borrower" | "ai" | "schedule" | "activity";
 const enumTranslationKeys: Record<string, string> = {
   "periodFrequencyType.months": "values.monthly",
   "interestType.declining.balance": "values.decliningBalance",
+  "amortizationType.equal.principal": "values.equalPrincipal",
   "amortizationType.equal.installments": "values.equalInstallments",
   APPROVE: "values.approve",
   APPROVED: "values.approved",
@@ -320,6 +323,8 @@ function BlockchainEvidenceCard({
 }
 
 function TimelineIcon({ event }: { event: string }) {
+  if (event === "PARTY_SIGNED" || event === "SIGNING_STARTED") return <FileCheck className="h-3.5 w-3.5" />;
+  if (event === "DISBURSED") return <Coins className="h-3.5 w-3.5" />;
   if (event === "APPROVED") return <CircleCheck className="h-3.5 w-3.5" />;
   if (event === "BLOCKCHAIN_EVIDENCE_RECORDED") return <ShieldCheck className="h-3.5 w-3.5" />;
   return <Clock3 className="h-3.5 w-3.5" />;
@@ -491,7 +496,7 @@ export function LoanReviewDetail() {
   };
 
   const confirmDisbursement = async () => {
-    if (!accessToken || !disbursementAction || mutationLock.current || !hasPermission("DISBURSEMENT_RETRY")) return;
+    if (!accessToken || !disbursementAction || mutationLock.current || !hasPermission("DISBURSEMENT_RETRY") || !detail || !canRetryDisbursement(detail)) return;
     const r = disbursementReason.trim();
     if (r.length < 5) return;
     mutationLock.current = true;
@@ -540,17 +545,19 @@ export function LoanReviewDetail() {
     );
   }
 
-  const awaitingBorrowerSignature =
+  const signingState = loanSigningState(detail);
+  const signingLabel = signingState ? t(`signing.${signingState}`) : null;
+  const timeline = loanTimeline(detail);
+  const awaitingConsent =
     detail.status === "APPLICATION" &&
     (detail.applicationStep === "DRAFT" ||
       detail.applicationStep === "SIGNATURE" ||
-      detail.applicationSignatureStatus !== "SIGNED");
+      !hasApplicationConsent(detail));
   const canDecide =
-    !awaitingBorrowerSignature &&
+    !awaitingConsent &&
     canMakeDecision &&
     detail.status === "APPLICATION" &&
     detail.applicationStep === "REVIEW" &&
-    detail.applicationSignatureStatus === "SIGNED" &&
     detail.decision.outcome !== "APPROVED" &&
     detail.decision.outcome !== "REJECTED" &&
     !pending;
@@ -590,7 +597,7 @@ export function LoanReviewDetail() {
 
   return (
     <PageContainer className="space-y-4 pb-12">
-      {disbursement.guards.finalAgreementFinalized && hasPermission("FINANCIAL_DATA_READ") && (
+      {(disbursement.guards.finalAgreementFinalized || detail.signing) && hasPermission("FINANCIAL_DATA_READ") && (
         <div className="flex justify-end">
           <Button asChild size="sm" variant="outline">
             <Link href={`/contracts?loanId=${encodeURIComponent(id)}`}>
@@ -600,7 +607,7 @@ export function LoanReviewDetail() {
         </div>
       )}
       {/* Action buttons */}
-      {(canOpenFunding || (disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY"))) ? (
+      {(canOpenFunding || (canRetryDisbursement(detail) && hasPermission("DISBURSEMENT_RETRY"))) ? (
         <div className="flex justify-end">
           <div className="flex flex-wrap items-center gap-2">
             {/* Contextual Action Buttons */}
@@ -616,7 +623,7 @@ export function LoanReviewDetail() {
               </Button>
             ) : null}
 
-            {disbursement.canRetry && hasPermission("DISBURSEMENT_RETRY") ? (
+            {canRetryDisbursement(detail) && hasPermission("DISBURSEMENT_RETRY") ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -772,6 +779,19 @@ export function LoanReviewDetail() {
       {/* TAB 1: TỔNG QUAN & ĐIỀU KHOẢN */}
       {activeTab === "overview" ? (
         <div className="space-y-4">
+          {detail.signing && (
+            <Card className="border-border/80">
+              <CardHeader className="border-b border-border/60 px-4 py-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileCheck className="size-4 text-primary" />
+                  {t("signing.title")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4">
+                <ContractSigningPanel signing={detail.signing} refresh={load} />
+              </CardContent>
+            </Card>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             {/* Thẻ 1: Điều khoản hồ sơ vay */}
             <Card className="border-border/80">
@@ -795,6 +815,9 @@ export function LoanReviewDetail() {
                   <Metric label="Số kỳ dự kiến" value={valueOrDash(detail.acceptedTerms.expectedNumberOfRepayments)} />
                   <Metric label="Ngày giải ngân dự kiến" value={formatDate(detail.acceptedTerms.expectedDisbursementDate)} />
                   <Metric label="Ngày giải ngân thực tế" value={detail.actualDisbursementDate ? formatDate(detail.actualDisbursementDate) : "Chưa giải ngân"} />
+                  {detail.contractFlowVersion === 2 && (
+                    <Metric label={t("signing.consent")} value={formatDate(detail.applicationConsentAt)} />
+                  )}
                   <div className="col-span-2 border-t border-border/50 pt-2">
                     <Metric label="Mục đích vay" value={valueOrDash(detail.acceptedTerms.purpose)} />
                   </div>
@@ -825,7 +848,7 @@ export function LoanReviewDetail() {
                         {detail.decision.outcome === "REJECTED"
                           ? "Hồ sơ đã bị từ chối"
                           : detail.status === "STOPPED"
-                            ? loanStatusLabel(detail.status, detail.cancellationReason, {
+                            ? signingLabel ?? loanStatusLabel(detail.status, detail.cancellationReason, {
                                 applicationStep: detail.applicationStep,
                                 decisionOutcome: detail.decision.outcome,
                                 fundingStartedAt: detail.fundingStartedAt ?? detail.funding?.startedAt,
@@ -833,8 +856,8 @@ export function LoanReviewDetail() {
                               })
                             : "Hồ sơ đã được phê duyệt"}
                       </span>
-                      <Badge variant="outline" className={statusClass(detail.status)}>
-                        {loanStatusLabel(detail.status, detail.cancellationReason, {
+                      <Badge variant="outline" className={statusClass(signingState === "AWAITING_SIGNATURE" ? "APPLICATION" : detail.status)}>
+                        {signingLabel ?? loanStatusLabel(detail.status, detail.cancellationReason, {
                           applicationStep: detail.applicationStep,
                           decisionOutcome: detail.decision.outcome,
                           fundingStartedAt: detail.fundingStartedAt ?? detail.funding?.startedAt,
@@ -858,8 +881,8 @@ export function LoanReviewDetail() {
                   <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
                     <p className="font-semibold">Hồ sơ đang chờ quyết định của nhân viên</p>
                     <p className="mt-1">
-                      {awaitingBorrowerSignature
-                        ? "Đang chờ người vay hoàn tất ký hợp đồng số trước khi thẩm định."
+                      {awaitingConsent
+                        ? detail.contractFlowVersion === 2 ? t("signing.pendingConsent") : t("detail.waitingForBorrowerSignature")
                         : canDecide
                           ? "Có thể duyệt thủ công hoặc từ chối hồ sơ. Kết quả AI là thông tin hỗ trợ thẩm định."
                           : !canMakeDecision ? "Bạn chỉ có quyền xem hồ sơ này." : "Chưa đủ dữ liệu thẩm định."}
@@ -883,7 +906,7 @@ export function LoanReviewDetail() {
                       ["fullyFunded", disbursement.guards.fullyFunded, "Đã gọi đủ 100% vốn"],
                       ["finalAgreementFinalized", disbursement.guards.finalAgreementFinalized, "Đã chốt hợp đồng cuối"],
                       ["borrowerSignatureExists", disbursement.guards.borrowerSignatureExists, "Chữ ký người vay hợp lệ"],
-                      ["investorAcceptancesComplete", disbursement.guards.investorAcceptancesComplete, "Đủ chấp thuận NĐT"],
+                      ["investorAcceptancesComplete", disbursement.guards.investorAcceptancesComplete, detail.contractFlowVersion === 2 ? t("signing.investors") : "Đủ chấp thuận NĐT"],
                       ["settlementBackingValid", disbursement.guards.settlementBackingValid, "Đủ nguồn settlement"],
                       ["borrowerSavingsAccountExists", disbursement.guards.borrowerSavingsAccountExists, "Tài khoản TK sẵn sàng"],
                     ] as const).map(([key, valid, label]) => (
@@ -910,7 +933,7 @@ export function LoanReviewDetail() {
 
           {/* Vận hành gọi vốn & dịch vụ nợ */}
           <div className="grid gap-4 2xl:grid-cols-2">
-            <LoanOperationsCard key={id} id={id} funding={detail.funding} servicing={detail.servicing} reload={load} />
+            <LoanOperationsCard key={id} id={id} funding={detail.funding} servicing={detail.servicing} reload={load} signingLabel={signingLabel} />
           </div>
         </div>
       ) : null}
@@ -1298,20 +1321,20 @@ export function LoanReviewDetail() {
             <CardHeader className="border-b border-border/60 px-4 py-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
-                Dòng thời gian sự kiện hồ sơ vay ({detail.timeline.length})
+                {t("signing.timeline", { count: timeline.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4">
-              {detail.timeline.length ? (
+              {timeline.length ? (
                 <ol className="relative border-l border-border/70 ml-3 space-y-4">
-                  {detail.timeline.map((entry, idx) => (
+                  {timeline.map((entry, idx) => (
                     <li className="ml-4" key={`${entry.event}-${idx}`}>
                       <span className="absolute -left-2 mt-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary/20 text-primary ring-4 ring-card">
                         <TimelineIcon event={entry.event} />
                       </span>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-foreground">
-                          {t(`timeline.${entry.event}`, { defaultValue: humanize(entry.event) })}
+                          {t.has(`timeline.${entry.event}`) ? t(`timeline.${entry.event}`, { name: entry.name ?? "—" }) : humanize(entry.event)}
                         </p>
                         <time className="text-sm text-muted-foreground">{formatDate(entry.occurredAt)}</time>
                       </div>

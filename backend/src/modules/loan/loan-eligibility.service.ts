@@ -18,6 +18,7 @@ import { purposeCategoryForLoanProduct } from './loan-purpose.policy';
 import {
   isMonthlyInterestFrequency,
   isMonthlyRepaymentFrequency,
+  repaymentProduct,
 } from './loan-schedule-input';
 @Injectable()
 export class LoanEligibilityService {
@@ -83,7 +84,9 @@ export class LoanEligibilityService {
       });
     }
 
-    const products = await this.fineract.listLoanProducts();
+    const products = (await this.fineract.listLoanProducts()).map((p) =>
+      repaymentProduct(p),
+    );
     const product = products.find(
       (p) => String(p.id) === String(input.loanProductId),
     );
@@ -228,6 +231,7 @@ export class LoanEligibilityService {
         purpose: input.purpose?.trim() || '',
         status: 'APPLICATION',
         applicationStep: 'DRAFT',
+        contractFlowVersion: 2,
         termMonths: input.termMonths,
         loanProductId: input.loanProductId,
         expectedDisbursementDate,
@@ -330,7 +334,9 @@ export class LoanEligibilityService {
     const capacity =
       await this.borrowingCapacity?.getBorrowingCapacity(borrowerId);
 
-    const fineractProducts = await this.fineract.listLoanProducts();
+    const fineractProducts = (await this.fineract.listLoanProducts()).map((p) =>
+      repaymentProduct(p),
+    );
     return fineractProducts
       .filter(
         (p) =>

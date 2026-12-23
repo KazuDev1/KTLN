@@ -76,6 +76,10 @@ export class LoanService {
   ): Promise<RepaymentPreviewResponse> {
     return this.loanPreview.previewRepaymentFromInput(borrowerId, input);
   }
+  confirmApplication(borrowerId: string, loanId: string) {
+    return this.loanSubmission.confirmApplication(borrowerId, loanId);
+  }
+
   submitApplication(borrowerId: string, input: CreateLoanDto) {
     return this.loanDraft.submitApplication(borrowerId, input);
   }

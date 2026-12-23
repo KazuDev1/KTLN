@@ -6,8 +6,8 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
 
   /* 2. Compact monochrome balance card */
@@ -18,7 +18,8 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroCard: {
-    paddingVertical: 20,
+    borderRadius: 12,
+    paddingVertical: 16,
     paddingHorizontal: spacing.cardPadding,
   },
   heroCardTitle: {
@@ -35,7 +36,7 @@ export const styles = StyleSheet.create({
   },
   balanceAmount: {
     flex: 1,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '700',
     color: modernBankingColors.white,
     letterSpacing: -0.25,
@@ -54,12 +55,11 @@ export const styles = StyleSheet.create({
     color: '#F3F4F6',
   },
   creditLimitCard: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#DBEAFE',
+
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    padding: 12,
+    padding: spacing.cardPadding,
     position: 'relative',
   },
   creditLimitHeader: {
@@ -69,14 +69,12 @@ export const styles = StyleSheet.create({
   },
   creditLimitWalletIcon: {
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
     borderRadius: 10,
     height: 40,
     justifyContent: 'center',
     width: 40,
   },
   creditLimitTitle: {
-    color: '#111827',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -88,15 +86,13 @@ export const styles = StyleSheet.create({
     marginTop: 8,
   },
   creditLimitAmount: {
-    color: '#111827',
     flex: 1,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '700',
     letterSpacing: -0.25,
   },
   creditLimitEyeButton: {
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
     borderRadius: 18,
     height: 36,
     justifyContent: 'center',
@@ -104,7 +100,6 @@ export const styles = StyleSheet.create({
     width: 36,
   },
   creditLimitDivider: {
-    backgroundColor: '#E5E7EB',
     height: StyleSheet.hairlineWidth,
     marginBottom: 8,
   },
@@ -115,11 +110,9 @@ export const styles = StyleSheet.create({
     gap: 4,
   },
   creditLimitDebtLabel: {
-    color: '#374151',
     fontSize: 15,
   },
   creditLimitDebtAmount: {
-    color: '#1D4ED8',
     fontSize: 15,
     fontWeight: '600',
   },
@@ -164,7 +157,7 @@ export const styles = StyleSheet.create({
 
   /* 4. Section: Cơ hội đầu tư nổi bật / Khoản cần thanh toán / Gói vay đề xuất (Không bọc card ngoài) */
   sectionWrap: {
-    marginBottom: spacing.cardGap,
+    marginBottom: 8,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -174,7 +167,7 @@ export const styles = StyleSheet.create({
     marginVertical: 4,
   },
   sectionHeading: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
   },
   seeAllButton: {
@@ -193,12 +186,12 @@ export const styles = StyleSheet.create({
   /* Horizontal cards size dynamically via useResponsive + getCarouselCardWidth. */
   opportunityCard: {
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.cardPadding,
   },
   cardItem: {
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.cardPadding,
     justifyContent: 'space-between',
   },
@@ -227,7 +220,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent',
   },
   badgeText: {
@@ -241,7 +234,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: 10,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 9,
     paddingHorizontal: 8,
     marginBottom: 8,

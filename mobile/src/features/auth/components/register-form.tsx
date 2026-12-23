@@ -195,17 +195,17 @@ export function RegisterForm({ role }: { role: RegistrationRole }) {
             >
               <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
             </Pressable>
-            <AppText style={[styles.title, { color: theme.foreground }]}>
+            <AppText style={[styles.screenTitle, { color: theme.foreground }]}>
               Đăng ký tài khoản
             </AppText>
             <AppText style={[styles.stepBadge, { color: theme.primary }]}>
               Bước 1/2
             </AppText>
           </View>
-
-          <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-            Điền thông tin để tạo tài khoản và xác thực OTP qua số điện thoại.
+          <AppText style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>
+            Tạo tài khoản mới để bắt đầu trải nghiệm PERA
           </AppText>
+
 
           <View style={styles.topMetaRow}>
             <View
@@ -732,30 +732,27 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignItems: 'center',
-    borderRadius: 18,
-    height: 36,
+    borderRadius: 17,
+    height: 34,
     justifyContent: 'center',
-    marginLeft: -8,
-    width: 36,
+    marginLeft: -6,
+    width: 34,
   },
-  title: {
+  screenTitle: {
     flex: 1,
-    flexShrink: 1,
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: '700',
-    lineHeight: 28,
-    minWidth: 0,
+  },
+  screenSubtitle: {
+    fontSize: 13,
+    fontWeight: '500',
+    marginBottom: 14,
   },
   stepBadge: {
     flexShrink: 0,
     fontSize: 12.5,
     fontWeight: '700',
     lineHeight: 18,
-  },
-  subtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    marginBottom: 12,
   },
   topMetaRow: {
     alignItems: 'center',
@@ -822,9 +819,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '600',
-    lineHeight: 20,
+    lineHeight: 18,
   },
   asterisk: {
     color: modernBankingColors.error,
@@ -989,15 +986,13 @@ const styles = StyleSheet.create({
     minHeight: 28,
   },
   loginPrompt: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
   },
   linkButton: {
     justifyContent: 'center',
   },
   loginLink: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
-    lineHeight: 20,
   },
 });

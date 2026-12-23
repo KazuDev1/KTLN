@@ -246,6 +246,36 @@ test('workflow timeline records loan evidence by actor and subject without PII',
   );
 });
 
+test('investment evidence accepts custody authorization separately from legacy signatures', async () => {
+  const contract = new LoanContract();
+  const context = ctx();
+  const record = (method) => {
+    const details = {
+      amount: '25000000', currency: 'VND', ownershipBps: '5000',
+      investmentId: 'investment-1', loanId: 'loan-1', ...method,
+    };
+    return contract.RecordWorkflowEvent(
+      context, sha256Canonical(method), 'LOAN', details.loanId, 'INVESTMENT_COMMITTED',
+      'INVESTOR', 'b'.repeat(64), sha256Canonical(details), JSON.stringify(details),
+      '2026-01-01T00:00:00.000Z', 'c'.repeat(64),
+    );
+  };
+  for (const authorizationMethod of ['SMART_OTP', 'AUTO_INVEST_MANDATE']) {
+    const created = JSON.parse(await record({ authorizationMethod }));
+    assert.equal(created.details.authorizationMethod, authorizationMethod);
+    assert.equal(Object.hasOwn(created.details, 'signatureMethod'), false);
+    assert.equal(JSON.parse(await record({ authorizationMethod })).idempotentReplay, true);
+  }
+  assert.equal(JSON.parse(await record({ signatureMethod: 'HANDWRITTEN' })).details.signatureMethod, 'HANDWRITTEN');
+  const legacyAuto = { authorizationMethod: 'AUTO_INVEST_MANDATE', contractHash: hash };
+  assert.equal(JSON.parse(await record(legacyAuto)).details.contractHash, hash);
+  await assert.rejects(record({ ...legacyAuto, mandateId: 'private' }), /unsupported field/);
+  await assert.rejects(record({}), /funding authorization/);
+  await assert.rejects(record({ authorizationMethod: 'SMART_OTP', signatureMethod: 'SMART_CA' }), /funding authorization/);
+  await assert.rejects(record({ authorizationMethod: 'SMART_CA' }), /authorizationMethod is not allowed/);
+  await assert.rejects(record({ authorizationMethod: 'SMART_OTP', transactionPin: '000000' }), /unsupported field/);
+});
+
 test('legacy API rejects duplicates, invalid amount and invalid hash', async () => {
   const contract = new LoanContract(); const context = ctx();
   await createLegacy(contract, context);

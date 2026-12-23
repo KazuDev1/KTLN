@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import React,{ useCallback, useEffect, useMemo, useState } from 'react';
 import {
 ActivityIndicator,
@@ -940,10 +940,10 @@ const styles = StyleSheet.create({
 
   // Market Listing Card
   marketCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   row: {
@@ -1048,10 +1048,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 4,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   badgePillRow: {
@@ -1092,11 +1092,11 @@ const styles = StyleSheet.create({
   metricsStrip: {
     alignItems: 'center',
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   metricCol: {
@@ -1122,9 +1122,9 @@ const styles = StyleSheet.create({
   sectionBlock: {
     backgroundColor: modernBankingColors.surface,
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   sectionHeaderRow: {
@@ -1141,8 +1141,8 @@ const styles = StyleSheet.create({
     width: 30,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '600',
   },
   sectionSubtitle: {
     fontSize: 13,

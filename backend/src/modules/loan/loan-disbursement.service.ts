@@ -76,12 +76,23 @@ export class LoanDisbursementService {
       current.disbursementStatus === 'COMPLETED'
     )
       return current;
+    if (
+      current.contractFlowVersion === 2 &&
+      current.signingStatus !== 'SIGNED'
+    ) {
+      throw new AppException(ErrorCode.LOAN_NOT_READY_FOR_DISBURSEMENT);
+    }
     const staleThreshold = new Date(Date.now() - 60_000);
     const claimed = await this.loans
       .findOneAndUpdate(
         {
           id: loanId,
           status: 'FUNDED',
+          ...(current.contractFlowVersion === 2 && {
+            signingStatus: 'SIGNED',
+            refundBatchId: null,
+            refundStartedAt: null,
+          }),
           $or: [
             { disbursementStatus: null },
             { disbursementStatus: 'PENDING' },
@@ -141,6 +152,11 @@ export class LoanDisbursementService {
           {
             $set: {
               disbursementStatus: 'COMPLETED',
+              ...(current.contractFlowVersion === 2 && {
+                fundedOrchestrationStatus: 'COMPLETED',
+                fundedOrchestrationStep: 'ACTIVE',
+                fundedOrchestrationFailureCode: null,
+              }),
               disbursedAt:
                 result.disbursedAt ??
                 result.actualDisbursementDate ??
@@ -183,6 +199,13 @@ export class LoanDisbursementService {
                 ? 'RECONCILIATION_REQUIRED'
                 : 'FAILED',
               disbursementFailureCode: failureCode,
+              ...(current.contractFlowVersion === 2 && {
+                fundedOrchestrationStatus: reconciliationRequired
+                  ? 'RECONCILIATION_REQUIRED'
+                  : 'FAILED',
+                fundedOrchestrationStep: 'FAILED',
+                fundedOrchestrationFailureCode: failureCode,
+              }),
               disbursementLastAttemptAt: new Date(),
             },
           },
@@ -205,7 +228,11 @@ export class LoanDisbursementService {
     const loan = await this.provisioning.findLoanForCoreOperation(loanId);
     if (!loan) throw new AppException(ErrorCode.LOAN_NOT_FOUND);
 
-    await this.guards.assertNoDefaultedLoan(loan.borrowerId);
+    if (loan.contractFlowVersion === 2) {
+      await this.guards.assertDisbursementReady(loan);
+    } else {
+      await this.guards.assertNoDefaultedLoan(loan.borrowerId);
+    }
 
     if (loan.status !== 'FUNDED') {
       throw new AppException(ErrorCode.LOAN_NOT_FUNDED);
@@ -241,7 +268,14 @@ export class LoanDisbursementService {
       .findOne({
         loanId: String(loan.id),
         type: 'LOAN',
-        $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }],
+        ...(loan.contractFlowVersion === 2
+          ? {
+              scope: 'FUNDED',
+              flowVersion: 2,
+              signingStatus: 'SIGNED',
+              status: 'ACTIVE',
+            }
+          : { $or: [{ scope: 'FUNDED' }, { scope: { $exists: false } }] }),
       })
       .exec();
     if (!contract || contract.status !== 'ACTIVE') {
@@ -621,11 +655,15 @@ export class LoanDisbursementService {
           .exec()
       : null;
     if (directMovement) {
-      if (loan.platformFeePolicyVersion != null) {
+      if (
+        loan.contractFlowVersion === 2 ||
+        loan.platformFeePolicyVersion != null
+      ) {
         throw new AppException(
           ErrorCode.FINANCIAL_TRANSFER_PENDING_RECONCILIATION,
           {
-            message: 'A V2 fee loan was funded through the legacy direct path',
+            message:
+              'A custody-only loan was funded through the legacy direct path',
           },
         );
       }

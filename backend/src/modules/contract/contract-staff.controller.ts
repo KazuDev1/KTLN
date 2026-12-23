@@ -1,4 +1,5 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { AgreementSigningService } from './agreement-signing.service';
+import { Controller, Post, Get, Param, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Permission } from '@common/constants/permission.constant';
@@ -16,7 +17,18 @@ import { ContractStaffQueryDto } from './dto/contract-staff-query.dto';
 @Permissions(Permission.FINANCIAL_DATA_READ)
 @Controller({ path: 'staff/contracts', version: '1' })
 export class ContractStaffController {
-  constructor(private readonly service: ContractService) {}
+  constructor(
+    private readonly service: ContractService,
+    private signing: AgreementSigningService,
+  ) {}
+  @Get('signing/:loanId')
+  signingStatus(@Param('loanId') id: string) {
+    return this.signing.view(id);
+  }
+  @Post('signing/:loanId/remind')
+  remind(@Param('loanId') id: string) {
+    return this.signing.remind(id);
+  }
 
   @Get()
   @ApiOperation({

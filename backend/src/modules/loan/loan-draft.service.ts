@@ -152,8 +152,7 @@ export class LoanDraftService {
   /**
    * Prepares exactly one application for borrower contract signing. Preview
    * remains stateless; this method only persists the accepted terms and keeps
-   * the loan at PENDING_SIGNATURE. SUBMITTED is committed by the contract
-   * signing flow after durable signature evidence exists.
+   * the loan at CONFIRMATION until explicit submission consent is recorded.
    */
   async submitApplication(borrowerId: string, input: CreateLoanDto) {
     if (!input.previewFingerprint) {
@@ -183,7 +182,8 @@ export class LoanDraftService {
     const preparedData: Record<string, unknown> = {
       ...loanData,
       status: 'APPLICATION',
-      applicationStep: 'SIGNATURE',
+      applicationStep: 'CONFIRMATION',
+      contractFlowVersion: 2,
       currency: product.currency?.code ?? 'VND',
       submittedAt: null,
       termsSnapshottedAt: null,
@@ -257,7 +257,16 @@ export class LoanDraftService {
           applicationStep: 'DRAFT',
           draftCreationFingerprint: fingerprint,
         },
-        { $set: preparedData },
+        {
+          $set:
+            existing.contractFlowVersion === 2
+              ? preparedData
+              : {
+                  ...preparedData,
+                  contractFlowVersion: 1,
+                  applicationStep: 'SIGNATURE',
+                },
+        },
         { returnDocument: 'after' },
       );
       submitted =
@@ -289,7 +298,7 @@ export class LoanDraftService {
     }
 
     await this.auditLogs.create({
-      action: 'LOAN_APPLICATION_PREPARED_FOR_SIGNATURE',
+      action: 'LOAN_APPLICATION_PREPARED_FOR_CONFIRMATION',
       actorUserId: borrowerId,
       result: 'SUCCESS',
       targetId: submitted.id,
@@ -316,7 +325,7 @@ export class LoanDraftService {
       })
       .sort({ createdAt: -1, _id: -1 })
       .select(
-        'id status applicationStep applicationSignatureStatus currentApplicationContractId',
+        'id status contractFlowVersion applicationConsentAt applicationStep applicationSignatureStatus currentApplicationContractId',
       )
       .lean()
       .exec();
@@ -324,6 +333,8 @@ export class LoanDraftService {
     if (!loan) return null;
 
     return {
+      contractFlowVersion: loan.contractFlowVersion ?? 1,
+      applicationConsentAt: loan.applicationConsentAt,
       applicationSignatureStatus: loan.applicationSignatureStatus ?? 'PENDING',
       applicationStep: loan.applicationStep ?? null,
       currentApplicationContractId: loan.currentApplicationContractId ?? null,

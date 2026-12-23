@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsNumber,
   IsString,
   Matches,
@@ -17,6 +18,10 @@ export class CreateInvestmentDto {
   @Min(INVESTMENT_POLICY.minimum)
   @Max(INVESTMENT_POLICY.maximum)
   amount!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  acceptTerms?: boolean;
 
   @ValidateIf((o) => o.signatureMethod !== 'SMART_CA')
   @IsString()

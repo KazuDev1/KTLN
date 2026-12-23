@@ -58,7 +58,7 @@ shouldCountLoginFailure,
 } from '@/features/auth/utils/login-lockout';
 
 const DEFAULT_VALUES: LoginFormValues = {
-  password: 'Test123@',
+  password: 'TestClient123@',
   phoneNumber: '0900000001',
 };
 
@@ -114,7 +114,7 @@ export function LoginForm() {
   const router = useRouter();
   const toast = useToast();
   const { theme, isDark } = useAppTheme();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const login = useLogin();
   const setAuthenticatedSession = useAuthStore((state) => state.setAuthenticatedSession);
   const phoneRef = useRef<TextInput>(null);
@@ -269,6 +269,7 @@ export function LoginForm() {
     }
   }
 
+  const handleLogin = () => form.handleSubmit(submit)();
   const isSubmitting = form.formState.isSubmitting || login.isPending;
   const remainingLockoutSeconds = getRemainingLockoutSeconds(lockout, now);
   const isLockedOut = remainingLockoutSeconds > 0;
@@ -298,12 +299,12 @@ export function LoginForm() {
           >
             <ArrowLeft color={theme.foreground} size={22} strokeWidth={2} />
           </Pressable>
-          <AppText style={[styles.title, { color: theme.foreground }]}>
+          <AppText style={[styles.cardTitle, { color: theme.foreground }]}>
             {t('ui.auth.login')}
           </AppText>
         </View>
-        <AppText style={[styles.subtitle, { color: theme.mutedForeground }]}>
-          {t('ui.auth.welcomeBack')}
+        <AppText style={[styles.cardSubtitle, { color: theme.mutedForeground }]}>
+          {locale === 'en' ? 'Sign in to continue to your PERA account' : 'Đăng nhập để tiếp tục sử dụng tài khoản PERA'}
         </AppText>
 
         {bannerMessage ? (
@@ -417,7 +418,7 @@ export function LoginForm() {
                     }}
                     onChangeText={field.onChange}
                     onFocus={() => setFocusedField('password')}
-                    onSubmitEditing={form.handleSubmit(submit)}
+                    onSubmitEditing={handleLogin}
                     placeholder={t('ui.auth.passwordPlaceholder')}
                     placeholderTextColor={theme.placeholder}
                     returnKeyType="done"
@@ -486,7 +487,7 @@ export function LoginForm() {
         <AnimatedPressable
           accessibilityRole="button"
           disabled={!canSubmit}
-          onPress={form.handleSubmit(submit)}
+          onPress={handleLogin}
           onPressIn={() => setLoginPressed(true)}
           onPressOut={() => setLoginPressed(false)}
           scaleTo={0.98}
@@ -542,7 +543,7 @@ export function LoginForm() {
                 style={[
                   styles.biometricButton,
                   {
-                    backgroundColor: theme.input,
+                    backgroundColor: theme.surfaceSecondary,
                     borderColor: theme.border,
                   },
                 ]}
@@ -613,22 +614,20 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignItems: 'center',
-    borderRadius: 18,
-    height: 36,
+    borderRadius: 17,
+    height: 34,
     justifyContent: 'center',
-    marginLeft: -8,
-    width: 36,
+    marginLeft: -6,
+    width: 34,
   },
-  title: {
+  cardTitle: {
     flex: 1,
-    flexShrink: 1,
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: '700',
-    lineHeight: 28,
   },
-  subtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
+  cardSubtitle: {
+    fontSize: 13,
+    fontWeight: '500',
     marginBottom: 24,
   },
   errorBanner: {
@@ -653,9 +652,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '600',
-    lineHeight: 20,
+    lineHeight: 18,
   },
   asterisk: {
     color: modernBankingColors.error,
@@ -788,12 +787,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   registerPrompt: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
   },
   registerLink: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
-    lineHeight: 20,
   },
 });

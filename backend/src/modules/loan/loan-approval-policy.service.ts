@@ -1,3 +1,7 @@
+import {
+  applicationConsentFilter,
+  hasApplicationConsent,
+} from './application-consent';
 import { ErrorCode } from '@common/constants/error-code.constant';
 import { AppException } from '@common/exceptions/app.exception';
 import { toDecimal128 } from '@common/utils/decimal.util';
@@ -63,7 +67,7 @@ export class LoanApprovalPolicyService {
         {
           $match: {
             ...SUBMITTED_APPLICATION_FILTER,
-            applicationSignatureStatus: 'SIGNED',
+            $and: [applicationConsentFilter],
             aiScoringStatus: 'COMPLETED',
             aiProbabilityOfDefault: {
               $gte: 0,
@@ -184,7 +188,7 @@ export class LoanApprovalPolicyService {
     const loan = await this.loans
       .findById(loanStorageId)
       .select(
-        'id borrowerId amount status applicationStep aiScoringStatus applicationSignatureStatus',
+        'id borrowerId amount status applicationStep aiScoringStatus contractFlowVersion applicationConsentAt applicationSignatureStatus',
       )
       .lean()
       .exec();
@@ -211,7 +215,7 @@ export class LoanApprovalPolicyService {
     if (!borrower || borrower.ekycStatus !== 'APPROVED') {
       hardBlockers.push('EKYC_NOT_APPROVED');
     }
-    if (loan.applicationSignatureStatus !== 'SIGNED') {
+    if (!hasApplicationConsent(loan)) {
       hardBlockers.push('APPLICATION_CONSENT_REQUIRED');
     }
 
@@ -241,7 +245,7 @@ export class LoanApprovalPolicyService {
         ? {
             aiScoringStatus: 'COMPLETED',
             aiProbabilityOfDefault: probabilityOfDefault,
-            applicationSignatureStatus: 'SIGNED',
+            $and: [applicationConsentFilter],
             amount: loan.amount,
           }
         : {}),

@@ -76,14 +76,31 @@ export function LoginForm() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    getValues,
+    setValue,
   } = useForm<LoginFormValues>({
     defaultValues: {
-      email: "admin@p2p.local",
+      email: process.env.NODE_ENV === "development" ? "admin@p2p.local" : "admin@gmail.com",
       password: process.env.NODE_ENV === "development" ? "Admin123456789!" : "",
       remember: false,
     },
     resolver: zodResolver(loginSchema),
   });
+
+  useEffect(() => {
+    if (!window.isSecureContext || !("PasswordCredential" in window) || !navigator.credentials) return;
+    const controller = new AbortController();
+    const options = { password: true, mediation: "silent" as const, signal: controller.signal };
+    void navigator.credentials.get(options).then((credential) => {
+      if (controller.signal.aborted || credential?.type !== "password" ||
+          credential.id !== getValues("email") || getValues("password") ||
+          !("password" in credential) || typeof credential.password !== "string") return;
+      setValue("password", credential.password);
+    }).catch(() => {
+      // Native browser autofill remains available if silent access is denied.
+    });
+    return () => controller.abort();
+  }, [getValues, setValue]);
 
   useEffect(() => {
     if (isAuthenticated) router.replace("/dashboard");
@@ -194,6 +211,7 @@ export function LoginForm() {
         </div>
 
         <form
+          autoComplete="on"
           className="mt-6 space-y-4"
           onSubmit={handleSubmit(onSubmit)}
           noValidate
@@ -213,7 +231,7 @@ export function LoginForm() {
               <Input
                 aria-describedby={errors.email ? "email-error" : undefined}
                 aria-invalid={Boolean(errors.email)}
-                autoComplete="email"
+                autoComplete="username"
                 className="h-10 rounded-lg border-border bg-card pl-10 text-sm text-foreground shadow-xs placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:ring-primary/20 focus-visible:ring-offset-0"
                 id="email"
                 placeholder="Nhập email của bạn"

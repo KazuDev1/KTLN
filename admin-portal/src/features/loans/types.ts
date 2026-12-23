@@ -1,4 +1,5 @@
 import type { CreditRating } from "@/lib/credit-ratings";
+import type { ContractSigning, SigningStatus } from "@/features/oversight/types";
 export interface StaffFunding {
  startedAt: string | null; deadline: string | null; durationDays: number; targetAmount: number | null; fundedAmount: number | null;
  remainingAmount: number | null; percentage: number | null; investorCount: number; status: string; cancellationReason: string | null; refundBatchId: string | null;
@@ -37,6 +38,9 @@ export interface LoanReviewItem {
   rescheduleCount?: number;
   cancellationReason: string | null;
   applicationSignatureStatus: "PENDING" | "SIGNED";
+  contractFlowVersion?: number;
+  applicationConsentAt?: string | null;
+  signingStatus?: SigningStatus | null;
   aiScoringStatus: string | null;
   aiRiskScore: number | null;
   aiProbabilityOfDefault: number | null;
@@ -111,6 +115,7 @@ export type LoanReviewSummary = {
 };
 
 export interface LoanReviewDetail extends LoanReviewItem {
+  signing?: ContractSigning | null;
   funding: StaffFunding | null;
   servicing: StaffServicing;
   capacity: BorrowingCapacity | null;

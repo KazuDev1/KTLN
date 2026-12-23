@@ -1,6 +1,7 @@
+import { estimateBorrowerSchedule } from './investment-schedule';
 import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { startForegroundPolling } from '@/services/foreground-polling';
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
 ActivityIndicator,
@@ -114,38 +115,15 @@ export function InvestConfirmationScreen() {
   const shareRatio = totalLoanPrincipal > 0 ? investmentAmount / totalLoanPrincipal : 1;
 
   const totalExpectedIncome = useMemo(() => {
-    const n = termMonths;
-    const r = annualRate / 100 / 12;
-    const L = totalLoanPrincipal;
-
-    let pmt = 0;
-    if (r > 0) {
-      const compound = Math.pow(1 + r, n);
-      pmt = (L * r * compound) / (compound - 1);
-    } else {
-      pmt = L / n;
-    }
-
-    let remainingBalance = L;
-    let totalBorrowerInterest = 0;
-
-    for (let i = 1; i <= n; i++) {
-      const isLast = i === n;
-      const interest = remainingBalance * r;
-      totalBorrowerInterest += interest;
-
-      let principal = isLast ? remainingBalance : pmt - interest;
-      if (principal > remainingBalance) {
-        principal = remainingBalance;
-      }
-      remainingBalance = Math.max(0, remainingBalance - principal);
-    }
-
+    const { totalBorrowerInterest } = estimateBorrowerSchedule(
+      totalLoanPrincipal, annualRate, termMonths, currentLoan?.productAmortizationType,
+    );
     const totalInvestorProfit = Math.round(totalBorrowerInterest * shareRatio);
     return investmentAmount + totalInvestorProfit;
-  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio]);
+  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio, currentLoan?.productAmortizationType]);
 
-  const [agreed, setAgreed] = useState<boolean>(true);
+  const deferredSigning = currentLoan?.contractFlowVersion === 2;
+  const [agreed, setAgreed] = useState(false);
 
   const [pin, setPin] = useState<string>('');
   const [verifiedPin, setVerifiedPin] = useState<string | null>(null);
@@ -444,6 +422,10 @@ export function InvestConfirmationScreen() {
     setVerifiedPin(null);
     setOtpModalVisible(false);
     setErrorMessage(null);
+    if (deferredSigning) {
+      setPinModalVisible(true);
+      return;
+    }
     setSmartCaTransaction(undefined);
     setSignatureModalVisible(true);
     if (signatureMethod === 'HANDWRITTEN') {
@@ -493,7 +475,7 @@ export function InvestConfirmationScreen() {
 
   const handleVerifyPinForOtp = async (pinValue: string) => {
     if (submitting || pinVerifying) return;
-    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (!deferredSigning && signatureMethod === 'HANDWRITTEN' && !signatureData) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
@@ -550,8 +532,9 @@ export function InvestConfirmationScreen() {
 
   const handleExecuteInvestment = async (pinValue: string, smartOtpValue: string) => {
     if (submitting || pinVerifying) return;
-    if (signatureMethod === 'HANDWRITTEN' && !signatureData) return;
-    if (signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
+    if (!agreed || !currentLoan) return;
+    if (!deferredSigning && signatureMethod === 'HANDWRITTEN' && !signatureData) return;
+    if (!deferredSigning && signatureMethod === 'SMART_CA' && (!smartCaTransaction || smartCaTransaction.status !== 'SIGNED')) return;
     if (!loanId) {
       setErrorMessage(t('ui.investor.loanNotFound'));
       return;
@@ -564,18 +547,19 @@ export function InvestConfirmationScreen() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const smartCaTxId = signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
+      const smartCaTxId = !deferredSigning && signatureMethod === 'SMART_CA' ? smartCaTransactionIdentifier(smartCaTransaction!) : undefined;
 
       const investment = await financeApi.createInvestment(
         loanId,
         investmentAmount,
         smartOtpValue,
         pinValue,
-        signatureMethod,
+        deferredSigning ? undefined : signatureMethod,
         sourceSavingsAccountId,
         idempotencyKey,
-        signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
+        !deferredSigning && signatureMethod === 'HANDWRITTEN' ? (signatureData ?? undefined) : undefined,
         smartCaTxId,
+        deferredSigning ? agreed : undefined,
       );
 
       setPin('');
@@ -683,6 +667,9 @@ export function InvestConfirmationScreen() {
           </View>
         </View>
 
+        {deferredSigning ? (
+          <AppText color="mutedForeground" style={{ marginTop: 16 }}>{t('signing.fundingNote')}</AppText>
+        ) : null}
         <TouchableOpacity
           accessibilityRole="checkbox"
           accessibilityState={{ checked: agreed }}
@@ -718,14 +705,14 @@ export function InvestConfirmationScreen() {
         <View style={{ marginTop: 12 }}>
           <TouchableOpacity
             activeOpacity={0.8}
-            disabled={!agreed}
+            disabled={!agreed || !currentLoan || submitting}
             onPress={handleConfirmPress}
             style={[
               styles.confirmButton,
               { backgroundColor: theme.primary, opacity: agreed ? 1 : 0.4 },
             ]}
           >
-            <AppText style={styles.confirmButtonText}>{t('ui.investor.investmentSigningButton')}</AppText>
+            <AppText style={styles.confirmButtonText}>{deferredSigning ? t('signing.confirmFunding') : t('ui.investor.investmentSigningButton')}</AppText>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -858,7 +845,7 @@ export function InvestConfirmationScreen() {
         }
         submitButtonText={t('ui.common.confirm')}
         subtitle={purpose || t('ui.investor.confirmationTitle')}
-        title="Xác thực ký Smart OTP"
+        title={t('signing.otp')}
         userId={currentUserId}
         visible={otpModalVisible}
         working={submitting}
@@ -1209,15 +1196,15 @@ const styles = StyleSheet.create({
     gap: 8,
     maxWidth: 520,
     paddingBottom: 24,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
 
   summaryCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },

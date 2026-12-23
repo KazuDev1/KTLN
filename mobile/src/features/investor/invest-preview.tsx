@@ -1,4 +1,5 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { estimateBorrowerSchedule } from './investment-schedule';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useMemo, useCallback, useState } from 'react';
 import {
 ScrollView,
@@ -72,43 +73,9 @@ export function InvestPreviewScreen() {
 
   const { totalProfit, totalIncome, schedule } = useMemo(() => {
     const n = termMonths;
-    const r = annualRate / 100 / 12; // Lãi suất tháng
-    const L = totalLoanPrincipal;
-
-    // Tính số tiền người vay trả cố định mỗi kỳ (PMT)
-    let pmt = 0;
-    if (r > 0) {
-      const compound = Math.pow(1 + r, n);
-      pmt = (L * r * compound) / (compound - 1);
-    } else {
-      pmt = n > 0 ? L / n : 0;
-    }
-
-    // 1. Lập bảng trả nợ đầy đủ của Người vay
-    let remainingBalance = L;
-    let totalBorrowerInterest = 0;
-    const borrowerSchedule = [];
-
-    for (let i = 1; i <= n; i++) {
-      const isLast = i === n;
-      const interest = remainingBalance * r;
-      totalBorrowerInterest += interest;
-
-      let principal = isLast ? remainingBalance : pmt - interest;
-      if (principal > remainingBalance) {
-        principal = remainingBalance;
-      }
-      remainingBalance = Math.max(0, remainingBalance - principal);
-
-      borrowerSchedule.push({
-        period: i,
-        principal,
-        interest,
-        total: principal + interest,
-      });
-    }
-
-    // 2. Tính số tiền gốc và lãi Nhà đầu tư nhận được theo % góp vốn
+    const { borrowerSchedule, totalBorrowerInterest } = estimateBorrowerSchedule(
+      totalLoanPrincipal, annualRate, termMonths, currentLoan?.productAmortizationType,
+    );
     const totalInvestorProfit = Math.round(totalBorrowerInterest * shareRatio);
     let accInvestorPrincipal = 0;
     let accInvestorInterest = 0;
@@ -147,9 +114,9 @@ export function InvestPreviewScreen() {
     const income = investmentAmount + totalInvestorProfit;
 
     return { totalProfit: totalInvestorProfit, totalIncome: income, schedule: investorSchedule };
-  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio]);
+  }, [investmentAmount, totalLoanPrincipal, annualRate, termMonths, shareRatio, currentLoan?.productAmortizationType]);
 
-  const monthlyPayout = schedule[0]?.total ?? 0;
+  const monthlyPayout = termMonths > 0 ? Math.round(totalIncome / termMonths) : 0;
 
   const isCollapsible = schedule.length > 6;
 
@@ -489,16 +456,16 @@ const styles = StyleSheet.create({
     gap: 8,
     maxWidth: 520,
     paddingBottom: 24,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
 
   planCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
   },
   summaryCard: {
@@ -658,13 +625,13 @@ const styles = StyleSheet.create({
   },
 
   collapsedIntervalCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 10,
     borderStyle: 'dashed',
   },

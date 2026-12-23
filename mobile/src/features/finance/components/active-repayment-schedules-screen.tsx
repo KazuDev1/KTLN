@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
 RefreshControl,
@@ -109,7 +109,7 @@ export function ActiveRepaymentSchedulesScreen() {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <GradientHeader onBack={() => router.back()} subtitle="Các khoản vay đang hoạt động" />
+        <GradientHeader onBack={() => router.back()} title="Các khoản vay đang hoạt động" />
         <View style={styles.center}>
           <IosSpokesSpinner color={theme.primary} size={36} />
           <AppText color="mutedForeground" style={styles.centerText}>Đang tải lịch trả nợ...</AppText>
@@ -122,7 +122,7 @@ export function ActiveRepaymentSchedulesScreen() {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <GradientHeader onBack={() => router.back()} subtitle="Các khoản vay đang hoạt động" />
+        <GradientHeader onBack={() => router.back()} title="Các khoản vay đang hoạt động" />
         <View style={styles.center}>
           <AlertCircle color={theme.destructive} size={38} />
           <AppText style={styles.errorTitle}>Không thể tải lịch trả nợ</AppText>
@@ -143,7 +143,7 @@ export function ActiveRepaymentSchedulesScreen() {
         onBack={() => router.back()}
         onRightPress={onRefresh}
         rightIcon={RefreshCw}
-        subtitle={`${items.length} khoản vay đang hoạt động`}
+        title="Các khoản vay đang hoạt động"
       />
 
       <ScrollView
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     paddingBottom: 28,
   },
@@ -350,9 +350,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionBlock: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   loanCode: {
     fontSize: 12.5,
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
 
   emptyCard: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginTop: 24,
     padding: 24,

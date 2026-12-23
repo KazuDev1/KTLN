@@ -16,11 +16,13 @@ import type { StaffFunding, StaffServicing } from "../types";
 export function LoanOperationsCard({
   id,
   funding,
+  signingLabel,
   servicing,
   reload,
 }: {
   id: string;
   funding: StaffFunding | null;
+  signingLabel?: string | null;
   servicing: StaffServicing;
   reload: () => Promise<void>;
 }) {
@@ -98,8 +100,8 @@ export function LoanOperationsCard({
                     ["Còn lại", formatMoney(funding.remainingAmount)],
                     ["Tỷ lệ", funding.percentage == null ? "—" : `${funding.percentage.toFixed(2)}%`],
                     ["Số nhà đầu tư", funding.investorCount],
-                    ["Trạng thái", loanStatusLabel(funding.status, funding.cancellationReason)],
-                    ["Lý do hủy", funding.cancellationReason ?? "—"],
+                    ["Trạng thái", signingLabel ?? loanStatusLabel(funding.status, funding.cancellationReason)],
+                    ["Lý do hủy", funding.cancellationReason ? signingLabel ?? funding.cancellationReason : "—"],
                   ] as const
                 ).map(([label, value]) => (
                   <div className="min-w-0" key={label}>

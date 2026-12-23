@@ -67,7 +67,7 @@ export function getViewportMetrics({
   const isExpanded = breakpoint === 'expanded';
   const isLandscape = safeWidth > safeHeight;
   const isShortHeight = safeHeight < 680;
-  const horizontalPadding = isCompact ? 10 : isTablet ? 20 : 12;
+  const horizontalPadding = isCompact ? 8 : isTablet ? 16 : 10;
 
   const formMaxWidth = isExpanded ? 520 : LAYOUT_WIDTHS.form;
   const contentMaxWidth = isExpanded
@@ -76,8 +76,10 @@ export function getViewportMetrics({
       ? LAYOUT_WIDTHS.tabletContent
       : LAYOUT_WIDTHS.content;
   const modalCap = isCompact ? LAYOUT_WIDTHS.modalCompact : LAYOUT_WIDTHS.modalDefault;
+  // Dialog gutters are independent of the page margins.
+  const modalInset = isCompact ? 10 : isTablet ? 20 : 12;
   const modalMaxWidth = clamp(
-    Math.floor(safeWidth - horizontalPadding * 2),
+    Math.floor(safeWidth - modalInset * 2),
     Math.min(280, safeWidth),
     modalCap,
   );

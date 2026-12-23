@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -98,7 +98,7 @@ export function RestructuringPreviewScreen() {
   };
 
   return <View style={[styles.container, { backgroundColor: theme.background }]}>
-    <StatusBar style="light" /><GradientHeader onBack={back} subtitle={`Khoản vay ${state.loanCode ?? ''}`} title="Phương án cơ cấu" />
+    <StatusBar style="light" /><GradientHeader onBack={back} title="Phương án cơ cấu" />
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 100 }]}>
       <View style={[styles.notice, { backgroundColor: isDark ? 'rgba(245,158,11,0.1)' : modernBankingColors.warningBackground, borderColor: '#FCD34D' }]}>
         <Info color={modernBankingColors.warning} size={18} /><AppText style={styles.noticeText}>Đây là phương án dự kiến. Sau khi gửi, phương án phải được nhà đầu tư biểu quyết chấp thuận trước khi có hiệu lực.</AppText>
@@ -106,6 +106,7 @@ export function RestructuringPreviewScreen() {
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
         <View style={styles.titleRow}><ArrowLeftRight color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Tổng quan thay đổi</AppText></View>
+        {state.loanCode ? <AppText color="mutedForeground" style={styles.caption}>Khoản vay {state.loanCode}</AppText> : null}
         <View style={styles.comparisonRow}><View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Đáo hạn hiện tại</AppText><AppText style={styles.value}>{formatLocaleDate(state.eligibility.currentMaturityDate, locale)}</AppText></View>
           <View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Đáo hạn mới</AppText><AppText style={[styles.value, { color: theme.primary }]}>{formatLocaleDate(preview.newMaturityDate, locale)}</AppText></View></View>
         <View style={styles.comparisonRow}><View style={styles.comparisonColumn}><AppText color="mutedForeground" style={styles.caption}>Số kỳ hiện tại</AppText><AppText style={styles.value}>{preview.currentUnpaidSchedule.length} kỳ</AppText></View>
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 }, content: { gap: 8, paddingHorizontal: 12, paddingTop: 8 }, empty: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 28 },
   emptyTitle: { fontSize: 17, fontWeight: '700', marginTop: 12 }, emptyText: { fontSize: 13.5, lineHeight: 20, marginBottom: 16, marginTop: 5, textAlign: 'center' },
   notice: { alignItems: 'flex-start', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 9, paddingHorizontal: 12, paddingVertical: 11 }, noticeText: { color: '#92400E', flex: 1, fontSize: 12.5, lineHeight: 18 },
-  card: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: 12, paddingVertical: 11 }, cardTitle: { fontSize: 15, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
+  card: { borderRadius: cardLayout.radius, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: cardLayout.inset, paddingVertical: 11 }, cardTitle: { fontSize: 15, fontWeight: '700' }, titleRow: { alignItems: 'center', flexDirection: 'row', gap: 7 },
   comparisonRow: { flexDirection: 'row', gap: 10 }, comparisonColumn: { flex: 1 }, caption: { fontSize: 12 }, value: { fontSize: 14, fontWeight: '700', marginTop: 3 },
   tableHeader: { borderBottomWidth: 1, flexDirection: 'row', paddingBottom: 8 }, tableRow: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingVertical: 9 },
   cell: { flex: 1, fontSize: 12 }, periodCell: { flex: 0.3 }, dateCell: { flex: 0.85 }, moneyCell: { alignItems: 'flex-end', flex: 1.15, textAlign: 'right' }, totalCell: { flex: 1.05, textAlign: 'right' }, totalText: { fontSize: 12.5, fontWeight: '700' }, moneyText: { fontSize: 12, fontWeight: '600' }, interestText: { fontSize: 11, marginTop: 2 },

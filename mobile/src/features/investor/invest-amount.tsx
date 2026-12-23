@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
 Alert,
@@ -510,15 +510,15 @@ const styles = StyleSheet.create({
     gap: 0,
     maxWidth: 520,
     paddingBottom: 32,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
   loanCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -604,10 +604,10 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   selectorCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   summaryCard: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     gap: 8,

@@ -1,6 +1,6 @@
 import { trustedBrowserUrl } from '@/services/api/trusted-browser-url';
 import { startForegroundPolling } from '@/services/foreground-polling';
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
 import { ConsentCheckbox } from '@/features/ekyc/components/ekyc-ui';
+import { needsApplicationConfirmation } from '@/features/finance/utils/contract-signing';
 import {
 apiErrorMessage,
 financeApi,
@@ -107,6 +108,24 @@ export function LoanApplicationReviewScreen() {
   const review = resource.data;
   const contract = signedContract ?? review?.contract;
   const isSigned = contract?.status === 'ACTIVE';
+  const deferredSigning = review?.loan.contractFlowVersion === 2;
+  const canConfirm = review && needsApplicationConfirmation(review.loan);
+
+  const confirmApplication = async () => {
+    if (!loanId || !canConfirm || !consentAccepted || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setActionInProgress(true);
+    setActionError(undefined);
+    try {
+      await financeApi.confirmLoanApplication(loanId);
+      router.replace('/(app)/(tabs)/loans');
+      Alert.alert(t('signing.applicationSent'), t('signing.applicationSentBody'));
+    } catch (error) {
+      setActionError(apiErrorMessage(error));
+      actionLockRef.current = false;
+      setActionInProgress(false);
+    }
+  };
 
   const handleSignatureCommitted = useCallback(async () => {
     if (!review) return;
@@ -361,7 +380,7 @@ export function LoanApplicationReviewScreen() {
         return;
       }
       const refreshed = await financeApi.loanApplicationReview(loanId);
-      setSignedContract(refreshed.contract);
+      setSignedContract(refreshed.contract ?? undefined);
       setSignModalVisible(false);
       await handleSignatureCommitted();
     } catch (reason) {
@@ -397,7 +416,6 @@ export function LoanApplicationReviewScreen() {
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <LoadingState />
@@ -405,13 +423,12 @@ export function LoanApplicationReviewScreen() {
     );
   }
 
-  if (resource.error || !review || !contract) {
+  if (resource.error || !review || (!deferredSigning && !contract)) {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
         <StatusBar style="light" />
         <GradientHeader
           onBack={() => router.back()}
-          showBrand={false}
           title={t('finance.loanApplicationReview.title')}
         />
         <ErrorState
@@ -429,7 +446,6 @@ export function LoanApplicationReviewScreen() {
       {/* Header */}
       <GradientHeader
         onBack={() => router.back()}
-        showBrand={false}
         title={t('finance.loanApplicationReview.title')}
       />
 
@@ -539,7 +555,7 @@ export function LoanApplicationReviewScreen() {
                   {t('finance.loanApplicationReview.interestRate')}
                 </AppText>
                 <AppText style={[styles.rowValueText, { color: theme.foreground }]}>
-                  {review.loan.annualInterestRate}% / năm
+                  {review.loan.annualInterestRate}% / {t('finance.loanPreview.perYear')}
                 </AppText>
               </View>
             </View>
@@ -649,7 +665,19 @@ export function LoanApplicationReviewScreen() {
           {/* Phân vùng: Nét đứt giữa Section 3 và 4 */}
 
 
-          {/* SECTION 4: Hợp đồng vay & Ký xác nhận (Flat) */}
+          {deferredSigning ? (
+            <View style={[styles.reviewSection, { paddingBottom: 0, gap: 12 }]}>
+              <AppText variant="bodyStrong">{t('signing.confirmApplication')}</AppText>
+              <AppText color="mutedForeground">{t('signing.applicationNote')}</AppText>
+              {canConfirm ? (
+                <ConsentCheckbox
+                  checked={consentAccepted}
+                  label={t('signing.applicationConsent')}
+                  onPress={() => setConsentAccepted((value) => !value)}
+                />
+              ) : <AppText>{t('finance.loanPreview.alreadySubmitted')}</AppText>}
+            </View>
+          ) : contract ? (
           <View style={[styles.reviewSection, { paddingBottom: 0 }]}>
             <View style={styles.sectionTitleRow}>
               <View style={{ alignItems: 'center', flexDirection: 'row', flex: 1, gap: 8 }}>
@@ -854,10 +882,9 @@ export function LoanApplicationReviewScreen() {
               )}
             </View>
           </View>
+          ) : null}
 
           </View>
-
-          {/* Phân vùng: Nét đứt trước nút hành động */}
 
 
           {/* Thông báo lỗi nếu có */}
@@ -881,12 +908,12 @@ export function LoanApplicationReviewScreen() {
 
           {/* Nút thao tác nằm ở cuối luồng ScrollView */}
           <View style={styles.actionButtonsContainer}>
-            {!isSigned ? (
+            {(deferredSigning ? canConfirm : !isSigned) ? (
               <TouchableOpacity
-                accessibilityLabel={t('finance.loanApplicationReview.signApplication')}
+                accessibilityLabel={deferredSigning ? t('finance.loanApplicationReview.submitApplication') : t('finance.loanApplicationReview.signApplication')}
                 accessibilityRole="button"
                 disabled={!consentAccepted || actionInProgress}
-                onPress={beginSelectedSignature}
+                onPress={deferredSigning ? confirmApplication : beginSelectedSignature}
                 style={[
                   styles.flatSubmitButton,
                   {
@@ -900,7 +927,7 @@ export function LoanApplicationReviewScreen() {
                 ) : (
                   <>
                     <AppText style={{ color: theme.primaryForeground, fontSize: 14, fontWeight: '700' }}>
-                      {t('finance.loanApplicationReview.signApplication')}
+                      {deferredSigning ? t('finance.loanApplicationReview.submitApplication') : t('finance.loanApplicationReview.signApplication')}
                     </AppText>
                   </>
                 )}
@@ -1223,7 +1250,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   sectionBlock: {
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     paddingBottom: 6,

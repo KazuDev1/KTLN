@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   BarChart3,
   CalendarClock,
+  FileSignature,
   FolderArchive,
   HardDrive,
   Landmark,
@@ -38,6 +39,7 @@ export type SectionId =
   | "earlySettlement"
   | "platformFee"
   | "funding"
+  | "contractSigning"
   | "aiAssistant"
   | "aiPrompt"
   | "aiUsage"
@@ -156,6 +158,13 @@ export function SettingsSidebar({
               "thời hạn",
               "gia hạn",
             ],
+          },
+          {
+            kind: "section",
+            id: "contractSigning",
+            label: t("navigation.contractSigning"),
+            icon: FileSignature,
+            keywords: ["contract", "signing", "reminder", "hợp đồng", "ký", "nhắc ký"],
           },
           {
             kind: "link",

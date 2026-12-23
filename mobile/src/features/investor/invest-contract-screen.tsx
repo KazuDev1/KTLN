@@ -1,4 +1,5 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { estimateBorrowerSchedule } from './investment-schedule';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +8,7 @@ import { CircleCheck, Landmark, LockKeyhole, ShieldCheck } from 'lucide-react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/ui/app-button';
+import { hasSigningAgreement, signingRoute } from '@/features/finance/utils/contract-signing';
 import { AppText } from '@/components/ui/app-text';
 import { GradientHeader } from '@/components/navigation/app-header';
 import {
@@ -65,32 +67,20 @@ export function InvestContractScreen() {
   const termMonths = currentLoan?.termMonths ?? 0;
   const shareRatio = totalLoanPrincipal > 0 ? amount / totalLoanPrincipal : 1;
   const { totalProfit, monthlyIncome } = useMemo(() => {
-    const monthlyRate = annualRate / 100 / 12;
-    let payment = termMonths > 0 ? totalLoanPrincipal / termMonths : 0;
-    if (monthlyRate > 0 && termMonths > 0) {
-      const compound = Math.pow(1 + monthlyRate, termMonths);
-      payment = (totalLoanPrincipal * monthlyRate * compound) / (compound - 1);
-    }
-    let remaining = totalLoanPrincipal;
-    let interest = 0;
-    for (let month = 1; month <= termMonths; month += 1) {
-      const monthInterest = remaining * monthlyRate;
-      interest += monthInterest;
-      const principal = month === termMonths
-        ? remaining
-        : Math.min(remaining, Math.max(0, payment - monthInterest));
-      remaining = Math.max(0, remaining - principal);
-    }
+    const { totalBorrowerInterest: interest } = estimateBorrowerSchedule(
+      totalLoanPrincipal, annualRate, termMonths, currentLoan?.productAmortizationType,
+    );
     const profit = Math.round(interest * shareRatio);
     return {
       totalProfit: profit,
       monthlyIncome: termMonths > 0 ? Math.round((amount + profit) / termMonths) : 0,
     };
-  }, [amount, annualRate, shareRatio, termMonths, totalLoanPrincipal]);
+  }, [amount, annualRate, shareRatio, termMonths, totalLoanPrincipal, currentLoan?.productAmortizationType]);
 
-  const acceptedAt = persistedInvestment?.acceptedAt ?? persistedInvestment?.signedAt ?? null;
-  const acceptanceId = persistedInvestment?.investorAcceptanceId ?? null;
-  const accepted = Boolean(acceptedAt && acceptanceId);
+  const deferredSigning = currentLoan?.contractFlowVersion === 2;
+  const acceptedAt = deferredSigning ? persistedInvestment?.fundingAuthorizedAt : persistedInvestment?.acceptedAt ?? persistedInvestment?.signedAt;
+  const acceptanceId = deferredSigning ? persistedInvestment?.referenceCode : persistedInvestment?.investorAcceptanceId;
+  const accepted = deferredSigning ? persistedInvestment?.fundingState === 'CONFIRMED' : Boolean(acceptedAt && acceptanceId);
   const resourceError = investmentsResource.error || marketplaceResource.error;
   const finalAgreementAvailable = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED'].includes(
     currentLoan?.status ?? '',
@@ -98,6 +88,7 @@ export function InvestContractScreen() {
 
   const viewFinalAgreement = () => {
     if (!resolvedLoanId) return;
+    if (deferredSigning) return router.push(signingRoute(resolvedLoanId));
     router.push({
       pathname: '/(app)/loans/contract-viewer',
       params: {
@@ -113,7 +104,6 @@ export function InvestContractScreen() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
-        showBrand={false}
         title={t('ui.investor.confirmationTitle')}
       />
 
@@ -136,7 +126,8 @@ export function InvestContractScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-                {accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
+                {deferredSigning ? (accepted ? t('signing.funded') : t('signing.pendingFunding'))
+                  : accepted ? t('ui.investor.acceptanceSaved') : t('ui.investor.acceptancePending')}
               </AppText>
             </View>
           </View>
@@ -147,7 +138,7 @@ export function InvestContractScreen() {
               <Landmark color={theme.primary} size={16} />
             </View>
             <AppText style={[styles.sectionTitle, { color: theme.foreground }]}>
-              {t('ui.investor.contractInfo')}
+              {deferredSigning ? t('ui.investor.confirmationInfo') : t('ui.investor.contractInfo')}
             </AppText>
           </View>
 
@@ -187,9 +178,10 @@ export function InvestContractScreen() {
             <ShieldCheck color={theme.primary} size={16} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText style={[styles.evidenceTitle, { color: theme.foreground }]}>
-                {t('ui.investor.acceptanceEvidence')}
+                {deferredSigning ? (hasSigningAgreement(currentLoan) ? t('signing.readyToSign') : t('signing.waitForFunding'))
+                  : t('ui.investor.acceptanceEvidence')}
               </AppText>
-              {!accepted ? (
+              {!deferredSigning && !accepted ? (
                 <AppText color="mutedForeground" style={styles.evidenceText}>
                   {t('ui.investor.acceptanceRule')}
                 </AppText>
@@ -200,7 +192,7 @@ export function InvestContractScreen() {
           <View style={styles.rowsList}>
             {acceptedAt ? (
               <View style={styles.row}>
-                <AppText color="mutedForeground" style={styles.rowLabel}>{t('ui.investor.acceptanceTime')}</AppText>
+                <AppText color="mutedForeground" style={styles.rowLabel}>{deferredSigning ? t('signing.fundedAt') : t('ui.investor.acceptanceTime')}</AppText>
                 <AppText style={[styles.rowVal, { color: theme.foreground }]}>{formatLocaleDateTime(acceptedAt, locale)}</AppText>
               </View>
             ) : null}
@@ -223,15 +215,15 @@ export function InvestContractScreen() {
         </View>
 
           <View style={styles.buttonsCol}>
-            <AppButton
+            {currentLoan && (!deferredSigning || hasSigningAgreement(currentLoan)) ? <AppButton
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={viewFinalAgreement}
               style={{ ...styles.secondaryButton, borderColor: theme.primary, height: 50, minHeight: 50, borderRadius: 12 }}
               textStyle={{ color: theme.primary, fontSize: 14, fontWeight: '700' }}
             >
-              {t('ui.investor.finalContract')}
-            </AppButton>
-            {accepted ? (
+              {deferredSigning ? t('signing.viewProgress') : t('ui.investor.finalContract')}
+            </AppButton> : null}
+            {accepted || deferredSigning ? (
               <AppButton
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 onPress={() => router.replace('/portfolio')}
@@ -253,16 +245,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: 8,
     maxWidth: 520,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.gutter,
     paddingTop: 8,
     width: '100%',
   },
   section: {
     borderColor: modernBankingColors.border,
-    borderRadius: 8,
+    borderRadius: cardLayout.radius,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: cardLayout.inset,
     paddingVertical: 11,
     width: '100%',
   },
@@ -280,7 +272,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
   rowsList: {

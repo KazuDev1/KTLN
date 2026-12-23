@@ -154,6 +154,196 @@ describe('InvestmentService', () => {
     const investorId = 'investor-1';
     const borrowerId = 'borrower-1';
 
+    it.each([
+      { authorizationMethod: 'AUTO_INVEST_MANDATE', signatureMethod: null },
+      {
+        authorizationMethod: 'SMART_OTP',
+        signatureMethod: 'AUTO_INVEST_MANDATE',
+      },
+    ] as const)(
+      'records legacy auto-invest as funding authorization: %j',
+      async (method) => {
+        const recordWorkflowEvent = jest.fn().mockResolvedValue({});
+        Object.assign(service, { blockchain: { recordWorkflowEvent } });
+        loanModel.select = jest.fn().mockReturnThis();
+        loanModel.lean = jest.fn().mockReturnThis();
+        loanModel.exec.mockResolvedValue({
+          id: loanId,
+          borrowerId,
+          amount: toDecimal128(1_000_000),
+          contractFlowVersion: 1,
+        });
+        const position = Object.assign(new Investment(), method, {
+          id: 'inv-1',
+          loanId,
+          status: 'CONFIRMED' as const,
+          amount: toDecimal128(100_000),
+          mandateId: 'private-mandate',
+          loanOfferHash: 'a'.repeat(64),
+        });
+        await service['recordInvestmentBlockchainEvidence'](
+          position,
+          investorId,
+        );
+        expect(recordWorkflowEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            eventType: 'INVESTMENT_COMMITTED',
+            details: {
+              investmentId: 'inv-1',
+              loanId,
+              amount: '100000',
+              currency: 'VND',
+              ownershipBps: '1000',
+              authorizationMethod: 'AUTO_INVEST_MANDATE',
+              contractHash: position.loanOfferHash,
+            },
+          }),
+        );
+      },
+    );
+
+    describe('custody then final agreement (v2)', () => {
+      beforeEach(() => {
+        loanModel.exec.mockResolvedValue({
+          id: loanId,
+          borrowerId,
+          status: 'FUNDING',
+          contractFlowVersion: 2,
+          amount: toDecimal128(1_000_000),
+          fundedAmount: toDecimal128(0),
+          reservedFundingAmount: toDecimal128(0),
+          fundingExpiresAt: new Date(Date.now() + 60_000),
+          receivingAccountId: 'borrower-account',
+        });
+      });
+
+      it.each([
+        ['manual', { acceptTerms: true }, 'otp-reference', 'SMART_OTP'],
+        [
+          'automated',
+          {
+            origin: 'AUTO_INVEST',
+            authorizationMethod: 'AUTO_INVEST_MANDATE',
+            autoInvestConfigId: 'rule-1',
+            autoInvestExecutionId: 'execution-1',
+            mandateId: 'mandate-1',
+          },
+          undefined,
+          'AUTO_INVEST_MANDATE',
+        ],
+      ] as const)(
+        'reserves %s funding in custody and publishes a pending agreement only',
+        async (_, authorization, otp, method) => {
+          const createForLoan = jest
+            .fn()
+            .mockResolvedValue({ status: 'PENDING' });
+          const orchestrateFundedLoan = jest.fn();
+          const recordWorkflowEvent = jest.fn().mockResolvedValue({});
+          const offers = { findOne: jest.fn() };
+          const investorAcceptances = { findOneAndUpdate: jest.fn() };
+          Object.assign(service, {
+            contracts: offers,
+            investorAcceptances,
+            contractService: { createForLoan },
+            loanService: { orchestrateFundedLoan },
+            blockchain: { recordWorkflowEvent },
+          });
+          const position: any = { save: jest.fn() };
+          investmentModel.mockImplementation((values: any) =>
+            Object.assign(position, values),
+          );
+          investmentModel.findOne.mockImplementation(() => ({
+            session: jest.fn().mockReturnThis(),
+            exec: jest.fn(async () => (position.id ? position : null)),
+          }));
+          const loan = await loanModel.exec();
+          loanModel.select = jest.fn().mockReturnThis();
+          loanModel.lean = jest.fn().mockReturnThis();
+          loanModel.updateOne = jest.fn().mockReturnThis();
+          loanModel.findOneAndUpdate
+            .mockImplementationOnce((_filter: any, update: any) =>
+              Object.assign(loan, update.$set),
+            )
+            .mockImplementationOnce((_filter: any, update: any) =>
+              Object.assign(loan, update.$set),
+            )
+            .mockImplementationOnce(() => loanModel);
+          await service.create(
+            investorId,
+            loanId,
+            {
+              ...authorization,
+              amount: 1_000_000,
+              idempotencyKey: 'key',
+            },
+            otp,
+          );
+          expect(position).toMatchObject({
+            fundingAuthorizedAt: expect.any(Date),
+            authorizationMethod: method,
+            fundingVerificationReference: otp ?? 'mandate-1',
+            fundingPath: 'CUSTODY',
+            fundingState: 'CONFIRMED',
+            contractStatus: 'PENDING',
+            signatureMethod: null,
+            signedAt: null,
+          });
+          expect(offers.findOne).not.toHaveBeenCalled();
+          expect(investorAcceptances.findOneAndUpdate).not.toHaveBeenCalled();
+          expect(financialMovementsService.createPending).toHaveBeenCalledWith(
+            expect.objectContaining({
+              type: 'INVESTMENT_FUNDING',
+              toSavingsAccountId: 'settlement-1',
+              toUserId: null,
+            }),
+            expect.any(Object),
+          );
+          expect(financialMovementsService.execute).toHaveBeenCalledWith('key');
+          expect(loan.status).toBe('FUNDED');
+          expect(loan.fundedAt).toBeInstanceOf(Date);
+          expect(createForLoan).toHaveBeenCalledWith(borrowerId, loanId);
+          expect(orchestrateFundedLoan).not.toHaveBeenCalled();
+          const event = recordWorkflowEvent.mock.calls[0][0];
+          expect(event).toMatchObject({
+            subjectId: borrowerId,
+            eventType: 'INVESTMENT_COMMITTED',
+            details: { authorizationMethod: method },
+          });
+          expect(event.details).not.toHaveProperty('signatureMethod');
+          expect(event.details).not.toHaveProperty('mandateId');
+        },
+      );
+
+      it.each([
+        [{ acceptTerms: false }, 'otp-reference'],
+        [{ acceptTerms: true }, undefined],
+        [
+          {
+            acceptTerms: true,
+            signatureMethod: 'SMART_CA',
+            smartCaTransactionId: 'old',
+          },
+          undefined,
+        ],
+        [{ authorizationMethod: 'AUTO_INVEST_MANDATE' }, undefined],
+      ] as const)(
+        'refuses missing consent, OTP or invalid legacy authorizations %#',
+        async (input, otp) => {
+          await expect(
+            service.create(
+              investorId,
+              loanId,
+              { ...input, amount: 100_000 },
+              otp,
+            ),
+          ).rejects.toMatchObject({ code: ErrorCode.VALIDATION_ERROR });
+          expect(
+            financialMovementsService.createPending,
+          ).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     it('4. BORROWER cannot invest (blocked if investorId == borrowerId)', async () => {
       loanModel.exec.mockResolvedValueOnce({
         _id: loanId,

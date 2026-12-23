@@ -125,6 +125,59 @@ describe('SystemSettingsService', () => {
     expect(result).toMatchObject({ section: 'general', value: {} });
   });
 
+  it('uses signing defaults until the administrator sets a policy', async () => {
+    const { service, findOne, findOneAndUpdate, createAuditLog } =
+      buildService();
+    await expect(service.getContractSigningPolicy()).resolves.toEqual({
+      signingDurationHours: 48,
+      signingReminderHours: [24, 6],
+    });
+    const policy = { signingDurationHours: 36, signingReminderHours: [12, 2] };
+    await service.saveSection(
+      'contract-signing',
+      { ...policy, signingReminderHours: [2, 12], ignored: 'extra' },
+      'admin-1',
+    );
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { section: 'contract-signing' },
+      { $set: { value: policy, updatedBy: 'admin-1' } },
+      expect.objectContaining({ upsert: true }),
+    );
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorUserId: 'admin-1',
+        targetId: 'contract-signing',
+      }),
+    );
+    findOne.mockReturnValue(query({ value: policy }));
+    await expect(service.getContractSigningPolicy()).resolves.toEqual(policy);
+    const disabled = { signingDurationHours: 1, signingReminderHours: [] };
+    findOne.mockReturnValue(query({ value: disabled }));
+    await expect(service.getContractSigningPolicy()).resolves.toEqual(disabled);
+  });
+
+  it.each([
+    { signingDurationHours: 0 },
+    { signingDurationHours: 8761 },
+    { signingDurationHours: 1.5 },
+    { signingReminderHours: [0] },
+    { signingReminderHours: [3, 3] },
+    { signingReminderHours: [1.5] },
+    { signingReminderHours: [48] },
+    { signingReminderHours: [24, 12, 6] },
+    { signingReminderHours: '24,6' },
+  ])('rejects invalid signing policy %j', async (input) => {
+    const { service, findOneAndUpdate } = buildService();
+    await expect(
+      service.saveSection(
+        'contract-signing',
+        { signingDurationHours: 48, signingReminderHours: [], ...input },
+        'admin',
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   it('defaults funding duration to 30 days and permits configured extension policy', async () => {
     const { service, findOneAndUpdate } = buildService();
     await expect(service.getFundingPolicy()).resolves.toEqual({

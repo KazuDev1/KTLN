@@ -18,6 +18,7 @@ import {
   generateCanonicalId,
   generateReferenceCode,
 } from '@common/utils/id-generator';
+import { REFUND_REASONS, type RefundReason } from './refund-batch.schema';
 
 @Schema({ collection: 'investments', timestamps: true })
 export class Investment extends PublicDocument {
@@ -108,11 +109,10 @@ export class Investment extends PublicDocument {
 
   @Prop({
     default: null,
-    enum: ['FUNDING_EXPIRED', 'ADMIN_CANCELLED', 'SYSTEM_CANCELLED'],
+    enum: REFUND_REASONS,
     type: String,
   })
-  refundReason!:
-    'FUNDING_EXPIRED' | 'ADMIN_CANCELLED' | 'SYSTEM_CANCELLED' | null;
+  refundReason!: RefundReason | null;
 
   @Prop({ default: 'MANUAL', enum: ['MANUAL', 'AUTO_INVEST'], index: true })
   origin!: 'MANUAL' | 'AUTO_INVEST';
@@ -128,6 +128,13 @@ export class Investment extends PublicDocument {
 
   @Prop({ default: 'SMART_OTP', enum: ['SMART_OTP', 'AUTO_INVEST_MANDATE'] })
   authorizationMethod!: 'SMART_OTP' | 'AUTO_INVEST_MANDATE';
+
+  /** Authorization to fund custody, distinct from signing the final agreement. */
+  @Prop({ default: null, type: Date })
+  fundingAuthorizedAt?: Date | null;
+
+  @Prop({ default: null, type: String, select: false })
+  fundingVerificationReference?: string | null;
 
   @Prop({ required: true, type: SchemaTypes.Decimal128 })
   amount!: Types.Decimal128;

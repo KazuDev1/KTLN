@@ -8,6 +8,9 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthGate } from '@/features/auth/components/auth-gate';
+import { ErrorBoundary } from '@/components/common/error-boundary';
+import { StartupSplash } from '@/components/common/startup-splash';
+import { AppAlertHost } from '@/components/ui/app-alert-host';
 import { OtaUpdateHost } from '@/components/updates/ota-update-host';
 import { I18nProvider } from '@/i18n/i18n-provider';
 import { queryClient } from '@/services/query/query-client';
@@ -49,19 +52,23 @@ function RootContent() {
     <NavigationThemeProvider value={navigationTheme}>
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
-          <ToastProvider>
-            <AuthGate>
-              <StatusBar style={isDark ? 'light' : 'dark'} />
-              <Stack screenOptions={{ animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', contentStyle: { backgroundColor: theme.background }, fullScreenGestureEnabled: true, gestureEnabled: true, headerShown: false }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="(auth)" />
-                <Stack.Screen name="(ekyc)" />
-                <Stack.Screen name="(app)" />
-                <Stack.Screen name="smart-ca-callback" />
-              </Stack>
-              <OtaUpdateHost />
-            </AuthGate>
-          </ToastProvider>
+          <ErrorBoundary>
+            <ToastProvider>
+              <AuthGate>
+                <StatusBar style={isDark ? 'light' : 'dark'} />
+                <Stack screenOptions={{ animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right', contentStyle: { backgroundColor: theme.background }, fullScreenGestureEnabled: true, gestureEnabled: true, headerShown: false }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="(auth)" />
+                  <Stack.Screen name="(ekyc)" />
+                  <Stack.Screen name="(app)" />
+                  <Stack.Screen name="smart-ca-callback" />
+                </Stack>
+                <OtaUpdateHost />
+              </AuthGate>
+              <StartupSplash />
+              <AppAlertHost />
+            </ToastProvider>
+          </ErrorBoundary>
         </I18nProvider>
       </QueryClientProvider>
     </NavigationThemeProvider>

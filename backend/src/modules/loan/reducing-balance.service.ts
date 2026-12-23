@@ -19,21 +19,27 @@ export class ReducingBalanceService {
     annualRatePercent: number,
     termMonths: number,
     startDate = new Date(),
+    equalPrincipal = true,
   ): RepaymentScheduleItem[] {
     if (principal <= 0 || annualRatePercent < 0 || termMonths <= 0) {
       throw new AppException(ErrorCode.INVALID_LOAN_TERMS);
     }
     const monthlyRate = annualRatePercent / 100 / 12;
     const payment =
-      monthlyRate === 0
+      equalPrincipal || monthlyRate === 0
         ? principal / termMonths
         : (principal * monthlyRate * (1 + monthlyRate) ** termMonths) /
           ((1 + monthlyRate) ** termMonths - 1);
     let outstanding = principal;
     return Array.from({ length: termMonths }, (_, index) => {
-      const interest = outstanding * monthlyRate;
+      const interest = this.money(outstanding * monthlyRate);
       const principalPart =
-        index === termMonths - 1 ? outstanding : payment - interest;
+        index === termMonths - 1
+          ? outstanding
+          : Math.min(
+              outstanding,
+              this.money(equalPrincipal ? payment : payment - interest),
+            );
       const closing = Math.max(0, outstanding - principalPart);
       const dueAt = new Date(startDate);
       dueAt.setUTCMonth(dueAt.getUTCMonth() + index + 1);
@@ -46,7 +52,7 @@ export class ReducingBalanceService {
         payment: this.money(principalPart + interest),
         principal: this.money(principalPart),
       };
-      outstanding = closing;
+      outstanding = item.closingPrincipal;
       return item;
     });
   }

@@ -1,21 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
 import { useCallback, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { Download } from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { ErrorState, LoadingState } from '@/components/finance/finance-ui';
+import { appAlert } from '@/components/ui/app-alert-host';
 import {
 apiErrorMessage,
 financeApi,
 FinanceApiError,
-type ApiLoanApplicationReview,
 useFinanceResource,
 } from '@/features/finance/api/finance.api';
 import { GradientHeader } from '@/components/navigation/app-header';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppTheme } from '@/theme/theme-provider';
 import { useI18n } from '@/i18n/i18n-provider';
 
 import pdfViewerScriptModule from '../../../../assets/pdfjs/pdf.min.pdf';
@@ -25,8 +27,7 @@ function fillTemplate(template: string, value: string | number) {
   return template.replace('{{version}}', String(value));
 }
 
-function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
-  const bytes = new Uint8Array(buffer);
+function bytesToDataUrl(bytes: Uint8Array, contentType: string): string {
   let binary = '';
   const chunkSize = 0x8000;
   for (let offset = 0; offset < bytes.length; offset += chunkSize) {
@@ -34,6 +35,12 @@ function bufferToDataUrl(buffer: ArrayBuffer, contentType: string): string {
     binary += String.fromCharCode(...chunk);
   }
   return `data:${contentType};base64,${btoa(binary)}`;
+}
+
+function buildContractFileName(loanId: string, version: number, isFinal: boolean): string {
+  const safeId = loanId.replace(/[^a-zA-Z0-9_-]/g, '').slice(-10).toUpperCase() || 'LOAN';
+  const kind = isFinal ? 'FINAL' : 'OFFER';
+  return `PERA-HD-${kind}-${safeId}-v${version}.pdf`;
 }
 
 const pdfViewerScriptAsset = Asset.fromModule(pdfViewerScriptModule);
@@ -135,8 +142,9 @@ function pdfViewerHtml(pdfBase64: string, viewerScript: string, workerScript: st
 }
 
 type ViewerResource = {
+  pdfBytes: Uint8Array;
   pdfDataUrl: string;
-  review: ApiLoanApplicationReview;
+  version: number;
   viewerScript: string;
   workerScript: string;
 };
@@ -144,24 +152,23 @@ type ViewerResource = {
 export function LoanContractViewerScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { t } = useI18n();
-  const { loanId, role, final } = useLocalSearchParams<{ loanId?: string; role?: string; final?: string }>();
+  const { isDark } = useAppTheme();
+  const { locale, t } = useI18n();
+  const isEn = locale === 'en';
+  const { loanId, role, final, revision } =
+    useLocalSearchParams<{ loanId?: string; role?: string; final?: string; revision?: string }>();
   const isInvestor = role === 'investor';
   const isFinal = final === 'true';
   const [viewerError, setViewerError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const resource = useFinanceResource<ViewerResource>(
     useCallback(async () => {
       if (!loanId) return Promise.reject(new Error('Missing loan ID'));
-      const review = isFinal
-        ? ({
-            contract: isInvestor
-              ? await financeApi.investorFinalContract(loanId)
-              : await financeApi.finalContract(loanId),
-          } as unknown as ApiLoanApplicationReview)
-        : isInvestor
-          ? await financeApi.investorLoanApplicationReview(loanId)
-          : await financeApi.loanApplicationReview(loanId);
-      const response = isFinal
+      const contract = revision ? await financeApi.signing(loanId)
+        : isFinal ? await (isInvestor ? financeApi.investorFinalContract(loanId) : financeApi.finalContract(loanId))
+        : (await (isInvestor ? financeApi.investorLoanApplicationReview(loanId) : financeApi.loanApplicationReview(loanId))).contract;
+      if (!contract || (revision && revision !== contract.documentHash)) throw new FinanceApiError(409, 'LOAN_CONTRACT_VERSION_MISMATCH');
+      const response = revision ? await financeApi.signingContent(loanId) : isFinal
         ? isInvestor
           ? await financeApi.investorFinalContractContent(loanId)
           : await financeApi.finalContractContent(loanId)
@@ -179,13 +186,15 @@ export function LoanContractViewerScreen() {
         readBundledAsset(pdfViewerScriptAsset),
         readBundledAsset(pdfWorkerScriptAsset),
       ]);
+      const pdfBytes = new Uint8Array(await response.arrayBuffer());
       return {
-        pdfDataUrl: bufferToDataUrl(await response.arrayBuffer(), 'application/pdf'),
-        review,
+        pdfBytes,
+        pdfDataUrl: bytesToDataUrl(pdfBytes, 'application/pdf'),
+        version: contract.version ?? 1,
         viewerScript,
         workerScript,
       };
-    }, [loanId, isInvestor, isFinal]),
+    }, [loanId, isInvestor, isFinal, revision]),
   );
 
   const retry = () => {
@@ -193,10 +202,67 @@ export function LoanContractViewerScreen() {
     resource.reload();
   };
 
+  const handleDownloadContract = useCallback(async () => {
+    const pdfBytes = resource.data?.pdfBytes;
+    const activeContract = resource.data;
+    if (!pdfBytes || !activeContract || !loanId || downloading) return;
+
+    const fileName = buildContractFileName(loanId, activeContract.version || 1, isFinal);
+    setDownloading(true);
+
+    try {
+      if (Platform.OS === 'web') {
+        const blobBytes = new Uint8Array(pdfBytes);
+        const blob = new Blob([blobBytes], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = blobUrl;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(blobUrl);
+        return;
+      }
+
+      if (Platform.OS === 'android') {
+        const directory = await Directory.pickDirectoryAsync();
+        const savedFile = directory.createFile(fileName, 'application/pdf');
+        savedFile.write(pdfBytes);
+        await appAlert.show({
+          message: isEn ? `Saved as ${fileName}` : `Đã lưu tệp ${fileName}`,
+          title: isEn ? 'Contract downloaded' : 'Đã tải hợp đồng',
+          tone: 'success',
+        });
+        return;
+      }
+
+      const tempFile = new File(Paths.cache, fileName);
+      tempFile.create({ overwrite: true });
+      tempFile.write(pdfBytes);
+      await Share.share({
+        title: fileName,
+        url: tempFile.uri,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/cancel/i.test(message)) return;
+      await appAlert.show({
+        message: isEn
+          ? 'Could not save the contract PDF. Please try again.'
+          : 'Không thể lưu tệp PDF hợp đồng. Vui lòng thử lại.',
+        title: isEn ? 'Download failed' : 'Tải hợp đồng thất bại',
+        tone: 'danger',
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }, [downloading, isEn, isFinal, loanId, resource.data]);
+
   if (resource.loading) {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => router.back()}
           subtitle={t('finance.loanApplicationReview.subtitle')}
@@ -207,12 +273,11 @@ export function LoanContractViewerScreen() {
     );
   }
 
-  const review = resource.data?.review;
-  const contract = review?.contract;
-  if (resource.error || !review || !contract || !resource.data?.pdfDataUrl || viewerError) {
+  const contract = resource.data;
+  if (resource.error || !contract || !resource.data?.pdfDataUrl || viewerError) {
     return (
       <View style={{ backgroundColor: theme.background, flex: 1 }}>
-        <StatusBar style="light" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <GradientHeader
           onBack={() => router.back()}
           subtitle={contract ? fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version) : t('finance.loanApplicationReview.subtitle')}
@@ -228,9 +293,31 @@ export function LoanContractViewerScreen() {
 
   return (
     <View style={{ backgroundColor: theme.background, flex: 1 }}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <GradientHeader
         onBack={() => router.back()}
+        rightAction={
+          <Pressable
+            accessibilityLabel={isEn ? 'Download contract' : 'Tải hợp đồng'}
+            accessibilityRole="button"
+            disabled={downloading}
+            onPress={() => void handleDownloadContract()}
+            style={({ pressed }) => [
+              styles.downloadBtn,
+              {
+                backgroundColor: theme.surfaceSecondary,
+                borderColor: theme.border,
+                opacity: downloading ? 0.6 : pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            {downloading ? (
+              <ActivityIndicator color={theme.foreground} size="small" />
+            ) : (
+              <Download color={theme.foreground} size={18} strokeWidth={1.9} />
+            )}
+          </Pressable>
+        }
         subtitle={fillTemplate(t('finance.loanApplicationReview.contractVersion'), contract.version)}
         title={t('finance.loanApplicationReview.loanContract')}
       />
@@ -267,3 +354,14 @@ export function LoanContractViewerScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  downloadBtn: {
+    alignItems: 'center',
+    borderRadius: 17,
+    borderWidth: 1,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+});

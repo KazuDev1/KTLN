@@ -21,6 +21,7 @@ import {
 import { TransactionManagerService } from '@infra/database/transaction/transaction-manager.service';
 import { AuditLog } from '@infra/database/schemas/audit/audit-log.schema';
 import { Loan } from './schemas/loan.schema';
+import { Contract } from '@modules/contract/schemas/contract.schema';
 import { BorrowingCapacityService } from './borrowing-capacity.service';
 import { Investment } from '@modules/investment/schemas/investment.schema';
 import {
@@ -62,6 +63,9 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @InjectModel(AutoInvestConfig.name)
     private readonly autoInvestConfigs?: Model<AutoInvestConfig>,
+    @Optional()
+    @InjectModel(Contract.name)
+    private readonly contracts?: Model<Contract>,
   ) {}
 
   async staffSummary(loan: Loan) {
@@ -338,6 +342,26 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     return refreshed;
   }
 
+  /**
+   * Signing cancellation commits first. A crash between that decision and
+   * this call is safe: the worker resumes by loan and reason, reusing the
+   * batch and each investment's original transfer reference.
+   */
+  async cancelUnsignedAgreement(
+    loanId: string,
+    reason: 'SIGNING_DECLINED' | 'SIGNING_EXPIRED',
+  ) {
+    return this.cancelWithRefundBatch(
+      loanId,
+      reason,
+      'SYSTEM',
+      reason === 'SIGNING_DECLINED'
+        ? 'A participant declined the agreement'
+        : 'The signing deadline passed before all signatures were received',
+      new Date(),
+    );
+  }
+
   async refundInvestment(investmentId: string, _actorUserId: string) {
     const investment = await this.investments
       .findOne({ id: investmentId })
@@ -403,7 +427,39 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         const batch = await this.ensureRefundBatch(loan, reason, session);
         return { loan, batch, transitioned: false };
       }
-      if (loan.status !== 'FUNDING' || !loan.fundingStartedAt) {
+      const signingStatus =
+        reason === 'SIGNING_DECLINED'
+          ? 'DECLINED'
+          : reason === 'SIGNING_EXPIRED'
+            ? 'EXPIRED'
+            : null;
+      if (signingStatus) {
+        if (
+          loan.status !== 'FUNDED' ||
+          loan.contractFlowVersion !== 2 ||
+          loan.signingStatus !== signingStatus ||
+          loan.disbursementStatus ||
+          loan.disbursementStartedAt ||
+          loan.disbursedAt ||
+          loan.fineractDisbursementStatus ||
+          loan.fineractPayoutStatus ||
+          !this.contracts
+        ) {
+          throw new AppException(ErrorCode.LOAN_STATE_INVALID);
+        }
+        const agreement = await this.contracts
+          .findOne({ loanId, type: 'LOAN', scope: 'FUNDED', flowVersion: 2 })
+          .sort({ version: -1 })
+          .session(session)
+          .exec();
+        if (
+          agreement?.status !== 'CANCELLED' ||
+          agreement.signingStatus !== signingStatus ||
+          agreement.finalizedAt
+        ) {
+          throw new AppException(ErrorCode.CONTRACT_STATE_INVALID);
+        }
+      } else if (loan.status !== 'FUNDING' || !loan.fundingStartedAt) {
         if (reason === 'FUNDING_EXPIRED' && loan.status === 'FUNDED') {
           return { loan, batch: null, transitioned: false };
         }
@@ -430,7 +486,10 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         loan.fundedAmount ?? toDecimal128(0),
       );
       const target = decimalToScaledInteger(loan.amount);
-      if (funded >= target) {
+      if (signingStatus && funded !== target) {
+        throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+      }
+      if (!signingStatus && funded >= target) {
         const promoted = await this.loans
           .findOneAndUpdate(
             {
@@ -450,14 +509,26 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
         .findOneAndUpdate(
           {
             id: loanId,
-            status: 'FUNDING',
-            fundingStartedAt: { $ne: null },
+            ...(signingStatus
+              ? {
+                  status: 'FUNDED',
+                  contractFlowVersion: 2,
+                  signingStatus,
+                  disbursementStatus: null,
+                  disbursementStartedAt: null,
+                  disbursedAt: null,
+                  fineractDisbursementStatus: null,
+                  fineractPayoutStatus: null,
+                }
+              : { status: 'FUNDING', fundingStartedAt: { $ne: null } }),
             ...(reason === 'FUNDING_EXPIRED'
               ? { fundingExpiresAt: { $lte: now } }
               : {}),
             $expr: {
               $and: [
-                { $lt: ['$fundedAmount', '$amount'] },
+                signingStatus
+                  ? { $eq: ['$fundedAmount', '$amount'] }
+                  : { $lt: ['$fundedAmount', '$amount'] },
                 {
                   $eq: [
                     { $ifNull: ['$reservedFundingAmount', toDecimal128(0)] },
@@ -475,6 +546,10 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
               cancelledBy: actorUserId,
               cancellationNote: note,
               refundStartedAt: now,
+              ...(signingStatus && {
+                fundedOrchestrationStep: 'CANCELLED',
+                fundedOrchestrationStatus: null,
+              }),
             },
           },
           { returnDocument: 'after', session },
@@ -501,7 +576,7 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       await cancelled.save({ session });
       // Release the borrower's reservation in the same transaction as the
       // cancellation. If release fails, both changes roll back and the worker
-      // can safely retry the still-FUNDING loan.
+      // can safely retry the loan.
       await this.capacity.releaseApplication(loanId, { session });
       await this.auditLogs.create(
         [
@@ -572,7 +647,25 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
       .find({ loanId: loan.id, status: { $in: [...COMMITTED] } })
       .session(session)
       .exec();
+    if (loan.contractFlowVersion === 2 && !loan.refundBatchId) {
+      const total = investments.reduce(
+        (sum, investment) => sum + decimalToScaledInteger(investment.amount),
+        0n,
+      );
+      if (
+        total !== decimalToScaledInteger(loan.fundedAmount) ||
+        investments.some(
+          (investment) =>
+            investment.fundingPath !== 'CUSTODY' ||
+            investment.fundingState !== 'CONFIRMED',
+        )
+      ) {
+        throw new AppException(ErrorCode.FUNDING_INTEGRITY_FAILED);
+      }
+    }
     for (const investment of investments) {
+      if (loan.contractFlowVersion === 2)
+        investment.contractStatus = 'CANCELLED';
       const refunded = decimalToScaledInteger(
         investment.refundedAmount ?? toDecimal128(0),
       );
@@ -1058,12 +1151,20 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
     reason: RefundReason,
   ) {
     const expired = reason === 'FUNDING_EXPIRED';
+    const signingFailure =
+      reason === 'SIGNING_DECLINED'
+        ? 'Một bên đã từ chối ký hợp đồng.'
+        : reason === 'SIGNING_EXPIRED'
+          ? 'Hợp đồng hết hạn khi chưa đủ chữ ký.'
+          : null;
     const title = expired
       ? 'Gọi vốn không thành công'
       : 'Khoản vay đã được hủy';
-    const body = expired
-      ? `Khoản vay không đạt đủ số vốn trong thời hạn ${loan.fundingDurationDays || 30} ngày.`
-      : 'Khoản vay gọi vốn đã được hủy. Khoản đầu tư đủ điều kiện đang được hoàn trả.';
+    const body = signingFailure
+      ? signingFailure + ' Khoản vay đã được hủy và chưa giải ngân.'
+      : expired
+        ? `Khoản vay không đạt đủ số vốn trong thời hạn ${loan.fundingDurationDays || 30} ngày.`
+        : 'Khoản vay gọi vốn đã được hủy. Khoản đầu tư đủ điều kiện đang được hoàn trả.';
     await this.notifications
       .createOnce(
         `funding-expired-borrower:${loan.id}`,
@@ -1096,8 +1197,12 @@ export class FundingLifecycleService implements OnModuleInit, OnModuleDestroy {
           .createOnce(
             `funding-expired-investor:${loan.id}:${investorId}`,
             investorId,
-            'Khoản vay không gọi đủ vốn',
-            'Khoản vay đã hết hạn gọi vốn. Tiền đầu tư đang được hoàn về tài khoản của bạn.',
+            title,
+            (signingFailure ??
+              (expired
+                ? 'Khoản vay đã hết hạn gọi vốn.'
+                : 'Khoản vay đã được hủy.')) +
+              ' Tiền đầu tư đang được hoàn về tài khoản của bạn.',
             'LOAN_FUNDING',
             { loanId: loan.id, reason, refundBatchId: batch?.id ?? null },
           )

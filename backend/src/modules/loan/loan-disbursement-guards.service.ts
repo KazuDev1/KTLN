@@ -22,6 +22,66 @@ type SavingsAccount = {
   availableBalance?: number;
 };
 
+/**
+ * One lender may own several positions but signs only once. Match by the
+ * actual investor AND every committed investment, not just the total.
+ */
+function hasCompleteLenderSignatures(
+  contract: Contract,
+  investments: Investment[],
+) {
+  const signers = contract.signers ?? [];
+  const lenders = signers.filter((signer) => signer.role === 'INVESTOR');
+  const snapshots = contract.investorAcceptancesSnapshot ?? [];
+  if (
+    !investments.length ||
+    signers.length !== lenders.length + 1 ||
+    lenders.length !==
+      new Set(investments.map((item) => item.investorId)).size ||
+    snapshots.length !== investments.length ||
+    new Set(signers.map((signer) => signer.id)).size !== signers.length ||
+    new Set(signers.map((signer) => signer.userId)).size !== signers.length
+  ) {
+    return false;
+  }
+  const remaining = new Map(investments.map((item) => [item.id, item]));
+  const snapshotById = new Map(
+    snapshots.map((item) => [item.investmentId, item]),
+  );
+  for (const signer of lenders) {
+    if (
+      signer.status !== 'SIGNED' ||
+      !signer.signedAt ||
+      !signer.id ||
+      !signer.investmentIds?.length ||
+      !Number.isFinite(signer.amount)
+    ) {
+      return false;
+    }
+    let signedAmount = 0n;
+    for (const investmentId of signer.investmentIds) {
+      const investment = remaining.get(investmentId);
+      const snapshot = snapshotById.get(investmentId);
+      if (
+        !investment ||
+        investment.investorId !== signer.userId ||
+        investment.fundingPath !== 'CUSTODY' ||
+        investment.fundingState !== 'CONFIRMED' ||
+        !investment.fundingAuthorizedAt ||
+        snapshot?.acceptanceId !== signer.id ||
+        snapshot.investorId !== signer.userId ||
+        snapshot.amount !== decimalToSafeNumber(investment.amount)
+      ) {
+        return false;
+      }
+      signedAmount += decimalToScaledInteger(investment.amount);
+      remaining.delete(investmentId);
+    }
+    if (signedAmount !== decimalToScaledInteger(signer.amount)) return false;
+  }
+  return remaining.size === 0;
+}
+
 @Injectable()
 export class LoanDisbursementGuardsService {
   constructor(
@@ -132,16 +192,35 @@ export class LoanDisbursementGuardsService {
       decimalToScaledInteger(loan.fundedAmount) ===
         decimalToScaledInteger(loan.amount),
     );
+    const v2 = loan.contractFlowVersion === 2;
     const finalAgreementFinalized = Boolean(
       finalAgreement?.scope === 'FUNDED' &&
       finalAgreement.status === 'ACTIVE' &&
-      finalAgreement.finalizedAt,
+      finalAgreement.finalizedAt &&
+      (!v2 ||
+        (loan.signingStatus === 'SIGNED' &&
+          finalAgreement.flowVersion === 2 &&
+          finalAgreement.signingStatus === 'SIGNED' &&
+          !loan.refundBatchId &&
+          !loan.refundStartedAt)),
     );
-    const borrowerSignatureExists = Boolean(
-      loan.applicationSignatureStatus === 'SIGNED' &&
-      loan.signedApplicationContractHash &&
-      finalAgreement?.borrowerAcceptance?.signatureId,
-    );
+    const borrowerSignatureExists = v2
+      ? Boolean(
+          finalAgreement?.borrowerAcceptance?.signatureId &&
+          finalAgreement.signers?.some(
+            (signer) =>
+              signer.role === 'BORROWER' &&
+              signer.userId === loan.borrowerId &&
+              signer.id === finalAgreement.borrowerAcceptance?.signatureId &&
+              signer.status === 'SIGNED' &&
+              signer.signedAt,
+          ),
+        )
+      : Boolean(
+          loan.applicationSignatureStatus === 'SIGNED' &&
+          loan.signedApplicationContractHash &&
+          finalAgreement?.borrowerAcceptance?.signatureId,
+        );
     const acceptanceIds = Array.isArray(finalAgreement?.investorAcceptanceIds)
       ? finalAgreement.investorAcceptanceIds
       : [];
@@ -154,26 +233,32 @@ export class LoanDisbursementGuardsService {
       (total: number, item) => total + Number(item?.amount ?? 0),
       0,
     );
-    const investorAcceptancesComplete = Boolean(
-      acceptanceIds.length > 0 &&
-      acceptanceSnapshot.length === acceptanceIds.length &&
-      acceptanceSnapshot.every((item) =>
-        acceptanceIds.includes(item?.acceptanceId),
-      ) &&
-      Number.isFinite(acceptedAmount) &&
-      Math.abs(acceptedAmount - amount) < 0.005,
-    );
-
     const committedInvestments = this.investmentModel
       ? await this.investmentModel
           .find({
             loanId: String(loan.id),
             status: { $in: ['CONFIRMED', 'ACTIVE', 'COMPLETED'] },
           })
-          .select('id amount fundingPath sourceSavingsAccountId')
+          .select(
+            'id investorId amount fundingPath fundingState fundingAuthorizedAt sourceSavingsAccountId',
+          )
           .lean()
           .exec()
       : [];
+    const investorAcceptancesComplete = v2
+      ? Boolean(
+          finalAgreement &&
+          hasCompleteLenderSignatures(finalAgreement, committedInvestments),
+        )
+      : Boolean(
+          acceptanceIds.length > 0 &&
+          acceptanceSnapshot.length === acceptanceIds.length &&
+          acceptanceSnapshot.every((item) =>
+            acceptanceIds.includes(item?.acceptanceId),
+          ) &&
+          Number.isFinite(acceptedAmount) &&
+          Math.abs(acceptedAmount - amount) < 0.005,
+        );
     const committedInvestmentAmount = this.investmentModel
       ? committedInvestments.reduce(
           (total, investment) => total + decimalToSafeNumber(investment.amount),
@@ -184,6 +269,7 @@ export class LoanDisbursementGuardsService {
       (investment) => investment.fundingPath === 'DIRECT_SINGLE_INVESTOR',
     );
     const directSingleInvestorPath =
+      !v2 &&
       directInvestments.length === 1 &&
       Math.abs(committedInvestmentAmount - amount) < 0.005;
     const settlementSavingsAccountId =
@@ -196,7 +282,7 @@ export class LoanDisbursementGuardsService {
             status: 'COMPLETED',
             toSavingsAccountId: settlementSavingsAccountId,
           })
-          .select('amount')
+          .select('amount investmentId fromUserId')
           .lean()
           .exec()
       : [];
@@ -225,8 +311,28 @@ export class LoanDisbursementGuardsService {
     // The real LoanModule always registers both models. The fallback keeps
     // lightweight legacy/unit containers compatible; live production paths
     // therefore remain fail-closed on the persisted custody ledger.
-    const custodyBackingValid =
-      !this.investmentModel || !this.financialMovementModel
+    const fundedPositions = new Map(
+      custodyMovements.map((item) => [item.investmentId, item]),
+    );
+    const custodyBackingValid = v2
+      ? Boolean(
+          this.investmentModel &&
+          this.financialMovementModel &&
+          committedInvestments.length > 0 &&
+          directInvestments.length === 0 &&
+          committedInvestments.length === custodyMovements.length &&
+          Math.abs(committedInvestmentAmount - amount) < 0.005 &&
+          committedInvestments.every((item) => {
+            const movement = fundedPositions.get(item.id);
+            return (
+              movement &&
+              movement.fromUserId === item.investorId &&
+              decimalToScaledInteger(movement.amount) ===
+                decimalToScaledInteger(item.amount)
+            );
+          }),
+        )
+      : !this.investmentModel || !this.financialMovementModel
         ? true
         : directSingleInvestorPath
           ? Boolean(directMovement) &&

@@ -28,6 +28,9 @@ export class ContractStaffQueryDto {
   @IsOptional()
   limit = 20;
 
+  @IsOptional()
+  @IsIn(['PENDING', 'SIGNED', 'EXPIRED', 'DECLINED'])
+  signingStatus?: string;
   @IsIn(CONTRACT_STATUSES)
   @IsOptional()
   status?: (typeof CONTRACT_STATUSES)[number];

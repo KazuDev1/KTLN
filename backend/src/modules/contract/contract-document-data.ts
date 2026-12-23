@@ -317,11 +317,21 @@ export class ContractDocumentData {
     };
   }
 
-  async loadApplicationContext(userId: string, loanId: string) {
+  async loadApplicationContext(
+    userId: string,
+    loanId: string,
+    signingFlow = false,
+  ) {
     const loan = await this.findOwnedLoan(userId, loanId);
     if (
-      loan.status !== 'APPLICATION' ||
-      !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(loan.applicationStep ?? '')
+      signingFlow
+        ? loan.contractFlowVersion !== 2 ||
+          !['APPLICATION', 'FUNDED'].includes(loan.status)
+        : loan.contractFlowVersion === 2 ||
+          loan.status !== 'APPLICATION' ||
+          !['DRAFT', 'SIGNATURE', 'RECEIVED'].includes(
+            loan.applicationStep ?? '',
+          )
     )
       throw new AppException(ErrorCode.LOAN_CONTRACT_NOT_READY);
     const [user, ekyc, products, supportingDocuments] = await Promise.all([
@@ -465,7 +475,7 @@ export class ContractDocumentData {
             : decimalToSafeNumber(loan.acceptedInterestRatePerPeriod),
         annualInterestRate: terms.annualInterestRate,
         interestCalculationMethod:
-          loan.productAmortizationType ?? product?.amortizationType ?? null,
+          loan.productInterestType ?? product?.interestType ?? null,
         amortizationType:
           loan.productAmortizationType ?? product?.amortizationType ?? null,
         interestType: loan.productInterestType ?? product?.interestType ?? null,

@@ -1,4 +1,4 @@
-import { modernBankingColors } from '@/theme/tokens';
+import { cardLayout, modernBankingColors } from '@/theme/tokens';
 import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -120,7 +120,7 @@ export function RestructuringRequestScreen() {
   return (
     <KeyboardAvoidingView behavior={getSafeKeyboardBehavior(Platform.OS)} style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
-      <GradientHeader rightIcon={X} onRightPress={handleBack} subtitle={`Khoản vay ${loanCode}`} title="Yêu cầu cơ cấu" />
+      <GradientHeader rightIcon={X} onRightPress={handleBack} title="Yêu cầu cơ cấu" />
       <ScrollView
         {...SMOOTH_SCROLL_PROPS}
         contentContainerStyle={[
@@ -137,6 +137,7 @@ export function RestructuringRequestScreen() {
       >
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor }]}>
           <View style={styles.cardHeading}><CalendarClock color={theme.primary} size={18} /><AppText style={styles.cardTitle}>Thông tin cơ cấu</AppText></View>
+          <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Mã khoản vay</AppText><AppText style={styles.infoValue}>{loanCode}</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Kỳ bắt đầu</AppText><AppText style={styles.infoValue}>{start ? `Kỳ ${start.installmentNumber}` : '—'}</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Ngày đến hạn hiện tại</AppText><AppText style={styles.infoValue}>{formatLocaleDate(start?.dueDate, locale)}</AppText></View>
           <View style={styles.infoRow}><AppText color="mutedForeground" style={styles.infoLabel}>Dư nợ gốc còn lại</AppText><AppText style={styles.infoValue}>{formatVnd(outstanding, locale)}</AppText></View>
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 }, flex: { flex: 1 }, center: { alignItems: 'center', flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   centerText: { fontSize: 14, marginTop: 12 }, errorTitle: { fontSize: 16, fontWeight: '700', marginTop: 12 },
   errorMessage: { fontSize: 13, marginTop: 5, textAlign: 'center' }, content: { gap: 8, paddingHorizontal: 12, paddingTop: 8 },
-  card: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: 12, paddingVertical: 11 },
+  card: { borderRadius: cardLayout.radius, borderWidth: StyleSheet.hairlineWidth, gap: 11, paddingHorizontal: cardLayout.inset, paddingVertical: 11 },
   cardHeading: { alignItems: 'center', flexDirection: 'row', gap: 8 }, cardTitle: { fontSize: 15, fontWeight: '700' },
   infoRow: { flexDirection: 'row', gap: 16, justifyContent: 'space-between' }, infoLabel: { fontSize: 13.5 },
   infoValue: { fontSize: 13.5, fontWeight: '700', textAlign: 'right' }, eligibility: { alignItems: 'flex-start', borderRadius: 8, flexDirection: 'row', gap: 7, padding: 10 },
